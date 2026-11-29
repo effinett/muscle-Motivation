@@ -283,8 +283,8 @@ Main lifts (never cut, full rest): Dumbbell Press, Seated Cable Row.
 |---|---|---|---|---|
 | 30 | 30 | 30 | — | Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Lat Pulldown 2, Tricep Pushdown 2 |
 | 45 | 43 | 43 | — | back from 30: Dumbbell Shoulder Press 2→3, Lat Pulldown 2→3, Tricep Pushdown 2→3, Bicep Curl 3 |
-| 60 | 62 | 50 | 11 | adds walk 11 min |
-| 90 | 82 | 56 | 26 | adds walk 26 min, Dumbbell Press 3→4, Seated Cable Row 3→4 |
+| 60 | 62 | 52 | 10 | adds walk 10 min |
+| 90 | 82 | 57 | 25 | adds walk 25 min, Dumbbell Press 3→4, Seated Cable Row 3→4 |
 
 #### Lower A — stored as written: Goblet Squat 3, Romanian Deadlift 3, Split Squat 3, Leg Curl 3, Standing Calf Raise 3, Dead Bug 3 (~43 min)
 
@@ -294,8 +294,8 @@ Main lifts (never cut, full rest): Goblet Squat, Romanian Deadlift.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Goblet Squat 3, Romanian Deadlift 3, Split Squat 2, Leg Curl 2, Dead Bug 3 |
 | 45 | 42 | 42 | — | back from 30: Split Squat 2→3, Leg Curl 2→3, Standing Calf Raise 3 |
-| 60 | 61 | 43 | 18 | adds walk 18 min |
-| 90 | 86 | 59 | 26 | adds walk 26 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, +Farmer Carry 3 |
+| 60 | 61 | 44 | 17 | adds walk 17 min |
+| 90 | 86 | 61 | 25 | adds walk 25 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, +Farmer Carry 3 |
 
 #### Upper B — stored as written: Incline Dumbbell Press 3, Seated Cable Row 3, Lat Pulldown 3, Lateral Raise 3, Hammer Curl 3, Overhead Tricep Extension 3, Plank 3 (~49 min)
 
@@ -305,8 +305,8 @@ Main lifts (never cut, full rest): Incline Dumbbell Press, Seated Cable Row.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Incline Dumbbell Press 3, Seated Cable Row 3, Lat Pulldown 3, Lateral Raise 2, Overhead Tricep Extension 2 |
 | 45 | 42 | 42 | — | back from 30: Lateral Raise 2→3, Hammer Curl 3, Overhead Tricep Extension 2→3 |
-| 60 | 62 | 49 | 12 | adds walk 12 min |
-| 90 | 87 | 60 | 26 | adds walk 26 min, Incline Dumbbell Press 3→4, Lat Pulldown 3→4, +Face Pull 3 |
+| 60 | 62 | 51 | 11 | adds walk 11 min |
+| 90 | 87 | 62 | 25 | adds walk 25 min, Incline Dumbbell Press 3→4, Lat Pulldown 3→4, +Face Pull 3 |
 
 #### Lower B — stored as written: Leg Press 3, Romanian Deadlift 3, Bulgarian Split Squat 3, Hip Thrust 3, Seated Calf Raise 3, Hanging Knee Raise 3 (~43 min)
 
@@ -316,8 +316,8 @@ Main lifts (never cut, full rest): Leg Press, Romanian Deadlift.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Leg Press 3, Romanian Deadlift 3, Bulgarian Split Squat 3, Hip Thrust 2, Seated Calf Raise 2 |
 | 45 | 42 | 42 | — | back from 30: Hip Thrust 2→3, Seated Calf Raise 2→3, Hanging Knee Raise 3 |
-| 60 | 61 | 43 | 18 | adds walk 18 min |
-| 90 | 86 | 60 | 26 | adds walk 26 min, Leg Press 3→4, Romanian Deadlift 3→4, +Leg Curl 3, +Dead Bug 3 |
+| 60 | 61 | 44 | 17 | adds walk 17 min |
+| 90 | 86 | 61 | 25 | adds walk 25 min, Leg Press 3→4, Romanian Deadlift 3→4, +Leg Curl 3, +Dead Bug 3 |
 
 #### Push A — stored as written: Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 3, Tricep Pushdown 3, Overhead Tricep Extension 3, Plank 3 (~49 min)
 
@@ -327,8 +327,8 @@ Main lifts (never cut, full rest): Dumbbell Press, Dumbbell Shoulder Press.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 2, Tricep Pushdown 2 |
 | 45 | 42 | 42 | — | back from 30: Lateral Raise 2→3, Tricep Pushdown 2→3, Overhead Tricep Extension 3 |
-| 60 | 62 | 49 | 12 | adds walk 12 min |
-| 90 | 86 | 60 | 26 | adds walk 26 min, Dumbbell Press 3→4, Lateral Raise 3→4, +Face Pull 3 |
+| 60 | 62 | 51 | 11 | adds walk 11 min |
+| 90 | 86 | 61 | 25 | adds walk 25 min, Dumbbell Press 3→4, Lateral Raise 3→4, +Face Pull 3 |
 
 #### Pull A — stored as written: Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 3, Bicep Curl 3, Hammer Curl 3, Hanging Knee Raise 3 (~49 min)
 
@@ -338,8 +338,8 @@ Main lifts (never cut, full rest): Lat Pulldown, Seated Cable Row.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 2, Bicep Curl 2 |
 | 45 | 42 | 42 | — | back from 30: Face Pull 2→3, Bicep Curl 2→3, Hammer Curl 3 |
-| 60 | 62 | 49 | 13 | adds walk 13 min |
-| 90 | 86 | 59 | 26 | adds walk 26 min, Lat Pulldown 3→4, Seated Cable Row 3→4, +Farmer Carry 3 |
+| 60 | 62 | 50 | 12 | adds walk 12 min |
+| 90 | 86 | 61 | 25 | adds walk 25 min, Lat Pulldown 3→4, Seated Cable Row 3→4, +Farmer Carry 3 |
 
 #### Legs A — stored as written: Goblet Squat 3, Romanian Deadlift 3, Split Squat 3, Leg Curl 3, Standing Calf Raise 3, Dead Bug 3 (~43 min)
 
@@ -349,8 +349,8 @@ Main lifts (never cut, full rest): Goblet Squat, Romanian Deadlift.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Goblet Squat 3, Romanian Deadlift 3, Split Squat 2, Leg Curl 2, Dead Bug 3 |
 | 45 | 42 | 42 | — | back from 30: Split Squat 2→3, Leg Curl 2→3, Standing Calf Raise 3 |
-| 60 | 61 | 43 | 18 | adds walk 18 min |
-| 90 | 82 | 56 | 26 | adds walk 26 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, Leg Curl 3→4 |
+| 60 | 61 | 44 | 17 | adds walk 17 min |
+| 90 | 82 | 57 | 25 | adds walk 25 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, Leg Curl 3→4 |
 
 #### Push B (proposed) — stored as written: Incline Dumbbell Press 3, Machine Shoulder Press 3, Pec Deck 3, Cable Lateral Raise 3, Rope Pushdown 3, Cable Crunch 3 (~42 min)
 
@@ -360,8 +360,8 @@ Main lifts (never cut, full rest): Incline Dumbbell Press, Machine Shoulder Pres
 |---|---|---|---|---|
 | 30 | 31 | 31 | — | Incline Dumbbell Press 3, Machine Shoulder Press 3, Pec Deck 2, Cable Lateral Raise 3, Rope Pushdown 2 |
 | 45 | 41 | 41 | — | back from 30: Pec Deck 2→3, Rope Pushdown 2→3, Cable Crunch 3 |
-| 60 | 61 | 42 | 19 | adds walk 19 min |
-| 90 | 83 | 57 | 26 | adds walk 26 min, Incline Dumbbell Press 3→4, Cable Lateral Raise 3→4, +Overhead Tricep Extension 3, Pec Deck 3→4, Machine Shoulder Press 3→4 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 83 | 58 | 25 | adds walk 25 min, Incline Dumbbell Press 3→4, Cable Lateral Raise 3→4, +Overhead Tricep Extension 3, Pec Deck 3→4, Machine Shoulder Press 3→4 |
 
 #### Pull B (proposed) — stored as written: Neutral-Grip Lat Pulldown 3, Chest-Supported Row 3, Single-Arm Cable Row 3, Reverse Pec Deck 3, Incline Dumbbell Curl 3, Dead Bug 3 (~42 min)
 
@@ -371,8 +371,8 @@ Main lifts (never cut, full rest): Neutral-Grip Lat Pulldown, Chest-Supported Ro
 |---|---|---|---|---|
 | 30 | 31 | 31 | — | Neutral-Grip Lat Pulldown 3, Chest-Supported Row 3, Single-Arm Cable Row 2, Reverse Pec Deck 2, Dead Bug 3 |
 | 45 | 41 | 41 | — | back from 30: Single-Arm Cable Row 2→3, Reverse Pec Deck 2→3, Incline Dumbbell Curl 3 |
-| 60 | 61 | 42 | 19 | adds walk 19 min |
-| 90 | 85 | 59 | 26 | adds walk 26 min, Neutral-Grip Lat Pulldown 3→4, Chest-Supported Row 3→4, +Hammer Curl 3, +Face Pull 3 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 85 | 60 | 25 | adds walk 25 min, Neutral-Grip Lat Pulldown 3→4, Chest-Supported Row 3→4, +Hammer Curl 3, +Face Pull 3 |
 
 #### Legs B (proposed) — stored as written: Leg Press 3, Hip Thrust 3, Walking Lunge 3, Seated Leg Curl 3, Seated Calf Raise 3, Plank 3 (~44 min)
 
@@ -382,8 +382,8 @@ Main lifts (never cut, full rest): Leg Press, Hip Thrust.
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Leg Press 3, Hip Thrust 3, Walking Lunge 3, Seated Leg Curl 2, Seated Calf Raise 2 |
 | 45 | 43 | 43 | — | back from 30: Seated Leg Curl 2→3, Seated Calf Raise 2→3, Plank 3 |
-| 60 | 62 | 44 | 18 | adds walk 18 min |
-| 90 | 86 | 60 | 26 | adds walk 26 min, Leg Press 3→4, Hip Thrust 3→4, +Leg Extension 3, +Farmer Carry 3 |
+| 60 | 62 | 45 | 17 | adds walk 17 min |
+| 90 | 86 | 61 | 25 | adds walk 25 min, Leg Press 3→4, Hip Thrust 3→4, +Leg Extension 3, +Farmer Carry 3 |
 
 #### Full Body A — stored as written: Goblet Squat 3, Dumbbell Press 3, Seated Cable Row 3, Romanian Deadlift 3, Bicep Curl 2, Plank 3 (~43 min)
 
@@ -393,8 +393,8 @@ Main lifts (never cut, full rest): Goblet Squat, Dumbbell Press, Seated Cable Ro
 |---|---|---|---|---|
 | 30 | 31 | 31 | — | Goblet Squat 2, Dumbbell Press 3, Seated Cable Row 3, Romanian Deadlift 2, Plank 2 |
 | 45 | 42 | 42 | — | back from 30: Goblet Squat 2→3, Romanian Deadlift 2→3, Bicep Curl 2, Plank 2→3 |
-| 60 | 61 | 43 | 18 | adds walk 18 min |
-| 90 | 85 | 58 | 26 | adds walk 26 min, Romanian Deadlift 3→4, +Lat Pulldown 3, +Lateral Raise 3 |
+| 60 | 61 | 44 | 17 | adds walk 17 min |
+| 90 | 85 | 60 | 25 | adds walk 25 min, Romanian Deadlift 3→4, +Lat Pulldown 3, +Lateral Raise 3 |
 
 #### Full Body B — stored as written: Split Squat 3, Incline Dumbbell Press 3, Lat Pulldown 3, Hip Thrust 3, Tricep Pushdown 2, Dead Bug 3 (~42 min)
 
@@ -404,8 +404,8 @@ Main lifts (never cut, full rest): Split Squat, Incline Dumbbell Press, Lat Pull
 |---|---|---|---|---|
 | 30 | 28 | 28 | — | Split Squat 3, Incline Dumbbell Press 3, Lat Pulldown 3, Dead Bug 2 |
 | 45 | 41 | 41 | — | back from 30: Hip Thrust 3, Tricep Pushdown 2, Dead Bug 2→3 |
-| 60 | 62 | 42 | 19 | adds walk 19 min |
-| 90 | 82 | 56 | 26 | adds walk 26 min, Hip Thrust 3→4, +Seated Cable Row 3, +Bicep Curl 2 |
+| 60 | 62 | 44 | 18 | adds walk 18 min |
+| 90 | 82 | 57 | 25 | adds walk 25 min, Hip Thrust 3→4, +Seated Cable Row 3, +Bicep Curl 2 |
 
 #### Full Body C — stored as written: Leg Press 3, Dumbbell Shoulder Press 3, Dumbbell Row 3, Leg Curl 3, Lateral Raise 2, Farmer Carry 3 (~41 min)
 
@@ -415,8 +415,8 @@ Main lifts (never cut, full rest): Leg Press, Dumbbell Shoulder Press, Dumbbell 
 |---|---|---|---|---|
 | 30 | 32 | 32 | — | Leg Press 3, Dumbbell Shoulder Press 3, Dumbbell Row 3, Leg Curl 2, Farmer Carry 2 |
 | 45 | 40 | 40 | — | back from 30: Leg Curl 2→3, Lateral Raise 2, Farmer Carry 2→3 |
-| 60 | 61 | 41 | 20 | adds walk 20 min |
-| 90 | 83 | 56 | 26 | adds walk 26 min, Leg Press 3→4, +Incline Dumbbell Press 3, +Dead Bug 3 |
+| 60 | 61 | 42 | 19 | adds walk 19 min |
+| 90 | 83 | 58 | 25 | adds walk 25 min, Leg Press 3→4, +Incline Dumbbell Press 3, +Dead Bug 3 |
 
 ### A vs B (Push, Pull, Legs)
 

@@ -175,7 +175,8 @@
 
     var sec = now();
     var optionalSec = 0;
-    out.forEach(function (e) { if (e.optional === true) optionalSec += exerciseSec(e); });
+    // The block's own time; the changeover into it stays with the lifting.
+    out.forEach(function (e) { if (e.optional === true) optionalSec += exerciseSec(e) - MODEL.changeoverSec; });
     return {
       lengthMin: lengthMin,
       exercises: out,
