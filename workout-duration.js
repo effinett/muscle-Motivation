@@ -112,6 +112,10 @@
     var essential = (plan.essential || []).slice();
     var minSets = plan.minSets || {};
     var targetSec = lengthMin * 60;
+    // A plan may tighten how far over its length a session may run (default
+    // 2 min). 0 means never longer than the length the user chose.
+    var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
+      ? Math.max(0, plan.overToleranceSec) : OVER_TOLERANCE_SEC;
     var out = (exercises || []).map(copyEx);
     var changes = [];
 
@@ -125,9 +129,9 @@
     }
     function now() { return estimate(out, lengthMin); }
 
-    if (now() > targetSec + OVER_TOLERANCE_SEC) {
+    if (now() > targetSec + overSec) {
       (plan.trim || []).forEach(function (step) {
-        if (now() <= targetSec + OVER_TOLERANCE_SEC) return;
+        if (now() <= targetSec + overSec) return;
         if (step.cut != null) {
           var i = find(out, step.cut);
           if (i < 0 || isEssential(out[i])) return;
@@ -144,8 +148,12 @@
       });
     } else {
       (plan.add || []).forEach(function (step) {
+        // A step may start at a given length (the optional walk: 60 and up).
+        if (step.fromLength != null && lengthMin < step.fromLength) return;
         var before = now();
-        if (before >= targetSec - UNDER_TOLERANCE_SEC) return;
+        // By default adding stops once the session is within the under-band.
+        // A plan with fillToTarget keeps adding any step that still fits.
+        if (!plan.fillToTarget && before >= targetSec - UNDER_TOLERANCE_SEC) return;
         if (step.exercise) {
           if (find(out, key(step.exercise)) >= 0) return;
           var ex = copyEx(step.exercise);
@@ -157,17 +165,17 @@
           // That block is optional by definition: shown and estimated apart
           // from the lifting, and the user may skip it and finish normally.
           if (flexible) ex.optional = true;
-          while (flexible && now() > targetSec + OVER_TOLERANCE_SEC && ex.reps_high - 60 >= int(ex.reps_low, 0)) {
+          while (flexible && now() > targetSec + overSec && ex.reps_high - 60 >= int(ex.reps_low, 0)) {
             ex.reps_high -= 60;
           }
-          if (now() > targetSec + OVER_TOLERANCE_SEC) { out.pop(); return; }
+          if (now() > targetSec + overSec) { out.pop(); return; }
           changes.push({ action: 'added', name: ex.name, sets: ex.sets });
         } else if (step.sets != null) {
           var k = find(out, step.sets);
           if (k < 0 || int(step.to, 0) <= out[k].sets) return;
           var from = out[k].sets;
           out[k].sets = int(step.to, from);
-          if (now() > targetSec + OVER_TOLERANCE_SEC) { out[k].sets = from; return; }
+          if (now() > targetSec + overSec) { out[k].sets = from; return; }
           changes.push({ action: 'sets_added', name: out[k].name, from: from, to: out[k].sets });
         }
       });
@@ -183,8 +191,8 @@
       estimateSec: sec,
       estimateMin: toMin(sec),
       changes: changes,
-      fits: sec <= targetSec + OVER_TOLERANCE_SEC,
-      onTarget: sec <= targetSec + OVER_TOLERANCE_SEC && sec >= targetSec - UNDER_TOLERANCE_SEC,
+      fits: sec <= targetSec + overSec,
+      onTarget: sec <= targetSec + overSec && sec >= targetSec - UNDER_TOLERANCE_SEC,
       underBy: Math.max(0, toMin(targetSec - sec)),
       // The lifting (warm-up included) and any optional block, apart.
       liftingMin: toMin(sec - optionalSec),

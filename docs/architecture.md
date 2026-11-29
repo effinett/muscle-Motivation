@@ -557,6 +557,10 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Invariants:** essentials never removed or below their `minSets`; a kept exercise changes only `sets`
   (identity, rep range, rest, notes untouched); added work comes only from the plan; inputs never mutated;
   essentials that cannot fit return `fits: false` rather than being cut.
+- Plan options: a step's `fromLength` (skipped below that length — the optional walk starts at 60);
+  `overToleranceSec` (default 120; 0 = never longer than the chosen length); `fillToTarget` (keep adding
+  steps that still fit instead of stopping within the 8-minute under-band). An added single flexible
+  timed block is `optional: true`; results report `liftingMin` and `optionalMin` apart.
 - `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
 - `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
   `dropped_for_week`).

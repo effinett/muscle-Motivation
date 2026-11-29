@@ -292,7 +292,7 @@ test('fat_loss_blueprint: conditioning comes first when a session grows, never b
       const r = W.build(FLB.SESSIONS[key], FLB.PLANS[key], len);
       const walk = r.exercises.find((e) => e.exercise_id === FLB.ID.walk);
       assert.ok(walk, key + ' adds the walk at ' + len);
-      assert.ok(walk.reps_high >= 600 && walk.reps_high <= 1500);
+      assert.ok(walk.reps_high >= 480 && walk.reps_high <= 1500, 'walk 8–25 min');
       assert.strictEqual(r.changes[0].name, 'Incline Treadmill Walk', 'the walk is the first addition');
     }
   }
@@ -323,7 +323,7 @@ test('the walk is optional and estimated apart from the lifting', () => {
     const r = W.build(FLB.SESSIONS.upper_a, FLB.PLANS.upper_a, len);
     const walk = r.exercises.find((e) => e.exercise_id === FLB.ID.walk);
     assert.strictEqual(walk.optional, true);
-    assert.ok(r.optionalMin >= 10 && r.optionalMin <= 27, 'walk ' + r.optionalMin);
+    assert.ok(r.optionalMin >= 8 && r.optionalMin <= 25, 'walk ' + r.optionalMin);
     assert.ok(Math.abs(r.liftingMin + r.optionalMin - r.estimateMin) <= 1, 'parts add up');
     assert.ok(r.exercises.filter((e) => e.optional).length === 1, 'only the walk is optional');
   }
@@ -358,3 +358,67 @@ test('fat_loss_blueprint: the 2- and 3-day weeks keep a hinge at every length', 
     }
   }
 });
+
+/* ── Blueprint revision (owner review 2026-11-29) ──────────────────────── */
+
+test('plan options: fromLength, overToleranceSec and fillToTarget', () => {
+  const lift = [{ name: 'Bench Press', exercise_id: ID.bench, sets: 3, reps_low: 6, reps_high: 10, rest_sec: 90 }];
+  const extra = { name: 'Lat Pulldown', exercise_id: ID.pulldown, sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 };
+  assert.strictEqual(W.build(lift, { add: [{ exercise: extra, fromLength: 60 }] }, 30).exercises.length, 1, 'fromLength skips below');
+  assert.strictEqual(W.build(lift, { add: [{ exercise: extra, fromLength: 60 }] }, 60).exercises.length, 2);
+  const long = [{ name: 'Squat', exercise_id: ID.squat, sets: 5, reps_low: 5, reps_high: 8, rest_sec: 240 }, extra];
+  const loose = W.build(long, { trim: [{ cut: ID.pulldown }] }, 30);
+  const tight = W.build(long, { trim: [{ cut: ID.pulldown }], overToleranceSec: 0 }, 30);
+  assert.ok(tight.estimateSec <= 30 * 60 || !tight.fits);
+  assert.ok(loose.estimateSec >= tight.estimateSec);
+  const steps = [1, 2, 3, 4].map((n) => ({ sets: ID.bench, to: 3 + n }));
+  const banded = W.build(lift, { add: steps }, 30);
+  const filled = W.build(lift, { add: steps, fillToTarget: true }, 30);
+  assert.ok(filled.estimateSec >= banded.estimateSec);
+});
+
+test('fat_loss_blueprint: no session ever runs longer than the chosen length; 90 lands at 88+', () => {
+  for (const key of Object.keys(FLB.SESSIONS)) {
+    for (const len of W.LENGTHS) {
+      const r = W.build(FLB.SESSIONS[key], FLB.PLANS[key], len);
+      assert.ok(r.estimateSec <= len * 60, `${key} @${len}: ${r.estimateSec}s`);
+    }
+    assert.ok(W.build(FLB.SESSIONS[key], FLB.PLANS[key], 90).estimateMin >= 88, key + ' at 90');
+  }
+});
+
+test('fat_loss_blueprint Full Body B: shoulder press replaces incline at 30; both from 45', () => {
+  const at = (len) => ids(W.build(FLB.SESSIONS.full_b, FLB.PLANS.full_b, len).exercises);
+  const s30 = at(30);
+  assert.ok(s30.includes(FLB.ID.dbShoulder) && !s30.includes(FLB.ID.inclineDb));
+  for (const id of [FLB.ID.split, FLB.ID.pulldown, FLB.ID.deadBug]) assert.ok(s30.includes(id), 'kept at 30: ' + id);
+  for (const len of [45, 60, 90]) {
+    assert.ok(at(len).includes(FLB.ID.dbShoulder) && at(len).includes(FLB.ID.inclineDb), 'both presses @' + len);
+  }
+  assert.ok(!ids(FLB.SESSIONS.full_b).includes(FLB.ID.pushdown), 'Tricep Pushdown replaced');
+});
+
+const MAJOR = ['squat', 'hinge', 'lunge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'core'];
+for (const days of DAYS) {
+  test(`fat_loss_blueprint ${days} days: every major pattern at every length`, () => {
+    const keys = getScheduleForDays('fat_loss_blueprint', days);
+    for (const len of W.LENGTHS) {
+      const got = new Set();
+      keys.forEach((k) => W.build(FLB.SESSIONS[k], FLB.PLANS[k], len).exercises.forEach((e) => got.add(FLB.PATTERN[e.exercise_id])));
+      const missing = MAJOR.filter((p) => !got.has(p));
+      assert.deepStrictEqual(missing, [], `${days}d @${len}`);
+    }
+  });
+  test(`fat_loss_blueprint ${days} days: core survives every mix of session lengths`, () => {
+    const keys = getScheduleForDays('fat_loss_blueprint', days);
+    const combos = Math.pow(4, keys.length);
+    for (let c = 0; c < combos; c++) {
+      let n = c;
+      const core = keys.some((k) => {
+        const len = W.LENGTHS[n % 4]; n = Math.floor(n / 4);
+        return W.build(FLB.SESSIONS[k], FLB.PLANS[k], len).exercises.some((e) => FLB.CORE.includes(e.exercise_id));
+      });
+      assert.ok(core, `${days}d mix #${c}`);
+    }
+  });
+}
