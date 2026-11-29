@@ -267,7 +267,7 @@ plan show no chips and start exactly as before.
 - **Home Fat Loss:** not built yet; its sessions and weekly shape get written with the Program.
 - **Bodyweight Fat Loss:** repeats the same four sessions at 4–6 days; review before its rollout.
 
-## 90-Day Fat Loss Blueprint — revised review tables (2026-11-29, nothing applied)
+## 90-Day Fat Loss Blueprint — approved and applied (2026-11-29, migration `20261129061351`)
 
 **Rules.** The optional walk always finishes the workout: its time is reserved first, but it is listed after every lifting exercise. Each length is a target, and a Blueprint session never runs longer than the length chosen; the estimate counts warm-up (5/6/7/8 min at 30/45/60/90), 45 s per working set, the prescribed rest and a 75 s changeover per exercise. At 30 and 45 the main lifts stay and there is no walk. At 60 and 90 the optional easy Incline Treadmill Walk is added first (8–25 min, it shortens to fit), then lifting sets and accessories until the session is full (the walk never exceeds 25 min). Saved default 60 and "60 for today" build the identical session (tested). The walk is shown apart from the lifting before Start, and skipping it and pressing Finish ends the workout normally.
 
@@ -460,7 +460,7 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 | Program | 2 | 3 | 4 | 5 | 6 | Note |
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
-| 90-Day Fat Loss Blueprint | ◐ | ◐ | ◐ | ◐ | ◐ | revised rows validated on fixtures; database update awaits your review |
+| 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
 | Glute Builder | — | — | — | — | — | |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |

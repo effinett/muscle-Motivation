@@ -1,17 +1,16 @@
 /* 90-Day Fat Loss Blueprint — workout-length fixtures (Phase 4.3.9G).
  *
- * SESSIONS: read-only snapshot of the live `fat_loss_blueprint` Routines taken
- * 2026-11-29, with one owner-approved content change (2026-11-29): Full Body B's
- * Tricep Pushdown 2 × 10–15 becomes Dumbbell Shoulder Press 3 × 8–12, so the
- * 2-day week presses overhead. push_a/push_b, pull_a/pull_b, legs_a/legs_b are identical to
- * push, pull and legs live, so they alias those sessions here.
+ * SESSIONS: snapshot of the live `fat_loss_blueprint` Routines (2026-11-29). Owner-
+ * approved content changes, applied by migration 20261129061351: Full Body B's
+ * Tricep Pushdown 2 × 10–15 became Dumbbell Shoulder Press 3 × 8–12 (so the
+ * 2-day week presses overhead), and Push B / Pull B / Legs B replaced copies of
+ * A. push_a, pull_a and legs_a alias push, pull and legs (identical live).
  *
- * PLANS: direction and rules owner-approved 2026-11-29; exact rows under review,
- * stored nowhere. Every Blueprint plan sets overToleranceSec: 0, so a session
- * never runs longer than the length the user chose. Fat-loss rule: short
- * sessions keep the main lifts; longer sessions add conditioning first (an easy
- * Incline Treadmill Walk that flexes between 10 and 25 minutes), then extra
- * sets and accessories. */
+ * PLANS: owner-approved 2026-11-29 and stored by the same migration. Every plan
+ * sets overToleranceSec: 0 (never longer than the chosen length) and
+ * fillToTarget. Fat-loss rule: short sessions keep the main lifts; at 60 and 90
+ * the optional easy Incline Treadmill Walk (8–25 min) is reserved first and
+ * listed last, then extra sets and accessories fill the time. */
 
 const ID = {
   dbPress: '1afc0077-569c-4120-aee3-18d821056a15', cableRow: 'a1af028a-ea95-413c-af2a-3ab24b836177',
@@ -85,7 +84,7 @@ Object.assign(ID, {
   seatedCurl: '2b30eeef-8550-44ea-8190-67bdeab5c724', walkLunge: 'ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88',
 });
 
-// PROPOSED distinct B sessions (same idea as Muscle Gain's, Blueprint volume: 3 sets, 60–90 s rest).
+// Distinct B sessions, live since 2026-11-29 (Blueprint volume: 3 sets, 60–90 s rest).
 SESSIONS.push_b = [ex('Incline Dumbbell Press', ID.inclineDb, 3, 8, 12, 90), ex('Machine Shoulder Press', ID.machinePress, 3, 8, 12, 90),
   ex('Pec Deck', ID.pecDeck, 3, 10, 15, 60), ex('Cable Lateral Raise', ID.cableLateral, 3, 12, 20, 60),
   ex('Rope Pushdown', ID.rope, 3, 10, 15, 60), ex('Cable Crunch', ID.cableCrunch, 3, 10, 15, 60)];

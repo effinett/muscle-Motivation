@@ -7,7 +7,7 @@ customer data, no auth users and no credentials.
 |---|---|
 | `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. |
 | `schema/baseline-pre-2026-06-09.sql` | Objects created before migration tracking began (`profiles`, `handle_new_user` + `on_auth_user_created`, `rls_auto_enable` + `ensure_rls`). Only needed to replay history. |
-| `migrations/` | The 83 migrations applied to production (as of 2026-11-29), with their original version numbers. History, not a rebuild script — see below. |
+| `migrations/` | The 84 migrations applied to production (as of 2026-11-29), with their original version numbers. History, not a rebuild script — see below. |
 
 ## Rebuild the structure on a new Supabase project
 
@@ -18,12 +18,12 @@ separately from the encrypted private backup, never from this repository.
 ## Why the migrations are not a rebuild script
 
 Replaying `baseline` + `migrations/` in order rebuilds the same structure (verified),
-but eighteen migrations are guarded **data** migrations that assert production row state
+but nineteen migrations are guarded **data** migrations that assert production row state
 and deliberately abort on an empty database; they contain no structural changes:
 `20260825142638`, `20260904042551`, `20260920231151`, `20260929030347`, `20260930032337`,
 `20261002024350`, `20261002173108`, `20261003000515`, `20261005041336`, `20261116183238`,
 `20261117192044`, `20261117204221`, `20261118005437`,
-`20261118044157`, `20261118052821`, `20261119070922`, `20261126182616`, `20261129053249`.
+`20261118044157`, `20261118052821`, `20261119070922`, `20261126182616`, `20261129053249`, `20261129061351`.
 
 `20261002173108` (`phase_439b_cp4c_bodyweight_guidance_pike_lean`) updates the exercise
 JSON arrays of two Bodyweight Foundations Routines (Full Body A and B) under exact-state
@@ -151,3 +151,8 @@ their distinct content is applied. Data only.
 exercises of Muscle Gain Push B, Pull B and Legs B — until then exact copies of their A sessions — with
 distinct B content and stores their length plans. Guarded on each B Routine being a single-link copy of
 its A with no plan. Data only; logged workouts keep their own snapshot.
+`20261129061351` (`phase_439g_fat_loss_blueprint_length`, owner-approved 2026-11-29) gives the 90-Day Fat
+Loss Blueprint workout length: Full Body B's Tricep Pushdown becomes Dumbbell Shoulder Press 3 × 8–12,
+Push B / Pull B / Legs B get their own content (they were copies of A), and all 16 sessions get length
+plans. Guarded on each Routine's exact exercise ids, a single link and a NULL plan. No Blueprint user,
+enrolment or logged workout existed. Data only.

@@ -483,3 +483,24 @@ test('finishing with the final walk unlogged completes the workout and advances 
   assert.match(calls.href, /workout-complete\.html\?workout_id=w1/);
   assert.ok(!('wkt_len_w1' in store), 'the per-workout length is cleared');
 });
+
+test('the applied Blueprint migration carries exactly the fixture\'s content and plans', () => {
+  const sql = read('supabase/migrations/20261129061351_phase_439g_fat_loss_blueprint_length.sql');
+  const rows = sql.split('\n').filter((l) => /^    \('[a-z_]+', '\[/.test(l));
+  assert.strictEqual(rows.length, Object.keys(FLB.SESSIONS).length);
+  let contentRows = 0;
+  for (const row of rows) {
+    const key = row.match(/^    \('([a-z_]+)'/)[1];
+    // Segments: before-ids, [new content], plan — then the row's closing tail.
+    const segs = row.split("'::jsonb").slice(0, -1).map((x) => x.slice(x.lastIndexOf(", '") + 3));
+    const plan = JSON.parse(segs[segs.length - 1]);
+    assert.deepStrictEqual(plan, JSON.parse(JSON.stringify(FLB.PLANS[key])), key + ' plan');
+    if (segs.length === 3) {
+      const ex = JSON.parse(segs[1]);
+      assert.deepStrictEqual(ex.map((e) => [e.exercise_id, e.sets, e.reps_low, e.reps_high, e.rest_sec]),
+        FLB.SESSIONS[key].map((e) => [e.exercise_id, e.sets, e.reps_low, e.reps_high, e.rest_sec]), key + ' content');
+      contentRows++;
+    }
+  }
+  assert.strictEqual(contentRows, 4, 'Full Body B, Push B, Pull B and Legs B change content');
+});
