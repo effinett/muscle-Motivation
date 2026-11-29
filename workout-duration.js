@@ -25,8 +25,9 @@
  *     exercise_id, name, rep range, rest and notes; only `sets` changes, or it
  *     is removed/added whole. One exception, for ADDED work only: a single
  *     timed block (easy cardio) may be shortened within its own time range.
- *     Such a block is marked `optional: true` and reported apart
- *     (`liftingMin` / `optionalMin`) so Train can show it as skippable. Progression keys on exercise identity, so a
+ *     Such a block is marked `optional: true`, reported apart
+ *     (`liftingMin` / `optionalMin`) so Train can show it as skippable, and
+ *     always listed last so it finishes the workout. Progression keys on exercise identity, so a
  *     length change never touches history or progression.
  *   • Inputs are never mutated.
  *
@@ -181,6 +182,11 @@
       });
     }
 
+    // An optional block (the easy walk) always finishes the workout: time is
+    // reserved for it first, but it is listed after every lifting exercise,
+    // so the preview and the started workout both end with it.
+    out = out.filter(function (e) { return e.optional !== true; })
+      .concat(out.filter(function (e) { return e.optional === true; }));
     var sec = now();
     var optionalSec = 0;
     // The block's own time; the changeover into it stays with the lifting.

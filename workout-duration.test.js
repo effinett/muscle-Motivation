@@ -422,3 +422,64 @@ for (const days of DAYS) {
     }
   });
 }
+
+/* ── the optional walk finishes the workout (owner review 2026-11-29) ───── */
+
+test('regression: Full Body B at 90 lists Seated Cable Row and Bicep Curl before the walk', () => {
+  const r = W.build(FLB.SESSIONS.full_b, FLB.PLANS.full_b, 90);
+  const names = r.exercises.map((e) => e.name);
+  const walk = names.indexOf('Incline Treadmill Walk');
+  assert.strictEqual(walk, names.length - 1, 'walk is last: ' + names.join(', '));
+  assert.ok(names.indexOf('Seated Cable Row') > -1 && names.indexOf('Seated Cable Row') < walk);
+  assert.ok(names.indexOf('Bicep Curl') > -1 && names.indexOf('Bicep Curl') < walk);
+  assert.strictEqual(r.optionalMin, 25, 'time for the full walk was still reserved');
+});
+
+test('every session that includes the walk ends with it, in both Programs', () => {
+  for (const [F, keys] of [[FLB, Object.keys(FLB.SESSIONS)], [{ SESSIONS, PLANS }, KEYS]]) {
+    for (const key of keys) {
+      for (const len of W.LENGTHS) {
+        const ex = W.build(F.SESSIONS[key], F.PLANS[key], len).exercises;
+        const i = ex.findIndex((e) => e.optional === true);
+        if (i > -1) assert.strictEqual(i, ex.length - 1, `${key} @${len}`);
+      }
+    }
+  }
+});
+
+test('the started workout keeps the built order, so the walk is inserted last', () => {
+  const body = extractFn(WORKOUT, 'startProgramSession');
+  assert.match(body, /exList = lenAdj\.exercises;/);
+  assert.match(body, /order_index: i,/, 'exercises are inserted in list order');
+});
+
+test('finishing with the final walk unlogged completes the workout and advances the Program', async () => {
+  const calls = { advanced: null, update: null, href: null };
+  const store = { wkt_start_w1: String(Date.now() - 50 * 60000), wkt_len_w1: '60' };
+  const chain = {
+    update(v) { calls.update = v; return chain; }, eq() { return chain; },
+    select() { return Promise.resolve({ data: [{ id: 'w1' }], error: null }); },
+  };
+  const sb = {
+    supabaseClient: { from: () => chain },
+    currentWorkout: { id: 'w1', program_slug: 'fat_loss_blueprint', session_key: 'full_b', mode: 'progression' },
+    exercises: [
+      { name: 'Split Squat', sets: [{ completed: true }, { completed: true }, { completed: true }] },
+      { name: 'Incline Treadmill Walk', optional: true, sets: [{ completed: false }] },
+    ],
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), removeItem: (k) => { delete store[k]; } },
+    timerInterval: null, stopRest() {}, async detectAndRecordPRs() {}, closeFinishModal() {}, showToast() {},
+    async advanceProgramSession(slug, key) { calls.advanced = slug + '/' + key; },
+    MMDirty: { suspend() {} }, clearInterval() {},
+    window: { location: { set href(v) { calls.href = v; } } },
+    Date, parseInt, Math,
+  };
+  vm.createContext(sb);
+  vm.runInContext(['beginAction', 'endAction', 'finishWorkout'].map((n) => extractFn(WORKOUT, n)).join('\n') +
+    '\nvar _inFlight = {};', sb);
+  await sb.finishWorkout();
+  assert.strictEqual(calls.update.completed, true, 'saved as completed');
+  assert.strictEqual(calls.advanced, 'fat_loss_blueprint/full_b', 'the Program moves on');
+  assert.match(calls.href, /workout-complete\.html\?workout_id=w1/);
+  assert.ok(!('wkt_len_w1' in store), 'the per-workout length is cleared');
+});
