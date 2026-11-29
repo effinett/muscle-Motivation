@@ -267,6 +267,34 @@ plan show no chips and start exactly as before.
 - **Home Fat Loss:** not built yet; its sessions and weekly shape get written with the Program.
 - **Bodyweight Fat Loss:** repeats the same four sessions at 4–6 days; review before its rollout.
 
+## 90-Day Fat Loss Blueprint — proposed (2026-11-29)
+
+Live Blueprint sessions are 3 sets with 60–90 s rest and run about 41–50 minutes, with no conditioning. Proposed rule: short sessions keep the main lifts; when a session grows, **conditioning comes first** (an easy Incline Treadmill Walk that flexes from 10 to 25 minutes), then extra sets and accessories. Plans: `benchmarks/fat-loss-blueprint-duration-fixtures.js`.
+
+| Days | Sessions | 30 | 45 | 60 | 90 |
+|---|---|---|---|---|---|
+| 2 | full_a, full_b | 29 / 28 | 42 / 41 | 61 / 62 | 85 / 82 |
+| 3 | full_a, full_b, full_c | 29 / 28 / 32 | 42 / 41 / 40 | 61 / 62 / 61 | 85 / 82 / 83 |
+| 4 | upper_a, lower_a, upper_b, lower_b | 30 / 32 / 32 / 32 | 43 / 42 / 42 / 42 | 62 / 61 / 62 / 61 | 82 / 86 / 87 / 86 |
+| 5 | push_a, pull_a, legs_a, upper_b, lower_b | 32 / 32 / 32 / 32 / 32 | 42 / 42 / 42 / 42 / 42 | 62 / 62 / 61 / 62 / 61 | 86 / 86 / 82 / 87 / 86 |
+| 6 | push_a, pull_a, legs_a, push_b, pull_b, legs_b | 32 / 32 / 32 / 31 / 31 / 32 | 42 / 42 / 42 / 41 / 41 / 43 | 62 / 62 / 61 / 61 / 61 / 62 | 86 / 86 / 82 / 83 / 85 / 86 |
+
+Walk length: 10–19 min at 60, the full 25 min at 90; none at 30 or 45. Every week keeps a core exercise at every length.
+
+**Proposed distinct B sessions** (live B sessions are copies of A):
+
+| Push A (live) | Push B | Pull A (live) | Pull B | Legs A (live) | Legs B |
+|---|---|---|---|---|---|
+| Dumbbell Press 3×6–10 | Incline Dumbbell Press 3×8–12 | Lat Pulldown 3×8–12 | Neutral-Grip Lat Pulldown 3×8–12 | Goblet Squat 3×6–10 | Leg Press 3×8–12 |
+| Dumbbell Shoulder Press 3×8–12 | Machine Shoulder Press 3×8–12 | Seated Cable Row 3×8–12 | Chest-Supported Row 3×8–12 | Romanian Deadlift 3×8–12 | Hip Thrust 3×8–12 |
+| Incline Dumbbell Press 3×8–12 | Pec Deck 3×10–15 | Dumbbell Row 3×8–12 | Single-Arm Cable Row 3×10–12 | Split Squat 3×8–12 | Walking Lunge 3×10–12 |
+| Lateral Raise 3×12–20 | Cable Lateral Raise 3×12–20 | Face Pull 3×12–20 | Reverse Pec Deck 3×12–20 | Leg Curl 3×10–15 | Seated Leg Curl 3×10–15 |
+| Tricep Pushdown 3×10–15 | Rope Pushdown 3×10–15 | Bicep Curl 3×10–15 | Incline Dumbbell Curl 3×10–12 | Standing Calf Raise 3×12–20 | Seated Calf Raise 3×12–20 |
+| Overhead Tricep Extension 3×10–15 | Cable Crunch 3×10–15 | Hammer Curl 3×10–15 | Dead Bug 3×10–15 | Dead Bug 3×10–15 | Plank 3×30–60 s |
+| Plank 3×30–60 s |  | Hanging Knee Raise 3×10–15 |  |  |  |
+
+**Decisions needed:** (1) adding the walk means a Blueprint user on the default 60 minutes gets a 10–19 minute walk after lifting, where today they finish in about 41–50 minutes; (2) the walk flexes up to 25 minutes at 90; (3) the B sessions above; (4) the per-session priorities in the fixture.
+
 ## Rollout tracker
 
 ✓ = all four lengths validated and live · ◐ = validated, something pending · — = not started ·
@@ -275,7 +303,7 @@ plan show no chips and start exactly as before.
 | Program | 2 | 3 | 4 | 5 | 6 | Note |
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
-| 90-Day Fat Loss Blueprint | — | — | — | — | — | next |
+| 90-Day Fat Loss Blueprint | ◐ | ◐ | ◐ | ◐ | ◐ | validated on fixtures; plans and B sessions await approval |
 | Glute Builder | — | — | — | — | — | |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |

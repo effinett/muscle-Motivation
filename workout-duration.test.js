@@ -260,3 +260,58 @@ test('the applied B-session migration carries exactly the fixture\'s Push/Pull/L
       SESSIONS[k].map((e) => [e.sets, e.reps_low, e.reps_high, e.rest_sec]));
   }
 });
+
+/* ── 90-Day Fat Loss Blueprint (PROPOSED plans, 2026-11-29) ─────────────── */
+
+const FLB = require('./benchmarks/fat-loss-blueprint-duration-fixtures.js');
+
+for (const key of Object.keys(FLB.SESSIONS)) {
+  test(`fat_loss_blueprint ${key}: every length keeps essentials and identity, and fits`, () => {
+    for (const len of W.LENGTHS) {
+      const r = W.build(FLB.SESSIONS[key], FLB.PLANS[key], len);
+      for (const id of FLB.PLANS[key].essential) {
+        const kept = r.exercises.find((e) => e.exercise_id === id);
+        assert.ok(kept && kept.sets >= (FLB.PLANS[key].minSets[id] || 3), key + ' essential ' + id + ' @' + len);
+      }
+      for (const e of r.exercises) {
+        const orig = FLB.SESSIONS[key].find((o) => o.exercise_id === e.exercise_id);
+        if (orig) for (const f of ['reps_low', 'reps_high', 'rest_sec', 'notes']) assert.strictEqual(e[f], orig[f]);
+      }
+      assert.ok(r.fits, `${key} @${len}: ${r.estimateMin}`);
+      assert.ok(r.onTarget, `${key} @${len} lands near target: ${r.estimateMin}`);
+    }
+  });
+}
+
+test('fat_loss_blueprint: conditioning comes first when a session grows, never below 60', () => {
+  for (const key of Object.keys(FLB.SESSIONS)) {
+    for (const len of [30, 45]) {
+      assert.ok(!W.build(FLB.SESSIONS[key], FLB.PLANS[key], len).exercises.some((e) => e.exercise_id === FLB.ID.walk));
+    }
+    for (const len of [60, 90]) {
+      const r = W.build(FLB.SESSIONS[key], FLB.PLANS[key], len);
+      const walk = r.exercises.find((e) => e.exercise_id === FLB.ID.walk);
+      assert.ok(walk, key + ' adds the walk at ' + len);
+      assert.ok(walk.reps_high >= 600 && walk.reps_high <= 1500);
+      assert.strictEqual(r.changes[0].name, 'Incline Treadmill Walk', 'the walk is the first addition');
+    }
+  }
+});
+
+for (const days of DAYS) {
+  test(`fat_loss_blueprint ${days} days: every length fits and keeps one core exercise`, () => {
+    const keys = getScheduleForDays('fat_loss_blueprint', days);
+    for (const len of W.LENGTHS) {
+      const week = W.evaluateWeek(keys.map((k) => ({ key: k, exercises: FLB.SESSIONS[k], plan: FLB.PLANS[k] })), len);
+      assert.ok(week.gaps.every((g) => g.type !== 'essentials_do_not_fit'));
+      assert.ok(week.sessions.some((s) => s.exercises.some((e) => FLB.CORE.includes(e.exercise_id))), days + 'd @' + len);
+    }
+  });
+}
+
+test('fat_loss_blueprint: proposed Push/Pull/Legs B differ from A', () => {
+  for (const k of ['push', 'pull', 'legs']) {
+    const shared = ids(FLB.SESSIONS[k + '_b']).filter((id) => ids(FLB.SESSIONS[k + '_a']).includes(id));
+    assert.ok(shared.length <= 2, k);
+  }
+});
