@@ -248,3 +248,15 @@ test('onboarding asks for the length and the draft accepts only the four lengths
   assert.match(ONB, /id="ob-length"/);
   assert.match(ONB, /workout_minutes:\s+workoutMinutes/);
 });
+
+test('the applied B-session migration carries exactly the fixture\'s Push/Pull/Legs B', () => {
+  const sql = read('supabase/migrations/20261129053249_phase_439g_muscle_gain_distinct_b_sessions.sql');
+  for (const k of ['push_b', 'pull_b', 'legs_b']) {
+    const row = sql.split('\n').find((l) => l.trim().startsWith("('" + k + "'"));
+    assert.ok(row, k + ' row present');
+    const exJson = JSON.parse(row.split("', '")[2].split("'::jsonb")[0]);
+    assert.deepStrictEqual(exJson.map((e) => e.exercise_id), ids(SESSIONS[k]), k + ' exercises match the fixture');
+    assert.deepStrictEqual(exJson.map((e) => [e.sets, e.reps_low, e.reps_high, e.rest_sec]),
+      SESSIONS[k].map((e) => [e.sets, e.reps_low, e.reps_high, e.rest_sec]));
+  }
+});

@@ -14,9 +14,8 @@
  * Dead Bug is cut last on Full Body B, Lower A and Legs A so every 45-minute
  * week keeps one core exercise (owner decision 2).
  *
- * push_b / pull_b / legs_b: distinct B sessions PROPOSED 2026-11-26 (owner
- * decision 3). Live push_b/pull_b/legs_b are still copies of A until their
- * content is applied. */
+ * push_b / pull_b / legs_b: distinct B sessions, owner-approved 2026-11-29 and
+ * applied by migration 20261129053249 (before that they were copies of A). */
 
 const ID = {
   bench: 'b691b1f7-73a0-415a-854d-41941bdfb5de', row: '8be8652d-266e-46a1-99ea-2105695ed84d',
@@ -98,7 +97,7 @@ const SESSIONS = {
 };
 ['push', 'pull', 'legs'].forEach((k) => { SESSIONS[k + '_a'] = SESSIONS[k]; });
 
-// Distinct B sessions (proposed content, owner decision 3).
+// Distinct B sessions (owner decision 3, live since 2026-11-29).
 SESSIONS.push_b = [ex('Incline Bench Press', ID.inclineBench, 4, 6, 10, 150), ex('Machine Shoulder Press', ID.machinePress, 3, 8, 12, 90),
   ex('Pec Deck', ID.pecDeck, 3, 10, 15, 60), ex('Cable Lateral Raise', ID.cableLateral, 3, 12, 20, 60),
   ex('Rope Pushdown', ID.rope, 3, 10, 15, 60), ex('Overhead Cable Triceps Extension', ID.ohCableTri, 2, 10, 15, 60),
@@ -108,7 +107,7 @@ SESSIONS.pull_b = [ex('Neutral-Grip Lat Pulldown', ID.ngPulldown, 4, 8, 12, 120)
   ex('Incline Dumbbell Curl', ID.incCurl, 3, 10, 12, 60), ex('Cable Curl', ID.cableCurl, 2, 12, 15, 60),
   ex('Hanging Leg Raise', ID.hlr, 3, 8, 12, 60)];
 SESSIONS.legs_b = [ex('Hack Squat', ID.hack, 4, 8, 12, 150), ex('Hip Thrust', ID.hipThrust, 4, 8, 12, 120),
-  ex('Walking Lunge', ID.walkLunge, 3, 10, 12, 90), ex('Seated Leg Curl', ID.seatedCurl, 3, 10, 15, 60),
+  Object.assign(ex('Walking Lunge', ID.walkLunge, 3, 10, 12, 90), { notes: 'Per leg.' }), ex('Seated Leg Curl', ID.seatedCurl, 3, 10, 15, 60),
   ex('Leg Extension', ID.legExt, 3, 12, 15, 60), ex('Seated Calf Raise', ID.seatedCalf, 4, 12, 20, 60),
   ex('Hanging Knee Raise', ID.hkr, 3, 10, 15, 60)];
 

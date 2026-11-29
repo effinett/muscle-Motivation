@@ -2,8 +2,8 @@
 
 **Status (2026-11-26):** priorities, flows and migration **approved and applied**. The usual length is
 asked in onboarding and editable in Profile; Train shows the length chips and live preview for every
-session with a stored plan. Live Muscle Gain sessions have their plans stored, except Push B, Pull B and
-Legs B, whose new content (below) **still needs your OK** before it replaces today's copies of A.
+session with a stored plan. All 16 live Muscle Gain sessions have their plans stored, and Push B, Pull B and Legs B now have their
+own content (approved and applied 2026-11-29).
 
 ## How the estimate works
 
@@ -118,7 +118,7 @@ Progression and history key on `exercise_id`, so changing length cannot touch th
 | 60 | 58 min | Barbell Back Squat 4, Romanian Deadlift 3, Bulgarian Split Squat 3, Leg Curl 3, Leg Extension 3, Standing Calf Raise 4, Dead Bug 3 | none |
 | 90 | 83 min | Barbell Back Squat 5, Romanian Deadlift 4, Bulgarian Split Squat 3, Leg Curl 3, Leg Extension 3, Standing Calf Raise 4, Dead Bug 3, Hip Thrust 3, Seated Calf Raise 3, Hanging Knee Raise 3 | Barbell Back Squat 4→5 sets; +Hip Thrust 3 sets; Romanian Deadlift 3→4 sets; +Seated Calf Raise 3 sets; +Hanging Knee Raise 3 sets |
 
-### Push B — NEW, pending your OK (today: ~51 min)
+### Push B (today: ~51 min)
 
 - **Essential:** Incline Bench Press, Machine Shoulder Press (min sets: Incline Bench Press 3, Machine Shoulder Press 2)
 - **Trim order:** cut Cable Crunch → cut Overhead Cable Triceps Extension → Pec Deck to 2 → Rope Pushdown to 2 → Cable Lateral Raise to 2 → cut Pec Deck → Incline Bench Press to 3 → cut Rope Pushdown → Machine Shoulder Press to 2 → cut Cable Lateral Raise
@@ -131,7 +131,7 @@ Progression and history key on `exercise_id`, so changing length cannot touch th
 | 60 | 54 min | Incline Bench Press 5, Machine Shoulder Press 3, Pec Deck 3, Cable Lateral Raise 3, Rope Pushdown 3, Overhead Cable Triceps Extension 2, Cable Crunch 3 | Incline Bench Press 4→5 sets |
 | 90 | 83 min | Incline Bench Press 5, Machine Shoulder Press 3, Pec Deck 4, Cable Lateral Raise 4, Rope Pushdown 3, Overhead Cable Triceps Extension 3, Cable Crunch 3, Close-Grip Bench Press 3, Incline Treadmill Walk 1 | Incline Bench Press 4→5 sets; +Close-Grip Bench Press 3 sets; Cable Lateral Raise 3→4 sets; Overhead Cable Triceps Extension 2→3 sets; Pec Deck 3→4 sets; +Incline Treadmill Walk 1 sets |
 
-### Pull B — NEW, pending your OK (today: ~53 min)
+### Pull B (today: ~53 min)
 
 - **Essential:** Neutral-Grip Lat Pulldown, Chest-Supported Row (min sets: Neutral-Grip Lat Pulldown 3, Chest-Supported Row 3)
 - **Trim order:** cut Hanging Leg Raise → cut Cable Curl → Single-Arm Cable Row to 2 → Reverse Pec Deck to 2 → Incline Dumbbell Curl to 2 → cut Single-Arm Cable Row → Chest-Supported Row to 3 → Neutral-Grip Lat Pulldown to 3 → cut Incline Dumbbell Curl → cut Reverse Pec Deck
@@ -144,7 +144,7 @@ Progression and history key on `exercise_id`, so changing length cannot touch th
 | 60 | 53 min | Neutral-Grip Lat Pulldown 4, Chest-Supported Row 4, Single-Arm Cable Row 3, Reverse Pec Deck 3, Incline Dumbbell Curl 3, Cable Curl 2, Hanging Leg Raise 3 | none |
 | 90 | 83 min | Neutral-Grip Lat Pulldown 4, Chest-Supported Row 5, Single-Arm Cable Row 3, Reverse Pec Deck 4, Incline Dumbbell Curl 3, Cable Curl 3, Hanging Leg Raise 3, Dumbbell Row 3, Incline Treadmill Walk 1 | Chest-Supported Row 4→5 sets; +Dumbbell Row 3 sets; Cable Curl 2→3 sets; Reverse Pec Deck 3→4 sets; +Incline Treadmill Walk 1 sets |
 
-### Legs B — NEW, pending your OK (today: ~59 min)
+### Legs B (today: ~59 min)
 
 - **Essential:** Hack Squat, Hip Thrust (min sets: Hack Squat 3, Hip Thrust 3)
 - **Trim order:** cut Hanging Knee Raise → Seated Calf Raise to 2 → Leg Extension to 2 → Seated Leg Curl to 2 → cut Leg Extension → Walking Lunge to 2 → Hack Squat to 3 → cut Seated Calf Raise → Hip Thrust to 3 → cut Walking Lunge → cut Seated Leg Curl
@@ -218,11 +218,11 @@ Body C land at about 77–80 using lifting only, which is the accepted result fo
    can talk at. It shortens itself to fit and never appears below 90 minutes.
 2. **Short-session coverage:** at 30 minutes core, calves and arm isolation may drop for the week. At 45,
    Dead Bug is cut last on Full Body B, Lower A and Legs A, so every 45-minute week keeps one core exercise.
-3. **Distinct Push, Pull and Legs B** — content below, waiting for your OK.
+3. **Distinct Push, Pull and Legs B** — content below, approved and applied 2026-11-29 (migration `20261129053249`).
 4. **Per-session priorities** as listed above — stored for 13 live sessions (migration `20261126182616`).
 5. **Flows and migration** — built as below; columns added by migration `20261126182055`.
 
-## Push B, Pull B and Legs B — new content (needs your OK)
+## Push B, Pull B and Legs B — content (live since 2026-11-29)
 
 Today these are exact copies of Push A, Pull A and Legs A, so a 6-day user repeats the same three
 workouts. Each B version below shares at most two exercises with its A version and uses only catalog
@@ -238,7 +238,7 @@ exercises. Rep ranges were chosen for muscle gain progression, as you asked.
 | Overhead Cable Triceps Extension 2 × 10–15 | Cable Curl 2 × 12–15 | Seated Calf Raise 4 × 12–20 |
 | Cable Crunch 3 × 10–15 | Hanging Leg Raise 3 × 8–12 | Hanging Knee Raise 3 × 10–15 |
 
-Once approved, one guarded migration replaces the three Routines' exercises and stores their length
+Applied by one guarded migration that replaced the three Routines' exercises and stored their length
 plans. Existing history stays as logged; members' next B workout uses the new content.
 
 ## Flows (built)
@@ -274,7 +274,7 @@ plan show no chips and start exactly as before.
 
 | Program | 2 | 3 | 4 | 5 | 6 | Note |
 |---|---|---|---|---|---|---|
-| Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ◐ | 6 days waits on the new Push/Pull/Legs B |
+| Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | — | — | — | — | — | next |
 | Glute Builder | — | — | — | — | — | |
 | Home Strength | — | — | — | — | — | |
