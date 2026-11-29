@@ -122,8 +122,9 @@ const PLANS = {
     trim: [sets(ID.calf, 2), sets(ID.legCurl, 2), cut(ID.calf), sets(ID.split, 2), sets(ID.deadBug, 2), cut(ID.legCurl), cut(ID.split), cut(ID.deadBug)],
     add: [add(WALK()), sets(ID.goblet, 4), sets(ID.rdl, 4), add(ex('Hip Thrust', ID.hipThrust, 3, 10, 15, 60)),
       sets(ID.legCurl, 4), add(ex('Farmer Carry', ID.farmer, 3, 30, 40, 60, 'Walk 30-40 seconds per set.', 'time'))] },
-  full_a: { essential: [ID.goblet, ID.dbPress, ID.cableRow], minSets: { [ID.goblet]: 3, [ID.dbPress]: 3, [ID.cableRow]: 3 },
-    trim: [cut(ID.curl), sets(ID.rdl, 2), sets(ID.plank, 2), cut(ID.rdl), cut(ID.plank)],
+  // Romanian Deadlift is the only hinge in the 2- and 3-day weeks at 30 min, so it is a main lift here.
+  full_a: { essential: [ID.goblet, ID.dbPress, ID.cableRow, ID.rdl], minSets: { [ID.goblet]: 2, [ID.dbPress]: 3, [ID.cableRow]: 3, [ID.rdl]: 2 },
+    trim: [cut(ID.curl), sets(ID.rdl, 2), sets(ID.plank, 2), sets(ID.goblet, 2), cut(ID.plank)],
     add: [add(WALK()), sets(ID.rdl, 4), add(ex('Lat Pulldown', ID.pulldown, 3, 8, 12, 90)), add(ex('Lateral Raise', ID.lateral, 3, 12, 20, 60))] },
   full_b: { essential: [ID.split, ID.inclineDb, ID.pulldown], minSets: { [ID.split]: 2, [ID.inclineDb]: 3, [ID.pulldown]: 3 },
     trim: [cut(ID.pushdown), sets(ID.hipThrust, 2), sets(ID.deadBug, 2), cut(ID.hipThrust), sets(ID.split, 2), cut(ID.deadBug)],

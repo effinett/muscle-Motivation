@@ -267,23 +267,160 @@ plan show no chips and start exactly as before.
 - **Home Fat Loss:** not built yet; its sessions and weekly shape get written with the Program.
 - **Bodyweight Fat Loss:** repeats the same four sessions at 4–6 days; review before its rollout.
 
-## 90-Day Fat Loss Blueprint — proposed (2026-11-29)
+## 90-Day Fat Loss Blueprint — review tables (2026-11-29, nothing applied)
 
-Live Blueprint sessions are 3 sets with 60–90 s rest and run about 41–50 minutes, with no conditioning. Proposed rule: short sessions keep the main lifts; when a session grows, **conditioning comes first** (an easy Incline Treadmill Walk that flexes from 10 to 25 minutes), then extra sets and accessories. Plans: `benchmarks/fat-loss-blueprint-duration-fixtures.js`.
+**Rules.** Each length is a target; the estimate counts warm-up (5/6/7/8 min at 30/45/60/90), 45 s per working set, the prescribed rest and a 75 s changeover per exercise. At 30 and 45 the main lifts stay and there is no walk. At 60 and 90 the optional easy Incline Treadmill Walk is added first (10–25 min, it shortens to fit), then lifting sets and accessories. Saved default 60 and "60 for today" build the identical session (tested). The walk is shown apart from the lifting before Start, and skipping it and pressing Finish ends the workout normally.
 
-| Days | Sessions | 30 | 45 | 60 | 90 |
-|---|---|---|---|---|---|
-| 2 | full_a, full_b | 29 / 28 | 42 / 41 | 61 / 62 | 85 / 82 |
-| 3 | full_a, full_b, full_c | 29 / 28 / 32 | 42 / 41 / 40 | 61 / 62 / 61 | 85 / 82 / 83 |
-| 4 | upper_a, lower_a, upper_b, lower_b | 30 / 32 / 32 / 32 | 43 / 42 / 42 / 42 | 62 / 61 / 62 / 61 | 82 / 86 / 87 / 86 |
-| 5 | push_a, pull_a, legs_a, upper_b, lower_b | 32 / 32 / 32 / 32 / 32 | 42 / 42 / 42 / 42 / 42 | 62 / 62 / 61 / 62 / 61 | 86 / 86 / 82 / 87 / 86 |
-| 6 | push_a, pull_a, legs_a, push_b, pull_b, legs_b | 32 / 32 / 32 / 31 / 31 / 32 | 42 / 42 / 42 / 41 / 41 / 43 | 62 / 62 / 61 / 61 / 61 / 62 | 86 / 86 / 82 / 83 / 85 / 86 |
+**Current users:** none. No account has Blueprint as its active Program, no enrolment exists, and no Blueprint workout has ever been logged (checked 2026-11-29). Nobody’s current workout or progression changes.
 
-Walk length: 10–19 min at 60, the full 25 min at 90; none at 30 or 45. Every week keeps a core exercise at every length.
+### Per workout: what stays at 30, returns at 45, is added at 60 and 90
 
-**Proposed distinct B sessions** (live B sessions are copies of A):
+#### Upper A — stored as written: Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Lat Pulldown 3, Tricep Pushdown 3, Bicep Curl 3, Plank 3 (~50 min)
 
-| Push A (live) | Push B | Pull A (live) | Pull B | Legs A (live) | Legs B |
+Main lifts (never cut, full rest): Dumbbell Press, Seated Cable Row.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 30 | 30 | — | Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Lat Pulldown 2, Tricep Pushdown 2 |
+| 45 | 43 | 43 | — | back from 30: Dumbbell Shoulder Press 2→3, Lat Pulldown 2→3, Tricep Pushdown 2→3, Bicep Curl 3 |
+| 60 | 62 | 50 | 11 | adds walk 11 min |
+| 90 | 82 | 56 | 26 | adds walk 26 min, Dumbbell Press 3→4, Seated Cable Row 3→4 |
+
+#### Lower A — stored as written: Goblet Squat 3, Romanian Deadlift 3, Split Squat 3, Leg Curl 3, Standing Calf Raise 3, Dead Bug 3 (~43 min)
+
+Main lifts (never cut, full rest): Goblet Squat, Romanian Deadlift.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Goblet Squat 3, Romanian Deadlift 3, Split Squat 2, Leg Curl 2, Dead Bug 3 |
+| 45 | 42 | 42 | — | back from 30: Split Squat 2→3, Leg Curl 2→3, Standing Calf Raise 3 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 86 | 59 | 26 | adds walk 26 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, +Farmer Carry 3 |
+
+#### Upper B — stored as written: Incline Dumbbell Press 3, Seated Cable Row 3, Lat Pulldown 3, Lateral Raise 3, Hammer Curl 3, Overhead Tricep Extension 3, Plank 3 (~49 min)
+
+Main lifts (never cut, full rest): Incline Dumbbell Press, Seated Cable Row.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Incline Dumbbell Press 3, Seated Cable Row 3, Lat Pulldown 3, Lateral Raise 2, Overhead Tricep Extension 2 |
+| 45 | 42 | 42 | — | back from 30: Lateral Raise 2→3, Hammer Curl 3, Overhead Tricep Extension 2→3 |
+| 60 | 62 | 49 | 12 | adds walk 12 min |
+| 90 | 87 | 60 | 26 | adds walk 26 min, Incline Dumbbell Press 3→4, Lat Pulldown 3→4, +Face Pull 3 |
+
+#### Lower B — stored as written: Leg Press 3, Romanian Deadlift 3, Bulgarian Split Squat 3, Hip Thrust 3, Seated Calf Raise 3, Hanging Knee Raise 3 (~43 min)
+
+Main lifts (never cut, full rest): Leg Press, Romanian Deadlift.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Leg Press 3, Romanian Deadlift 3, Bulgarian Split Squat 3, Hip Thrust 2, Seated Calf Raise 2 |
+| 45 | 42 | 42 | — | back from 30: Hip Thrust 2→3, Seated Calf Raise 2→3, Hanging Knee Raise 3 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 86 | 60 | 26 | adds walk 26 min, Leg Press 3→4, Romanian Deadlift 3→4, +Leg Curl 3, +Dead Bug 3 |
+
+#### Push A — stored as written: Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 3, Tricep Pushdown 3, Overhead Tricep Extension 3, Plank 3 (~49 min)
+
+Main lifts (never cut, full rest): Dumbbell Press, Dumbbell Shoulder Press.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 2, Tricep Pushdown 2 |
+| 45 | 42 | 42 | — | back from 30: Lateral Raise 2→3, Tricep Pushdown 2→3, Overhead Tricep Extension 3 |
+| 60 | 62 | 49 | 12 | adds walk 12 min |
+| 90 | 86 | 60 | 26 | adds walk 26 min, Dumbbell Press 3→4, Lateral Raise 3→4, +Face Pull 3 |
+
+#### Pull A — stored as written: Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 3, Bicep Curl 3, Hammer Curl 3, Hanging Knee Raise 3 (~49 min)
+
+Main lifts (never cut, full rest): Lat Pulldown, Seated Cable Row.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 2, Bicep Curl 2 |
+| 45 | 42 | 42 | — | back from 30: Face Pull 2→3, Bicep Curl 2→3, Hammer Curl 3 |
+| 60 | 62 | 49 | 13 | adds walk 13 min |
+| 90 | 86 | 59 | 26 | adds walk 26 min, Lat Pulldown 3→4, Seated Cable Row 3→4, +Farmer Carry 3 |
+
+#### Legs A — stored as written: Goblet Squat 3, Romanian Deadlift 3, Split Squat 3, Leg Curl 3, Standing Calf Raise 3, Dead Bug 3 (~43 min)
+
+Main lifts (never cut, full rest): Goblet Squat, Romanian Deadlift.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Goblet Squat 3, Romanian Deadlift 3, Split Squat 2, Leg Curl 2, Dead Bug 3 |
+| 45 | 42 | 42 | — | back from 30: Split Squat 2→3, Leg Curl 2→3, Standing Calf Raise 3 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 82 | 56 | 26 | adds walk 26 min, Goblet Squat 3→4, Romanian Deadlift 3→4, +Hip Thrust 3, Leg Curl 3→4 |
+
+#### Push B (proposed) — stored as written: Incline Dumbbell Press 3, Machine Shoulder Press 3, Pec Deck 3, Cable Lateral Raise 3, Rope Pushdown 3, Cable Crunch 3 (~42 min)
+
+Main lifts (never cut, full rest): Incline Dumbbell Press, Machine Shoulder Press.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 31 | 31 | — | Incline Dumbbell Press 3, Machine Shoulder Press 3, Pec Deck 2, Cable Lateral Raise 3, Rope Pushdown 2 |
+| 45 | 41 | 41 | — | back from 30: Pec Deck 2→3, Rope Pushdown 2→3, Cable Crunch 3 |
+| 60 | 61 | 42 | 19 | adds walk 19 min |
+| 90 | 83 | 57 | 26 | adds walk 26 min, Incline Dumbbell Press 3→4, Cable Lateral Raise 3→4, +Overhead Tricep Extension 3, Pec Deck 3→4, Machine Shoulder Press 3→4 |
+
+#### Pull B (proposed) — stored as written: Neutral-Grip Lat Pulldown 3, Chest-Supported Row 3, Single-Arm Cable Row 3, Reverse Pec Deck 3, Incline Dumbbell Curl 3, Dead Bug 3 (~42 min)
+
+Main lifts (never cut, full rest): Neutral-Grip Lat Pulldown, Chest-Supported Row.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 31 | 31 | — | Neutral-Grip Lat Pulldown 3, Chest-Supported Row 3, Single-Arm Cable Row 2, Reverse Pec Deck 2, Dead Bug 3 |
+| 45 | 41 | 41 | — | back from 30: Single-Arm Cable Row 2→3, Reverse Pec Deck 2→3, Incline Dumbbell Curl 3 |
+| 60 | 61 | 42 | 19 | adds walk 19 min |
+| 90 | 85 | 59 | 26 | adds walk 26 min, Neutral-Grip Lat Pulldown 3→4, Chest-Supported Row 3→4, +Hammer Curl 3, +Face Pull 3 |
+
+#### Legs B (proposed) — stored as written: Leg Press 3, Hip Thrust 3, Walking Lunge 3, Seated Leg Curl 3, Seated Calf Raise 3, Plank 3 (~44 min)
+
+Main lifts (never cut, full rest): Leg Press, Hip Thrust.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Leg Press 3, Hip Thrust 3, Walking Lunge 3, Seated Leg Curl 2, Seated Calf Raise 2 |
+| 45 | 43 | 43 | — | back from 30: Seated Leg Curl 2→3, Seated Calf Raise 2→3, Plank 3 |
+| 60 | 62 | 44 | 18 | adds walk 18 min |
+| 90 | 86 | 60 | 26 | adds walk 26 min, Leg Press 3→4, Hip Thrust 3→4, +Leg Extension 3, +Farmer Carry 3 |
+
+#### Full Body A — stored as written: Goblet Squat 3, Dumbbell Press 3, Seated Cable Row 3, Romanian Deadlift 3, Bicep Curl 2, Plank 3 (~43 min)
+
+Main lifts (never cut, full rest): Goblet Squat, Dumbbell Press, Seated Cable Row, Romanian Deadlift.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 31 | 31 | — | Goblet Squat 2, Dumbbell Press 3, Seated Cable Row 3, Romanian Deadlift 2, Plank 2 |
+| 45 | 42 | 42 | — | back from 30: Goblet Squat 2→3, Romanian Deadlift 2→3, Bicep Curl 2, Plank 2→3 |
+| 60 | 61 | 43 | 18 | adds walk 18 min |
+| 90 | 85 | 58 | 26 | adds walk 26 min, Romanian Deadlift 3→4, +Lat Pulldown 3, +Lateral Raise 3 |
+
+#### Full Body B — stored as written: Split Squat 3, Incline Dumbbell Press 3, Lat Pulldown 3, Hip Thrust 3, Tricep Pushdown 2, Dead Bug 3 (~42 min)
+
+Main lifts (never cut, full rest): Split Squat, Incline Dumbbell Press, Lat Pulldown.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 28 | 28 | — | Split Squat 3, Incline Dumbbell Press 3, Lat Pulldown 3, Dead Bug 2 |
+| 45 | 41 | 41 | — | back from 30: Hip Thrust 3, Tricep Pushdown 2, Dead Bug 2→3 |
+| 60 | 62 | 42 | 19 | adds walk 19 min |
+| 90 | 82 | 56 | 26 | adds walk 26 min, Hip Thrust 3→4, +Seated Cable Row 3, +Bicep Curl 2 |
+
+#### Full Body C — stored as written: Leg Press 3, Dumbbell Shoulder Press 3, Dumbbell Row 3, Leg Curl 3, Lateral Raise 2, Farmer Carry 3 (~41 min)
+
+Main lifts (never cut, full rest): Leg Press, Dumbbell Shoulder Press, Dumbbell Row.
+
+| Length | Total | Lifting | Walk | Workout |
+|---|---|---|---|---|
+| 30 | 32 | 32 | — | Leg Press 3, Dumbbell Shoulder Press 3, Dumbbell Row 3, Leg Curl 2, Farmer Carry 2 |
+| 45 | 40 | 40 | — | back from 30: Leg Curl 2→3, Lateral Raise 2, Farmer Carry 2→3 |
+| 60 | 61 | 41 | 20 | adds walk 20 min |
+| 90 | 83 | 56 | 26 | adds walk 26 min, Leg Press 3→4, +Incline Dumbbell Press 3, +Dead Bug 3 |
+
+### A vs B (Push, Pull, Legs)
+
+| Push A | Push B | Pull A | Pull B | Legs A | Legs B |
 |---|---|---|---|---|---|
 | Dumbbell Press 3×6–10 | Incline Dumbbell Press 3×8–12 | Lat Pulldown 3×8–12 | Neutral-Grip Lat Pulldown 3×8–12 | Goblet Squat 3×6–10 | Leg Press 3×8–12 |
 | Dumbbell Shoulder Press 3×8–12 | Machine Shoulder Press 3×8–12 | Seated Cable Row 3×8–12 | Chest-Supported Row 3×8–12 | Romanian Deadlift 3×8–12 | Hip Thrust 3×8–12 |
@@ -293,7 +430,28 @@ Walk length: 10–19 min at 60, the full 25 min at 90; none at 30 or 45. Every w
 | Overhead Tricep Extension 3×10–15 | Cable Crunch 3×10–15 | Hammer Curl 3×10–15 | Dead Bug 3×10–15 | Dead Bug 3×10–15 | Plank 3×30–60 s |
 | Plank 3×30–60 s |  | Hanging Knee Raise 3×10–15 |  |  |  |
 
-**Decisions needed:** (1) adding the walk means a Blueprint user on the default 60 minutes gets a 10–19 minute walk after lifting, where today they finish in about 41–50 minutes; (2) the walk flexes up to 25 minutes at 90; (3) the B sessions above; (4) the per-session priorities in the fixture.
+B shares at most two exercises with A (Push: Incline DB Press is the main lift on B and a secondary on A; Legs: Hip Thrust appears in Lower B, not Legs A).
+
+### Weekly coverage by frequency
+
+Patterns: squat, hinge, lunge, horizontal push, vertical push, horizontal pull, vertical pull, core.
+
+| Days | Workouts | Missing patterns at 30 / 45 / 60 / 90 | Core survives at 30 in | Core at 45 in |
+|---|---|---|---|---|
+| 2 | Full Body A, Full Body B | vertical push / vertical push / vertical push / vertical push | Full Body A, Full Body B | Full Body A, Full Body B |
+| 3 | Full Body A, Full Body B, Full Body C | none / none / none / none | Full Body A, Full Body B | Full Body A, Full Body B |
+| 4 | Upper A, Lower A, Upper B, Lower B | none / none / none / none | Lower A | Lower A, Lower B |
+| 5 | Push A, Pull A, Legs A, Upper B, Lower B | none / none / none / none | Legs A | Legs A, Lower B |
+| 6 | Push A, Pull A, Legs A, Push B, Pull B, Legs B | none / none / none / none | Legs A, Pull B | Legs A, Push B, Pull B, Legs B |
+
+No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lower, 5 is push/pull/legs + upper/lower, 6 is push/pull/legs A and B.
+
+**Mixed lengths in one week.** Today’s override is supported, so a week can mix lengths. Core is only lost when every workout that still carries core at that length is shortened below it. Even a week done entirely at 30 keeps a core exercise at every frequency.
+
+### Flags for your decision
+
+1. **2-day Blueprint has no overhead (vertical) press at any length.** Full Body A and B press horizontally only. **Recommendation:** in Full Body B, replace Tricep Pushdown 2 × 10–15 with Dumbbell Shoulder Press 3 × 8–12 (90 s rest). Overhead pressing also trains the triceps, the 3-day week keeps it on two days instead of one, and Full Body B stays about the same length. That's a content change, so it's held for your OK.
+2. **Fixed already (priority rule, no content change):** at 30 minutes the 2- and 3-day weeks lost their only hinge, because Romanian Deadlift was cut from Full Body A. It's now a main lift there (2 sets minimum), and Goblet Squat goes to 2 sets at 30 instead. The table above includes this.
 
 ## Rollout tracker
 
@@ -303,7 +461,7 @@ Walk length: 10–19 min at 60, the full 25 min at 90; none at 30 or 45. Every w
 | Program | 2 | 3 | 4 | 5 | 6 | Note |
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
-| 90-Day Fat Loss Blueprint | ◐ | ◐ | ◐ | ◐ | ◐ | validated on fixtures; plans and B sessions await approval |
+| 90-Day Fat Loss Blueprint | ◐ | ◐ | ◐ | ◐ | ◐ | validated on fixtures; 2-day needs an overhead press (flag 1); database update awaits your review |
 | Glute Builder | — | — | — | — | — | |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |

@@ -24,7 +24,9 @@
  *   • Identity and prescription are preserved: an exercise keeps its
  *     exercise_id, name, rep range, rest and notes; only `sets` changes, or it
  *     is removed/added whole. One exception, for ADDED work only: a single
- *     timed block (easy cardio) may be shortened within its own time range. Progression keys on exercise identity, so a
+ *     timed block (easy cardio) may be shortened within its own time range.
+ *     Such a block is marked `optional: true` and reported apart
+ *     (`liftingMin` / `optionalMin`) so Train can show it as skippable. Progression keys on exercise identity, so a
  *     length change never touches history or progression.
  *   • Inputs are never mutated.
  *
@@ -152,6 +154,9 @@
           // its reps_low and reps_high seconds: shorten it a minute at a time
           // until it fits rather than dropping it.
           var flexible = isTimed(ex) && int(ex.sets, 0) === 1 && int(ex.reps_low, 0) < int(ex.reps_high, 0);
+          // That block is optional by definition: shown and estimated apart
+          // from the lifting, and the user may skip it and finish normally.
+          if (flexible) ex.optional = true;
           while (flexible && now() > targetSec + OVER_TOLERANCE_SEC && ex.reps_high - 60 >= int(ex.reps_low, 0)) {
             ex.reps_high -= 60;
           }
@@ -169,6 +174,8 @@
     }
 
     var sec = now();
+    var optionalSec = 0;
+    out.forEach(function (e) { if (e.optional === true) optionalSec += exerciseSec(e); });
     return {
       lengthMin: lengthMin,
       exercises: out,
@@ -177,7 +184,10 @@
       changes: changes,
       fits: sec <= targetSec + OVER_TOLERANCE_SEC,
       onTarget: sec <= targetSec + OVER_TOLERANCE_SEC && sec >= targetSec - UNDER_TOLERANCE_SEC,
-      underBy: Math.max(0, toMin(targetSec - sec))
+      underBy: Math.max(0, toMin(targetSec - sec)),
+      // The lifting (warm-up included) and any optional block, apart.
+      liftingMin: toMin(sec - optionalSec),
+      optionalMin: toMin(optionalSec)
     };
   }
 

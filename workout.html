@@ -4126,6 +4126,7 @@
     localStorage.removeItem('wkt_start_' + currentWorkout.id);
     localStorage.removeItem('wkt_prog_' + currentWorkout.id);
     localStorage.removeItem('wkt_sess_' + currentWorkout.id);
+    localStorage.removeItem('wkt_len_' + currentWorkout.id);   // Phase 4.3.9G
     // Progression advances ONLY for a dashboard progression workout. Optional
     // workouts (program-page or manual) save to history but never touch
     // current_index — even though they carry the same program_slug/session_key.
@@ -5041,8 +5042,12 @@
     if (!r.fits) note = 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
     else if (cut.length || fewer.length) note = 'Shortened: ' + cut.map(function (n) { return 'skipped ' + n; }).concat(fewer).join(', ') + '.';
     else if (added.length) note = 'Added: ' + added.join(', ') + '.';
+    // An optional block (the easy walk) is estimated apart and can be skipped.
+    var split = (r.optionalMin > 0)
+      ? '<div>Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
+        ' min — skip it and finish whenever you like.</div>' : '';
     el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span>' +
-      (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only') + '</div>' +
+      (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only') + '</div>' + split +
       (note ? '<div>' + esc(note) + '</div>' : '') +
       '<ul>' + r.exercises.map(function (e) {
         return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';

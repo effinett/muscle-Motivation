@@ -315,3 +315,46 @@ test('fat_loss_blueprint: proposed Push/Pull/Legs B differ from A', () => {
     assert.ok(shared.length <= 2, k);
   }
 });
+
+/* ── optional walk, shown apart (owner clarification 2026-11-29) ─────────── */
+
+test('the walk is optional and estimated apart from the lifting', () => {
+  for (const len of [60, 90]) {
+    const r = W.build(FLB.SESSIONS.upper_a, FLB.PLANS.upper_a, len);
+    const walk = r.exercises.find((e) => e.exercise_id === FLB.ID.walk);
+    assert.strictEqual(walk.optional, true);
+    assert.ok(r.optionalMin >= 10 && r.optionalMin <= 27, 'walk ' + r.optionalMin);
+    assert.ok(Math.abs(r.liftingMin + r.optionalMin - r.estimateMin) <= 1, 'parts add up');
+    assert.ok(r.exercises.filter((e) => e.optional).length === 1, 'only the walk is optional');
+  }
+  const r30 = W.build(FLB.SESSIONS.upper_a, FLB.PLANS.upper_a, 30);
+  assert.strictEqual(r30.optionalMin, 0);
+  assert.strictEqual(r30.liftingMin, r30.estimateMin);
+});
+
+test('saved default 60 and today-choose-60 build the same session', () => {
+  const viaDefault = W.build(FLB.SESSIONS.lower_a, FLB.PLANS.lower_a, W.lengthForSession(60, null));
+  const viaToday = W.build(FLB.SESSIONS.lower_a, FLB.PLANS.lower_a, W.lengthForSession(45, 60));
+  assert.deepStrictEqual(viaDefault, viaToday);
+  const viaNone = W.build(FLB.SESSIONS.lower_a, FLB.PLANS.lower_a, W.lengthForSession(null, null));
+  assert.deepStrictEqual(viaNone, viaDefault, 'no saved length behaves as 60');
+});
+
+test('Train shows the lifting and optional walk apart, and finishing clears the per-workout length', () => {
+  const body = extractFn(WORKOUT, 'renderLengthPreview');
+  assert.match(body, /r\.optionalMin > 0/);
+  assert.match(body, /Lifting about ' \+ r\.liftingMin/);
+  assert.match(body, /skip it and finish/);
+  assert.match(extractFn(WORKOUT, 'finishWorkout'), /localStorage\.removeItem\('wkt_len_' \+ currentWorkout\.id\)/);
+});
+
+test('fat_loss_blueprint: the 2- and 3-day weeks keep a hinge at every length', () => {
+  const HINGE = [FLB.ID.rdl, FLB.ID.hipThrust];
+  for (const days of [2, 3]) {
+    for (const len of W.LENGTHS) {
+      const keys = getScheduleForDays('fat_loss_blueprint', days);
+      const week = W.evaluateWeek(keys.map((k) => ({ key: k, exercises: FLB.SESSIONS[k], plan: FLB.PLANS[k] })), len);
+      assert.ok(week.sessions.some((s) => s.exercises.some((e) => HINGE.includes(e.exercise_id))), days + 'd @' + len);
+    }
+  }
+});
