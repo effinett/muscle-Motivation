@@ -620,7 +620,7 @@ test('glute_builder 90-minute adds: no stacked pulls on Upper Pull, Glute Pump s
   }
   const bridges = [GB.ID.gluteBridge, 'da2d9535-6e82-4790-84c9-8e1a0d549718'];
   const r = W.build(GB.SESSIONS.glute_pump, GB.PLANS.glute_pump, 90);
-  assert.ok(r.exercises.filter((e) => bridges.includes(e.exercise_id)).length <= 1, 'one bridge variation');
+  assert.strictEqual(r.exercises.filter((e) => bridges.includes(e.exercise_id)).length, 0, 'no bridge burnout (owner decision 2026-11-30)');
   for (const e of r.exercises) if (!e.optional) assert.ok(e.rest_sec <= 75, 'pump rest stays short: ' + e.name);
 });
 
@@ -687,7 +687,8 @@ test('glute_builder: longer lower sessions add no thrust, bridge, kickback, pull
 
 test('glute_builder: weekly glute volume on the 5- and 6-day splits stays within the reviewed ceilings', () => {
   // Reviewed 2026-11-30: 6 days was 48 direct + 26 compound at 60 and 62 + 29 at 90.
-  const CEIL = { 5: { 45: 28, 60: 30, 90: 31 }, 6: { 45: 31, 60: 33, 90: 34 } };
+  // Approved with the Glute Pump bridge removed: 6 days 29/31/32, 5 days 26/28/29.
+  const CEIL = { 5: { 45: 26, 60: 28, 90: 29 }, 6: { 45: 29, 60: 31, 90: 32 } };
   for (const days of [5, 6]) {
     for (const len of [45, 60, 90]) {
       assert.ok(weekly(days, len, directSets) <= CEIL[days][len], `${days}d @${len}: ${weekly(days, len, directSets)} direct`);
@@ -708,4 +709,22 @@ test('glute_builder walk rule: optional, 90 only, always last, needs 8 minutes, 
       assert.ok(90 * 60 - r.estimateSec < 480 + W.MODEL.changeoverSec, `${key}: had room for 8 min but no walk`);
     }
   }
+});
+
+test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 15, shown as shorter in Train', () => {
+  const r = W.build(GB.SESSIONS.glute_pump, GB.PLANS.glute_pump, 90);
+  assert.strictEqual(r.estimateMin, 74);
+  assert.strictEqual(r.optionalMin, 15);
+  assert.strictEqual(r.exercises[r.exercises.length - 1].optional, true);
+  assert.strictEqual(directSets(GB.SESSIONS.glute_pump), 12, '12 direct glute sets as written');
+  const els = {};
+  const { sb } = trainSandbox({ document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '' }) } });
+  vm.runInContext(extractFn(WORKOUT, 'renderLengthPreview'), sb);
+  sb.recommendedLaunch = { sess: { exercises: GB.SESSIONS.glute_pump, lengthPlan: GB.PLANS.glute_pump }, hasUsual: true };
+  sb.chosenWorkoutMinutes = 90; sb.usualWorkoutMinutes = 60;
+  sb.renderLengthPreview();
+  const html = els.lenPreview.innerHTML;
+  assert.match(html, /About 74 min/);
+  assert.match(html, /shorter than the 90 you picked/);
+  assert.match(html, /optional walk about 15 min/);
 });

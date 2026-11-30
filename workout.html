@@ -5038,6 +5038,10 @@
     var fewer = r.changes.filter(function (c) { return c.action === 'sets_reduced'; }).map(function (c) { return c.name + ' ' + c.to + ' sets'; });
     var added = r.changes.filter(function (c) { return c.action === 'added' || c.action === 'sets_added'; })
       .map(function (c) { return c.action === 'added' ? c.name : c.name + ' ' + c.to + ' sets'; });
+    // A lighter day may plan less than the chosen time; say so plainly before Start.
+    var shortNote = (r.fits && r.estimateMin <= chosenWorkoutMinutes - 5)
+      ? 'This workout runs about ' + r.estimateMin + ' min, shorter than the ' + chosenWorkoutMinutes +
+        ' you picked — it is a lighter day.' : '';
     var note = '';
     if (!r.fits) note = 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
     else if (cut.length || fewer.length) note = 'Shortened: ' + cut.map(function (n) { return 'skipped ' + n; }).concat(fewer).join(', ') + '.';
@@ -5048,6 +5052,7 @@
         ' min — skip it and finish whenever you like.</div>' : '';
     el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span>' +
       (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only') + '</div>' + split +
+      (shortNote ? '<div>' + esc(shortNote) + '</div>' : '') +
       (note ? '<div>' + esc(note) + '</div>' : '') +
       '<ul>' + r.exercises.map(function (e) {
         return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';

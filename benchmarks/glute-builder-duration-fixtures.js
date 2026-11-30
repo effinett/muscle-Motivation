@@ -6,9 +6,10 @@
  * lead (glute_c = session_c = glute_pump) — and ONE upper session stored as
  * upper, upper_a, upper_b, upper_push_a and upper_pull_a.
  *
- * PROPOSED 2026-11-29 (not approved, stored nowhere): distinct Upper B, Upper
- * Push, Upper Pull, Glute Pump and Full Body Glute, and per-session length
- * plans. Muscle-building rules: never longer than the chosen length; longer
+ * OWNER-APPROVED (2026-11-29/30), not yet applied: distinct Upper B, Upper Push,
+ * Upper Pull, Glute Pump (no bridge burnout) and Full Body Glute; Hip Thrust in
+ * Glute B's Cable Pull-Through slot; 2/3-day schedules with Full Body Glute;
+ * and the per-session length plans below (30-minute and 45/60/90 priorities). Muscle-building rules: never longer than the chosen length; longer
  * sessions add lifting first; at 90 only, an optional easy walk (8–15 min)
  * may finish the session if time is left. */
 
@@ -94,7 +95,8 @@ const PROPOSED = {
     ex('Walking Lunge', ID.walkLunge, 3, 12, 15, 60, 'Per leg. Long stride, lean slightly forward.'),
     ex('Cable Pull-Through', ID.pullThrough, 3, 15, 20, 60, 'Drive hips forward at the top.'),
     ex('Cable Kickback', ID.kickback, 3, 15, 20, 45, 'Per leg. Squeeze the glute at peak extension.'),
-    ex('Seated Hip Abduction', ID.seatedAbd, 3, 20, 25, 45), ex('Glute Bridge', ID.gluteBridge, 2, 20, 25, 45, 'Bodyweight burnout. Squeeze every rep.')],
+    ex('Seated Hip Abduction', ID.seatedAbd, 3, 20, 25, 45)],
+  // Owner decision 2026-11-30: no Glute Bridge burnout — it repeated the hip thrust.
   full_body_glute: [ex('Goblet Squat', ID.goblet, 3, 10, 12, 90, 'Sit into it. Chest tall, knees out.'),
     ex('Single-Leg Hip Thrust', ID.slHipThrust, 3, 10, 12, 90, 'Per leg. Drive through heel, squeeze hard at the top.'),
     ex('Incline Dumbbell Press', ID.inclineDb, 3, 8, 12, 90), ex('Lat Pulldown', ID.pulldown, 3, 8, 12, 90),
@@ -174,8 +176,7 @@ const PLANS = {
   // 6-day week): longer sessions add NO glute work, only light hamstring, quad,
   // calf and core sets.
   glute_pump: { essential: [ID.hipThrust, ID.walkLunge], minSets: { [ID.hipThrust]: 3, [ID.walkLunge]: 2 },
-    trim: [sets(ID.gluteBridge, 1), sets(ID.seatedAbd, 2), sets(ID.kickback, 2), cut(ID.gluteBridge), sets(ID.pullThrough, 2),
-      cut(ID.seatedAbd), sets(ID.walkLunge, 2)],
+    trim: [sets(ID.seatedAbd, 2), sets(ID.kickback, 2), sets(ID.pullThrough, 2), cut(ID.seatedAbd), sets(ID.walkLunge, 2)],
     add: [add(ex('Leg Curl', ID.legCurl, 3, 12, 15, 60)), add(ex('Leg Extension', 'e3b57420-d4b6-4f4a-9045-4ad9419ee788', 3, 15, 20, 45)),
       add(ex('Standing Calf Raise', ID.calf, 3, 15, 20, 45)), add(ex('Dead Bug', ID.deadBug, 3, 10, 15, 60, 'Per side.')),
       sets(ID.legCurl, 4), addWalk()] },
