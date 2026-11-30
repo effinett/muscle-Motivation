@@ -461,7 +461,7 @@ test('workout-complete.html tags sessions too, so its note matches the next work
   assert.match(src, /select\('id,created_at,program_slug,date'\)/);
   assert.match(src, /trainedOn:trained\[x\.workout_id\]/);
   assert.match(src, /equipmentFree:freeW\[x\.workout_id\]/);
-  assert.match(COMPLETE, /var hist = \[\{ date:w\.created_at, trainedOn:w\.date, savedAt:w\.created_at, repsLow:e\.savedLow, repsHigh:e\.savedHigh, equipmentFree: EQUIPMENT_FREE_PROGRAMS\[w\.program_slug\]===true,/);
+  assert.match(COMPLETE, /var hist = \[\{ date:w\.created_at, trainedOn:w\.date, savedAt:w\.created_at, repsLow:e\.savedLow, repsHigh:e\.savedHigh, targetSets:e\.savedSets, equipmentFree: EQUIPMENT_FREE_PROGRAMS\[w\.program_slug\]===true,/);
   // Older sessions keep their Program tag too, and plateau gets the full history.
   assert.match(COMPLETE, /equipmentFree:s\.equipmentFree===true/);
   assert.match(COMPLETE, /plateauHistory:hist/);

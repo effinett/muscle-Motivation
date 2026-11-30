@@ -68,7 +68,9 @@ function splitTop(s) {
 
 class FakeDB {
   constructor(opts) {
-    this.migrated = !(opts && opts.migrated === false);
+    // true = this migration applied; false = old schema; 'range-only' = the
+    // range columns exist but target_sets does not (an explicit target_sets error).
+    this.migrated = opts && (opts.migrated === false || opts.migrated === 'range-only') ? opts.migrated : true;
     this.tables = { workouts: [], workout_exercises: [], workout_sets: [], workout_templates: [],
                     exercises: [BENCH, ROW], user_exercises: [] };
     this.seq = 0;
@@ -82,7 +84,8 @@ class FakeDB {
   cols(table) {
     const c = BASE_COLS[table];
     if (!c) return null;                           // other tables: not validated
-    return table === 'workout_exercises' && this.migrated ? c.concat(['reps_low', 'reps_high']) : c;
+    if (table !== 'workout_exercises' || this.migrated === false) return c;
+    return this.migrated === 'range-only' ? c.concat(['reps_low', 'reps_high']) : c.concat(['reps_low', 'reps_high', 'target_sets']);
   }
   now() { this.clock += 60000; return new Date(this.clock).toISOString(); }
   id() { return 'row-' + (++this.seq); }
@@ -95,7 +98,10 @@ class FakeDB {
     const lo = row.reps_low, hi = row.reps_high;
     const ok = (lo == null && hi == null) ||
       (lo != null && hi != null && Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && hi >= lo);
-    return ok ? null : { code: '23514', message: 'violates check constraint "workout_exercises_rep_range_chk"' };
+    if (!ok) return { code: '23514', message: 'violates check constraint "workout_exercises_rep_range_chk"' };
+    const ts = row.target_sets;
+    if (ts != null && !(Number.isInteger(ts) && ts >= 1)) return { code: '23514', message: 'violates check constraint "workout_exercises_target_sets_chk"' };
+    return null;
   }
   project(table, row, sel) {
     const items = splitTop(sel || '*');
@@ -186,6 +192,7 @@ function makeClient(db) {
           if (table === 'workout_exercises' && db.migrated) {
             if (row.reps_low === undefined) row.reps_low = null;
             if (row.reps_high === undefined) row.reps_high = null;
+            if (db.migrated === true && row.target_sets === undefined) row.target_sets = null;
           }
           const chk = db.checkRow(table, row);
           if (chk) { db.errors.push(chk); return { data: null, error: chk }; }
@@ -668,6 +675,9 @@ test('the classifier matches only the two rep-range columns', () => {
     const f = ctx.repRangeColumnMissing;
     assert.equal(f(COLUMN_MISSING_INSERT('reps_low')), true);
     assert.equal(f(COLUMN_MISSING_INSERT('reps_high')), true);
+    assert.equal(f(COLUMN_MISSING_INSERT('target_sets')), true);
+    assert.equal(f({ code: '42703', message: 'column workout_exercises_1.target_sets does not exist' }), true);
+    assert.equal(f(COLUMN_MISSING_INSERT('target_sets_v2')), false);
     assert.equal(f({ code: '42703', message: 'column workout_exercises.reps_high does not exist' }), true);
     assert.equal(f({ code: '42703', message: 'column workouts_1.reps_low does not exist' }), true);
     assert.equal(f(COLUMN_MISSING_INSERT('reps_lower')), false);
@@ -787,6 +797,111 @@ test('50 lb decline + 100 lb workout trained earlier, saved later: no 90 lb sugg
   assert.equal(next.recommendedWeight, 50, 'the workout screen reads the newest-trained workout');
   assert.equal(next.deloadWeight, 45);
   assert.ok(next.deloadWeight < 50 || next.deloadWeight === null);
+});
+
+/* ── 9. Saved prescribed set count (target_sets) ──────────────────────── */
+
+test('30-min Push: all 3 prescribed sets completed → normal advice on the completion screen', async () => {
+  const app = pushApp();
+  const r = await trainPush(app, weekly(0), 30, 135, [6, 6, 6]);
+  assert.equal(r.sets, 3, 'the 30-min override prescribed 3 sets');
+  assert.equal(r.wex.target_sets, 3, 'saved after the length override');
+  assert.doesNotMatch(r.note, /Complete all target sets/, 'not judged against the template\'s 4 sets');
+  assert.match(r.note, /Add 1 rep before increasing weight/);
+  const full = await trainPush(app, weekly(1), null, 135, [6, 6, 6, 6]);
+  assert.equal(full.wex.target_sets, 4, 'the 60-min session saves 4');
+});
+
+test('3 of 4 prescribed sets logged → skipped without resetting the baseline (both screens)', async () => {
+  const app = pushApp();
+  const runs = [];
+  for (let i = 0; i < 3; i++) runs.push(await trainPush(app, weekly(i), null, 135, [6, 6, 6, 6]));
+  const stopped = await trainPush(app, weekly(3), null, 135, [6, 6, 6]);   // stopped after 3 of 4
+  assert.equal(stopped.wex.target_sets, 4);
+  assert.match(stopped.note, /Complete all target sets/, 'its own completion screen: the normal incomplete advice');
+  assert.doesNotMatch(stopped.note, /Plateau/);
+  const fifth = await trainPush(app, weekly(4), null, 135, [6, 6, 6, 6]);
+  // Comparable: weeks 0, 1, 2, 4 (the unfinished week 3 skipped) — 28 days.
+  assert.match(fifth.note, /Plateau: your last 3 workouts \(over 28 days\)/, 'workout-complete');
+  const probe = { id: 'p', name: 'Bench Press', exercise_id: PUSH_BENCH.exercise_id, customId: null, sets: [],
+                  reps_low: 5, reps_high: 10, target_sets: 4 };
+  await app.W.loadExerciseHistory(probe);
+  const next = app.W.recForExercise(probe);
+  assert.equal(next.plateau, true, 'next workout screen');
+  assert.ok(fifth.note.includes(next.coachNote), 'same note on both screens');
+});
+
+test('resume reads the saved set count (30-min workout resumes with 3 sets, not the template\'s 4)', async () => {
+  const app = pushApp();
+  app.on(weekly(0)); app.W.location.search = '?length=30';
+  vm.runInContext('currentWorkout = null; exercises = []; usualWorkoutMinutes = 60;', app.W);
+  await app.W.startProgramSession('muscle_gain', 'push', 'progression');
+  const w = vm.runInContext('currentWorkout', app.W);
+  // A fresh page (other device: no stored length) resumes it.
+  const fresh = pushApp();
+  fresh.db.tables = app.db.tables;
+  vm.runInContext('currentWorkout = ' + JSON.stringify(w) + ';', fresh.W);
+  await fresh.W.loadExercisesForWorkout(w.id);
+  await fresh.W.applyTemplateRanges('muscle_gain', 'push');
+  const bench = vm.runInContext('exercises', fresh.W).find((e) => e.name === 'Bench Press');
+  assert.equal(bench.target_sets, 3);
+  assert.equal(bench.setsSaved, true);
+});
+
+test('hand-added exercise: no prescribed set count → target_sets stays null', async () => {
+  const app = makeApp();
+  const r = await app.on(weekly(0)).train({ manual: true }, 50, [9, 9, 9]);
+  assert.equal(r.wex.target_sets, null);
+  assert.deepEqual([r.wex.reps_low, r.wex.reps_high], [8, 12]);
+});
+
+test('older rows with no saved count keep the cautious rule (a short one ends the run)', async () => {
+  const app = makeApp();
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  for (let i = 0; i < 3; i++) await app.on(weekly(i)).train({ template: tpl }, 50, [9, 9, 9]);
+  // A 2-set row with a saved range but no saved count (written before target_sets existed).
+  const id = app.legacyWorkout(weekly(3), 50, [9, 9]);
+  const we = app.db.tables.workout_exercises.find((r) => r.workout_id === id);
+  Object.assign(we, { reps_low: 8, reps_high: 12, target_sets: null });
+  const r = await app.on(weekly(4)).train({ template: tpl }, 50, [9, 9, 9]);
+  assert.doesNotMatch(r.card, /Plateau/, 'workout-complete');
+  assert.equal((await app.nextRec([8, 12])).plateau, false, 'workout screen');
+});
+
+test('explicit missing target_sets (range columns present) → one retry, one row, no toast', async () => {
+  const app = makeApp({ migrated: 'range-only' });
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const r = await app.on(weekly(0)).train({ template: tpl }, 50, [9, 9, 9]);
+  assert.equal(rowsFor(app.db, r.workoutId).length, 1);
+  const ins = app.db.writes('workout_exercises');
+  assert.equal(ins.length, 2);
+  assert.ok(ins[0].keys.includes('target_sets'));
+  assert.deepEqual(ins[1].keys.filter((k) => /reps_|target_sets/.test(k)), [], 'retried without the new columns');
+  assert.ok(app.db.errors.some((e) => e.code === 'PGRST204' && /target_sets/.test(e.message)));
+  assert.equal(app.W.__toasts.length, 0);
+  assert.match(r.card, /prog-note/, 'workout-complete loads (its read fell back too)');
+});
+
+test('old schema: a 30-min Program start still creates each row once', async () => {
+  const app = pushApp();
+  app.db.migrated = false;
+  const r = await trainPush(app, weekly(0), 30, 135, [6, 6, 6]);
+  const onScreen = vm.runInContext('exercises', app.W).length;
+  assert.ok(onScreen >= 4, 'the 30-min session built its exercises');
+  assert.equal(rowsFor(app.db, r.workoutId).length, onScreen, 'exactly one row per exercise');
+  const ins = app.db.writes('workout_exercises');
+  assert.equal(ins.length, onScreen + 1, 'one rejected attempt, then one insert per exercise');
+  const names = rowsFor(app.db, r.workoutId).map((x) => x.exercise_name);
+  assert.equal(new Set(names).size, names.length, 'no duplicate exercise rows');
+  assert.equal(app.W.__toasts.length, 0);
+  assert.match(r.note, /Bench Press/);
+});
+
+test('saved set counts always satisfy the target_sets CHECK', () => {
+  const W = makePage('workout.html', new FakeDB());
+  for (const [sets, want] of [[3, 3], [4, 4], [undefined, null], [null, null], [0, null], [-1, null], [2.5, null], ['3', 3], ['', null]]) {
+    assert.equal(W.savedTargetColumns(8, 12, sets).target_sets, want, JSON.stringify(sets));
+  }
 });
 
 test('saved values always satisfy the migration CHECK', () => {

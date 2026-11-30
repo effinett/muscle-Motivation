@@ -86,13 +86,16 @@ A plateau means the user has had enough chances to progress at this load.
   Both screens read it (`repsLow` / `repsHigh` on each session) and
   workout-complete uses today's saved range as the current prescription.
 - **Set count (2026-11-30 review).** Each workout is compared at the set count
-  it was PRESCRIBED. With a saved per-workout target (`session.targetSets`): a
-  different target starts a fresh baseline, fewer completed sets than its own
-  target is an unfinished workout and is skipped, more sets than prescribed
-  ends the run. With no saved target (today: every workout), a set count that
-  differs from today's target ends the run, because a workout-length override
-  can prescribe fewer sets and a completed shorter prescription must never be
-  skipped to reach older history.
+  it was PRESCRIBED, saved as `workout_exercises.target_sets` (the session's
+  count after any workout-length override; NULL for hand-added exercises and
+  legacy rows) and read as `session.targetSets`. With a saved count: a
+  different count than today's starts a fresh baseline, fewer completed sets
+  than its own count is an unfinished workout and is skipped, more sets than
+  prescribed ends the run. With no saved count, a set count that differs from
+  today's target ends the run (cautious: a completed shorter prescription must
+  never be skipped to reach older history). Resume and the completion screen
+  use today's saved count as the target, so a fully completed 30-min session
+  gets normal advice rather than being judged against the template.
 - **One load (2026-11-30 review).** Plateau and the lighter session apply only
   when the qualifying run's load equals the load today's recommendation comes
   from (`detectPlateau().load === base`). If history ordering makes them
@@ -108,7 +111,7 @@ A plateau means the user has had enough chances to progress at this load.
 - **Release order.** Apply the additive migration first, then deploy the app.
 - **Schema transition.** Both pages also work against the old schema (app
   first by mistake, or the REST API's schema cache not yet reloaded). Only an
-  error naming `reps_low` / `reps_high` as unknown — `PGRST204` (payload
+  error naming `reps_low`, `reps_high` or `target_sets` as unknown — `PGRST204` (payload
   rejected against the schema cache before anything runs) or `42703`
   (rejected while Postgres parses the statement) — switches that page to the
   old column set for the session: reads re-run without the columns, and an

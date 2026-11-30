@@ -546,7 +546,7 @@
   var repRangeColumns = true;
   function repRangeColumnMissing(error){
     if(!error || (error.code !== 'PGRST204' && error.code !== '42703')) return false;
-    return /\breps_(low|high)\b/.test([error.message, error.details, error.hint].join(' '));
+    return /\b(reps_low|reps_high|target_sets)\b/.test([error.message, error.details, error.hint].join(' '));
   }
   async function withRepRangeRead(run, withRange, withoutRange){
     if(repRangeColumns){
@@ -562,7 +562,7 @@
     var WSEL = 'id,user_id,completed,name,created_at,date,duration_minutes,program_slug,session_key,mode, workout_exercises(id,exercise_name,exercise_id,user_exercise_id,order_index,%R% workout_sets(set_number,weight_lbs,reps,completed,is_warmup))';
     var { data: w } = await withRepRangeRead(function(cols){
       return supabaseClient.from('workouts').select(cols).eq('id', workoutId).maybeSingle();
-    }, WSEL.replace('%R%', 'reps_low,reps_high,'), WSEL.replace('%R%', ''));
+    }, WSEL.replace('%R%', 'reps_low,reps_high,target_sets,'), WSEL.replace('%R%', ''));
     if(!w || w.user_id !== user.id) return null;
 
     var exs = (w.workout_exercises||[]).slice()
@@ -574,6 +574,8 @@
           // The target this workout displayed and saved (null = legacy row).
           savedLow: e.reps_low != null ? e.reps_low : null,
           savedHigh: e.reps_high != null ? e.reps_high : null,
+          // The set count this workout prescribed, after any length override.
+          savedSets: e.target_sets != null ? e.target_sets : null,
           sets:(e.workout_sets||[]).slice().sort(function(a,b){ return (a.set_number||0)-(b.set_number||0); }) };
       });
 
@@ -608,7 +610,7 @@
   async function loadHistory(exs, excludeWorkoutId){
     exs.forEach(function(e){ e.history = []; });
     try {
-      var SEL = 'id,exercise_name,exercise_id,user_exercise_id,workout_id,reps_low,reps_high';
+      var SEL = 'id,exercise_name,exercise_id,user_exercise_id,workout_id,reps_low,reps_high,target_sets';
       var SEL_OLD = 'id,exercise_name,exercise_id,user_exercise_id,workout_id';
       var wex = function(col, vals){ return withRepRangeRead(function(cols){
         return supabaseClient.from('workout_exercises').select(cols).in(col, vals); }, SEL, SEL_OLD); };
@@ -641,7 +643,7 @@
         matches.forEach(function(x){
           var ss = (byWex[x.id]||[]).slice().sort(function(a,b){ return (a.set_number||0)-(b.set_number||0); });
           if(!ss.length) return;
-          e.history.push({ date:when[x.workout_id], trainedOn:trained[x.workout_id], savedAt:when[x.workout_id], repsLow:x.reps_low, repsHigh:x.reps_high, equipmentFree:freeW[x.workout_id], sets:ss });
+          e.history.push({ date:when[x.workout_id], trainedOn:trained[x.workout_id], savedAt:when[x.workout_id], repsLow:x.reps_low, repsHigh:x.reps_high, targetSets:x.target_sets, equipmentFree:freeW[x.workout_id], sets:ss });
         });
         e.history.sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
       });
@@ -830,11 +832,14 @@
         // (none saved) keeps the re-derived Program range as before.
         var hasSaved = e.savedLow != null && e.savedHigh != null;
         var rxLow = hasSaved ? e.savedLow : tmpl.reps_low, rxHigh = hasSaved ? e.savedHigh : tmpl.reps_high;
-        var hist = [{ date:w.created_at, trainedOn:w.date, savedAt:w.created_at, repsLow:e.savedLow, repsHigh:e.savedHigh, equipmentFree: EQUIPMENT_FREE_PROGRAMS[w.program_slug]===true, sets: e.sets.map(mapSet) }]
-                   .concat(sessions.map(function(s){ return { date:s.date, trainedOn:s.trainedOn, savedAt:s.savedAt, repsLow:s.repsLow, repsHigh:s.repsHigh, equipmentFree:s.equipmentFree===true, sets:s.sets.map(mapSet) }; }));
+        // Today's saved set count (a 30-min session can prescribe fewer sets than
+        // the Program template); legacy rows keep the template's count.
+        var rxSets = e.savedSets != null ? e.savedSets : tmpl.sets;
+        var hist = [{ date:w.created_at, trainedOn:w.date, savedAt:w.created_at, repsLow:e.savedLow, repsHigh:e.savedHigh, targetSets:e.savedSets, equipmentFree: EQUIPMENT_FREE_PROGRAMS[w.program_slug]===true, sets: e.sets.map(mapSet) }]
+                   .concat(sessions.map(function(s){ return { date:s.date, trainedOn:s.trainedOn, savedAt:s.savedAt, repsLow:s.repsLow, repsHigh:s.repsHigh, targetSets:s.targetSets, equipmentFree:s.equipmentFree===true, sets:s.sets.map(mapSet) }; }));
         // plateauHistory: the full saved history; progression.js applies the
         // same six-week selection workout.html fetches, so both screens agree.
-        var rec = Progression.analyze(Object.assign({ exerciseName:e.name, repsLow:rxLow, repsHigh:rxHigh, targetSets:tmpl.sets, history:hist, plateauHistory:hist },
+        var rec = Progression.analyze(Object.assign({ exerciseName:e.name, repsLow:rxLow, repsHigh:rxHigh, targetSets:rxSets, history:hist, plateauHistory:hist },
                                                     noteMetaFor(e, hist)));
         var bw = bwGuidance(w, e, tmpl, sessions, d.steps, bwStatuses);
         progItems.push('<div class="prog-item"><div class="prog-ex">'+esc(e.name)+'</div>'+

@@ -1816,9 +1816,17 @@
   // the 8–12 default the Goal row shows when nothing was prescribed). With no
   // progression engine there is no Goal row, so nothing is saved (both null).
   // A swap keeps the slot's prescription, so it never rewrites these columns.
-  function savedTargetColumns(repsLow, repsHigh) {
-    if (typeof Progression === 'undefined' || !Progression.targetColumns) return { reps_low: null, reps_high: null };
-    return Progression.targetColumns(repsLow, repsHigh);
+  // `sets` is the PRESCRIBED set count after any workout-length override
+  // (Program/template only); it is saved even without the progression engine.
+  // A hand-added exercise passes none, so target_sets stays null.
+  function savedTargetColumns(repsLow, repsHigh, sets) {
+    var n = Number(sets);
+    var targetSets = (sets != null && sets !== '' && Number.isInteger(n) && n >= 1) ? n : null;
+    if (typeof Progression === 'undefined' || !Progression.targetColumns) {
+      return { reps_low: null, reps_high: null, target_sets: targetSets };
+    }
+    var c = Progression.targetColumns(repsLow, repsHigh);
+    return { reps_low: c.reps_low, reps_high: c.reps_high, target_sets: targetSets };
   }
 
   /* ── Schema transition: saved rep range (migration 20261130160000) ────────
@@ -1837,7 +1845,7 @@
   function repRangeColumnMissing(error) {
     if (!error || (error.code !== 'PGRST204' && error.code !== '42703')) return false;
     var text = [error.message, error.details, error.hint].join(' ');
-    return /\breps_(low|high)\b/.test(text);
+    return /\b(reps_low|reps_high|target_sets)\b/.test(text);
   }
   // A read: `run(columns)` builds the query for the given column list.
   async function withRepRangeRead(run, withRange, withoutRange) {
@@ -1853,8 +1861,13 @@
   // after a rejection that proves no row was created.
   async function insertWorkoutExercise(row, target) {
     var full = Object.assign({}, row);
-    var hasTarget = target && target.reps_low != null && target.reps_high != null;
-    if (hasTarget && repRangeColumns) { full.reps_low = target.reps_low; full.reps_high = target.reps_high; }
+    var hasRange = target && target.reps_low != null && target.reps_high != null;
+    var hasSets = target && target.target_sets != null;
+    var hasTarget = hasRange || hasSets;
+    if (repRangeColumns) {
+      if (hasRange) { full.reps_low = target.reps_low; full.reps_high = target.reps_high; }
+      if (hasSets) full.target_sets = target.target_sets;
+    }
     var res = await supabaseClient.from('workout_exercises').insert(full).select().single();
     if (hasTarget && repRangeColumns && res && res.error && repRangeColumnMissing(res.error)) {
       repRangeColumns = false;
@@ -2156,7 +2169,7 @@
     var { data: wexs } = await withRepRangeRead(function(cols) {
       return supabaseClient.from('workout_exercises').select(cols)
         .eq('workout_id', workoutId).order('order_index');
-    }, 'id, exercise_name, exercise_id, user_exercise_id, order_index, reps_low, reps_high, workout_sets(*)',
+    }, 'id, exercise_name, exercise_id, user_exercise_id, order_index, reps_low, reps_high, target_sets, workout_sets(*)',
        'id, exercise_name, exercise_id, user_exercise_id, order_index, workout_sets(*)');
     if (!wexs) return;
     exercises = wexs.map(function(we) {
@@ -2168,6 +2181,10 @@
         customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: we.order_index,
         reps_low: rangeSaved ? we.reps_low : undefined, reps_high: rangeSaved ? we.reps_high : undefined,
         rangeSaved: rangeSaved,
+        // The set count this workout prescribed (after any length override)
+        // wins on resume; legacy rows fall back to applyTemplateRanges.
+        target_sets: we.target_sets != null ? we.target_sets : undefined,
+        setsSaved: we.target_sets != null,
         last_perf: null, last_weight: null, last_reps: null,
         sets: (we.workout_sets || [])
           .sort(function(a, b) { return a.set_number - b.set_number; })
@@ -2192,7 +2209,7 @@
   async function loadLoggedMatches(ex) {
     try {
       var buckets = [];
-      var SEL = 'id, workout_id, exercise_name, exercise_id, user_exercise_id, reps_low, reps_high';
+      var SEL = 'id, workout_id, exercise_name, exercise_id, user_exercise_id, reps_low, reps_high, target_sets';
       var SEL_OLD = 'id, workout_id, exercise_name, exercise_id, user_exercise_id';
       if (ex.exercise_id != null) {
         var r1 = await withRepRangeRead(function(cols) {
@@ -2297,7 +2314,7 @@
       var wexByWorkout = {}, targetByWex = {};
       wexs.forEach(function(w) {
         wexByWorkout[w.workout_id] = w.id;
-        targetByWex[w.id] = { repsLow: w.reps_low, repsHigh: w.reps_high };   // saved target (null = legacy)
+        targetByWex[w.id] = { repsLow: w.reps_low, repsHigh: w.reps_high, targetSets: w.target_sets };   // saved target (null = legacy)
       });
       var windowSize = limitSessions || 6;
       // Plateau reads its own, deeper selection (progression.js, shared with
@@ -2361,6 +2378,8 @@
         // plateau rule therefore never treats as comparable.
         repsLow: targetByWex && targetByWex[wexId] ? targetByWex[wexId].repsLow : null,
         repsHigh: targetByWex && targetByWex[wexId] ? targetByWex[wexId].repsHigh : null,
+        // Set count that workout prescribed; null (legacy) keeps the cautious rule.
+        targetSets: targetByWex && targetByWex[wexId] ? targetByWex[wexId].targetSets : null,
         // Logged inside Bodyweight Foundations: never a weighted baseline.
         equipmentFree: equipmentFreeSlug(w.program_slug),
         sets: (byWex[wexId] || []).map(function(s) {
@@ -2690,7 +2709,7 @@
         var t = byName[(ex.name || '').toLowerCase()];
         if (t) {
           if (!ex.rangeSaved) { ex.reps_low = t.reps_low; ex.reps_high = t.reps_high; }
-          ex.target_sets = t.sets;
+          if (!ex.setsSaved) ex.target_sets = t.sets;
         }
         // Guidance is re-derived, never persisted. A name miss — which is what a
         // SWAPPED exercise produces — leaves it absent rather than stale.
@@ -4524,7 +4543,7 @@
       for (var i = 0; i < exList.length; i++) {
         var ex = exList[i];
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
-        var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high);   // after any accepted step-up
+        var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high, ex.sets);   // after step-ups and the length override
         var { data: we } = await insertWorkoutExercise(
           { workout_id: workout.id, exercise_name: ex.name, order_index: i,
             exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id }, ptarget);
@@ -5462,7 +5481,7 @@
     for (var i = 0; i < exList.length; i++) {
       var ex = exList[i];
       var tids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
-      var ttarget = savedTargetColumns(ex.reps_low, ex.reps_high);
+      var ttarget = savedTargetColumns(ex.reps_low, ex.reps_high, ex.sets);
       var { data: we } = await insertWorkoutExercise(
         { workout_id: workout.id, exercise_name: ex.name, order_index: i,
           exercise_id: tids.exercise_id, user_exercise_id: tids.user_exercise_id }, ttarget);
