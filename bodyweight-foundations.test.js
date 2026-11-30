@@ -378,8 +378,8 @@ test('existing Program schedules are unchanged', () => {
       6: ['push_a', 'pull_a', 'legs_a', 'push_b', 'pull_b', 'legs_b'],
     },
     glute_builder: {
-      2: ['glute_a', 'glute_b'],
-      3: ['glute_a', 'glute_b', 'glute_c'],
+      2: ['glute_a', 'full_body_glute'],
+      3: ['glute_a', 'glute_b', 'full_body_glute'],
       4: ['glute_lower_a', 'upper_a', 'glute_lower_b', 'upper_b'],
       5: ['glute_lower_a', 'upper_push_a', 'glute_lower_b', 'upper_pull_a', 'glute_pump'],
       6: ['glute_lower_a', 'upper_push_a', 'glute_lower_b', 'upper_pull_a', 'glute_pump', 'full_body_glute'],
@@ -397,8 +397,8 @@ test('existing Program schedules are unchanged', () => {
     ['full_a', 'full_b', 'full_c', 'upper_a', 'lower_a', 'upper_b', 'lower_b',
      'push_a', 'pull_a', 'legs_a', 'push_b', 'pull_b', 'legs_b']);
   assert.deepEqual(S.getAllSessionsForProgram('glute_builder'),
-    ['glute_a', 'glute_b', 'glute_c', 'glute_lower_a', 'upper_a', 'glute_lower_b',
-     'upper_b', 'upper_push_a', 'upper_pull_a', 'glute_pump', 'full_body_glute']);
+    ['glute_a', 'full_body_glute', 'glute_b', 'glute_lower_a', 'upper_a', 'glute_lower_b',
+     'upper_b', 'upper_push_a', 'upper_pull_a', 'glute_pump']);
 });
 
 test('SESSION_LABELS is untouched and already names the three sessions', () => {

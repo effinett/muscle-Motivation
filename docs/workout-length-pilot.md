@@ -452,7 +452,7 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 
 **Validation (tests in `workout-duration.test.js`):** no session runs over its length; every 90 lands at 88–90; every frequency covers squat, hinge, lunge, horizontal and vertical push, horizontal and vertical pull, and core at all four lengths; core survives every possible mix of session lengths in a week, checked exhaustively; saved-60 and today-60 build the same session.
 
-## Glute Builder — revised review tables (2026-11-29, nothing applied)
+## Glute Builder — final review tables (approved 2026-11-30, not yet applied)
 
 **Users today:** none. No account has Glute Builder active, no enrolment, no logged workout (checked 2026-11-29).
 
@@ -466,12 +466,12 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 - **Upper B (new):** Incline Dumbbell Press 3×8–12, Neutral-Grip Lat Pulldown 3×8–12, Chest-Supported Dumbbell Row 3×8–12, Lateral Raise 3×12–20, Hammer Curl 3×10–15, Overhead Tricep Extension 3×10–15, Dead Bug 3×10–15
 - **Upper Push (new):** Dumbbell Press 3×8–12, Dumbbell Shoulder Press 3×8–12, Incline Dumbbell Press 3×10–12, Lateral Raise 3×12–20, Tricep Pushdown 3×10–15, Overhead Tricep Extension 2×10–15, Plank 3×30–60 s
 - **Upper Pull (new):** Lat Pulldown 3×8–12, Seated Cable Row 3×8–12, Dumbbell Row 3×8–12, Face Pull 3×12–20, Bicep Curl 3×10–15, Hammer Curl 2×10–15, Dead Bug 3×10–15
-- **Glute Pump (new):** Hip Thrust 3×12–15, Walking Lunge 3×12–15, Cable Pull-Through 3×15–20, Cable Kickback 3×15–20, Seated Hip Abduction 3×20–25, Glute Bridge 2×20–25
+- **Glute Pump (new):** Hip Thrust 3×12–15, Walking Lunge 3×12–15, Cable Pull-Through 3×15–20, Cable Kickback 3×15–20, Seated Hip Abduction 3×20–25
 - **Full Body Glute (new):** Goblet Squat 3×10–12, Single-Leg Hip Thrust 3×10–12, Incline Dumbbell Press 3×8–12, Lat Pulldown 3×8–12, Seated Cable Row 3×8–12, Dumbbell Shoulder Press 2×8–12, Plank 3×30–60 s
 
-### Proposed schedules
+### Schedules
 
-| Days | Today | Proposed |
+| Days | Before (live in production today) | After (schedules.js change, merges after the apply) |
 |---|---|---|
 | 2 | Glute A, Glute B | Glute A, Full Body Glute |
 | 3 | Glute A, Glute B, Glute C | Glute A, Glute B, Full Body Glute |
@@ -479,7 +479,7 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 | 5 | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump (same keys, new content) |
 | 6 | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump, Full Body Glute | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump, Full Body Glute (same keys, new content) |
 
-**Legacy names and records (checked before any change).** No user, enrolment or logged workout uses any Glute Builder session (2026-11-29). Nothing is renamed or deleted: every record and session name stays. Content changes only on the scheduled names (Glute B / Glute & Lower B, Upper B, Upper Push, Upper Pull, Glute Pump, Full Body Glute), and plans are stored only for scheduled names. The legacy names Session A/B/C and Upper keep their stored workouts and no plan, so an old link still opens the workout it always did. Glute C leaves the 3-day schedule and keeps its record. Other references found: `program-glute-builder.html` lists sessions from the schedules, so Glute C would drop off that page; two tests pin today's Glute Builder schedules and would be updated with the `schedules.js` change; the old `program_workouts` table still holds 15 linked Glute Builder rows, which nothing here touches.
+**Legacy names and records (checked before any change).** No user, enrolment or logged workout uses any Glute Builder session (2026-11-29). Nothing is renamed or deleted: every record and session name stays. Content changes only on the scheduled names (Glute B / Glute & Lower B, Upper B, Upper Push, Upper Pull, Glute Pump, Full Body Glute), and plans are stored only for scheduled names. The legacy names Session A/B/C and Upper keep their stored workouts and no plan, so an old link still opens the workout it always did. Glute C leaves the 3-day schedule and keeps its record. Other references found: `program-glute-builder.html` lists sessions from the schedules, so Glute C would drop off that page; three tests pin the Glute Builder schedules and are updated with the `schedules.js` change; the old `program_workouts` table still holds 15 linked Glute Builder rows, which nothing here touches.
 
 ### Per workout: full list at every length
 
@@ -549,16 +549,16 @@ Main lifts: Lat Pulldown, Seated Cable Row.
 | 60 | 59 | 59 | — | Lat Pulldown 3→4, Seated Cable Row 3→4, +Hammer Curl 3, +Reverse Pec Deck 3 | Lat Pulldown 4, Seated Cable Row 4, Dumbbell Row 3, Face Pull 3, Bicep Curl 3, Hammer Curl 3, Dead Bug 3 [core], Reverse Pec Deck 3 |
 | 90 | 85 | 70 | 15 | Face Pull 3→4, Bicep Curl 3→4, +Incline Dumbbell Curl 3, +walk 15 min | Lat Pulldown 4, Seated Cable Row 4, Dumbbell Row 3, Face Pull 4, Bicep Curl 4, Hammer Curl 3, Dead Bug 3 [core], Reverse Pec Deck 3, Incline Dumbbell Curl 3, Incline Treadmill Walk 15 min (optional) |
 
-#### Glute Pump (new) — as written: Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2 (~38 min)
+#### Glute Pump (new) — as written: Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3 (~34 min)
 
 Main lifts: Hip Thrust, Walking Lunge.
 
 | Length | Total | Lifting | Walk | Change vs shorter | Full workout |
 |---|---|---|---|---|---|
-| 30 | 29 | 29 | — | vs written: Cable Kickback 3→2, Seated Hip Abduction 3→2, −Glute Bridge | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 2, Seated Hip Abduction 2 |
-| 45 | 44 | 44 | — | Cable Kickback 2→3, Seated Hip Abduction 2→3, +Glute Bridge 2, +Leg Curl 4 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 4 |
-| 60 | 59 | 59 | — | Leg Curl 4→3, +Leg Extension 3, +Standing Calf Raise 3, +Dead Bug 3 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 3, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core] |
-| 90 | 78 | 63 | 15 | Leg Curl 3→4, +walk 15 min | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 4, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core], Incline Treadmill Walk 15 min (optional) |
+| 30 | 29 | 29 | — | vs written: Cable Kickback 3→2, Seated Hip Abduction 3→2 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 2, Seated Hip Abduction 2 |
+| 45 | 44 | 44 | — | Cable Kickback 2→3, Seated Hip Abduction 2→3, +Leg Curl 3, +Leg Extension 3 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Leg Curl 3, Leg Extension 3 |
+| 60 | 57 | 57 | — | Leg Curl 3→4, +Standing Calf Raise 3, +Dead Bug 3 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Leg Curl 4, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core] |
+| 90 | 74 | 59 | 15 | +walk 15 min | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Leg Curl 4, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core], Incline Treadmill Walk 15 min (optional) |
 
 #### Full Body Glute (new) — as written: Goblet Squat 3, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 3 (~50 min)
 
@@ -578,8 +578,8 @@ Main lifts: Goblet Squat, Single-Leg Hip Thrust, Incline Dumbbell Press, Seated 
 | 2 | vertical push+vertical pull / none / none / none | 6 / 12 / 13 / 14 | 7 / 9 / 10 / 10 |
 | 3 | vertical push+vertical pull / none / none / none | 9 / 17 / 19 / 20 | 14 / 19 / 21 / 21 |
 | 4 | none / none / none / none | 7 / 14 / 16 / 17 | 12 / 16 / 17 / 17 |
-| 5 | none / none / none / none | 17 / 28 / 30 / 31 | 15 / 19 / 20 / 20 |
-| 6 | none / none / none / none | 19 / 31 / 33 / 34 | 17 / 22 / 24 / 24 |
+| 5 | none / none / none / none | 17 / 26 / 28 / 29 | 15 / 19 / 20 / 20 |
+| 6 | none / none / none / none | 19 / 29 / 31 / 32 | 17 / 22 / 24 / 24 |
 
 Direct glute sets: hip thrusts, single-leg hip thrusts, glute bridges, kickbacks, pull-throughs, abductions and back extensions. Compound glute sets: squats, goblet squats, leg press, RDLs, lunges, split squats and step-ups. At 30 the 2- and 3-day weeks have no overhead press or pulldown (those return at 45) but always keep the incline press and the seated cable row, in every mix of lengths. Core survives every possible mix of lengths at every frequency (checked exhaustively).
 
@@ -591,8 +591,8 @@ Direct glute sets: hip thrusts, single-leg hip thrusts, glute bridges, kickbacks
 
 | Week | Before (direct + compound) at 45 / 60 / 90 | Now at 45 / 60 / 90 |
 |---|---|---|
-| 5 days | 32 + 20 / 41 + 22 / 52 + 25 | 28 + 19 / 30 + 20 / 31 + 20 |
-| 6 days | 35 + 23 / 48 + 26 / 62 + 29 | 31 + 22 / 33 + 24 / 34 + 24 |
+| 5 days | 32 + 20 / 41 + 22 / 52 + 25 | 26 + 19 / 28 + 20 / 29 + 20 |
+| 6 days | 35 + 23 / 48 + 26 / 62 + 29 | 29 + 22 / 31 + 24 / 32 + 24 |
 
 Per workout now (direct + compound glute sets):
 
@@ -600,12 +600,10 @@ Per workout now (direct + compound glute sets):
 |---|---|---|---|---|
 | Glute A | 4 + 5 (30 min) | 9 + 6 (44 min) | 10 + 6 (60 min) | 11 + 6 (90 min) |
 | Glute B | 3 + 7 (28 min) | 5 + 10 (45 min) | 6 + 11 (59 min) | 6 + 11 (90 min) |
-| Glute Pump | 10 + 3 (29 min) | 14 + 3 (44 min) | 14 + 3 (59 min) | 14 + 3 (78 min) |
+| Glute Pump | 10 + 3 (29 min) | 12 + 3 (44 min) | 12 + 3 (57 min) | 12 + 3 (74 min) |
 | Full Body Glute | 2 + 2 (29 min) | 3 + 3 (45 min) | 3 + 4 (60 min) | 3 + 4 (90 min) |
 
-Glute Pump lands at 78 minutes at 90 because it no longer adds glute work and the walk is capped at 15. That is its honest estimate.
-
-**Proposed, not applied: drop the Glute Bridge burnout (2 × 20–25) from Glute Pump.** As written, Pump already carries 14 direct sets, because the bridge repeats the hip thrust done earlier in the same session. Without it, the 6-day week would be 29 / 31 / 32 direct sets at 45 / 60 / 90 (5 days: 26 / 28 / 29), and Pump would estimate 57 min at 60 and 74 min at 90. It is a content change, so it waits for your call.
+**Glute Bridge burnout removed from Glute Pump (approved 2026-11-30).** It repeated the hip thrust done earlier in the same session. Pump is now Hip Thrust, Walking Lunge, Cable Pull-Through, Cable Kickback and Seated Hip Abduction, 12 direct sets as written. At 90 it estimates 74 minutes (59 lifting + the optional 15-minute walk) because it adds no glute work and the walk is capped at 15. That shorter estimate is shown in Train and on the preview before starting: "This workout runs about 74 min, shorter than the 90 you picked."
 
 ### 6-day week, including the week boundary
 
@@ -617,16 +615,18 @@ The app runs the schedule as a rotation, so the order below repeats with no fixe
 | 2 | Upper Push | — | 0 |
 | 3 | Glute B | RDL 4×6–10, Leg Press | 6 |
 | 4 | Upper Pull | — | 0 |
-| 5 | Glute Pump | none (12–25 reps, 45–75 s rest) | 14 |
+| 5 | Glute Pump | none (12–25 reps, 45–75 s rest) | 12 |
 | 6 | Full Body Glute | Goblet Squat, Single-Leg Hip Thrust (moderate) | 3 |
 | 7 | Rest | — | — |
 | 8 (= day 1) | Glute A | Hip Thrust 4×6–12, RDL | — |
 
-Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heavy hip thrust or RDL: Pump is light and high-rep, and Full Body Glute is moderate single-leg and goblet work. The heavy days (Glute A, Glute B) are always two days apart and have a rest day before the next Glute A. Someone who trains six days in a row with no rest day would go Full Body Glute straight into Glute A. That's acceptable because Full Body Glute has no heavy hinge, but if you'd rather separate them, swapping days 5 and 6 puts the pump day right before Glute A instead, which is lighter still.
+Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heavy hip thrust or RDL: Pump is light and high-rep, and Full Body Glute is moderate single-leg and goblet work. The heavy days (Glute A, Glute B) are always two days apart and have a rest day before the next Glute A. Someone who trains six days in a row with no rest day would go Full Body Glute straight into Glute A. That is acceptable because Full Body Glute has no heavy hinge. Days 5 and 6 stay in this order (approved 2026-11-30).
 
 ### Status
 
-**Approved 2026-11-30:** the 30-minute priorities, including the row in Full Body Glute and Hip Thrust replacing Cable Pull-Through in Glute B. Days 5 and 6 stay in their current order. **Still to approve:** the 45/60/90 tables above, the optional Glute Pump bridge removal, and then the database update and the `schedules.js` change.
+**Approved 2026-11-30:** the 30-minute priorities (row in Full Body Glute, Hip Thrust in Glute B), the 45/60/90 tables above, removing the Glute Pump bridge, Glute Pump's shorter 74-minute estimate at 90, and days 5 and 6 in their current order.
+
+**Prepared, not applied:** the database update (`docs/pending-migrations/phase_439g_glute_builder_length.sql`, generated from the fixture by `benchmarks/glute-builder-sql.js`) and the `schedules.js` 2- and 3-day change. A rollback-only run against production on 2026-11-30 stored all 10 plans, matched every stored plan and workout to the fixture by hash, and rolled back; production was re-checked afterwards and is unchanged. **Waiting for owner approval:** the production apply, then merging the `schedules.js` change (it must merge after the apply, otherwise 2- and 3-day weeks would point at the old Full Body Glute copy).
 
 ## Rollout tracker
 
@@ -637,7 +637,7 @@ Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heav
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
-| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | 30-minute priorities approved; 45/60/90 volume revised for review; database and schedules.js on hold |
+| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | all lengths approved 2026-11-30; migration prepared and rollback-validated; production apply and schedules.js merge await approval |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |
 | Bodyweight Fat Loss | — | — | ✗ | ✗ | ✗ | same four at 4–6 days |

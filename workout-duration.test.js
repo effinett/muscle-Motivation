@@ -568,9 +568,9 @@ for (const days of DAYS) {
   });
 }
 
-test('glute_builder: proposed 4–6 day schedules match schedules.js; 2 and 3 days are the proposed change', () => {
-  for (const d of [4, 5, 6]) assert.deepStrictEqual(GB.SCHEDULE[d], Array.from(getScheduleForDays('glute_builder', d)));
-  assert.deepStrictEqual(Array.from(getScheduleForDays('glute_builder', 2)), ['glute_a', 'glute_b'], 'live 2-day is lower-only today');
+test('glute_builder: schedules.js matches the approved 2–6 day schedules; Glute C is no longer scheduled', () => {
+  for (const d of [2, 3, 4, 5, 6]) assert.deepStrictEqual(GB.SCHEDULE[d], Array.from(getScheduleForDays('glute_builder', d)));
+  for (const d of [2, 3, 4, 5, 6]) assert.ok(!Array.from(getScheduleForDays('glute_builder', d)).includes('glute_c'));
 });
 
 /* ── Glute Builder revision (owner review 2026-11-29) ─────────────────────── */
@@ -727,4 +727,16 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   assert.match(html, /About 74 min/);
   assert.match(html, /shorter than the 90 you picked/);
   assert.match(html, /optional walk about 15 min/);
+});
+
+/* ── Pending Glute Builder migration stays tied to the reviewed fixture ───── */
+test('glute_builder pending migration and its rollback-only validation match the fixture exactly', () => {
+  const fs = require('fs');
+  const SQL = require('./benchmarks/glute-builder-sql.js');
+  assert.strictEqual(fs.readFileSync(SQL.FILES.apply, 'utf8'), SQL.APPLY, 'regenerate: node benchmarks/glute-builder-sql.js');
+  assert.strictEqual(fs.readFileSync(SQL.FILES.validate, 'utf8'), SQL.VALIDATE, 'regenerate: node benchmarks/glute-builder-sql.js');
+  assert.match(SQL.APPLY, /NOT APPLIED/);
+  assert.match(SQL.VALIDATE, /RAISE EXCEPTION 'ROLLBACK-ONLY VALIDATION/);
+  assert.doesNotMatch(SQL.APPLY, /ROLLBACK-ONLY/);
+  for (const k of ['glute_c', 'session_a', 'session_b', 'session_c']) assert.doesNotMatch(SQL.APPLY, new RegExp("\\('" + k + "', '\\["), k + ' gets no update row');
 });
