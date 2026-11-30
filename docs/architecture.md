@@ -547,6 +547,35 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Tests: `ready-for-weights.test.js` (rules, gates with mutation checks, sandboxed render of the real
   `renderWeightsCard`, Profile write scope).
 
+### Workout length — `workout-duration.js` (`Live` behind stored plans, Phase 4.3.9G, 2026-11-26)
+
+- Pure (no DOM, fetch, DB or clock). Browser global `WorkoutDuration`; Node via guarded `module.exports`.
+- `estimate(exercises, lengthMin)` → seconds: warm-up (by length) + per exercise `sets × work + (sets−1) ×
+  rest_sec + changeover`; a `tracking: 'time'` set lasts its `reps_high` seconds. Constants live in `MODEL`.
+- `build(exercises, plan, lengthMin)` → `{ exercises, estimateMin, changes, fits, onTarget }`. Over target:
+  apply `plan.trim` in order; under target: apply `plan.add` in order. Plans are per Program session.
+- **Invariants:** essentials never removed or below their `minSets`; a kept exercise changes only `sets`
+  (identity, rep range, rest, notes untouched); added work comes only from the plan; inputs never mutated;
+  essentials that cannot fit return `fits: false` rather than being cut.
+- Plan options: a step's `fromLength` (skipped below that length — the optional walk starts at 60);
+  `overToleranceSec` (default 120; 0 = never longer than the chosen length); `fillToTarget` (keep adding
+  steps that still fit instead of stopping within the 8-minute under-band). An added single flexible
+  timed block is `optional: true`; results report `liftingMin` and `optionalMin` apart, and it is always
+  listed last. Plans put the optional walk as their LAST add step with `fromLength`, so it is considered
+  only after the planned lifting; it is added only if its minimum (`reps_low`, e.g. 8 min) plus the
+  changeover still fits, shortens down to that minimum, and never exceeds `reps_high` (e.g. 15 min).
+  A session with more room than that shows its honest, shorter estimate.
+- `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
+- `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
+  `dropped_for_week`).
+- **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`; the next-up
+  card shows length chips and a live preview only when a plan exists; `startProgramSession` builds the
+  session (before Bodyweight step-ups) and stores `wkt_len_<workout id>` so `applyTemplateRanges` rebuilds
+  the same version on resume. The usual length is `profiles.workout_minutes` (NULL → 60), written only by
+  onboarding and Profile's length sheet; a Train choice is never written to the profile.
+- Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
+  `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.
