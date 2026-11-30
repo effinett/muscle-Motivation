@@ -85,6 +85,20 @@ A plateau means the user has had enough chances to progress at this load.
   stay NULL. A swap keeps the slot's range; resume reads the saved range first.
   Both screens read it (`repsLow` / `repsHigh` on each session) and
   workout-complete uses today's saved range as the current prescription.
+- **Set count (2026-11-30 review).** Each workout is compared at the set count
+  it was PRESCRIBED. With a saved per-workout target (`session.targetSets`): a
+  different target starts a fresh baseline, fewer completed sets than its own
+  target is an unfinished workout and is skipped, more sets than prescribed
+  ends the run. With no saved target (today: every workout), a set count that
+  differs from today's target ends the run, because a workout-length override
+  can prescribe fewer sets and a completed shorter prescription must never be
+  skipped to reach older history.
+- **One load (2026-11-30 review).** Plateau and the lighter session apply only
+  when the qualifying run's load equals the load today's recommendation comes
+  from (`detectPlateau().load === base`). If history ordering makes them
+  differ (e.g. a workout trained earlier but saved later at another weight),
+  the normal advice stands, so a lighter session is never computed from a load
+  the decline wasn't measured at.
 - **Incomplete evidence → normal advice.** A workout without a saved rep range
   (every legacy workout) cannot be proven comparable. The plateau history is
   cut at the first LOGGED workout with no saved target

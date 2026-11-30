@@ -511,7 +511,15 @@ test('engine: detectPlateau checks the target before the incomplete skip', () =>
   const opts = { repsLow: 8, repsHigh: 12, targetSets: 3 };
   assert.equal(P.detectPlateau(flat, opts).plateau, true);
   assert.equal(P.detectPlateau([S([9, 9], '2026-11-25', 0)].concat(flat), opts).plateau, false, 'unsaved + incomplete');
-  assert.equal(P.detectPlateau([S([9, 9], '2026-11-25', 1)].concat(flat), opts).plateau, true, 'saved + incomplete is skipped');
+  // Saved range but no saved set count: a 2-set workout could be a shorter
+  // prescription, so it ends the run (never skipped to reach older history).
+  assert.equal(P.detectPlateau([S([9, 9], '2026-11-25', 1)].concat(flat), opts).plateau, false, 'unknown set target ends the run');
+  // With the set count it was prescribed saved, an unfinished 3-set workout is skipped…
+  const unfinished = Object.assign(S([9, 9], '2026-11-25', 1), { targetSets: 3 });
+  assert.equal(P.detectPlateau([unfinished].concat(flat), opts).plateau, true, 'unfinished at the same prescription is skipped');
+  // …and a completed 2-set prescription resets the baseline.
+  const shorter = Object.assign(S([9, 9], '2026-11-25', 1), { targetSets: 2 });
+  assert.equal(P.detectPlateau([shorter].concat(flat), opts).plateau, false, 'completed shorter prescription resets');
 });
 
 test('engine: missing target is cut before the incomplete skip and the load filter', () => {
@@ -686,6 +694,99 @@ test('new schema: repeated below-target decline → the same optional lighter se
   assert.equal(next.recommendedWeight, 50, 'never applied automatically');
   assert.ok(last.card.includes(next.coachNote), 'both screens show the same note');
   assert.equal(app.db.writes('workout_exercises').length, 4, 'one insert per workout, no retries');
+});
+
+/* ── 8. Review regressions through both screens (PR #148) ────────────── */
+
+const MG = require('./benchmarks/muscle-gain-duration-fixtures.js');
+const PUSH = { exercises: Array.isArray(MG.SESSIONS.push) ? MG.SESSIONS.push : MG.SESSIONS.push.exercises };
+const PUSH_BENCH = PUSH.exercises.find((e) => e.name === 'Bench Press');
+const PUSH_BENCH_ROW = Object.assign({}, BENCH, { id: PUSH_BENCH.exercise_id, name: 'Bench Press', equipment: 'Barbell' });
+
+// The note workout-complete printed for one exercise.
+function noteFor(card, name) {
+  const items = card.split('<div class="prog-item">');
+  const it = items.find((x) => x.includes('>' + name + '<'));
+  return it ? it.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+}
+
+// Launch the real Muscle Gain Push session at `length` (null = usual 60) the
+// way Train does (?length=…), log Bench Press, finish, render workout-complete.
+async function trainPush(app, day, length, weight, reps) {
+  app.on(day);
+  app.W.location.search = length ? '?length=' + length : '';
+  vm.runInContext('currentWorkout = null; exercises = []; usualWorkoutMinutes = 60;', app.W);
+  await app.W.startProgramSession('muscle_gain', 'push', 'progression');
+  const workout = vm.runInContext('currentWorkout', app.W);
+  const ex = vm.runInContext('exercises', app.W).find((e) => e.name === 'Bench Press');
+  const launchRec = app.W.recForExercise(ex);
+  const wex = app.db.tables.workout_exercises.find((r) => r.workout_id === workout.id && r.exercise_name === 'Bench Press');
+  const sets = app.db.tables.workout_sets.filter((x) => x.workout_exercise_id === wex.id);
+  sets.forEach((x, i) => Object.assign(x, i < reps.length
+    ? { weight_lbs: weight, reps: reps[i], completed: true } : { reps: null, completed: false }));
+  app.db.tables.workouts.find((r) => r.id === workout.id).completed = true;
+  const d = await app.C.loadAll(workout.id);
+  app.C.render(d);
+  const card = unesc(app.C.__elements.progressionCard.innerHTML);
+  return { workoutId: workout.id, ex, wex, sets: sets.length, launchRec, card, note: noteFor(card, 'Bench Press') };
+}
+
+function pushApp() {
+  const app = makeApp();
+  app.db.tables.exercises.push(PUSH_BENCH_ROW);
+  app.W.exerciseLibrary = [BENCH, ROW, PUSH_BENCH_ROW];
+  app.W.authorizeProgramSession = async () => ({ allowed: true,
+    session: { session_name: 'Push', exercises: PUSH.exercises.map((e) => Object.assign({}, e)), lengthPlan: MG.PLANS.push } });
+  app.useProgram(PUSH.exercises.map((e) => Object.assign({}, e)));   // what workout-complete re-derives
+  return app;
+}
+
+test('real length override: 60 → 60 → 60 → 30 → 60 flat Bench Press never shows Plateau on either screen', async () => {
+  const app = pushApp();
+  const runs = [];
+  for (const [i, len] of [[0, null], [1, null], [2, null], [3, 30], [4, null]]) {
+    const n = len === 30 ? 3 : 4;
+    runs.push(await trainPush(app, weekly(i), len, 135, Array(n).fill(6)));
+  }
+  // The override really changed the prescription: 4 sets at 60, 3 at 30, same 5–10 range.
+  assert.deepEqual(runs.map((r) => r.sets), [4, 4, 4, 3, 4]);
+  runs.forEach((r) => assert.deepEqual([r.wex.reps_low, r.wex.reps_high], [5, 10]));
+  // Five flat workouts over 4 weeks, but the completed 30-min prescription
+  // resets the comparison: no Plateau at the last launch or on its completion.
+  assert.equal(runs[4].launchRec.plateau, false, 'workout screen at launch of #5');
+  assert.doesNotMatch(runs[4].note, /Plateau|lighter/, 'workout-complete after #5');
+  assert.equal((await app.nextRec([5, 10])).plateau, false, 'next workout screen');
+  // The 30-min workout itself never reads as a plateau either.
+  assert.doesNotMatch(runs[3].note, /Plateau|lighter/);
+});
+
+test('real length override: four flat 60-min Bench Press workouts still reach Plateau on both screens', async () => {
+  const app = pushApp();
+  let last;
+  for (let i = 0; i < 4; i++) last = await trainPush(app, weekly(i), null, 135, [6, 6, 6, 6]);
+  assert.match(last.note, /Plateau: your last 3 workouts \(over 21 days\)/);
+  const probe = { id: 'p', name: 'Bench Press', exercise_id: PUSH_BENCH.exercise_id, customId: null, sets: [],
+                  reps_low: 5, reps_high: 10, target_sets: 4 };
+  await app.W.loadExerciseHistory(probe);
+  const next = app.W.recForExercise(probe);
+  assert.equal(next.plateau, true);
+  assert.ok(last.note.includes(next.coachNote));
+});
+
+test('50 lb decline + 100 lb workout trained earlier, saved later: no 90 lb suggestion on either screen', async () => {
+  const app = makeApp();
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const plan = [[9, 9, 9], [9, 9, 8], [8, 7, 7], [7, 6, 8]];
+  let last;
+  for (let i = 0; i < plan.length; i++) last = await app.on(weekly(i)).train({ template: tpl }, 50, plan[i]);
+  assert.match(last.card, /about 45 lb/, 'the qualifying decline at 50 lb');
+  // Logged last, dated before all of them.
+  const back = await app.on('2026-10-25').train({ template: tpl }, 100, [9, 9, 9]);
+  assert.doesNotMatch(back.card, /lighter|Plateau|about 90 lb/, 'workout-complete for the backdated workout');
+  const next = await app.nextRec([8, 12]);
+  assert.equal(next.recommendedWeight, 50, 'the workout screen reads the newest-trained workout');
+  assert.equal(next.deloadWeight, 45);
+  assert.ok(next.deloadWeight < 50 || next.deloadWeight === null);
 });
 
 test('saved values always satisfy the migration CHECK', () => {

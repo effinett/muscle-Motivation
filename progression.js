@@ -444,7 +444,7 @@
     var low = num(opts.repsLow), high = num(opts.repsHigh);
     if (low === null || high === null || low > high) { low = DEFAULT_LOW; high = DEFAULT_HIGH; }
     var target = num(opts.targetSets) || 0;
-    var out = { plateau: false, declining: false, sessions: 0, chances: 0, spanDays: null, baselineTotal: null };
+    var out = { plateau: false, declining: false, sessions: 0, chances: 0, spanDays: null, baselineTotal: null, load: null };
 
     // Newest → oldest run of comparable, completed workouts.
     var run = [];
@@ -457,12 +457,25 @@
       // when the workout is also incomplete, so it can never be skipped over.
       if (!samePrescription(list[i], low, high)) break;
       if (shape.mixed) break;
-      if (shape.sets < target) continue;          // incomplete — excluded
+      // Set count (2026-11-30 review): compare against the set count that
+      // workout was PRESCRIBED, not today's. A workout-length override can
+      // prescribe fewer sets for the same exercise, and a completed shorter
+      // prescription must start a fresh baseline, never be skipped as an
+      // unfinished workout so the run reaches older history.
+      var savedSets = num(list[i].targetSets);
+      if (savedSets !== null) {
+        if (savedSets !== target) break;           // different prescription → new baseline
+        if (shape.sets < savedSets) continue;      // unfinished at the same prescription → excluded
+        if (shape.sets > savedSets) break;         // extra sets → totals not comparable
+      } else if (shape.sets !== target) {
+        break;                                     // prescription unknown: short ≠ provably unfinished
+      }
       if (key === null) key = shape;
       else if (shape.load !== key.load || shape.sets !== key.sets) break;
       run.push({ shape: shape, day: trainingDay(list[i].trainedOn) });
     }
     out.sessions = run.length;
+    out.load = key ? key.load : null;             // the load every workout in the run shares
     if (run.length < PLATEAU_MIN_WORKOUTS) return out;
 
     var chron = run.slice().reverse();            // oldest first
@@ -817,6 +830,12 @@
         selectPlateauHistory(Array.isArray(input.plateauHistory) ? input.plateauHistory : rawHistory));
       if (LOAD_POLICY_SET[input.load] === true) platHistory = referenceHistory(platHistory, input.load);
       plat = detectPlateau(platHistory, { repsLow: low, repsHigh: high, targetSets: targetSets });
+      // One load for the whole verdict: the qualifying history must be at the
+      // load today's recommendation comes from. History ordering can make them
+      // differ (e.g. a backdated workout at another weight); then the normal
+      // advice stands, so a lighter session is never computed from a load the
+      // decline wasn't measured at.
+      if (plat.load !== base) plat = { plateau: false, declining: false };
     }
     var deloadSuggested = false;
     var deloadReason = null;

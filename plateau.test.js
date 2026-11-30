@@ -406,3 +406,50 @@ test('workout screen and workout-complete reach the same verdict from saved hist
   assert.equal(next.deloadReason, 'decline');
   assert.ok(!ids.has('w9'));                       // outside the six-week window
 });
+
+/* ── Review regressions (PR #148, 2026-11-30) ──────────────────────────── */
+
+test('regression: completed sets 3 → 3 → 3 → 2 → 3, target 3 → no plateau (the 2-set workout resets)', () => {
+  // Oldest → newest: 3, 3, 3, 2, 3 sets, all flat at 9 reps, weekly.
+  const r = workoutScreen([
+    W(50, [9, 9, 9], wk(0)), W(50, [9, 9], wk(1)), W(50, [9, 9, 9], wk(2)),
+    W(50, [9, 9, 9], wk(3)), W(50, [9, 9, 9], wk(4))
+  ]);
+  assert.equal(r.plateau, false);
+  assert.equal(r.deloadSuggested, false);
+});
+
+test('regression: saved set target — unfinished is skipped, a shorter prescription resets', () => {
+  const four = (extra) => [W(50, [9, 9, 9], wk(0), { targetSets: 3 }), W(50, [9, 9], wk(1), extra),
+    W(50, [9, 9, 9], wk(2), { targetSets: 3 }), W(50, [9, 9, 9], wk(3), { targetSets: 3 }),
+    W(50, [9, 9, 9], wk(4), { targetSets: 3 })];
+  assert.equal(workoutScreen(four({ targetSets: 3 })).plateau, true, 'unfinished 3-set workout skipped');
+  assert.equal(workoutScreen(four({ targetSets: 2 })).plateau, false, 'completed 2-set prescription resets');
+  // Today's target changes (e.g. a 30-min session): older 3-set prescriptions don't compare.
+  assert.equal(workoutScreen(four({ targetSets: 3 }), { targetSets: 2 }).plateau, false);
+});
+
+test('regression: 50 lb decline + 100 lb workout trained earlier, saved later → never a 90 lb lighter session', () => {
+  const decline = [W(50, [7, 6, 8], '2026-11-22'), W(50, [8, 7, 7], '2026-11-15'),
+                   W(50, [9, 9, 8], '2026-11-08'), W(50, [9, 9, 9], '2026-11-01')];
+  // Trained Oct 25, saved after every 50 lb workout.
+  const backdated = W(100, [9, 9, 9], '2026-10-25', { date: '2026-11-29T18:00:00Z', savedAt: '2026-11-29T18:00:00Z' });
+
+  // workout-complete order (save time, the backdated one first): the
+  // recommendation reads 100 lb, the decline is at 50 lb → normal advice.
+  const bySave = [backdated].concat(decline);
+  const c = workoutScreen(bySave, { plateauHistory: bySave });
+  assert.equal(c.recommendedWeight, 100);
+  assert.equal(c.deloadSuggested, false);
+  assert.equal(c.deloadWeight, null);
+  assert.equal(c.plateau, false);
+  assert.doesNotMatch(c.coachNote, /lighter|Plateau/);
+
+  // workout screen order (training date): the recommendation and the decline
+  // are both at 50 lb → the optional lighter session at about 45 lb.
+  const byDate = decline.concat([backdated]);
+  const w = workoutScreen(byDate, { plateauHistory: byDate });
+  assert.equal(w.recommendedWeight, 50);
+  assert.equal(w.deloadSuggested, true);
+  assert.equal(w.deloadWeight, 45);
+});
