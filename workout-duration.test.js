@@ -531,6 +531,11 @@ test('glute_builder: the proposed sessions are distinct from the copies they rep
   for (const k of Object.keys(GB.PROPOSED)) {
     const shared = ids(GB.PROPOSED[k]).filter((id) => ids(GB.LIVE[k]).includes(id));
     // Upper Push / Pull keep the push or pull half of today's full-upper copy.
+    if (k === 'glute_b' || k === 'glute_lower_b') {
+      // A one-slot edit: Hip Thrust replaces Cable Pull-Through; everything else stays.
+      assert.strictEqual(ids(GB.LIVE[k]).filter((id) => !ids(GB.PROPOSED[k]).includes(id)).length, 1);
+      continue;
+    }
     const limit = (k === 'upper_push_a' || k === 'upper_pull_a') ? 4 : 2;
     assert.ok(shared.length <= limit, `${k} shares ${shared.length} with today's copy`);
     assert.notDeepStrictEqual(ids(GB.PROPOSED[k]), ids(GB.LIVE[k]));
@@ -546,8 +551,9 @@ for (const days of DAYS) {
       const got = new Set();
       keys.forEach((k) => W.build(GB.SESSIONS[k], GB.PLANS[k], len).exercises.forEach((e) => got.add(GB.PATTERN[e.exercise_id])));
       const missing = GB_MAJOR.filter((p) => !got.has(p));
-      // Known, documented limit: a 2- or 3-day week done entirely at 30 has no horizontal pull.
-      const allowed = (days <= 3 && len === 30) ? ['horizontal_pull'] : [];
+      // Owner decision 2026-11-29: at 30 the 2- and 3-day weeks keep a press and a ROW
+      // (incline press + seated cable row); the overhead press and pulldown return from 45.
+      const allowed = (days <= 3 && len === 30) ? ['vertical_push', 'vertical_pull'] : [];
       assert.deepStrictEqual(missing, allowed, `${days}d @${len}`);
     }
     const combos = Math.pow(4, keys.length);
@@ -563,4 +569,93 @@ for (const days of DAYS) {
 test('glute_builder: proposed 4–6 day schedules match schedules.js; 2 and 3 days are the proposed change', () => {
   for (const d of [4, 5, 6]) assert.deepStrictEqual(GB.SCHEDULE[d], Array.from(getScheduleForDays('glute_builder', d)));
   assert.deepStrictEqual(Array.from(getScheduleForDays('glute_builder', 2)), ['glute_a', 'glute_b'], 'live 2-day is lower-only today');
+});
+
+/* ── Glute Builder revision (owner review 2026-11-29) ─────────────────────── */
+
+test('glute_builder Full Body Glute at 30: goblet squat, single-leg hip thrust, incline press and a row', () => {
+  const at = (len) => ids(W.build(GB.SESSIONS.full_body_glute, GB.PLANS.full_body_glute, len).exercises);
+  const s30 = at(30);
+  for (const id of [GB.ID.goblet, GB.ID.slHipThrust, GB.ID.inclineDb, GB.ID.cableRow]) assert.ok(s30.includes(id), 'kept at 30: ' + id);
+  assert.ok(!s30.includes(GB.ID.pulldown));
+  assert.ok(at(45).includes(GB.ID.pulldown), 'the pulldown is the first upper lift back');
+  for (const len of [45, 60, 90]) assert.ok(at(len).includes(GB.ID.pulldown) && at(len).includes(GB.ID.cableRow), 'both pulls @' + len);
+});
+
+test('glute_builder 2- and 3-day weeks keep a press and a row in every mix of lengths', () => {
+  for (const days of [2, 3]) {
+    const keys = GB.SCHEDULE[days];
+    for (let c = 0; c < Math.pow(4, keys.length); c++) {
+      let n = c; const got = new Set();
+      keys.forEach((k) => { const len = W.LENGTHS[n % 4]; n = Math.floor(n / 4);
+        W.build(GB.SESSIONS[k], GB.PLANS[k], len).exercises.forEach((e) => got.add(GB.PATTERN[e.exercise_id])); });
+      assert.ok(got.has('horizontal_push') && got.has('horizontal_pull'), `${days}d mix #${c}`);
+    }
+  }
+});
+
+test('glute_builder Glute B: Hip Thrust replaces Cable Pull-Through; at 30 it keeps 2+ sets with RDL lead and leg press', () => {
+  assert.ok(!ids(GB.SESSIONS.glute_b).includes(GB.ID.pullThrough));
+  assert.strictEqual(GB.SESSIONS.glute_b[3].exercise_id, GB.ID.hipThrust, 'same slot');
+  const r = W.build(GB.SESSIONS.glute_b, GB.PLANS.glute_b, 30);
+  assert.strictEqual(r.exercises[0].exercise_id, GB.ID.rdl, 'RDL leads');
+  const ht = r.exercises.find((e) => e.exercise_id === GB.ID.hipThrust);
+  assert.ok(ht && ht.sets >= 2);
+  assert.ok(r.exercises.some((e) => e.exercise_id === GB.ID.legPress));
+  for (const e of r.exercises) {
+    const orig = GB.SESSIONS.glute_b.find((o) => o.exercise_id === e.exercise_id);
+    assert.strictEqual(e.rest_sec, orig.rest_sec, 'rest kept: ' + e.name);
+  }
+});
+
+test('glute_builder 90-minute adds: no stacked pulls on Upper Pull, Glute Pump stays light and high-rep', () => {
+  const PULLS = ['horizontal_pull', 'vertical_pull'];
+  const addedPulls = GB.PLANS.upper_pull_a.add.filter((s) => s.exercise && PULLS.includes(GB.PATTERN[s.exercise.exercise_id]));
+  assert.strictEqual(addedPulls.length, 0, 'Upper Pull adds no extra row or pulldown exercises');
+  for (const step of GB.PLANS.glute_pump.add) {
+    if (!step.exercise || step.exercise.optional || step.exercise.tracking === 'time') continue;
+    assert.ok(step.exercise.reps_low >= 10 && step.exercise.rest_sec <= 60, 'light add: ' + step.exercise.name);
+  }
+  const bridges = [GB.ID.gluteBridge, 'da2d9535-6e82-4790-84c9-8e1a0d549718'];
+  const r = W.build(GB.SESSIONS.glute_pump, GB.PLANS.glute_pump, 90);
+  assert.ok(r.exercises.filter((e) => bridges.includes(e.exercise_id)).length <= 1, 'one bridge variation');
+  for (const e of r.exercises) if (!e.optional) assert.ok(e.rest_sec <= 75, 'pump rest stays short: ' + e.name);
+});
+
+test('glute_builder: the walk only appears at 90, only for 8–15 minutes, and is last', () => {
+  for (const key of GB_KEYS) {
+    for (const len of W.LENGTHS) {
+      const r = W.build(GB.SESSIONS[key], GB.PLANS[key], len);
+      const w = r.exercises.find((e) => e.optional);
+      if (len < 90) { assert.ok(!w, key + ' @' + len); continue; }
+      if (w) {
+        assert.ok(r.optionalMin >= 8 && r.optionalMin <= 15, `${key}: ${r.optionalMin}`);
+        assert.strictEqual(r.exercises[r.exercises.length - 1], w);
+      }
+    }
+  }
+});
+
+test('glute_builder: plans exist only for scheduled keys; legacy keys keep their stored workouts', () => {
+  const scheduled = new Set([].concat(...Object.values(GB.SCHEDULE)));
+  for (const k of Object.keys(GB.PLANS)) if (k !== 'glute_c') assert.ok(scheduled.has(k), k);
+  for (const k of ['session_a', 'session_b', 'session_c', 'upper']) {
+    assert.ok(!(k in GB.PLANS), k + ' has no plan');
+    assert.ok(!(k in GB.PROPOSED), k + ' content unchanged');
+  }
+});
+
+test('glute_builder: the Train preview and the started workout build the same order and time', () => {
+  const { sb } = trainSandbox();
+  for (const key of GB_KEYS) {
+    for (const len of W.LENGTHS) {
+      const sess = { exercises: GB.SESSIONS[key], lengthPlan: GB.PLANS[key] };
+      const preview = sb.lengthAdjustedSession(sess, len);   // what the preview renders
+      const direct = W.build(GB.SESSIONS[key], GB.PLANS[key], len);
+      assert.deepStrictEqual(preview.exercises.map((e) => e.exercise_id), direct.exercises.map((e) => e.exercise_id), `${key} @${len}`);
+      assert.strictEqual(preview.estimateMin, direct.estimateMin);
+    }
+  }
+  // startProgramSession inserts lengthAdjustedSession(...).exercises in order (order_index: i).
+  assert.match(extractFn(WORKOUT, 'startProgramSession'), /lengthAdjustedSession\(sessData, lengthMin\)/);
 });
