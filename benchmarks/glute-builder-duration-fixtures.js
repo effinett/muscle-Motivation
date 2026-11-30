@@ -110,21 +110,28 @@ const sets = (ref, to) => ({ sets: ref, to });
 const add = (exercise) => ({ exercise });
 const WALK = () => ex('Incline Treadmill Walk', ID.walk, 1, 480, 900, 0,
   'Optional easy cardio: up to 15 min at a pace you can talk at.', 'time');
-// The optional walk is the LAST add step and only at 90: lifting fills the time first.
+// Walk rule: optional, 90 minutes only, always last. It is the last add step, so
+// it is considered only after the planned lifting is in; it is added only when at
+// least 8 minutes (plus the changeover) remain, and it never runs past 15 minutes.
+// If more than 15 minutes remain, the session shows its honest, shorter estimate.
 const addWalk = () => ({ exercise: WALK(), fromLength: 90 });
 
+// Longer sessions add hamstrings, quads, calves and core — not more thrusts,
+// bridges, kickbacks or abductions (owner review 2026-11-30). One extra Hip
+// Thrust set (the main lift) is the last lifting step, so it only lands at 90.
 const P_HIP = { essential: [ID.hipThrust, ID.rdl], minSets: { [ID.hipThrust]: 3, [ID.rdl]: 2 },
   // At 30 the reverse lunge outlasts the kickback so the week keeps a single-leg pattern.
   trim: [sets(ID.seatedAbd, 2), sets(ID.legCurl, 2), cut(ID.legCurl), sets(ID.kickback, 2), sets(ID.revLunge, 2),
     sets(ID.deadBug, 2), cut(ID.seatedAbd), cut(ID.kickback), sets(ID.rdl, 2), cut(ID.revLunge)],
-  add: [sets(ID.hipThrust, 5), sets(ID.kickback, 4), add(ex('Back Extension', ID.backExt, 3, 12, 15, 60, 'Round slightly and squeeze the glutes to come up.')),
-    sets(ID.rdl, 4), sets(ID.revLunge, 4), add(ex('Glute Bridge', ID.gluteBridge, 2, 20, 25, 45, 'Bodyweight burnout.')), addWalk()] };
+  add: [sets(ID.legCurl, 4), add(ex('Leg Extension', 'e3b57420-d4b6-4f4a-9045-4ad9419ee788', 3, 12, 15, 60)), add(ex('Standing Calf Raise', ID.calf, 3, 12, 20, 60)),
+    add(ex('Cable Crunch', '5e02a1cf-e84c-47ae-943d-e01a5ffc7575', 3, 10, 15, 60)), sets(ID.hipThrust, 5), addWalk()] };
 const P_RDL = { essential: [ID.rdl, ID.legPress, ID.hipThrust], minSets: { [ID.rdl]: 3, [ID.legPress]: 2, [ID.hipThrust]: 2 },
   // Accessories go first; the hip thrust, leg press and RDL keep their full rest.
   trim: [sets(ID.standAbd, 2), sets(ID.legCurl, 2), cut(ID.legCurl), sets(ID.plank, 2), sets(ID.bss, 2),
     cut(ID.standAbd), cut(ID.bss), cut(ID.plank), sets(ID.legPress, 2), sets(ID.hipThrust, 2), sets(ID.rdl, 3)],
-  add: [sets(ID.rdl, 5), sets(ID.hipThrust, 4), add(ex('Cable Pull-Through', ID.pullThrough, 3, 12, 15, 60, 'Hip hinge pattern. Drive hips forward at the top.')),
-    sets(ID.legPress, 4), sets(ID.bss, 4), add(ex('Seated Hip Abduction', ID.seatedAbd, 3, 15, 20, 60)), addWalk()] };
+  // No extra hinge, thrust or abduction: hamstrings, quads, calves and core instead.
+  add: [sets(ID.legCurl, 4), add(ex('Leg Extension', 'e3b57420-d4b6-4f4a-9045-4ad9419ee788', 3, 12, 15, 60)), add(ex('Seated Calf Raise', ID.seatedCalf, 3, 12, 20, 60)),
+    sets(ID.legPress, 4), add(ex('Cable Crunch', '5e02a1cf-e84c-47ae-943d-e01a5ffc7575', 3, 10, 15, 60)), addWalk()] };
 const P_SQUAT = { essential: [ID.squat, ID.slHipThrust], minSets: { [ID.squat]: 3, [ID.slHipThrust]: 2 },
   trim: [cut(ID.calf), sets(ID.seatedAbd, 2), sets(ID.kickback, 2), sets(ID.stepUp, 2), sets(ID.plank, 2),
     cut(ID.seatedAbd), cut(ID.stepUp), cut(ID.kickback)],
@@ -163,23 +170,25 @@ const PLANS = {
     add: [sets(ID.pulldown, 4), sets(ID.cableRow, 4), add(ex('Reverse Pec Deck', 'e13b981a-d39c-498a-9db2-419c9f953126', 3, 12, 20, 60)),
       sets(ID.hammer, 3), add(ex('Incline Dumbbell Curl', '820e77e6-ea59-4767-987f-618f6f7cfc01', 3, 10, 12, 60)),
       sets(ID.facePull, 4), sets(ID.curl, 4), addWalk()] },
+  // Glute Pump stays the light day (it comes right before Full Body Glute in the
+  // 6-day week): longer sessions add NO glute work, only light hamstring, quad,
+  // calf and core sets.
   glute_pump: { essential: [ID.hipThrust, ID.walkLunge], minSets: { [ID.hipThrust]: 3, [ID.walkLunge]: 2 },
     trim: [sets(ID.gluteBridge, 1), sets(ID.seatedAbd, 2), sets(ID.kickback, 2), cut(ID.gluteBridge), sets(ID.pullThrough, 2),
       cut(ID.seatedAbd), sets(ID.walkLunge, 2)],
-    // Only light, high-rep additions (12–25 reps, 45–60 s rest); one bridge in the session.
-    add: [sets(ID.hipThrust, 4), sets(ID.kickback, 4), sets(ID.pullThrough, 4), add(ex('Leg Curl', ID.legCurl, 3, 12, 15, 60)),
-      sets(ID.walkLunge, 4), add(ex('Standing Hip Abduction', ID.standAbd, 3, 20, 25, 45, 'Per leg.')),
-      sets(ID.seatedAbd, 4), add(ex('Dead Bug', ID.deadBug, 3, 10, 15, 60, 'Per side.')), sets(ID.legCurl, 4),
-      sets(ID.standAbd, 4), addWalk()] },
+    add: [add(ex('Leg Curl', ID.legCurl, 3, 12, 15, 60)), add(ex('Leg Extension', 'e3b57420-d4b6-4f4a-9045-4ad9419ee788', 3, 15, 20, 45)),
+      add(ex('Standing Calf Raise', ID.calf, 3, 15, 20, 45)), add(ex('Dead Bug', ID.deadBug, 3, 10, 15, 60, 'Per side.')),
+      sets(ID.legCurl, 4), addWalk()] },
   // Row and incline press are the required upper work at 30 (2- and 3-day weeks
   // get a press and a row even at 30); the pulldown is the first upper lift back.
   full_body_glute: { essential: [ID.goblet, ID.slHipThrust, ID.inclineDb, ID.cableRow],
     minSets: { [ID.goblet]: 2, [ID.slHipThrust]: 2, [ID.inclineDb]: 2, [ID.cableRow]: 2 },
     trim: [sets(ID.plank, 2), sets(ID.pulldown, 2), sets(ID.cableRow, 2), cut(ID.dbShoulder), sets(ID.goblet, 2),
       sets(ID.slHipThrust, 2), cut(ID.pulldown), sets(ID.inclineDb, 2), cut(ID.plank)],
-    add: [sets(ID.goblet, 4), sets(ID.slHipThrust, 4), add(ex('Back Extension', ID.backExt, 3, 12, 15, 60, 'Round slightly and squeeze the glutes to come up.')),
-      sets(ID.dbShoulder, 3), add(ex('Cable Kickback', ID.kickback, 3, 12, 15, 60, 'Per leg.')), add(ex('Lateral Raise', ID.lateral, 3, 12, 20, 60)),
-      add(ex('Bicep Curl', ID.curl, 2, 10, 15, 60)), addWalk()] },
+    // The day after Glute Pump: longer sessions add upper body and calves, not glute work.
+    add: [sets(ID.dbShoulder, 3), add(ex('Lateral Raise', ID.lateral, 3, 12, 20, 60)), add(ex('Face Pull', ID.facePull, 3, 12, 20, 60)),
+      add(ex('Bicep Curl', ID.curl, 2, 10, 15, 60)), add(ex('Tricep Pushdown', ID.pushdown, 2, 10, 15, 60)),
+      sets(ID.goblet, 4), add(ex('Standing Calf Raise', ID.calf, 3, 12, 20, 60)), addWalk()] },
 };
 // Never longer than the chosen length, and use the whole length when it grows.
 new Set(Object.values(PLANS)).forEach((p) => { p.overToleranceSec = 0; p.fillToTarget = true; });

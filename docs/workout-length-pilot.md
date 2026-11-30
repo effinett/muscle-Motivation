@@ -458,12 +458,11 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 
 **What is wrong today.** The three lower workouts are each stored under 3–4 names (Glute A = Glute & Lower A = Session A = **Full Body Glute**; Glute B = Glute & Lower B = Session B; Glute C = Session C = **Glute Pump**), and all five upper names (Upper, Upper A, Upper B, **Upper Push**, **Upper Pull**) are one full-upper workout. So the 4-day week repeats the same upper day, Upper Push and Upper Pull are identical, Glute Pump is the squat day again, Full Body Glute is the hip-thrust day again with no upper work, and the 2- and 3-day weeks have no upper body at all.
 
-**Approved:** the five new workouts, Glute A + Full Body Glute for 2 days and Glute A + Glute B + Full Body Glute for 3 days, and the optional walk at 90 only. **Rules:** never longer than the chosen length; at 30 the main lifts stay with full rest; longer sessions add useful lifting first; at 90 only, an optional easy walk is added last and only when 8–15 minutes remain after the lifting (a 90 that still lands short shows its real estimate).
+**Approved:** the five new workouts, Glute A + Full Body Glute for 2 days and Glute A + Glute B + Full Body Glute for 3 days, and the optional walk at 90 only. **Rules:** never longer than the chosen length; at 30 the main lifts stay with full rest; longer sessions add useful lifting first. **Walk rule:** optional, at 90 minutes only, always the last item; it is added only when at least 8 minutes remain after the planned lifting, and it never runs past 15 minutes. When more than 15 minutes remain, the session shows its honest, shorter estimate instead of adding filler.
 
 ### Proposed new workouts (replace the copies)
 
 - **Glute B — RDL lead (Hip Thrust replaces Cable Pull-Through):** Romanian Deadlift 4×6–10, Leg Press 3×8–12, Bulgarian Split Squat 3×8–10, Hip Thrust 3×8–12, Leg Curl 3×10–15, Standing Hip Abduction 3×15–20, Plank 3×30–60 s
-- **undefined:** Romanian Deadlift 4×6–10, Leg Press 3×8–12, Bulgarian Split Squat 3×8–10, Hip Thrust 3×8–12, Leg Curl 3×10–15, Standing Hip Abduction 3×15–20, Plank 3×30–60 s
 - **Upper B (new):** Incline Dumbbell Press 3×8–12, Neutral-Grip Lat Pulldown 3×8–12, Chest-Supported Dumbbell Row 3×8–12, Lateral Raise 3×12–20, Hammer Curl 3×10–15, Overhead Tricep Extension 3×10–15, Dead Bug 3×10–15
 - **Upper Push (new):** Dumbbell Press 3×8–12, Dumbbell Shoulder Press 3×8–12, Incline Dumbbell Press 3×10–12, Lateral Raise 3×12–20, Tricep Pushdown 3×10–15, Overhead Tricep Extension 2×10–15, Plank 3×30–60 s
 - **Upper Pull (new):** Lat Pulldown 3×8–12, Seated Cable Row 3×8–12, Dumbbell Row 3×8–12, Face Pull 3×12–20, Bicep Curl 3×10–15, Hammer Curl 2×10–15, Dead Bug 3×10–15
@@ -492,8 +491,8 @@ Main lifts: Hip Thrust, Romanian Deadlift.
 |---|---|---|---|---|---|
 | 30 | 30 | 30 | — | vs written: Reverse Lunge 3→2, −Leg Curl, −Cable Kickback, −Seated Hip Abduction, Dead Bug 3→2 | Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 2, Dead Bug 2 [core] |
 | 45 | 44 | 44 | — | Reverse Lunge 2→3, +Cable Kickback 3, +Seated Hip Abduction 2, Dead Bug 2→3 | Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 3, Cable Kickback 3, Seated Hip Abduction 2, Dead Bug 3 [core] |
-| 60 | 59 | 59 | — | Hip Thrust 4→5, Romanian Deadlift 3→4, +Leg Curl 3, Cable Kickback 3→4, Seated Hip Abduction 2→3 | Hip Thrust 5, Romanian Deadlift 4, Reverse Lunge 3, Leg Curl 3, Cable Kickback 4, Seated Hip Abduction 3, Dead Bug 3 [core] |
-| 90 | 88 | 73 | 15 | Reverse Lunge 3→4, +Back Extension 3, +Glute Bridge 2, +walk 15 min | Hip Thrust 5, Romanian Deadlift 4, Reverse Lunge 4, Leg Curl 3, Cable Kickback 4, Seated Hip Abduction 3, Dead Bug 3 [core], Back Extension 3, Glute Bridge 2, Incline Treadmill Walk 15 min (optional) |
+| 60 | 60 | 60 | — | +Leg Curl 4, Seated Hip Abduction 2→3, +Leg Extension 3 | Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 3, Leg Curl 4, Cable Kickback 3, Seated Hip Abduction 3, Dead Bug 3 [core], Leg Extension 3 |
+| 90 | 90 | 76 | 14 | Hip Thrust 4→5, +Standing Calf Raise 3, +Cable Crunch 3, +walk 14 min | Hip Thrust 5, Romanian Deadlift 3, Reverse Lunge 3, Leg Curl 4, Cable Kickback 3, Seated Hip Abduction 3, Dead Bug 3 [core], Leg Extension 3, Standing Calf Raise 3, Cable Crunch 3, Incline Treadmill Walk 14 min (optional) |
 
 #### Glute B — RDL lead (Hip Thrust replaces Cable Pull-Through) — as written: Romanian Deadlift 4, Leg Press 3, Bulgarian Split Squat 3, Hip Thrust 3, Leg Curl 3, Standing Hip Abduction 3, Plank 3 (~55 min)
 
@@ -503,8 +502,8 @@ Main lifts: Romanian Deadlift, Leg Press, Hip Thrust.
 |---|---|---|---|---|---|
 | 30 | 28 | 28 | — | vs written: −Bulgarian Split Squat, −Leg Curl, −Standing Hip Abduction, −Plank | Romanian Deadlift 4, Leg Press 3, Hip Thrust 3 |
 | 45 | 45 | 45 | — | +Bulgarian Split Squat 3, +Standing Hip Abduction 2, +Plank 2 | Romanian Deadlift 4, Leg Press 3, Bulgarian Split Squat 3, Hip Thrust 3, Standing Hip Abduction 2, Plank 2 [core] |
-| 60 | 60 | 60 | — | Romanian Deadlift 4→5, Hip Thrust 3→4, +Leg Curl 3, Standing Hip Abduction 2→3, Plank 2→3 | Romanian Deadlift 5, Leg Press 3, Bulgarian Split Squat 3, Hip Thrust 4, Leg Curl 3, Standing Hip Abduction 3, Plank 3 [core] |
-| 90 | 89 | 78 | 11 | Leg Press 3→4, Bulgarian Split Squat 3→4, +Cable Pull-Through 3, +Seated Hip Abduction 3, +walk 11 min | Romanian Deadlift 5, Leg Press 4, Bulgarian Split Squat 4, Hip Thrust 4, Leg Curl 3, Standing Hip Abduction 3, Plank 3 [core], Cable Pull-Through 3, Seated Hip Abduction 3, Incline Treadmill Walk 11 min (optional) |
+| 60 | 59 | 59 | — | Leg Press 3→4, +Leg Curl 4, Standing Hip Abduction 2→3, Plank 2→3 | Romanian Deadlift 4, Leg Press 4, Bulgarian Split Squat 3, Hip Thrust 3, Leg Curl 4, Standing Hip Abduction 3, Plank 3 [core] |
+| 90 | 90 | 78 | 12 | +Leg Extension 3, +Seated Calf Raise 3, +Cable Crunch 3, +walk 12 min | Romanian Deadlift 4, Leg Press 4, Bulgarian Split Squat 3, Hip Thrust 3, Leg Curl 4, Standing Hip Abduction 3, Plank 3 [core], Leg Extension 3, Seated Calf Raise 3, Cable Crunch 3, Incline Treadmill Walk 12 min (optional) |
 
 #### Upper A — as written: Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Lat Pulldown 3, Face Pull 3, Bicep Curl 3, Tricep Pushdown 3, Plank 3 (~56 min)
 
@@ -557,9 +556,9 @@ Main lifts: Hip Thrust, Walking Lunge.
 | Length | Total | Lifting | Walk | Change vs shorter | Full workout |
 |---|---|---|---|---|---|
 | 30 | 29 | 29 | — | vs written: Cable Kickback 3→2, Seated Hip Abduction 3→2, −Glute Bridge | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 2, Seated Hip Abduction 2 |
-| 45 | 45 | 45 | — | Hip Thrust 3→4, Walking Lunge 3→4, Cable Pull-Through 3→4, Cable Kickback 2→4, Seated Hip Abduction 2→4, +Glute Bridge 2 | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 2 |
-| 60 | 60 | 60 | — | +Leg Curl 4, +Standing Hip Abduction 4 | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 2, Leg Curl 4, Standing Hip Abduction 4 |
-| 90 | 83 | 68 | 15 | +Dead Bug 3, +walk 15 min | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 2, Leg Curl 4, Standing Hip Abduction 4, Dead Bug 3 [core], Incline Treadmill Walk 15 min (optional) |
+| 45 | 44 | 44 | — | Cable Kickback 2→3, Seated Hip Abduction 2→3, +Glute Bridge 2, +Leg Curl 4 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 4 |
+| 60 | 59 | 59 | — | Leg Curl 4→3, +Leg Extension 3, +Standing Calf Raise 3, +Dead Bug 3 | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 3, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core] |
+| 90 | 78 | 63 | 15 | Leg Curl 3→4, +walk 15 min | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2, Leg Curl 4, Leg Extension 3, Standing Calf Raise 3, Dead Bug 3 [core], Incline Treadmill Walk 15 min (optional) |
 
 #### Full Body Glute (new) — as written: Goblet Squat 3, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 3 (~50 min)
 
@@ -569,20 +568,44 @@ Main lifts: Goblet Squat, Single-Leg Hip Thrust, Incline Dumbbell Press, Seated 
 |---|---|---|---|---|---|
 | 30 | 29 | 29 | — | vs written: Goblet Squat 3→2, Single-Leg Hip Thrust 3→2, −Lat Pulldown, Seated Cable Row 3→2, −Dumbbell Shoulder Press, Plank 3→2 | Goblet Squat 2, Single-Leg Hip Thrust 2, Incline Dumbbell Press 3, Seated Cable Row 2, Plank 2 [core] |
 | 45 | 45 | 45 | — | Goblet Squat 2→3, Single-Leg Hip Thrust 2→3, +Lat Pulldown 2, Seated Cable Row 2→3, +Dumbbell Shoulder Press 2 | Goblet Squat 3, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 2, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 2 [core] |
-| 60 | 60 | 60 | — | Goblet Squat 3→4, Single-Leg Hip Thrust 3→4, Lat Pulldown 2→3, Plank 2→3, +Back Extension 3 | Goblet Squat 4, Single-Leg Hip Thrust 4, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 3 [core], Back Extension 3 |
-| 90 | 89 | 79 | 10 | Dumbbell Shoulder Press 2→3, +Cable Kickback 3, +Lateral Raise 3, +Bicep Curl 2, +walk 10 min | Goblet Squat 4, Single-Leg Hip Thrust 4, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Plank 3 [core], Back Extension 3, Cable Kickback 3, Lateral Raise 3, Bicep Curl 2, Incline Treadmill Walk 10 min (optional) |
+| 60 | 60 | 60 | — | Goblet Squat 3→4, Lat Pulldown 2→3, Dumbbell Shoulder Press 2→3, Plank 2→3, +Lateral Raise 3 | Goblet Squat 4, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Plank 3 [core], Lateral Raise 3 |
+| 90 | 90 | 81 | 9 | +Face Pull 3, +Bicep Curl 2, +Tricep Pushdown 2, +Standing Calf Raise 3, +walk 9 min | Goblet Squat 4, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Plank 3 [core], Lateral Raise 3, Face Pull 3, Bicep Curl 2, Tricep Pushdown 2, Standing Calf Raise 3, Incline Treadmill Walk 9 min (optional) |
 
 ### Weekly coverage (proposed schedules)
 
 | Days | Missing patterns at 30 / 45 / 60 / 90 | Direct glute sets per week at 30 / 45 / 60 / 90 | Compound glute sets (squat, hinge, lunge) at 30 / 45 / 60 / 90 |
 |---|---|---|---|
-| 2 | vertical push+vertical pull / none / none / none | 6 / 12 / 19 / 27 | 7 / 9 / 11 / 12 |
-| 3 | vertical push+vertical pull / none / none / none | 9 / 17 / 26 / 40 | 14 / 19 / 22 / 25 |
-| 4 | none / none / none / none | 7 / 14 / 19 / 30 | 12 / 16 / 18 / 21 |
-| 5 | none / none / none / none | 17 / 32 / 41 / 52 | 15 / 20 / 22 / 25 |
-| 6 | none / none / none / none | 19 / 35 / 48 / 62 | 17 / 23 / 26 / 29 |
+| 2 | vertical push+vertical pull / none / none / none | 6 / 12 / 13 / 14 | 7 / 9 / 10 / 10 |
+| 3 | vertical push+vertical pull / none / none / none | 9 / 17 / 19 / 20 | 14 / 19 / 21 / 21 |
+| 4 | none / none / none / none | 7 / 14 / 16 / 17 | 12 / 16 / 17 / 17 |
+| 5 | none / none / none / none | 17 / 28 / 30 / 31 | 15 / 19 / 20 / 20 |
+| 6 | none / none / none / none | 19 / 31 / 33 / 34 | 17 / 22 / 24 / 24 |
 
 Direct glute sets: hip thrusts, single-leg hip thrusts, glute bridges, kickbacks, pull-throughs, abductions and back extensions. Compound glute sets: squats, goblet squats, leg press, RDLs, lunges, split squats and step-ups. At 30 the 2- and 3-day weeks have no overhead press or pulldown (those return at 45) but always keep the incline press and the seated cable row, in every mix of lengths. Core survives every possible mix of lengths at every frequency (checked exhaustively).
+
+### Glute volume review (2026-11-30)
+
+**How sets are counted.** One working set counts once, whether it is bilateral or unilateral: a set of single-leg hip thrusts, kickbacks, step-ups or split squats done on both legs counts as 1 set, not 2. Warm-up sets and the walk never count.
+
+**What changed.** Each lower day used to grow by adding more thrusts, kickbacks, pull-throughs, abductions, bridges and extra RDL sets. Now the longer versions add hamstrings (leg curl), quads (leg extension), calves and core instead, and Full Body Glute adds upper-body work. The only extra glute set left is one more Hip Thrust on Glute A (its main lift), and it lands only at 90. Glute Pump never grows its glute work, so it stays the light day before Full Body Glute.
+
+| Week | Before (direct + compound) at 45 / 60 / 90 | Now at 45 / 60 / 90 |
+|---|---|---|
+| 5 days | 32 + 20 / 41 + 22 / 52 + 25 | 28 + 19 / 30 + 20 / 31 + 20 |
+| 6 days | 35 + 23 / 48 + 26 / 62 + 29 | 31 + 22 / 33 + 24 / 34 + 24 |
+
+Per workout now (direct + compound glute sets):
+
+| Workout | 30 | 45 | 60 | 90 |
+|---|---|---|---|---|
+| Glute A | 4 + 5 (30 min) | 9 + 6 (44 min) | 10 + 6 (60 min) | 11 + 6 (90 min) |
+| Glute B | 3 + 7 (28 min) | 5 + 10 (45 min) | 6 + 11 (59 min) | 6 + 11 (90 min) |
+| Glute Pump | 10 + 3 (29 min) | 14 + 3 (44 min) | 14 + 3 (59 min) | 14 + 3 (78 min) |
+| Full Body Glute | 2 + 2 (29 min) | 3 + 3 (45 min) | 3 + 4 (60 min) | 3 + 4 (90 min) |
+
+Glute Pump lands at 78 minutes at 90 because it no longer adds glute work and the walk is capped at 15. That is its honest estimate.
+
+**Proposed, not applied: drop the Glute Bridge burnout (2 × 20–25) from Glute Pump.** As written, Pump already carries 14 direct sets, because the bridge repeats the hip thrust done earlier in the same session. Without it, the 6-day week would be 29 / 31 / 32 direct sets at 45 / 60 / 90 (5 days: 26 / 28 / 29), and Pump would estimate 57 min at 60 and 74 min at 90. It is a content change, so it waits for your call.
 
 ### 6-day week, including the week boundary
 
@@ -590,20 +613,20 @@ The app runs the schedule as a rotation, so the order below repeats with no fixe
 
 | Day | Workout | Heavy lower lift | Direct glute sets at 60 |
 |---|---|---|---|
-| 1 | Glute A | Hip Thrust 4×6–12, RDL | 12 |
+| 1 | Glute A | Hip Thrust 4×6–12, RDL | 10 |
 | 2 | Upper Push | — | 0 |
-| 3 | Glute B | RDL 4×6–10, Leg Press | 7 |
+| 3 | Glute B | RDL 4×6–10, Leg Press | 6 |
 | 4 | Upper Pull | — | 0 |
-| 5 | Glute Pump | none (12–25 reps, 45–75 s rest) | 22 |
-| 6 | Full Body Glute | Goblet Squat, Single-Leg Hip Thrust (moderate) | 7 |
+| 5 | Glute Pump | none (12–25 reps, 45–75 s rest) | 14 |
+| 6 | Full Body Glute | Goblet Squat, Single-Leg Hip Thrust (moderate) | 3 |
 | 7 | Rest | — | — |
 | 8 (= day 1) | Glute A | Hip Thrust 4×6–12, RDL | — |
 
 Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heavy hip thrust or RDL: Pump is light and high-rep, and Full Body Glute is moderate single-leg and goblet work. The heavy days (Glute A, Glute B) are always two days apart and have a rest day before the next Glute A. Someone who trains six days in a row with no rest day would go Full Body Glute straight into Glute A. That's acceptable because Full Body Glute has no heavy hinge, but if you'd rather separate them, swapping days 5 and 6 puts the pump day right before Glute A instead, which is lighter still.
 
-### Still to approve
+### Status
 
-The per-session priorities in these tables, the Glute B content edit (Hip Thrust 3 × 8–12 in the Cable Pull-Through slot), and then the database update and `schedules.js` change, which stay on hold.
+**Approved 2026-11-30:** the 30-minute priorities, including the row in Full Body Glute and Hip Thrust replacing Cable Pull-Through in Glute B. Days 5 and 6 stay in their current order. **Still to approve:** the 45/60/90 tables above, the optional Glute Pump bridge removal, and then the database update and the `schedules.js` change.
 
 ## Rollout tracker
 
@@ -614,7 +637,7 @@ The per-session priorities in these tables, the Glute B content edit (Hip Thrust
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
-| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | revised 30-minute priorities validated on fixtures; database update and schedules.js change on hold |
+| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | 30-minute priorities approved; 45/60/90 volume revised for review; database and schedules.js on hold |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |
 | Bodyweight Fat Loss | — | — | ✗ | ✗ | ✗ | same four at 4–6 days |

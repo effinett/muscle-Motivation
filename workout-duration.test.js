@@ -519,7 +519,9 @@ for (const key of GB_KEYS) {
         assert.ok(kept && kept.sets >= (GB.PLANS[key].minSets[id] || 3), `${key} essential @${len}`);
       }
       assert.ok(r.estimateSec <= len * 60, `${key} @${len}: ${r.estimateMin}`);
-      assert.ok(r.onTarget, `${key} @${len} near target: ${r.estimateMin}`);
+      // 30–60 land near the target; a 90 may land honestly short (e.g. the light
+      // Glute Pump) rather than piling on more glute work.
+      if (len < 90) assert.ok(r.onTarget, `${key} @${len} near target: ${r.estimateMin}`);
       const walk = r.exercises.findIndex((e) => e.optional === true);
       if (len < 90) assert.strictEqual(walk, -1, 'no walk below 90');
       else if (walk > -1) assert.strictEqual(walk, r.exercises.length - 1, 'walk last');
@@ -658,4 +660,52 @@ test('glute_builder: the Train preview and the started workout build the same or
   }
   // startProgramSession inserts lengthAdjustedSession(...).exercises in order (order_index: i).
   assert.match(extractFn(WORKOUT, 'startProgramSession'), /lengthAdjustedSession\(sessData, lengthMin\)/);
+});
+
+/* ── Glute Builder volume review (owner review 2026-11-30) ────────────────── */
+
+const directSets = (exs) => exs.filter((e) => GB.GLUTE_PRIMARY.includes(e.exercise_id)).reduce((a, e) => a + e.sets, 0);
+const compoundSets = (exs) => exs.filter((e) => GB.GLUTE_COMPOUND.includes(e.exercise_id)).reduce((a, e) => a + e.sets, 0);
+const weekly = (days, len, count) => GB.SCHEDULE[days].reduce((a, k) => a + count(W.build(GB.SESSIONS[k], GB.PLANS[k], len).exercises), 0);
+
+test('glute_builder: longer lower sessions add no thrust, bridge, kickback, pull-through, abduction or hinge exercises', () => {
+  const HINGE_OR_GLUTE = new Set(GB.GLUTE_PRIMARY.concat([GB.ID.rdl]));
+  for (const key of ['glute_a', 'glute_b', 'glute_pump', 'full_body_glute']) {
+    for (const step of GB.PLANS[key].add) {
+      if (step.exercise) assert.ok(!HINGE_OR_GLUTE.has(step.exercise.exercise_id), `${key} adds ${step.exercise.name}`);
+      // The only extra glute set allowed is one more Hip Thrust on Glute A (its main lift), last before the walk.
+      if (step.sets != null && HINGE_OR_GLUTE.has(step.sets)) {
+        assert.ok(key === 'glute_a' && step.sets === GB.ID.hipThrust && step.to === 5, `${key} adds sets to ${step.sets}`);
+      }
+    }
+  }
+  for (const len of [45, 60, 90]) {
+    assert.strictEqual(directSets(W.build(GB.SESSIONS.glute_pump, GB.PLANS.glute_pump, len).exercises),
+      directSets(GB.SESSIONS.glute_pump), 'Glute Pump never grows its glute work @' + len);
+  }
+});
+
+test('glute_builder: weekly glute volume on the 5- and 6-day splits stays within the reviewed ceilings', () => {
+  // Reviewed 2026-11-30: 6 days was 48 direct + 26 compound at 60 and 62 + 29 at 90.
+  const CEIL = { 5: { 45: 28, 60: 30, 90: 31 }, 6: { 45: 31, 60: 33, 90: 34 } };
+  for (const days of [5, 6]) {
+    for (const len of [45, 60, 90]) {
+      assert.ok(weekly(days, len, directSets) <= CEIL[days][len], `${days}d @${len}: ${weekly(days, len, directSets)} direct`);
+      assert.ok(weekly(days, len, compoundSets) <= 24, `${days}d @${len}: ${weekly(days, len, compoundSets)} compound`);
+    }
+  }
+});
+
+test('glute_builder walk rule: optional, 90 only, always last, needs 8 minutes, capped at 15', () => {
+  for (const key of GB_KEYS) {
+    const plan = GB.PLANS[key];
+    assert.strictEqual(plan.add[plan.add.length - 1].fromLength, 90, key + ': the walk is the last step, 90 only');
+    const r = W.build(GB.SESSIONS[key], plan, 90);
+    const walk = r.exercises.find((e) => e.optional);
+    if (walk) {
+      assert.ok(r.optionalMin >= 8 && r.optionalMin <= 15, `${key}: ${r.optionalMin}`);
+    } else {
+      assert.ok(90 * 60 - r.estimateSec < 480 + W.MODEL.changeoverSec, `${key}: had room for 8 min but no walk`);
+    }
+  }
 });

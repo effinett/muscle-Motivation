@@ -560,7 +560,11 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Plan options: a step's `fromLength` (skipped below that length — the optional walk starts at 60);
   `overToleranceSec` (default 120; 0 = never longer than the chosen length); `fillToTarget` (keep adding
   steps that still fit instead of stopping within the 8-minute under-band). An added single flexible
-  timed block is `optional: true`; results report `liftingMin` and `optionalMin` apart.
+  timed block is `optional: true`; results report `liftingMin` and `optionalMin` apart, and it is always
+  listed last. Plans put the optional walk as their LAST add step with `fromLength`, so it is considered
+  only after the planned lifting; it is added only if its minimum (`reps_low`, e.g. 8 min) plus the
+  changeover still fits, shortens down to that minimum, and never exceeds `reps_high` (e.g. 15 min).
+  A session with more room than that shows its honest, shorter estimate.
 - `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
 - `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
   `dropped_for_week`).
