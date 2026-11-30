@@ -1,17 +1,5 @@
--- Phase 4.3.9G — Glute Builder workout length (owner-approved 2026-11-29/30)
---
--- Content (scheduled names only): Glute B and Glute & Lower B get Hip Thrust 3 x 8-12 in the
--- Cable Pull-Through slot; Upper B, Upper Push, Upper Pull, Glute Pump (no bridge burnout) and
--- Full Body Glute replace copies of other workouts. length_plan for the 10 scheduled names.
--- Legacy names (Session A/B/C, Upper) and Glute C are untouched: same workouts, no plan.
--- Pair: schedules.js 2-day = Glute A + Full Body Glute, 3-day = Glute A + Glute B + Full Body Glute
--- (merge only after this is applied).
---
--- Guards: each Routine linked once, plan starts NULL, current exercise ids equal the expected
--- "before" list in order; any mismatch aborts everything. No Glute Builder user, enrolment or
--- logged workout existed (checked 2026-11-29).
---
--- NOT APPLIED. Prepared 2026-11-30 for owner review.
+-- Phase 4.3.9G — Glute Builder workout length (owner-approved 2026-11-29/30; apply approved 2026-11-30)
+-- Content (scheduled names only) + length_plan for the 10 scheduled names. Legacy names and Glute C untouched.
 DO $$
 DECLARE
   r record;
@@ -55,7 +43,6 @@ BEGIN
     n := n + 1;
   END LOOP;
   IF n <> 10 THEN RAISE EXCEPTION '4.3.9G: expected 10 sessions, wrote %', n; END IF;
-  -- Legacy names keep their stored workouts and no plan.
   IF EXISTS (SELECT 1 FROM public.program_routines pr JOIN public.programs p ON p.id = pr.program_id
               WHERE p.slug = 'glute_builder' AND pr.session_key IN ('session_a','session_b','session_c','upper','glute_c')
                 AND pr.length_plan IS NOT NULL) THEN

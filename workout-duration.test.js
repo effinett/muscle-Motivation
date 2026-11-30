@@ -729,14 +729,16 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   assert.match(html, /optional walk about 15 min/);
 });
 
-/* ── Pending Glute Builder migration stays tied to the reviewed fixture ───── */
-test('glute_builder pending migration and its rollback-only validation match the fixture exactly', () => {
+/* ── Applied Glute Builder migration stays tied to the reviewed fixture ───── */
+test('glute_builder applied migration 20261130153827 is exactly what the fixture generates', () => {
   const fs = require('fs');
   const SQL = require('./benchmarks/glute-builder-sql.js');
-  assert.strictEqual(fs.readFileSync(SQL.FILES.apply, 'utf8'), SQL.APPLY, 'regenerate: node benchmarks/glute-builder-sql.js');
-  assert.strictEqual(fs.readFileSync(SQL.FILES.validate, 'utf8'), SQL.VALIDATE, 'regenerate: node benchmarks/glute-builder-sql.js');
-  assert.match(SQL.APPLY, /NOT APPLIED/);
+  assert.strictEqual(fs.readFileSync(SQL.FILES.applied, 'utf8'), SQL.APPLIED, 'regenerate: node benchmarks/glute-builder-sql.js');
+  assert.doesNotMatch(SQL.APPLIED, /ROLLBACK-ONLY|NOT APPLIED/);
   assert.match(SQL.VALIDATE, /RAISE EXCEPTION 'ROLLBACK-ONLY VALIDATION/);
-  assert.doesNotMatch(SQL.APPLY, /ROLLBACK-ONLY/);
-  for (const k of ['glute_c', 'session_a', 'session_b', 'session_c']) assert.doesNotMatch(SQL.APPLY, new RegExp("\\('" + k + "', '\\["), k + ' gets no update row');
+  for (const k of ['glute_c', 'session_a', 'session_b', 'session_c', 'upper']) {
+    assert.doesNotMatch(SQL.APPLIED, new RegExp("\\('" + k + "', '\\["), k + ' gets no update row');
+  }
+  const rows = SQL.APPLIED.split('\n').filter((l) => /^    \('[a-z_]+', '\[/.test(l));
+  assert.strictEqual(rows.length, 10);
 });

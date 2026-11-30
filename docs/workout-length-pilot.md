@@ -452,7 +452,7 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 
 **Validation (tests in `workout-duration.test.js`):** no session runs over its length; every 90 lands at 88–90; every frequency covers squat, hinge, lunge, horizontal and vertical push, horizontal and vertical pull, and core at all four lengths; core survives every possible mix of session lengths in a week, checked exhaustively; saved-60 and today-60 build the same session.
 
-## Glute Builder — final review tables (approved 2026-11-30, not yet applied)
+## Glute Builder — approved and applied (2026-11-30, migration `20261130153827`)
 
 **Users today:** none. No account has Glute Builder active, no enrolment, no logged workout (checked 2026-11-29).
 
@@ -626,7 +626,7 @@ Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heav
 
 **Approved 2026-11-30:** the 30-minute priorities (row in Full Body Glute, Hip Thrust in Glute B), the 45/60/90 tables above, removing the Glute Pump bridge, Glute Pump's shorter 74-minute estimate at 90, and days 5 and 6 in their current order.
 
-**Prepared, not applied:** the database update (`docs/pending-migrations/phase_439g_glute_builder_length.sql`, generated from the fixture by `benchmarks/glute-builder-sql.js`) and the `schedules.js` 2- and 3-day change. A rollback-only run against production on 2026-11-30 stored all 10 plans, matched every stored plan and workout to the fixture by hash, and rolled back; production was re-checked afterwards and is unchanged. **Waiting for owner approval:** the production apply, then merging the `schedules.js` change (it must merge after the apply, otherwise 2- and 3-day weeks would point at the old Full Body Glute copy).
+**Applied 2026-11-30 as migration `20261130153827`** (`supabase/migrations/20261130153827_phase_439g_glute_builder_length.sql`, generated from the fixture by `benchmarks/glute-builder-sql.js`). Before applying: a rollback-only run stored all 10 plans with no mismatches, and a re-check found no Glute Builder user, enrolment, logged workout or progression and live workouts identical to the validated snapshot. After applying: all 10 plans and revised workouts match the validated hashes, the legacy names (Session A/B/C, Upper, Glute C) match their baseline with no plan, and the 15 old `program_workouts` rows are unchanged. The `schedules.js` 2- and 3-day change merged after the apply.
 
 ## Rollout tracker
 
@@ -637,7 +637,7 @@ Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heav
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
-| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | all lengths approved 2026-11-30; migration prepared and rollback-validated; production apply and schedules.js merge await approval |
+| Glute Builder | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-30 (`20261130153827`); 2/3-day schedules use Full Body Glute |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |
 | Bodyweight Fat Loss | — | — | ✗ | ✗ | ✗ | same four at 4–6 days |

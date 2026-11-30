@@ -1,5 +1,6 @@
-/* Generates the pending Glute Builder length migration (and its rollback-only validation)
-   from benchmarks/glute-builder-duration-fixtures.js. Run: node benchmarks/glute-builder-sql.js */
+/* Generates the Glute Builder length migration (applied 2026-11-30 as 20261130153827) and its
+   rollback-only validation from benchmarks/glute-builder-duration-fixtures.js.
+   Run: node benchmarks/glute-builder-sql.js */
 const crypto=require('crypto');
 const G=require('./glute-builder-duration-fixtures.js');
 const q=(s)=>"'"+s.replace(/'/g,"''")+"'";
@@ -50,7 +51,6 @@ ${rows.join(',\n')}
     n := n + 1;
   END LOOP;
   IF n <> ${KEYS.length} THEN RAISE EXCEPTION '4.3.9G: expected ${KEYS.length} sessions, wrote %', n; END IF;
-  -- Legacy names keep their stored workouts and no plan.
   IF EXISTS (SELECT 1 FROM public.program_routines pr JOIN public.programs p ON p.id = pr.program_id
               WHERE p.slug = 'glute_builder' AND pr.session_key IN ('session_a','session_b','session_c','upper','glute_c')
                 AND pr.length_plan IS NOT NULL) THEN
@@ -83,7 +83,11 @@ const val=body.replace('DECLARE\n','DECLARE\n  h_plan text; h_ex text; bad text 
    WHERE p.slug = 'glute_builder' AND pr.length_plan IS NOT NULL;
   RAISE EXCEPTION 'ROLLBACK-ONLY VALIDATION: % plans stored, mismatches: [%]', plans, bad;`);
 const VALIDATE='-- Rollback-only validation: the final RAISE always undoes everything.\n'+val;
-const DIR=path.join(__dirname,'..','docs','pending-migrations');
-const FILES={apply:path.join(DIR,'phase_439g_glute_builder_length.sql'),validate:path.join(DIR,'phase_439g_glute_builder_length.validate.sql')};
-module.exports={APPLY,VALIDATE,FILES};
-if(require.main===module){fs.writeFileSync(FILES.apply,APPLY);fs.writeFileSync(FILES.validate,VALIDATE);console.log(APPLY.length,VALIDATE.length);}
+// The migration as applied to production on 2026-11-30 (version 20261130153827): this short header
+// plus the same body. Production's stored statement text matches this byte for byte.
+const APPLIED_HEADER='-- Phase 4.3.9G — Glute Builder workout length (owner-approved 2026-11-29/30; apply approved 2026-11-30)\n'+
+  '-- Content (scheduled names only) + length_plan for the 10 scheduled names. Legacy names and Glute C untouched.\n';
+const APPLIED=APPLIED_HEADER+body.replace('__CHECKS__\n','');
+const FILES={applied:path.join(__dirname,'..','supabase','migrations','20261130153827_phase_439g_glute_builder_length.sql')};
+module.exports={APPLY,APPLIED,VALIDATE,FILES};
+if(require.main===module){fs.writeFileSync(FILES.applied,APPLIED);console.log(APPLIED.length,require('crypto').createHash('md5').update(APPLIED).digest('hex'));}
