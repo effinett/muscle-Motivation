@@ -1811,6 +1811,58 @@
     return hit ? hit.id : null;
   }
 
+  // The prescribed target to save on a new workout_exercises row: the range
+  // this workout DISPLAYS on its Goal row (Program/template prescription, or
+  // the 8–12 default the Goal row shows when nothing was prescribed). With no
+  // progression engine there is no Goal row, so nothing is saved (both null).
+  // A swap keeps the slot's prescription, so it never rewrites these columns.
+  function savedTargetColumns(repsLow, repsHigh) {
+    if (typeof Progression === 'undefined' || !Progression.targetColumns) return { reps_low: null, reps_high: null };
+    return Progression.targetColumns(repsLow, repsHigh);
+  }
+
+  /* ── Schema transition: saved rep range (migration 20261130160000) ────────
+     The app must keep working if it reaches users before Supabase exposes
+     workout_exercises.reps_low / reps_high. Only an error in which Supabase
+     names one of THOSE columns as unknown switches this page to the old
+     column set for the rest of the session:
+       PGRST204  the REST API rejected the payload against its schema cache,
+                 before running anything;
+       42703     Postgres rejected the statement while parsing it.
+     Either way nothing was written, so retrying once without the columns
+     cannot create a duplicate row. Every other error (permission, network,
+     constraint, any other column) is returned untouched to the existing
+     handling. With no saved range, progression gives its normal advice. */
+  var repRangeColumns = true;
+  function repRangeColumnMissing(error) {
+    if (!error || (error.code !== 'PGRST204' && error.code !== '42703')) return false;
+    var text = [error.message, error.details, error.hint].join(' ');
+    return /\breps_(low|high)\b/.test(text);
+  }
+  // A read: `run(columns)` builds the query for the given column list.
+  async function withRepRangeRead(run, withRange, withoutRange) {
+    if (repRangeColumns) {
+      var res = await run(withRange);
+      if (!res || !res.error || !repRangeColumnMissing(res.error)) return res;
+      repRangeColumns = false;
+    }
+    return run(withoutRange);
+  }
+  // A single workout_exercises insert carrying the saved target. A null target
+  // is simply omitted (same as the old insert). Retried at most once, and only
+  // after a rejection that proves no row was created.
+  async function insertWorkoutExercise(row, target) {
+    var full = Object.assign({}, row);
+    var hasTarget = target && target.reps_low != null && target.reps_high != null;
+    if (hasTarget && repRangeColumns) { full.reps_low = target.reps_low; full.reps_high = target.reps_high; }
+    var res = await supabaseClient.from('workout_exercises').insert(full).select().single();
+    if (hasTarget && repRangeColumns && res && res.error && repRangeColumnMissing(res.error)) {
+      repRangeColumns = false;
+      res = await supabaseClient.from('workout_exercises').insert(row).select().single();
+    }
+    return res;
+  }
+
   // Decide the mutually-exclusive identity columns to persist for a logged
   // exercise (Phase 4.2.1K). A real canonical exercises.id wins; else an ACTIVE
   // custom user_exercises.id; else neither (legacy/free-typed name-only row).
@@ -2101,15 +2153,21 @@
   }
 
   async function loadExercisesForWorkout(workoutId) {
-    var { data: wexs } = await supabaseClient
-      .from('workout_exercises')
-      .select('id, exercise_name, exercise_id, user_exercise_id, order_index, workout_sets(*)')
-      .eq('workout_id', workoutId).order('order_index');
+    var { data: wexs } = await withRepRangeRead(function(cols) {
+      return supabaseClient.from('workout_exercises').select(cols)
+        .eq('workout_id', workoutId).order('order_index');
+    }, 'id, exercise_name, exercise_id, user_exercise_id, order_index, reps_low, reps_high, workout_sets(*)',
+       'id, exercise_name, exercise_id, user_exercise_id, order_index, workout_sets(*)');
     if (!wexs) return;
     exercises = wexs.map(function(we) {
+      // The target saved when this exercise was added wins on resume (a swapped
+      // slot keeps its range); legacy rows fall back to applyTemplateRanges.
+      var rangeSaved = we.reps_low != null && we.reps_high != null;
       return {
         id: we.id, name: we.exercise_name, exercise_id: we.exercise_id,
         customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: we.order_index,
+        reps_low: rangeSaved ? we.reps_low : undefined, reps_high: rangeSaved ? we.reps_high : undefined,
+        rangeSaved: rangeSaved,
         last_perf: null, last_weight: null, last_reps: null,
         sets: (we.workout_sets || [])
           .sort(function(a, b) { return a.set_number - b.set_number; })
@@ -2134,23 +2192,27 @@
   async function loadLoggedMatches(ex) {
     try {
       var buckets = [];
-      var SEL = 'id, workout_id, exercise_name, exercise_id, user_exercise_id';
+      var SEL = 'id, workout_id, exercise_name, exercise_id, user_exercise_id, reps_low, reps_high';
+      var SEL_OLD = 'id, workout_id, exercise_name, exercise_id, user_exercise_id';
       if (ex.exercise_id != null) {
-        var r1 = await supabaseClient
-          .from('workout_exercises').select(SEL).eq('exercise_id', ex.exercise_id);
+        var r1 = await withRepRangeRead(function(cols) {
+          return supabaseClient.from('workout_exercises').select(cols).eq('exercise_id', ex.exercise_id);
+        }, SEL, SEL_OLD);
         if (r1.data) buckets = buckets.concat(r1.data);
       }
       // Custom identity (Phase 4.2.1K): id-backed custom rows match by stable
       // user_exercises.id even after a rename (their name-snapshot differs).
       if (ex.customId != null) {
-        var rc = await supabaseClient
-          .from('workout_exercises').select(SEL).eq('user_exercise_id', ex.customId);
+        var rc = await withRepRangeRead(function(cols) {
+          return supabaseClient.from('workout_exercises').select(cols).eq('user_exercise_id', ex.customId);
+        }, SEL, SEL_OLD);
         if (rc.data) buckets = buckets.concat(rc.data);
       }
       // Name pass: folds legacy (pre-ID) rows for BOTH canonical and custom refs;
       // filterLoggedMatches then drops anything that is not the same identity.
-      var r2 = await supabaseClient
-        .from('workout_exercises').select(SEL).eq('exercise_name', ex.name);
+      var r2 = await withRepRangeRead(function(cols) {
+        return supabaseClient.from('workout_exercises').select(cols).eq('exercise_name', ex.name);
+      }, SEL, SEL_OLD);
       if (r2.data) buckets = buckets.concat(r2.data);
       var seen = {}, rows = [];
       buckets.forEach(function(w) { if (!seen[w.id]) { seen[w.id] = 1; rows.push(w); } });
@@ -2217,13 +2279,14 @@
 
   async function loadExerciseHistory(ex, limitSessions) {
     ex.history = [];
+    ex.plateauHistory = [];
     try {
       var wexs = await loadLoggedMatches(ex);
       if (!wexs.length) return;
       var ids = [...new Set(wexs.map(function(w) { return w.workout_id; }))];
       // Metadata only (id, date, Program) — cheap even at the lookback bound.
       var { data: ws } = await supabaseClient
-        .from('workouts').select('id, created_at, program_slug')
+        .from('workouts').select('id, created_at, program_slug, date')
         .eq('user_id', currentUser.id).eq('completed', true)
         .in('id', ids)
         .order('date', { ascending: false })
@@ -2231,10 +2294,29 @@
         .limit(HISTORY_BASELINE_LOOKBACK);
       if (!ws || ws.length === 0) return;
       // Map each completed workout to its workout_exercise id for this exercise.
-      var wexByWorkout = {};
-      wexs.forEach(function(w) { wexByWorkout[w.workout_id] = w.id; });
+      var wexByWorkout = {}, targetByWex = {};
+      wexs.forEach(function(w) {
+        wexByWorkout[w.workout_id] = w.id;
+        targetByWex[w.id] = { repsLow: w.reps_low, repsHigh: w.reps_high };   // saved target (null = legacy)
+      });
       var windowSize = limitSessions || 6;
-      ex.history = await loadHistorySessions(ws.slice(0, windowSize), wexByWorkout, false);
+      // Plateau reads its own, deeper selection (progression.js, shared with
+      // workout-complete): every workout trained within six weeks of the newest,
+      // so frequent training still reaches a 14-day baseline. The 14 extra days
+      // only cover a newest workout that turns out to have no sets. One query
+      // loads both; the recent window everything else reads is unchanged.
+      var windowIds = {}, platIds = {};
+      ws.slice(0, windowSize).forEach(function(w) { windowIds[w.id] = true; });
+      if (typeof Progression !== 'undefined' && Progression.selectPlateauHistory) {
+        Progression.selectPlateauHistory(ws.map(function(w) {
+          return { id: w.id, trainedOn: w.date, savedAt: w.created_at };
+        }), { extraDays: 14 }).forEach(function(m) { platIds[m.id] = true; });
+      }
+      var loaded = await loadHistorySessions(ws.filter(function(w) {
+        return windowIds[w.id] || platIds[w.id];
+      }), wexByWorkout, false, targetByWex);
+      ex.history = loaded.filter(function(s) { return windowIds[s.workoutId]; });
+      ex.plateauHistory = loaded.filter(function(s) { return platIds[s.workoutId]; });
 
       var policy = loadPolicyForExercise(ex);
       if (ws.length > windowSize && typeof Progression !== 'undefined' && Progression.needsDeeperBaseline &&
@@ -2245,7 +2327,7 @@
           older = older.filter(function(w) { return !equipmentFreeSlug(w.program_slug); });
         }
         var baseline = Progression.findBaseline(
-          await loadHistorySessions(older, wexByWorkout, true), policy);
+          await loadHistorySessions(older, wexByWorkout, true, targetByWex), policy);
         if (baseline) ex.history.push(baseline);
       }
     } catch (e) {
@@ -2255,7 +2337,7 @@
 
   // Sessions (newest first) for these workouts. `repsOnly` skips sets without
   // reps, which no progression rule reads, to keep the deeper scan small.
-  async function loadHistorySessions(ws, wexByWorkout, repsOnly) {
+  async function loadHistorySessions(ws, wexByWorkout, repsOnly, targetByWex) {
     var wexIds = ws.map(function(w) { return wexByWorkout[w.id]; }).filter(Boolean);
     if (!wexIds.length) return [];
     var q = supabaseClient
@@ -2272,6 +2354,13 @@
       var wexId = wexByWorkout[w.id];
       return {
         date: w.created_at,
+        workoutId: w.id,
+        trainedOn: w.date,        // the day trained (plateau's 14-day clock)
+        savedAt: w.created_at,
+        // The target saved with that workout; null on legacy rows, which the
+        // plateau rule therefore never treats as comparable.
+        repsLow: targetByWex && targetByWex[wexId] ? targetByWex[wexId].repsLow : null,
+        repsHigh: targetByWex && targetByWex[wexId] ? targetByWex[wexId].repsHigh : null,
         // Logged inside Bodyweight Foundations: never a weighted baseline.
         equipmentFree: equipmentFreeSlug(w.program_slug),
         sets: (byWex[wexId] || []).map(function(s) {
@@ -2382,6 +2471,7 @@
       repsHigh: ex.reps_high,
       targetSets: ex.target_sets,
       history: ex.history || [],
+      plateauHistory: ex.plateauHistory || [],
       programmedWeight: ex.programmed_weight,
       programmedReps: ex.programmed_reps,
       // Already resolved here, so an unresolvable exercise stays neutral rather
@@ -2598,7 +2688,10 @@
       sess.exercises.forEach(function(t) { byName[(t.name || '').toLowerCase()] = t; });
       exercises.forEach(function(ex) {
         var t = byName[(ex.name || '').toLowerCase()];
-        if (t) { ex.reps_low = t.reps_low; ex.reps_high = t.reps_high; ex.target_sets = t.sets; }
+        if (t) {
+          if (!ex.rangeSaved) { ex.reps_low = t.reps_low; ex.reps_high = t.reps_high; }
+          ex.target_sets = t.sets;
+        }
         // Guidance is re-derived, never persisted. A name miss — which is what a
         // SWAPPED exercise produces — leaves it absent rather than stale.
         ex.programGuidance = (guidanceOk && t) ? readProgramGuidance(t) : null;
@@ -3753,11 +3846,12 @@
       // exactly one of exercise_id (canonical) / user_exercise_id (custom).
       var ids = exerciseIdentityColumns(name, canonicalId);
       var orderIndex = exercises.length;
-      var { data, error } = await supabaseClient
-        .from('workout_exercises')
-        .insert({ workout_id: currentWorkout.id, exercise_name: name, order_index: orderIndex,
-                  exercise_id: ids.exercise_id, user_exercise_id: ids.user_exercise_id })
-        .select().single();
+      // Nothing prescribed for a hand-added exercise: its Goal row shows the
+      // default range, and that displayed range is what gets saved.
+      var mtarget = savedTargetColumns(undefined, undefined);
+      var { data, error } = await insertWorkoutExercise(
+        { workout_id: currentWorkout.id, exercise_name: name, order_index: orderIndex,
+          exercise_id: ids.exercise_id, user_exercise_id: ids.user_exercise_id }, mtarget);
       if (error) { showToast('Error adding exercise.'); return; }
       var ex = { id: data.id, name: name, exercise_id: ids.exercise_id, customId: ids.user_exercise_id, order_index: orderIndex, last_perf: null, last_weight: null, last_reps: null, sets: [], history: [] };
       await Promise.all([loadLastPerf(ex), loadExerciseHistory(ex)]);
@@ -4430,11 +4524,10 @@
       for (var i = 0; i < exList.length; i++) {
         var ex = exList[i];
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
-        var { data: we } = await supabaseClient
-          .from('workout_exercises')
-          .insert({ workout_id: workout.id, exercise_name: ex.name, order_index: i,
-                  exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id })
-          .select().single();
+        var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high);   // after any accepted step-up
+        var { data: we } = await insertWorkoutExercise(
+          { workout_id: workout.id, exercise_name: ex.name, order_index: i,
+            exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id }, ptarget);
         if (!we) continue;
         var newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
           customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null, sets: [],
@@ -5369,11 +5462,10 @@
     for (var i = 0; i < exList.length; i++) {
       var ex = exList[i];
       var tids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
-      var { data: we } = await supabaseClient
-        .from('workout_exercises')
-        .insert({ workout_id: workout.id, exercise_name: ex.name, order_index: i,
-                  exercise_id: tids.exercise_id, user_exercise_id: tids.user_exercise_id })
-        .select().single();
+      var ttarget = savedTargetColumns(ex.reps_low, ex.reps_high);
+      var { data: we } = await insertWorkoutExercise(
+        { workout_id: workout.id, exercise_name: ex.name, order_index: i,
+          exercise_id: tids.exercise_id, user_exercise_id: tids.user_exercise_id }, ttarget);
       if (!we) continue;
       var newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
         customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null,

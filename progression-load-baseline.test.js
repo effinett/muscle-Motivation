@@ -446,16 +446,25 @@ test('needsDeeperBaseline / findBaseline follow the same rules as referenceHisto
 test('workout.html wiring: Program tag, policy, bounded deeper read', () => {
   assert.match(extractFn(WORKOUT, 'loadHistorySessions'), /equipmentFree: equipmentFreeSlug\(w\.program_slug\)/);
   const src = extractFn(WORKOUT, 'loadExerciseHistory');
-  assert.match(src, /select\('id, created_at, program_slug'\)/);
+  assert.match(src, /select\('id, created_at, program_slug, date'\)/);
+  // Plateau's 14-day clock reads the training date (workouts.date), and the
+  // shared six-week selection decides which extra sets to fetch.
+  assert.match(extractFn(WORKOUT, 'loadHistorySessions'), /trainedOn: w\.date/);
+  assert.match(src, /Progression\.selectPlateauHistory\(/);
+  assert.match(extractFn(WORKOUT, 'recForExercise'), /plateauHistory: ex\.plateauHistory/);
   assert.match(src, /\.limit\(HISTORY_BASELINE_LOOKBACK\)/);
   assert.match(extractFn(WORKOUT, 'recForExercise'), /load: loadPolicyForExercise\(ex\)/);
 });
 
 test('workout-complete.html tags sessions too, so its note matches the next workout screen', () => {
   const src = extractFn(COMPLETE, 'loadHistory');
-  assert.match(src, /select\('id,created_at,program_slug'\)/);
+  assert.match(src, /select\('id,created_at,program_slug,date'\)/);
+  assert.match(src, /trainedOn:trained\[x\.workout_id\]/);
   assert.match(src, /equipmentFree:freeW\[x\.workout_id\]/);
-  assert.match(COMPLETE, /var hist = \[\{ date:w\.created_at, equipmentFree: EQUIPMENT_FREE_PROGRAMS\[w\.program_slug\]===true,/);
+  assert.match(COMPLETE, /var hist = \[\{ date:w\.created_at, trainedOn:w\.date, savedAt:w\.created_at, repsLow:e\.savedLow, repsHigh:e\.savedHigh, equipmentFree: EQUIPMENT_FREE_PROGRAMS\[w\.program_slug\]===true,/);
+  // Older sessions keep their Program tag too, and plateau gets the full history.
+  assert.match(COMPLETE, /equipmentFree:s\.equipmentFree===true/);
+  assert.match(COMPLETE, /plateauHistory:hist/);
 
   // Completion of a gym workout with blank Reverse Lunge weights: the note
   // still progresses from the earlier weighted session.

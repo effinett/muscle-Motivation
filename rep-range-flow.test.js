@@ -1,0 +1,699 @@
+/* ──────────────────────────────────────────────────────────────────────────
+ * Saved rep range — full save-and-read flow on BOTH screens
+ * (migration supabase/pending/20261130160000_workout_exercises_prescribed_rep_range.sql)
+ *
+ * The REAL page scripts of workout.html and workout-complete.html run in a
+ * sandbox, with the real modules each page loads, against an in-memory
+ * database that behaves like the Supabase REST API for the calls they make:
+ * per-table column whitelists (an unknown column is an error, as in
+ * PostgREST), nested selects, filters, ordering, and the migration's CHECK
+ * constraint. Nothing reaches a network or a real database.
+ *
+ * Each "workout" goes through the app the way a user does: the workout screen
+ * starts it (saving the target), the sets are logged and the workout is
+ * finished, workout-complete renders its progression card, and the NEXT
+ * workout screen launch shows its recommendation.
+ *
+ * Run with: node --test rep-range-flow.test.js
+ * ────────────────────────────────────────────────────────────────────────── */
+
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = __dirname;
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const USER = 'aaaaaaaa-0000-0000-0000-000000000001';
+const BENCH = { id: 'ex-dbbench', name: 'Dumbbell Bench Press', tracking_type: 'weight_reps',
+                is_bodyweight: false, is_assisted: false, equipment: 'Dumbbell', category: 'Chest',
+                primary_muscle: 'Chest', movement_pattern: 'horizontal_push', is_active: true,
+                default_unit: 'lb', aliases: [] };
+const ROW = { id: 'ex-cablerow', name: 'Seated Cable Row', tracking_type: 'weight_reps',
+              is_bodyweight: false, is_assisted: false, equipment: 'Cable', category: 'Back',
+              primary_muscle: 'Back', movement_pattern: 'horizontal_pull', is_active: true,
+              default_unit: 'lb', aliases: [] };
+
+/* ── In-memory database (REST-API-shaped) ────────────────────────────────── */
+
+const BASE_COLS = {
+  workouts: ['id', 'user_id', 'name', 'date', 'notes', 'duration_minutes', 'completed', 'created_at',
+             'updated_at', 'program_slug', 'session_key', 'mode', 'template_id'],
+  workout_exercises: ['id', 'workout_id', 'exercise_name', 'order_index', 'notes', 'created_at',
+                      'exercise_id', 'user_exercise_id'],
+  workout_sets: ['id', 'workout_exercise_id', 'set_number', 'weight_lbs', 'reps', 'completed', 'notes',
+                 'created_at', 'is_warmup'],
+};
+const RELATIONS = {
+  workouts: { workout_exercises: { table: 'workout_exercises', many: true, fk: 'workout_id' } },
+  workout_exercises: {
+    workout_sets: { table: 'workout_sets', many: true, fk: 'workout_exercise_id' },
+    workouts: { table: 'workouts', many: false, local: 'workout_id' },
+  },
+};
+
+function splitTop(s) {
+  const out = []; let depth = 0, cur = '';
+  for (const ch of s) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+class FakeDB {
+  constructor(opts) {
+    this.migrated = !(opts && opts.migrated === false);
+    this.tables = { workouts: [], workout_exercises: [], workout_sets: [], workout_templates: [],
+                    exercises: [BENCH, ROW], user_exercises: [] };
+    this.seq = 0;
+    this.clock = Date.UTC(2026, 9, 1, 12);          // save time, advanced per write
+    this.errors = [];
+    this.calls = [];                               // every request: { table, op, sel, keys }
+    this.faults = [];                              // injected: { table, op, error, times }
+  }
+  fail(table, op, error, times) { this.faults.push({ table, op, error, times: times || 1 }); }
+  writes(table) { return this.calls.filter((c) => c.table === table && c.op === 'insert'); }
+  cols(table) {
+    const c = BASE_COLS[table];
+    if (!c) return null;                           // other tables: not validated
+    return table === 'workout_exercises' && this.migrated ? c.concat(['reps_low', 'reps_high']) : c;
+  }
+  now() { this.clock += 60000; return new Date(this.clock).toISOString(); }
+  id() { return 'row-' + (++this.seq); }
+  unknownCol(table, keys) {
+    const c = this.cols(table);
+    return c ? keys.find((k) => !c.includes(k)) : undefined;
+  }
+  checkRow(table, row) {
+    if (table !== 'workout_exercises' || !this.migrated) return null;
+    const lo = row.reps_low, hi = row.reps_high;
+    const ok = (lo == null && hi == null) ||
+      (lo != null && hi != null && Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && hi >= lo);
+    return ok ? null : { code: '23514', message: 'violates check constraint "workout_exercises_rep_range_chk"' };
+  }
+  project(table, row, sel) {
+    const items = splitTop(sel || '*');
+    const out = {};
+    for (let item of items) {
+      if (item === '*') { Object.assign(out, row); continue; }
+      const m = /^([a-z_]+)(?:!inner)?\((.*)\)$/s.exec(item);
+      if (m) {
+        const rel = (RELATIONS[table] || {})[m[1]];
+        if (!rel) return { error: { code: 'PGRST200', message: 'no relation ' + m[1] } };
+        if (rel.many) {
+          const kids = this.tables[rel.table].filter((k) => k[rel.fk] === row.id);
+          const proj = [];
+          for (const k of kids) { const p = this.project(rel.table, k, m[2]); if (p.error) return p; proj.push(p.row); }
+          out[m[1]] = proj;
+        } else {
+          const parent = this.tables[rel.table].find((k) => k.id === row[rel.local]);
+          const p = parent ? this.project(rel.table, parent, m[2]) : { row: null };
+          if (p.error) return p;
+          out[m[1]] = p.row;
+        }
+        continue;
+      }
+      const c = this.cols(table);
+      if (c && !c.includes(item)) return { error: { code: '42703', message: 'column ' + table + '.' + item + ' does not exist' } };
+      out[item] = row[item] === undefined ? null : row[item];
+    }
+    return { row: out };
+  }
+}
+
+function makeClient(db) {
+  function builder(table) {
+    const st = { table, op: 'select', sel: '*', filters: [], orders: [], limit: null, single: null,
+                 payload: null, returning: false };
+    const b = {
+      select(sel) { if (st.op === 'select') st.sel = sel || '*'; else { st.returning = true; st.sel = sel || '*'; } return b; },
+      insert(p) { st.op = 'insert'; st.payload = p; return b; },
+      upsert(p) { st.op = 'insert'; st.payload = p; return b; },
+      update(p) { st.op = 'update'; st.payload = p; return b; },
+      delete() { st.op = 'delete'; return b; },
+      eq(c, v) { if (!c.includes('.')) st.filters.push((r) => r[c] === v); return b; },
+      neq(c, v) { st.filters.push((r) => r[c] !== v); return b; },
+      in(c, arr) { st.filters.push((r) => arr.includes(r[c])); return b; },
+      is(c, v) { st.filters.push((r) => (r[c] == null) === (v == null)); return b; },
+      not(c, op, v) { if (op === 'is' && v === null) st.filters.push((r) => r[c] != null); return b; },
+      gte(c, v) { st.filters.push((r) => r[c] >= v); return b; },
+      lte(c, v) { st.filters.push((r) => r[c] <= v); return b; },
+      gt(c, v) { st.filters.push((r) => r[c] > v); return b; },
+      lt(c, v) { st.filters.push((r) => r[c] < v); return b; },
+      ilike() { return b; },
+      or() { return b; },
+      order(c, o) { st.orders.push([c, !(o && o.ascending === false)]); return b; },
+      limit(n) { st.limit = n; return b; },
+      range() { return b; },
+      maybeSingle() { st.single = 'maybe'; return b; },
+      single() { st.single = 'one'; return b; },
+      then(res, rej) { try { res(run()); } catch (e) { rej(e); } },
+    };
+    function finish(rows) {
+      if (st.single) {
+        if (rows.length > 1 && st.single) return { data: null, error: { message: 'multiple rows' } };
+        if (!rows.length) return st.single === 'one' ? { data: null, error: { message: 'no rows' } } : { data: null, error: null };
+        return { data: rows[0], error: null };
+      }
+      return { data: rows, error: null };
+    }
+    function projectAll(rows) {
+      const out = [];
+      for (const r of rows) { const p = db.project(table, r, st.sel); if (p.error) return p; out.push(p.row); }
+      return { rows: out };
+    }
+    function run() {
+      db.calls.push({ table, op: st.op, sel: st.sel,
+                      keys: st.payload ? Object.keys(Array.isArray(st.payload) ? st.payload[0] : st.payload) : [] });
+      const fault = db.faults.find((f) => f.table === table && f.op === st.op && f.times > 0);
+      if (fault) { fault.times--; return { data: null, error: fault.error }; }   // rejected: nothing written
+      const t = db.tables[table] || (db.tables[table] = []);
+      if (st.op === 'insert') {
+        const list = Array.isArray(st.payload) ? st.payload : [st.payload];
+        const made = [];
+        for (const p of list) {
+          const bad = db.unknownCol(table, Object.keys(p));
+          if (bad) { const e = { code: 'PGRST204', message: "Could not find the '" + bad + "' column of '" + table + "'" }; db.errors.push(e); return { data: null, error: e }; }
+          const row = Object.assign({ id: db.id(), created_at: db.now() }, p);
+          if (table === 'workouts' && row.completed === undefined) row.completed = false;
+          if (table === 'workout_sets' && row.is_warmup === undefined) row.is_warmup = false;
+          if (table === 'workout_exercises' && db.migrated) {
+            if (row.reps_low === undefined) row.reps_low = null;
+            if (row.reps_high === undefined) row.reps_high = null;
+          }
+          const chk = db.checkRow(table, row);
+          if (chk) { db.errors.push(chk); return { data: null, error: chk }; }
+          made.push(row);
+        }
+        made.forEach((r) => t.push(r));
+        if (!st.returning) return { data: null, error: null };
+        const p = projectAll(made); if (p.error) return { data: null, error: p.error };
+        return finish(p.rows);
+      }
+      let rows = t.filter((r) => st.filters.every((f) => f(r)));
+      if (st.op === 'update') {
+        const bad = db.unknownCol(table, Object.keys(st.payload));
+        if (bad) return { data: null, error: { code: 'PGRST204', message: 'no column ' + bad } };
+        for (const r of rows) {
+          const next = Object.assign({}, r, st.payload);
+          const chk = db.checkRow(table, next);
+          if (chk) return { data: null, error: chk };
+        }
+        rows.forEach((r) => Object.assign(r, st.payload));
+        if (!st.returning) return { data: null, error: null };
+        const p = projectAll(rows); if (p.error) return { data: null, error: p.error };
+        return finish(p.rows);
+      }
+      if (st.op === 'delete') {
+        db.tables[table] = t.filter((r) => !rows.includes(r));
+        return { data: null, error: null };
+      }
+      for (let i = st.orders.length - 1; i >= 0; i--) {
+        const [c, asc] = st.orders[i];
+        rows = rows.slice().sort((a, b) => (a[c] === b[c] ? 0 : (a[c] > b[c] ? 1 : -1) * (asc ? 1 : -1)));
+      }
+      if (st.limit != null) rows = rows.slice(0, st.limit);
+      const p = projectAll(rows);
+      if (p.error) { db.errors.push(p.error); return { data: null, error: p.error }; }
+      return finish(p.rows);
+    }
+    return b;
+  }
+  return {
+    from: builder,
+    rpc: async () => ({ data: null, error: null }),
+    auth: { getSession: async () => ({ data: { session: { user: { id: USER } } } }),
+            getUser: async () => ({ data: { user: { id: USER } } }) },
+  };
+}
+
+/* ── A permissive browser stand-in ───────────────────────────────────────── */
+
+function stub(store) {
+  store = store || {};
+  const target = function () {};
+  return new Proxy(target, {
+    get(t, k) {
+      if (k in store) return store[k];
+      if (k === Symbol.toPrimitive) return () => '';
+      if (k === Symbol.iterator) return function* () {};
+      if (k === 'then') return undefined;
+      if (k === 'length') return 0;
+      if (k === 'value' || k === 'textContent' || k === 'innerHTML') return '';
+      if (k === 'checked' || k === 'disabled') return false;
+      if (k === 'querySelectorAll' || k === 'getElementsByClassName' || k === 'getElementsByTagName') return () => [];
+      if (k === 'getAttribute' || k === 'closest' || k === 'querySelector') return () => null;
+      if (k === 'contains') return () => false;
+      return stub();
+    },
+    set(t, k, v) { store[k] = v; return true; },
+    apply() { return stub(); },
+  });
+}
+
+function makePage(htmlFile, db) {
+  const html = read(htmlFile);
+  const elements = {};
+  const toasts = [];
+  const document = stub({
+    getElementById: (id) => elements[id] || (elements[id] = stub({ id: id, style: stub(), classList: stub() })),
+    createElement: () => stub({ style: stub(), classList: stub() }),
+    addEventListener() {}, removeEventListener() {},
+    body: stub(), documentElement: stub(), head: stub(),
+    querySelectorAll: () => [], querySelector: () => null,
+  });
+  const store = new Map();
+  const ctx = {
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    document, navigator: { userAgent: 'node', onLine: true, serviceWorker: undefined },
+    location: { search: '', href: 'https://musclemotivation.fit/' + htmlFile, pathname: '/' + htmlFile, replace() {}, assign() {} },
+    history: { replaceState() {}, pushState() {} },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    setTimeout: (fn) => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+    CustomEvent: function () {}, URLSearchParams, URL, Intl, fetch: async () => { throw new Error('offline'); },
+    MMSheet: { open() {}, close() {}, isOpen() { return false; } },   // deferred UI module
+    lucide: { createIcons() {} }, supabase: { createClient: () => makeClient(db) },
+    supabaseClient: makeClient(db),
+    __toasts: toasts, __elements: elements,
+  };
+  vm.createContext(ctx);
+  vm.runInContext('var window = this; var self = this; var globalThis_ = this;', ctx);
+  // The page's own local modules, in page order (supabase.js builds a real client: skipped).
+  const srcs = [...html.matchAll(/<script src="([a-z0-9-]+\.js)"><\/script>/g)].map((m) => m[1])
+    .filter((f) => f !== 'supabase.js');
+  for (const f of srcs) vm.runInContext(read(f), ctx, { filename: f });
+  // The page script itself: the last inline <script> block.
+  const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  vm.runInContext(blocks[blocks.length - 1], ctx, { filename: htmlFile });
+  ctx.showToast = (m) => toasts.push(m);
+  return ctx;
+}
+
+const unesc = (s) => String(s).replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
+/* ── The app, driven like a user ─────────────────────────────────────────── */
+
+function makeApp(opts) {
+  opts = opts || {};
+  const db = new FakeDB(opts);
+  const W = makePage('workout.html', db);          // the workout screen
+  const C = makePage('workout-complete.html', db); // the workout-complete screen
+  let today = '2026-10-01';
+  let program = null;                              // { slug, key, exercises }
+  vm.runInContext('currentUser = { id: "' + USER + '" };', W);
+  W.exerciseLibrary = [BENCH, ROW];
+  W.checkActiveWorkout = async () => {};
+  W.showActiveView = () => {}; W.showStartView = () => {}; W.renderExercises = () => {};
+  W.loadProgressionSteps = async () => [];
+  W.whLocalDate = () => today;
+  W.authorizeProgramSession = async () => ({ allowed: true, session: { session_name: 'Push A', exercises: program.exercises } });
+  W.programGuidanceEligible = () => false;
+  W.loadProgramSession = async () => ({ exercises: program ? program.exercises : [] });
+  vm.runInContext('user = { id: "' + USER + '" };', C);
+  C.programSessionExercises = async () => (program ? program.exercises.map((e) => Object.assign({}, e)) : []);
+  C.loadProgressionSteps = async () => [];
+
+  const app = {
+    db, W, C,
+    on(day) { today = day; return app; },
+    useProgram(exercises) { program = { slug: 'muscle_gain', key: 'push_a', exercises }; return app; },
+    addTemplate(name, exercises) {
+      const row = { id: db.id(), user_id: USER, name, exercises, is_platform: false, times_used: 0, created_at: db.now() };
+      db.tables.workout_templates.push(row);
+      return row.id;
+    },
+    // A legacy row written before the migration: exactly the old columns.
+    legacyWorkout(day, weight, reps) {
+      const w = { id: db.id(), user_id: USER, name: 'Legacy', date: day, completed: true, created_at: db.now(), mode: 'optional' };
+      db.tables.workouts.push(w);
+      const we = { id: db.id(), workout_id: w.id, exercise_name: BENCH.name, order_index: 0, exercise_id: BENCH.id,
+                   user_exercise_id: null, created_at: db.now(), reps_low: null, reps_high: null };
+      db.tables.workout_exercises.push(we);
+      reps.forEach((r, i) => db.tables.workout_sets.push({ id: db.id(), workout_exercise_id: we.id, set_number: i + 1,
+        weight_lbs: weight, reps: r, completed: true, is_warmup: false, created_at: db.now() }));
+      return w.id;
+    },
+    // Start → (the workout screen's recommendation at launch) → log → finish → workout-complete.
+    async train(start, weight, reps) {
+      vm.runInContext('currentWorkout = null; exercises = [];', W);
+      if (start.template) await W.startTemplateSession(start.template);
+      else if (start.program) await W.startProgramSession(program.slug, program.key, 'progression');
+      else if (start.manual) {
+        const w = { id: db.id(), user_id: USER, name: 'Manual', date: today, completed: false, created_at: db.now(), mode: 'optional' };
+        db.tables.workouts.push(w);
+        vm.runInContext('currentWorkout = ' + JSON.stringify(w) + '; exercises = []; pickerMode = "workout";', W);
+        await W.selectExercise(BENCH.name, BENCH.id);
+      }
+      const workout = vm.runInContext('currentWorkout', W);
+      assert.ok(workout && workout.id, 'workout started');
+      const exs = vm.runInContext('exercises', W);
+      assert.equal(exs.length, 1, 'exercise row created (' + JSON.stringify(db.errors) + ')');
+      const launchRec = W.recForExercise(exs[0]);
+      const goalRow = unesc(W.buildRecBlock(exs[0], 0));
+      const wex = db.tables.workout_exercises.find((r) => r.workout_id === workout.id);
+      // The user logs the sets (the screen pre-created them) and finishes.
+      let sets = db.tables.workout_sets.filter((s) => s.workout_exercise_id === wex.id);
+      while (sets.length < reps.length) {
+        const s = { id: db.id(), workout_exercise_id: wex.id, set_number: sets.length + 1, weight_lbs: null, reps: null, completed: false, is_warmup: false, created_at: db.now() };
+        db.tables.workout_sets.push(s); sets.push(s);
+      }
+      sets.forEach((s, i) => {
+        if (i < reps.length) Object.assign(s, { weight_lbs: weight, reps: reps[i], completed: true });
+        else Object.assign(s, { reps: null, completed: false });
+      });
+      db.tables.workouts.find((r) => r.id === workout.id).completed = true;
+      // workout-complete renders its progression card from the database.
+      const d = await C.loadAll(workout.id);
+      C.render(d);
+      const card = unesc(C.__elements.progressionCard ? C.__elements.progressionCard.innerHTML : '');
+      return { workoutId: workout.id, wex, launchRec, goalRow, card };
+    },
+    // What the NEXT launch of the workout screen recommends (read path only).
+    async nextRec(rx) {
+      const ex = { id: 'probe', name: BENCH.name, exercise_id: BENCH.id, customId: null, sets: [],
+                   reps_low: rx ? rx[0] : undefined, reps_high: rx ? rx[1] : undefined, target_sets: 3 };
+      await W.loadExerciseHistory(ex);
+      return W.recForExercise(ex);
+    },
+  };
+  return app;
+}
+
+const hasPlateau = (txt) => /Plateau:/.test(txt);
+const hasLighter = (txt) => /lighter session/.test(txt);
+const weekly = (n) => new Date(Date.UTC(2026, 10, 1) + n * 7 * 86400000).toISOString().slice(0, 10);
+
+/* ── 1. Legacy workout, then four new comparable workouts ────────────────── */
+
+test('legacy workout (no range) + 4 new 8–12 workouts: legacy never counts; plateau at the 4th', async () => {
+  const app = makeApp();
+  app.legacyWorkout('2026-10-25', 50, [9, 9, 9]);           // pre-migration row
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const runs = [];
+  for (let i = 0; i < 4; i++) runs.push(await app.on(weekly(i)).train({ template: tpl }, 50, [9, 9, 9]));
+
+  // Saved on every new row; the legacy row stays empty.
+  runs.forEach((r) => assert.deepEqual([r.wex.reps_low, r.wex.reps_high], [8, 12]));
+  const legacy = app.db.tables.workout_exercises[0];
+  assert.deepEqual([legacy.reps_low, legacy.reps_high], [null, null]);
+
+  // After the 3rd new workout: legacy + 3 new = 4 flat workouts over 21 days,
+  // but the legacy one can't be proven comparable → no plateau on either screen.
+  assert.equal(hasPlateau(runs[2].card), false, 'workout-complete after #3');
+  assert.equal(runs[3].launchRec.plateau, false, 'workout screen at launch of #4');
+  // After the 4th: four saved workouts over 21 days → plateau on both screens.
+  assert.equal(hasPlateau(runs[3].card), true, 'workout-complete after #4');
+  assert.match(runs[3].card, /your last 3 workouts \(over 21 days\) haven't beaten your best of 27 total reps/);
+  const next = await app.nextRec([8, 12]);
+  assert.equal(next.plateau, true, 'next workout screen');
+  assert.equal(next.deloadSuggested, false);
+  assert.ok(runs[3].card.includes(next.coachNote), 'both screens show the same note');
+});
+
+/* ── 2. 8–12 → 6–8 at the same weight and set count ─────────────────────── */
+
+test('prescription 8–12 → 6–8 at the same weight and sets: saved rows reset the baseline', async () => {
+  const app = makeApp();
+  const rx = (lo, hi) => [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: lo, reps_high: hi, sets: 3 }];
+  app.useProgram(rx(8, 12));
+  const r = [];
+  for (let i = 0; i < 4; i++) r.push(await app.on(weekly(i)).train({ program: true }, 50, [7, 7, 7]));
+  assert.equal(hasPlateau(r[3].card), true, 'plateau under 8–12');
+
+  app.useProgram(rx(6, 8));                               // the Program changes the range
+  const after = [];
+  for (let i = 4; i < 8; i++) after.push(await app.on(weekly(i)).train({ program: true }, 50, [7, 7, 7]));
+
+  assert.deepEqual(r.map((x) => [x.wex.reps_low, x.wex.reps_high]), [[8, 12], [8, 12], [8, 12], [8, 12]]);
+  assert.deepEqual(after.map((x) => [x.wex.reps_low, x.wex.reps_high]), [[6, 8], [6, 8], [6, 8], [6, 8]]);
+  // Same weight, same 3 sets, same reps — but a new range is a new baseline.
+  assert.equal(after[0].launchRec.plateau, false, 'launch of first 6–8 workout');
+  assert.match(after[0].goalRow, /6–8 reps/, 'the Goal row shows the new range');
+  assert.equal(hasPlateau(after[0].card), false, 'complete after 1st 6–8');
+  assert.equal(hasPlateau(after[2].card), false, 'complete after 3rd 6–8');
+  assert.equal(after[3].launchRec.plateau, false, 'launch of 4th 6–8 (only 3 comparable before it)');
+  // Four 6–8 workouts over 21 days: the new range can plateau on its own.
+  assert.equal(hasPlateau(after[3].card), true, 'complete after 4th 6–8');
+  assert.equal((await app.nextRec([6, 8])).plateau, true, 'next workout screen');
+  // Resume reads the SAVED range, not a re-derived one.
+  await app.W.loadExercisesForWorkout(after[3].workoutId);
+  const resumed = vm.runInContext('exercises', app.W)[0];
+  assert.deepEqual([resumed.reps_low, resumed.reps_high, resumed.rangeSaved], [6, 8, true]);
+});
+
+/* ── 3. Manually added exercise ───────────────────────────────────────── */
+
+test('manually added exercise saves the 8–12 its Goal row displayed and can plateau', async () => {
+  const app = makeApp();
+  const runs = [];
+  for (let i = 0; i < 4; i++) runs.push(await app.on(weekly(i)).train({ manual: true }, 50, [9, 9, 9]));
+  assert.match(runs[0].goalRow, /Goal[\s\S]*8–12 reps/, 'the workout displayed 8–12');
+  runs.forEach((r) => assert.deepEqual([r.wex.reps_low, r.wex.reps_high], [8, 12]));
+  assert.equal(hasPlateau(runs[3].card), true);
+  assert.equal((await app.nextRec()).plateau, true);
+});
+
+test('no Goal row displayed (progression engine unavailable) → nothing saved, no verdict from it', async () => {
+  const app = makeApp();
+  const P = app.W.Progression;
+  app.W.Progression = undefined;                           // the page could not load progression.js
+  const r = await app.on(weekly(0)).train({ manual: true }, 50, [9, 9, 9]);
+  app.W.Progression = P;
+  assert.equal(r.goalRow.includes('Goal'), false, 'no Goal row was shown');
+  assert.deepEqual([r.wex.reps_low, r.wex.reps_high], [null, null]);
+});
+
+/* ── 4. Newer workouts with missing targets can't be skipped ───────────── */
+
+async function fourSavedFlat() {
+  const app = makeApp();
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  for (let i = 0; i < 4; i++) await app.on(weekly(i)).train({ template: tpl }, 50, [9, 9, 9]);
+  assert.equal((await app.nextRec([8, 12])).plateau, true, 'four saved flat workouts → plateau');
+  return { app, tpl };
+}
+
+// Newer workouts whose target is unknown — logged with sets, nothing saved.
+// Each one alone must end the comparison, on both screens.
+for (const [label, weight, reps] of [
+  ['incomplete (2 of 3 sets — normally skipped)', 50, [9, 9]],
+  ['blank weights (normally filtered by the load policy)', null, [9, 9, 9]],
+  ['complete and comparable-looking', 50, [9, 9, 9]],
+]) {
+  test('a newer unsaved-target workout, ' + label + ', blocks a plateau from older records', async () => {
+    const { app, tpl } = await fourSavedFlat();
+    app.legacyWorkout(weekly(4), weight, reps);
+    assert.equal((await app.nextRec([8, 12])).plateau, false, 'workout screen');
+    // The next saved workout: neither its launch nor workout-complete may flag.
+    const r = await app.on(weekly(5)).train({ template: tpl }, 50, [9, 9, 9]);
+    assert.equal(r.launchRec.plateau, false, 'launch');
+    assert.equal(hasPlateau(r.card), false, 'workout-complete');
+  });
+}
+
+test('engine: detectPlateau checks the target before the incomplete skip', () => {
+  const P = require('./progression.js');
+  const S = (reps, day, rx) => Object.assign({ trainedOn: day,
+    sets: reps.map((r) => ({ weight: 50, reps: r, completed: true })) }, rx ? { repsLow: 8, repsHigh: 12 } : {});
+  const flat = [S([9, 9, 9], '2026-11-22', 1), S([9, 9, 9], '2026-11-15', 1),
+                S([9, 9, 9], '2026-11-08', 1), S([9, 9, 9], '2026-11-01', 1)];
+  const opts = { repsLow: 8, repsHigh: 12, targetSets: 3 };
+  assert.equal(P.detectPlateau(flat, opts).plateau, true);
+  assert.equal(P.detectPlateau([S([9, 9], '2026-11-25', 0)].concat(flat), opts).plateau, false, 'unsaved + incomplete');
+  assert.equal(P.detectPlateau([S([9, 9], '2026-11-25', 1)].concat(flat), opts).plateau, true, 'saved + incomplete is skipped');
+});
+
+test('engine: missing target is cut before the incomplete skip and the load filter', () => {
+  const P = require('./progression.js');
+  const S = (w, reps, day, rx) => Object.assign({ trainedOn: day, savedAt: day + 'T12:00:00Z',
+    sets: reps.map((r) => ({ weight: w, reps: r, completed: true })) }, rx === null ? {} : { repsLow: 8, repsHigh: 12 });
+  const flat = [S(50, [9, 9, 9], '2026-11-22'), S(50, [9, 9, 9], '2026-11-15'),
+                S(50, [9, 9, 9], '2026-11-08'), S(50, [9, 9, 9], '2026-11-01')];
+  const base = { exerciseName: BENCH.name, repsLow: 8, repsHigh: 12, targetSets: 3, unit: 'reps', load: 'required' };
+  assert.equal(P.analyze(Object.assign({}, base, { history: flat, plateauHistory: flat })).plateau, true);
+  for (const newer of [S(50, [9, 9], '2026-11-25', null), S(null, [9, 9, 9], '2026-11-25', null),
+                       S(50, [9, 9, 9], '2026-11-25', null)]) {
+    const h = [newer].concat(flat);
+    assert.equal(P.analyze(Object.assign({}, base, { history: h, plateauHistory: h })).plateau, false);
+  }
+  assert.deepEqual(P.cutAtMissingTarget([flat[0], S(50, [9], '2026-11-12', null), flat[2]]), [flat[0]]);
+});
+
+/* ── 5. Old schema: the app tolerates the transition ─────────────────── */
+
+const COLUMN_MISSING_INSERT = (col) => ({ code: 'PGRST204', details: null, hint: null,
+  message: "Could not find the '" + col + "' column of 'workout_exercises' in the schema cache" });
+const rowsFor = (db, workoutId) => db.tables.workout_exercises.filter((r) => r.workout_id === workoutId);
+
+test('old schema: template start creates each exercise row once, then skips the columns', async () => {
+  const app = makeApp({ migrated: false });
+  const tpl = app.addTemplate('Push/Pull', [
+    { name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 },
+    { name: ROW.name, exercise_id: ROW.id, reps_low: 10, reps_high: 15, sets: 3 }]);
+  vm.runInContext('currentWorkout = null; exercises = [];', app.W);
+  await app.on(weekly(0)).W.startTemplateSession(tpl);
+  const w = vm.runInContext('currentWorkout', app.W);
+  assert.equal(vm.runInContext('exercises', app.W).length, 2, 'both exercises on screen');
+  assert.equal(rowsFor(app.db, w.id).length, 2, 'exactly one row per exercise');
+  const ins = app.db.writes('workout_exercises');
+  assert.equal(ins.length, 3, 'one rejected attempt, then one insert per exercise');
+  assert.ok(ins[0].keys.includes('reps_low'));
+  assert.ok(!ins[1].keys.includes('reps_low') && !ins[2].keys.includes('reps_low'));
+  assert.deepEqual(app.db.errors.map((e) => e.code), ['PGRST204'], 'the only error was the column rejection');
+  assert.equal(app.W.__toasts.length, 0, 'no error shown to the user');
+});
+
+test('old schema: Program start and a manual add each create their row once', async () => {
+  const app = makeApp({ migrated: false });
+  app.useProgram([{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const p = await app.on(weekly(0)).train({ program: true }, 50, [9, 9, 9]);
+  assert.equal(rowsFor(app.db, p.workoutId).length, 1);
+  const app2 = makeApp({ migrated: false });
+  const m = await app2.on(weekly(0)).train({ manual: true }, 50, [9, 9, 9]);
+  assert.equal(rowsFor(app2.db, m.workoutId).length, 1);
+  assert.equal(app2.db.writes('workout_exercises').length, 2, 'rejected once, inserted once');
+  assert.equal(app2.W.__toasts.length, 0);
+});
+
+test('old schema: resume and workout-complete load normally', async () => {
+  const app = makeApp({ migrated: false });
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const r = await app.on(weekly(0)).train({ template: tpl }, 50, [9, 9, 9]);
+  // Resume on a fresh page (its own session flag): the old-column read is used.
+  const fresh = makeApp({ migrated: false });
+  fresh.db.tables = app.db.tables;
+  const row = app.db.tables.workouts.find((x) => x.id === r.workoutId);
+  vm.runInContext('currentWorkout = ' + JSON.stringify(row) + ';', fresh.W);
+  await fresh.W.loadExercisesForWorkout(r.workoutId);
+  const resumeReads = fresh.db.calls.filter((c) => c.table === 'workout_exercises' && c.op === 'select');
+  assert.ok(/reps_low/.test(resumeReads[0].sel) && !/reps_low/.test(resumeReads[1].sel),
+    'tried the new columns once, then the old read');
+  const ex = vm.runInContext('exercises', fresh.W);
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].sets.length, 3, 'sets restored');
+  assert.equal(ex[0].rangeSaved, false);
+  // workout-complete rendered a normal progression card.
+  assert.match(r.card, /prog-note/);
+  assert.match(r.card, /Add 1 rep before increasing weight/);
+});
+
+test('old schema: four flat workouts over 3 weeks → normal advice on both screens', async () => {
+  const app = makeApp({ migrated: false });
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  let last;
+  for (let i = 0; i < 4; i++) last = await app.on(weekly(i)).train({ template: tpl }, 50, [9, 9, 9]);
+  assert.equal(hasPlateau(last.card), false, 'workout-complete');
+  const next = await app.nextRec([8, 12]);
+  assert.equal(next.plateau, false, 'workout screen');
+  assert.equal(next.deloadSuggested, false);
+  assert.equal(next.coachNote, 'Add 1 rep before increasing weight — aim for 10 on every set.');
+  assert.equal(rowsFor(app.db, last.workoutId).length, 1);
+});
+
+/* ── 6. Every other error keeps its existing handling ─────────────────── */
+
+const OTHER_ERRORS = {
+  permission: { code: '42501', message: 'new row violates row-level security policy for table "workout_exercises"' },
+  network: { code: '', message: 'TypeError: Failed to fetch', details: '', hint: '' },
+  constraint: { code: '23514', message: 'new row for relation "workout_exercises" violates check constraint "workout_exercises_rep_range_chk"' },
+  'another missing column (PGRST204)': COLUMN_MISSING_INSERT('user_exercise_id'),
+  'another missing column (42703)': { code: '42703', message: 'column workout_exercises.exercise_id does not exist' },
+};
+
+for (const [label, error] of Object.entries(OTHER_ERRORS)) {
+  test('insert error not retried: ' + label, async () => {
+    const app = makeApp();
+    app.db.fail('workout_exercises', 'insert', error);
+    const w = { id: app.db.id(), user_id: USER, name: 'Manual', date: weekly(0), completed: false, created_at: app.db.now(), mode: 'optional' };
+    app.db.tables.workouts.push(w);
+    vm.runInContext('currentWorkout = ' + JSON.stringify(w) + '; exercises = []; pickerMode = "workout";', app.W);
+    await app.W.selectExercise(BENCH.name, BENCH.id);
+    assert.equal(app.db.writes('workout_exercises').length, 1, 'exactly one attempt');
+    assert.equal(rowsFor(app.db, w.id).length, 0, 'no row');
+    assert.deepEqual([...app.W.__toasts], ['Error adding exercise.'], 'the existing error handling');
+    assert.equal(vm.runInContext('repRangeColumns', app.W), true, 'still using the new columns');
+  });
+}
+
+test('read error not retried: a permission error on history keeps the existing empty state', async () => {
+  const app = makeApp();
+  app.db.fail('workout_exercises', 'select', OTHER_ERRORS.permission, 99);
+  const ex = { id: 'p', name: BENCH.name, exercise_id: BENCH.id, customId: null, sets: [] };
+  await app.W.loadExerciseHistory(ex);
+  const sel = app.db.calls.filter((c) => c.table === 'workout_exercises' && c.op === 'select');
+  assert.equal(sel.length, 2, 'id pass + name pass, each tried once');
+  assert.ok(sel.every((c) => /reps_low/.test(c.sel)), 'never fell back to the old columns');
+  assert.equal(ex.history.length, 0);
+});
+
+test('workout-complete: a permission error on a read is not retried with the old columns', async () => {
+  const app = makeApp();
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const r = await app.on(weekly(0)).train({ template: tpl }, 50, [9, 9, 9]);
+  app.db.calls.length = 0;
+  app.db.fail('workout_exercises', 'select', OTHER_ERRORS.permission, 99);
+  const exs = [{ name: BENCH.name, exercise_id: BENCH.id, customId: null, sets: [] }];
+  await app.C.loadHistory(exs, 'other-workout');
+  const sel = app.db.calls.filter((c) => c.table === 'workout_exercises' && c.op === 'select');
+  assert.equal(sel.length, 2, 'name pass + id pass, each tried once');
+  assert.ok(sel.every((c) => /reps_low/.test(c.sel)));
+  assert.equal(exs[0].history.length, 0, 'the existing empty-history state');
+  app.db.fail('workouts', 'select', OTHER_ERRORS.network, 1);
+  app.db.calls.length = 0;
+  assert.equal(await app.C.loadAll(r.workoutId), null, 'the existing not-found path');
+  assert.equal(app.db.calls.filter((c) => c.table === 'workouts').length, 1);
+});
+
+test('the classifier matches only the two rep-range columns', () => {
+  for (const ctx of [makePage('workout.html', new FakeDB()), makePage('workout-complete.html', new FakeDB())]) {
+    const f = ctx.repRangeColumnMissing;
+    assert.equal(f(COLUMN_MISSING_INSERT('reps_low')), true);
+    assert.equal(f(COLUMN_MISSING_INSERT('reps_high')), true);
+    assert.equal(f({ code: '42703', message: 'column workout_exercises.reps_high does not exist' }), true);
+    assert.equal(f({ code: '42703', message: 'column workouts_1.reps_low does not exist' }), true);
+    assert.equal(f(COLUMN_MISSING_INSERT('reps_lower')), false);
+    assert.equal(f({ code: '23514', message: 'violates check constraint on reps_low' }), false);
+    Object.values(OTHER_ERRORS).forEach((e) => assert.equal(f(e), false, e.message));
+    assert.equal(f(null), false);
+  }
+});
+
+/* ── 7. New schema: same lighter-session verdict on both screens ───────── */
+
+test('new schema: repeated below-target decline → the same optional lighter session on both screens', async () => {
+  const app = makeApp();
+  const tpl = app.addTemplate('Push', [{ name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }]);
+  const plan = [[9, 9, 9], [9, 9, 8], [8, 7, 7], [7, 6, 8]];
+  let last;
+  for (let i = 0; i < plan.length; i++) last = await app.on(weekly(i)).train({ template: tpl }, 50, plan[i]);
+  assert.deepEqual([last.wex.reps_low, last.wex.reps_high], [8, 12], 'the displayed range was saved');
+  assert.match(last.card, /Optional: do a lighter session on this exercise — about 45 lb — then rebuild\./);
+  const next = await app.nextRec([8, 12]);
+  assert.equal(next.deloadSuggested, true);
+  assert.equal(next.deloadReason, 'decline');
+  assert.equal(next.deloadWeight, 45);
+  assert.equal(next.recommendedWeight, 50, 'never applied automatically');
+  assert.ok(last.card.includes(next.coachNote), 'both screens show the same note');
+  assert.equal(app.db.writes('workout_exercises').length, 4, 'one insert per workout, no retries');
+});
+
+test('saved values always satisfy the migration CHECK', () => {
+  const P = require('./progression.js');
+  for (const [lo, hi] of [[8, 12], [6, 8], [undefined, undefined], [12, 8], [8.5, 12], [0, 5], ['8', '12'], [20, 600]]) {
+    const c = P.targetColumns(lo, hi);
+    const ok = (c.reps_low === null && c.reps_high === null) ||
+      (Number.isInteger(c.reps_low) && Number.isInteger(c.reps_high) && c.reps_low >= 1 && c.reps_high >= c.reps_low);
+    assert.ok(ok, JSON.stringify([lo, hi, c]));
+  }
+});

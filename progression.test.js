@@ -150,30 +150,28 @@ test('analyze: reps below the floor → hold, weight unchanged (no auto-reduce)'
   assert.equal(r.deloadSuggested, false);    // one session can't trigger a deload
 });
 
-// ── analyze: regression deload (advisory, weight held) ──────────────────────
-test('analyze: best est-1RM drops >10% vs last session → regression deload', () => {
+// ── analyze: one bad session never suggests a lighter session ───────────────
+// The old ">10% drop vs last session" deload is gone (owner rule 2026-11-30):
+// a lighter session needs a met plateau AND two workouts below the minimum.
+test('analyze: one big drop vs last session → hold, no lighter session', () => {
   const r = P.analyze({
-    exerciseName: 'Bench Press', repsLow: 8, repsHigh: 12, targetSets: 3,
-    // newest first: 100×3 (e1RM 110) after 100×10 (e1RM ~133) → ~17% drop
+    exerciseName: 'Bench Press', repsLow: 8, repsHigh: 12, targetSets: 3, unit: 'reps',
     history: [session(100, 3, 3), session(100, 10, 3)]
   });
-  assert.equal(r.deloadSuggested, true);
-  assert.equal(r.deloadReason, 'regression');
-  assert.equal(r.recommendedWeight, 100);    // pre-fill weight is NOT lowered
-  assert.equal(r.deloadWeight, 90);          // the suggested drop, if accepted
-  assert.ok(r.deloadWeight < r.recommendedWeight);
+  assert.equal(r.action, 'hold');
+  assert.equal(r.deloadSuggested, false);
+  assert.equal(r.plateau, false);
+  assert.equal(r.recommendedWeight, 100);
 });
 
-// ── analyze: stall deload (3 sessions, same weight, no improvement) ─────────
-test('analyze: 3 sessions same weight with no improvement → stall deload', () => {
+// ── analyze: three flat sessions is not enough history any more ─────────────
+test('analyze: 3 flat sessions at the same weight → no plateau, no deload', () => {
   const r = P.analyze({
-    exerciseName: 'Bench Press', repsLow: 8, repsHigh: 12, targetSets: 3,
+    exerciseName: 'Bench Press', repsLow: 8, repsHigh: 12, targetSets: 3, unit: 'reps',
     history: [session(100, 8, 3), session(100, 8, 3), session(100, 8, 3)]
   });
-  assert.equal(r.deloadSuggested, true);
-  assert.equal(r.deloadReason, 'stall');
-  assert.equal(r.recommendedWeight, 100);    // held, advisory only
-  assert.match(r.coachNote, /stalled/i);
+  assert.equal(r.plateau, false);
+  assert.equal(r.deloadSuggested, false);
 });
 
 // ── analyze: an earned increase never also suggests a deload ────────────────
@@ -187,21 +185,31 @@ test('analyze: topping the range → increase, never a deload', () => {
   assert.equal(r.deloadWeight, null);
 });
 
-// ── detectPlateau ───────────────────────────────────────────────────────────
+// ── detectPlateau (low-level; analyze() scenarios live in plateau.test.js) ──
+// Saved-shape workout: training date + the saved 8–12 prescription.
+const dated = (sess, day) => Object.assign({ trainedOn: day, repsLow: 8, repsHigh: 12 }, sess);
 test('detectPlateau: improvement across window → no plateau', () => {
-  const res = P.detectPlateau([session(140, 1, 1), session(135, 1, 1), session(130, 1, 1)]);
+  const res = P.detectPlateau([
+    dated(session(100, 10, 3), '2026-11-22'), dated(session(100, 9, 3), '2026-11-15'),
+    dated(session(100, 9, 3), '2026-11-08'), dated(session(100, 8, 3), '2026-11-01')
+  ], { repsLow: 8, repsHigh: 12, targetSets: 3 });
   assert.equal(res.plateau, false);
   assert.equal(res.declining, false);
 });
 
-test('detectPlateau: flat across window → plateau, not declining', () => {
-  const res = P.detectPlateau([session(130, 1, 1), session(130, 1, 1), session(130, 1, 1)]);
+test('detectPlateau: 4 flat workouts over 21 days → plateau, not declining', () => {
+  const res = P.detectPlateau([
+    dated(session(100, 9, 3), '2026-11-22'), dated(session(100, 9, 3), '2026-11-15'),
+    dated(session(100, 9, 3), '2026-11-08'), dated(session(100, 9, 3), '2026-11-01')
+  ], { repsLow: 8, repsHigh: 12, targetSets: 3 });
   assert.equal(res.plateau, true);
   assert.equal(res.declining, false);
+  assert.equal(res.chances, 3);
+  assert.equal(res.spanDays, 21);
 });
 
 test('detectPlateau: not enough sessions → no plateau', () => {
-  const res = P.detectPlateau([session(130, 1, 1)]);
+  const res = P.detectPlateau([dated(session(130, 9, 3), '2026-11-22')], { targetSets: 3 });
   assert.equal(res.plateau, false);
   assert.equal(res.sessions, 1);
 });
@@ -349,11 +357,17 @@ test('assisted: lowering the assist is never read as a regression', () => {
   assert.equal(r.deloadSuggested, false);
 });
 
-test('assisted: a deload ADDS assist', () => {
-  const r = P.analyze(assistedIn([sess(40, [8, 8, 8]), sess(40, [8, 8, 8]), sess(40, [8, 8, 8])]));
+test('assisted: a lighter session ADDS assist', () => {
+  const d = (x, day) => Object.assign({ trainedOn: day, repsLow: 8, repsHigh: 12 }, x);
+  const r = P.analyze(assistedIn([
+    d(sess(40, [7, 6, 8]), '2026-11-22'), d(sess(40, [7, 7, 8]), '2026-11-15'),
+    d(sess(40, [8, 8, 8]), '2026-11-08'), d(sess(40, [9, 8, 8]), '2026-11-01')
+  ]));
+  assert.equal(r.deloadReason, 'decline');
   assert.equal(r.deloadSuggested, true);
   assert.equal(r.deloadWeight, 45);
   assert.match(r.coachNote, /add assist up to about 45 lb/);
+  assert.match(r.coachNote, /this exercise/);
 });
 
 test('assisted PRs: the record is the LOWEST assist', () => {

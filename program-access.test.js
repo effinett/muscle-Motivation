@@ -172,6 +172,8 @@ function makeSandbox(opts) {
     showActiveView: () => {},
     whLocalDate: () => '2026-09-22',
     exerciseIdentityColumns: () => ({ exercise_id: null, user_exercise_id: null }),
+    savedTargetColumns: () => ({ reps_low: null, reps_high: null }),
+    insertWorkoutExercise: (row) => client.from('workout_exercises').insert(row).select().single(),
     loadLastPerf: async () => {},
     loadExerciseHistory: async () => {},
     recForExercise: () => null,

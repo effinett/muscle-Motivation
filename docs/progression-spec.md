@@ -40,22 +40,89 @@ Pre-specified for that pass:
 | `recommendedReps` | number — target reps (display only; not pre-filled) |
 | `recommendedSets` | number ≥ 1 — number of sets to pre-create |
 | `action` | `'start' \| 'increase' \| 'hold' \| 'incomplete'` — `'reduce'` removed |
-| `deloadSuggested` | boolean — advisory only |
+| `deloadSuggested` | boolean — advisory only; offers an optional lighter session for this exercise |
 | `deloadWeight` | number \| null — suggested lower weight if user accepts (`≈ round(0.9×base)`, `< base`); only when `deloadSuggested` |
-| `deloadReason` | `'stall' \| 'regression' \| null` |
-| `plateau`, `goalRange`, `lastPerformance`, `coachNote`, `hasHistory`, `equipment` | unchanged |
+| `deloadReason` | `'decline' \| null` |
+| `plateau` | boolean — see §2a; only ever `true` when `action==='hold'` |
+| `goalRange`, `lastPerformance`, `coachNote`, `hasHistory`, `equipment` | unchanged |
 
 **Removed:** the single-session "severe miss → auto-reduce ~10%" branch. Any
 working set below the floor now → `hold` (`recommendedWeight = base`,
 `recommendedReps = low`). Weight only ever decreases via an **accepted** deload.
 
-**Deload detection** (advisory only, never when `action==='increase'`):
-- **Regression** (≥2 sessions): `bestE1RM(last) < 0.9 × bestE1RM(prev)` →
-  `deloadReason='regression'`.
-- **Stall** (≥3 sessions): base weight identical across the last 3 sessions AND
-  `bestE1RM` not improved across them (newest ≤ oldest + ε) → `deloadReason='stall'`.
-- `deloadWeight = roundWeight(base × 0.9)`; if `≥ base`, use `base − increment`;
-  floor 0. (`null` for bodyweight.)
+**Deload / lighter session:** see §2a. The old single-session "regression"
+(>10% est-1RM drop) and 3-session "stall" triggers were removed 2026-11-30.
+`deloadWeight = roundWeight(base × 0.9)`; if `≥ base`, use `base − increment`;
+floor 0; assisted → `base + increment` (more assist); `null` for bodyweight.
+
+### 2a. Plateau & lighter session (owner rule 2026-11-30)
+
+A plateau means the user has had enough chances to progress at this load.
+
+- **Comparable workouts.** Completed working sets at the same load, same
+  working-set count and the same **saved** prescribed rep range. Walking newest
+  → oldest, the run ends at the first workout that differs (weight increase,
+  lower assist, set-count change, range change, mixed loads), so a move-up
+  always starts a fresh baseline. A harder variation is a different exercise
+  with its own history. Warm-ups are excluded; an incomplete workout (fewer
+  working sets than the target) is skipped, not counted.
+- **Progress = total reps** across those working sets. More total reps counts
+  even when the top set is unchanged; reps shifting between sets with a flat
+  total is a hold.
+- **Baseline + three chances.** Plateau needs ≥ 4 comparable workouts. The
+  baseline is the best total in the run (a new best becomes the new baseline);
+  the three or more workouts after it must not beat it, and baseline → newest
+  must span ≥ 14 **training** days.
+- **Training date.** The clock is `workouts.date` (the day trained, so
+  backdated workouts count on the day trained), read through the shared
+  `Progression.trainingDay()`. A missing date anywhere from the baseline on →
+  no verdict.
+- **Saved target.** `workout_exercises.reps_low` / `reps_high` (migration
+  `20261130160000`, nullable, no backfill) hold the range the workout's Goal
+  row displayed when the exercise was added: the Program or template
+  prescription (after accepted step-ups), or the 8–12 default shown for a
+  hand-added exercise. With no Goal row (progression engine unavailable) both
+  stay NULL. A swap keeps the slot's range; resume reads the saved range first.
+  Both screens read it (`repsLow` / `repsHigh` on each session) and
+  workout-complete uses today's saved range as the current prescription.
+- **Incomplete evidence → normal advice.** A workout without a saved rep range
+  (every legacy workout) cannot be proven comparable. The plateau history is
+  cut at the first LOGGED workout with no saved target
+  (`Progression.cutAtMissingTarget`) before the load-policy filter and the
+  incomplete-workout skip, so a newer unknown-target workout can never be
+  stepped over to build a plateau from older records.
+- **Release order.** Apply the additive migration first, then deploy the app.
+- **Schema transition.** Both pages also work against the old schema (app
+  first by mistake, or the REST API's schema cache not yet reloaded). Only an
+  error naming `reps_low` / `reps_high` as unknown — `PGRST204` (payload
+  rejected against the schema cache before anything runs) or `42703`
+  (rejected while Postgres parses the statement) — switches that page to the
+  old column set for the session: reads re-run without the columns, and an
+  insert is retried once without them, so each exercise row is created once.
+  Permission, network, constraint and other-column errors keep their existing
+  handling and are never retried. With no saved range, both screens give the
+  normal progression advice.
+- **Only on hold.** An `increase` (or `start` / `incomplete`) never shows
+  Plateau or Deload. Plateau never changes the numbers.
+- **Stalled ≠ declining.** Flat history stays a plateau however long it lasts
+  and never suggests a deload. `deloadSuggested` (`deloadReason='decline'`)
+  only when the plateau rule is met AND the two latest comparable workouts each
+  fell below `repsLow` on at least half their working sets AND an earlier
+  workout in the run met `repsLow` on every working set. Optional, scoped to
+  that exercise, never applied automatically.
+- **Tracking modes.** Rep-tracked only, and only when the caller says so
+  (`unit: 'reps'` or a rep `trackingType`). Timed, distance, custom/unresolved
+  exercises and callers without tracking metadata keep `plateau` off.
+- **Shared history selection.** `Progression.selectPlateauHistory()`: ordered
+  by training date (then save time), every workout trained within 42 days of
+  the newest, capped at 40. `workout.html` runs it over workout metadata to
+  fetch sets (+14 days of margin) and passes `plateauHistory`;
+  `workout-complete.html` passes all saved history and the engine applies the
+  same selection, so both screens agree.
+- **Copy.** Plateau appends: "Plateau: your last N workouts (over D days)
+  haven't beaten your best of T total reps at this weight." Lighter session:
+  "You fell below L reps on at least half your sets two workouts in a row.
+  Optional: do a lighter session on this exercise — about X lb — then rebuild."
 
 **Unchanged:** double-progression gate (`minReps ≥ high` → increase, reset to
 `low`), in-range hold + rep nudges, `incomplete` branch (completed < target →
@@ -123,7 +190,8 @@ newest *valid* session instead of always `history[0]`
 Every policy skips a session with no working sets (a skipped exercise), and
 every policy except `none` skips sessions logged inside an equipment-free
 Program (`session.equipmentFree`). Plateau, deload and established set count
-read the same filtered sessions, so they compare like with like. **No `load` →
+read the same filtered sessions, so they compare like with like (plateau over
+its own deeper selection, §2a). **No `load` →
 byte-identical to before.**
 
 **"Hold the top" wording — `noLoadNote` (4.3.9-L, 2026-11-17).** A caller may
@@ -136,8 +204,8 @@ Hold N and keep your form solid.") and never says "beyond", "add load" or
 weight input are untouched, and a loaded session keeps every piece of weight
 advice. **No `noLoadNote` → byte-identical to before.**
 
-**Deeper baseline.** `workout.html` keeps its 6-session window (what plateau,
-deload and set count read). When no session in it can anchor the policy
+**Deeper baseline.** `workout.html` keeps its 6-session window (what set count
+reads; plateau and deload read the six-week selection in §2a). When no session in it can anchor the policy
 (`Progression.needsDeeperBaseline`), one extra read scans older sessions —
 bounded by `HISTORY_BASELINE_LOOKBACK` (120 sessions of metadata; reps-bearing
 sets only; equipment-free Program sessions skipped for gym policies) — and
@@ -191,11 +259,9 @@ all prior sessions.
 - In-range: hold, reps nudge toward top.
 - Below floor, single session: `hold`, `recommendedWeight === base` (regression
   test for removed auto-reduce).
-- Regression deload: `bestE1RM(last) < 0.9×bestE1RM(prev)` → `deloadSuggested`,
-  `deloadReason='regression'`, `recommendedWeight === base`, `deloadWeight < base`.
-- Stall deload: 3 sessions, same base weight, flat E1RM → `deloadSuggested`,
-  `deloadReason='stall'`.
-- No deload on increase.
+- One bad session or 3 flat sessions → no deload, no plateau.
+- No deload or plateau on increase.
+- Plateau / lighter-session scenarios (§2a) live in `plateau.test.js`.
 - No history → `start`, `recommendedWeight = null`.
 - `recommendedSets`: programmed → established(≥2 sessions) → default 3.
 - Update the old "reps below floor → reduce" test to expect `hold`.
