@@ -504,3 +504,63 @@ test('the applied Blueprint migration carries exactly the fixture\'s content and
   }
   assert.strictEqual(contentRows, 4, 'Full Body B, Push B, Pull B and Legs B change content');
 });
+
+/* ── Glute Builder (PROPOSED content, plans and 2/3-day schedules, 2026-11-29) ── */
+
+const GB = require('./benchmarks/glute-builder-duration-fixtures.js');
+const GB_KEYS = ['glute_a', 'glute_b', 'glute_c', 'upper_a', 'upper_b', 'upper_push_a', 'upper_pull_a', 'glute_pump', 'full_body_glute'];
+
+for (const key of GB_KEYS) {
+  test(`glute_builder ${key}: every length keeps essentials, never runs over, lands near target`, () => {
+    for (const len of W.LENGTHS) {
+      const r = W.build(GB.SESSIONS[key], GB.PLANS[key], len);
+      for (const id of GB.PLANS[key].essential) {
+        const kept = r.exercises.find((e) => e.exercise_id === id);
+        assert.ok(kept && kept.sets >= (GB.PLANS[key].minSets[id] || 3), `${key} essential @${len}`);
+      }
+      assert.ok(r.estimateSec <= len * 60, `${key} @${len}: ${r.estimateMin}`);
+      assert.ok(r.onTarget, `${key} @${len} near target: ${r.estimateMin}`);
+      const walk = r.exercises.findIndex((e) => e.optional === true);
+      if (len < 90) assert.strictEqual(walk, -1, 'no walk below 90');
+      else if (walk > -1) assert.strictEqual(walk, r.exercises.length - 1, 'walk last');
+    }
+  });
+}
+
+test('glute_builder: the proposed sessions are distinct from the copies they replace', () => {
+  for (const k of Object.keys(GB.PROPOSED)) {
+    const shared = ids(GB.PROPOSED[k]).filter((id) => ids(GB.LIVE[k]).includes(id));
+    // Upper Push / Pull keep the push or pull half of today's full-upper copy.
+    const limit = (k === 'upper_push_a' || k === 'upper_pull_a') ? 4 : 2;
+    assert.ok(shared.length <= limit, `${k} shares ${shared.length} with today's copy`);
+    assert.notDeepStrictEqual(ids(GB.PROPOSED[k]), ids(GB.LIVE[k]));
+  }
+  assert.notDeepStrictEqual(ids(GB.PROPOSED.upper_push_a), ids(GB.PROPOSED.upper_pull_a));
+});
+
+const GB_MAJOR = ['squat', 'hinge', 'lunge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'core'];
+for (const days of DAYS) {
+  test(`glute_builder ${days} days: patterns at every length, core in every mix`, () => {
+    const keys = GB.SCHEDULE[days];
+    for (const len of W.LENGTHS) {
+      const got = new Set();
+      keys.forEach((k) => W.build(GB.SESSIONS[k], GB.PLANS[k], len).exercises.forEach((e) => got.add(GB.PATTERN[e.exercise_id])));
+      const missing = GB_MAJOR.filter((p) => !got.has(p));
+      // Known, documented limit: a 2- or 3-day week done entirely at 30 has no horizontal pull.
+      const allowed = (days <= 3 && len === 30) ? ['horizontal_pull'] : [];
+      assert.deepStrictEqual(missing, allowed, `${days}d @${len}`);
+    }
+    const combos = Math.pow(4, keys.length);
+    for (let c = 0; c < combos; c++) {
+      let n = c;
+      const lens = keys.map(() => { const l = W.LENGTHS[n % 4]; n = Math.floor(n / 4); return l; });
+      const core = keys.some((k, i) => W.build(GB.SESSIONS[k], GB.PLANS[k], lens[i]).exercises.some((e) => GB.CORE.includes(e.exercise_id)));
+      assert.ok(core, `${days}d ${lens.join('/')}`);
+    }
+  });
+}
+
+test('glute_builder: proposed 4–6 day schedules match schedules.js; 2 and 3 days are the proposed change', () => {
+  for (const d of [4, 5, 6]) assert.deepStrictEqual(GB.SCHEDULE[d], Array.from(getScheduleForDays('glute_builder', d)));
+  assert.deepStrictEqual(Array.from(getScheduleForDays('glute_builder', 2)), ['glute_a', 'glute_b'], 'live 2-day is lower-only today');
+});

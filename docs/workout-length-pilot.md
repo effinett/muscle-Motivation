@@ -452,6 +452,154 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 
 **Validation (tests in `workout-duration.test.js`):** no session runs over its length; every 90 lands at 88–90; every frequency covers squat, hinge, lunge, horizontal and vertical push, horizontal and vertical pull, and core at all four lengths; core survives every possible mix of session lengths in a week, checked exhaustively; saved-60 and today-60 build the same session.
 
+## Glute Builder — review tables (2026-11-29, nothing applied)
+
+**Users today:** none. No account has Glute Builder active, no enrolment, no logged workout (checked 2026-11-29).
+
+**What is wrong today.** The three lower workouts are each stored under 3–4 names (Glute A = Glute & Lower A = Session A = **Full Body Glute**; Glute B = Glute & Lower B = Session B; Glute C = Session C = **Glute Pump**), and all five upper names (Upper, Upper A, Upper B, **Upper Push**, **Upper Pull**) are one full-upper workout. So the 4-day week repeats the same upper day, Upper Push and Upper Pull are identical, Glute Pump is the squat day again, Full Body Glute is the hip-thrust day again with no upper work, and the 2- and 3-day weeks have no upper body at all.
+
+**Rules (same as the Blueprint, without the default walk).** Never longer than the chosen length; at 30 the main lifts stay; longer sessions add lifting first. Glute Builder is a muscle-building Program, so there is no walk at 60. At 90 only, an optional easy walk of 8–15 min finishes the session if time is left after the lifting, and it is always listed last.
+
+### Proposed new workouts (replace the copies)
+
+- **Upper B (new):** Incline Dumbbell Press 3×8–12, Neutral-Grip Lat Pulldown 3×8–12, Chest-Supported Dumbbell Row 3×8–12, Lateral Raise 3×12–20, Hammer Curl 3×10–15, Overhead Tricep Extension 3×10–15, Dead Bug 3×10–15
+- **Upper Push (new):** Dumbbell Press 3×8–12, Dumbbell Shoulder Press 3×8–12, Incline Dumbbell Press 3×10–12, Lateral Raise 3×12–20, Tricep Pushdown 3×10–15, Overhead Tricep Extension 2×10–15, Plank 3×30–60 s
+- **Upper Pull (new):** Lat Pulldown 3×8–12, Seated Cable Row 3×8–12, Dumbbell Row 3×8–12, Face Pull 3×12–20, Bicep Curl 3×10–15, Hammer Curl 2×10–15, Dead Bug 3×10–15
+- **Glute Pump (new):** Hip Thrust 3×12–15, Walking Lunge 3×12–15, Cable Pull-Through 3×15–20, Cable Kickback 3×15–20, Seated Hip Abduction 3×20–25, Glute Bridge 2×20–25
+- **Full Body Glute (new):** Goblet Squat 3×10–12, Single-Leg Hip Thrust 3×10–12, Incline Dumbbell Press 3×8–12, Lat Pulldown 3×8–12, Seated Cable Row 3×8–12, Dumbbell Shoulder Press 2×8–12, Plank 3×30–60 s
+
+### Proposed schedules
+
+| Days | Today | Proposed |
+|---|---|---|
+| 2 | Glute A, Glute B | Glute A, Full Body Glute |
+| 3 | Glute A, Glute B, Glute C | Glute A, Glute B, Full Body Glute |
+| 4 | Glute A, Upper A, Glute B, Upper B | Glute A, Upper A, Glute B, Upper B (same keys, new content) |
+| 5 | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump (same keys, new content) |
+| 6 | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump, Full Body Glute | Glute A, Upper Push, Glute B, Upper Pull, Glute Pump, Full Body Glute (same keys, new content) |
+
+Glute C (squat lead) stays in the database but no schedule would use it; squat work comes from the leg press in Glute B and the goblet squat in Full Body Glute.
+
+### Per workout: full list at every length
+
+#### Glute A — Hip Thrust lead — as written: Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 3, Leg Curl 3, Cable Kickback 3, Seated Hip Abduction 3, Dead Bug 3 (~52 min)
+
+Main lifts: Hip Thrust, Romanian Deadlift.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 30 | 30 | — | vs written: Reverse Lunge 3→2, −Leg Curl, −Cable Kickback, −Seated Hip Abduction, Dead Bug 3→2 | Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 2, Dead Bug 2 [core] |
+| 45 | 44 | 44 | — | Reverse Lunge 2→3, +Cable Kickback 3, +Seated Hip Abduction 2, Dead Bug 2→3 | Hip Thrust 4, Romanian Deadlift 3, Reverse Lunge 3, Cable Kickback 3, Seated Hip Abduction 2, Dead Bug 3 [core] |
+| 60 | 59 | 59 | — | Hip Thrust 4→5, Romanian Deadlift 3→4, +Leg Curl 3, Cable Kickback 3→4, Seated Hip Abduction 2→3 | Hip Thrust 5, Romanian Deadlift 4, Reverse Lunge 3, Leg Curl 3, Cable Kickback 4, Seated Hip Abduction 3, Dead Bug 3 [core] |
+| 90 | 88 | 73 | 15 | Reverse Lunge 3→4, +Back Extension 3, +Glute Bridge 2, +walk 15 min | Hip Thrust 5, Romanian Deadlift 4, Reverse Lunge 4, Leg Curl 3, Cable Kickback 4, Seated Hip Abduction 3, Dead Bug 3 [core], Back Extension 3, Glute Bridge 2, Incline Treadmill Walk 15 min (optional) |
+
+#### Glute B — RDL lead — as written: Romanian Deadlift 4, Leg Press 3, Bulgarian Split Squat 3, Cable Pull-Through 3, Leg Curl 3, Standing Hip Abduction 3, Plank 3 (~54 min)
+
+Main lifts: Romanian Deadlift, Leg Press.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 29 | 29 | — | vs written: Leg Press 3→2, Bulgarian Split Squat 3→2, −Cable Pull-Through, −Leg Curl, −Standing Hip Abduction, Plank 3→2 | Romanian Deadlift 4, Leg Press 2, Bulgarian Split Squat 2, Plank 2 [core] |
+| 45 | 44 | 44 | — | Leg Press 2→3, Bulgarian Split Squat 2→3, +Cable Pull-Through 2, +Standing Hip Abduction 2, Plank 2→3 | Romanian Deadlift 4, Leg Press 3, Bulgarian Split Squat 3, Cable Pull-Through 2, Standing Hip Abduction 2, Plank 3 [core] |
+| 60 | 59 | 59 | — | Romanian Deadlift 4→5, Cable Pull-Through 2→4, +Leg Curl 3, Standing Hip Abduction 2→3 | Romanian Deadlift 5, Leg Press 3, Bulgarian Split Squat 3, Cable Pull-Through 4, Leg Curl 3, Standing Hip Abduction 3, Plank 3 [core] |
+| 90 | 90 | 75 | 15 | Leg Press 3→4, +Hip Thrust 3, +Seated Hip Abduction 3, +walk 15 min | Romanian Deadlift 5, Leg Press 4, Bulgarian Split Squat 3, Cable Pull-Through 4, Leg Curl 3, Standing Hip Abduction 3, Plank 3 [core], Hip Thrust 3, Seated Hip Abduction 3, Incline Treadmill Walk 15 min (optional) |
+
+#### Glute C — Squat lead — as written: Barbell Back Squat 4, Single-Leg Hip Thrust 3, Dumbbell Step-Up 3, Cable Kickback 3, Standing Calf Raise 3, Seated Hip Abduction 3, Plank 3 (~53 min)
+
+Main lifts: Barbell Back Squat, Single-Leg Hip Thrust.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 30 | 30 | — | vs written: −Dumbbell Step-Up, Cable Kickback 3→2, −Standing Calf Raise, −Seated Hip Abduction, Plank 3→2 | Barbell Back Squat 4, Single-Leg Hip Thrust 3, Cable Kickback 2, Plank 2 [core] |
+| 45 | 45 | 45 | — | +Dumbbell Step-Up 3, Cable Kickback 2→3, +Seated Hip Abduction 2, Plank 2→3 | Barbell Back Squat 4, Single-Leg Hip Thrust 3, Dumbbell Step-Up 3, Cable Kickback 3, Seated Hip Abduction 2, Plank 3 [core] |
+| 60 | 60 | 60 | — | Barbell Back Squat 4→5, Single-Leg Hip Thrust 3→4, Cable Kickback 3→4, +Standing Calf Raise 3, Seated Hip Abduction 2→3 | Barbell Back Squat 5, Single-Leg Hip Thrust 4, Dumbbell Step-Up 3, Cable Kickback 4, Standing Calf Raise 3, Seated Hip Abduction 3, Plank 3 [core] |
+| 90 | 89 | 74 | 15 | +Romanian Deadlift 3, +Leg Curl 3, +walk 15 min | Barbell Back Squat 5, Single-Leg Hip Thrust 4, Dumbbell Step-Up 3, Cable Kickback 4, Standing Calf Raise 3, Seated Hip Abduction 3, Plank 3 [core], Romanian Deadlift 3, Leg Curl 3, Incline Treadmill Walk 15 min (optional) |
+
+#### Upper A — as written: Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Lat Pulldown 3, Face Pull 3, Bicep Curl 3, Tricep Pushdown 3, Plank 3 (~56 min)
+
+Main lifts: Dumbbell Press, Seated Cable Row.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 27 | 27 | — | vs written: Dumbbell Shoulder Press 3→2, −Lat Pulldown, −Face Pull, −Bicep Curl, −Tricep Pushdown, Plank 3→2 | Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 2 [core] |
+| 45 | 44 | 44 | — | +Lat Pulldown 3, +Bicep Curl 2, +Tricep Pushdown 2, Plank 2→3 | Dumbbell Press 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Lat Pulldown 3, Bicep Curl 2, Tricep Pushdown 2, Plank 3 [core] |
+| 60 | 58 | 58 | — | Dumbbell Press 3→4, Dumbbell Shoulder Press 2→3, +Face Pull 3, Bicep Curl 2→3, Tricep Pushdown 2→3 | Dumbbell Press 4, Seated Cable Row 3, Dumbbell Shoulder Press 3, Lat Pulldown 3, Face Pull 3, Bicep Curl 3, Tricep Pushdown 3, Plank 3 [core] |
+| 90 | 89 | 76 | 13 | Seated Cable Row 3→4, Dumbbell Shoulder Press 3→4, Lat Pulldown 3→4, +Lateral Raise 3, +Hammer Curl 2, +walk 13 min | Dumbbell Press 4, Seated Cable Row 4, Dumbbell Shoulder Press 4, Lat Pulldown 4, Face Pull 3, Bicep Curl 3, Tricep Pushdown 3, Plank 3 [core], Lateral Raise 3, Hammer Curl 2, Incline Treadmill Walk 13 min (optional) |
+
+#### Upper B (new) — as written: Incline Dumbbell Press 3, Neutral-Grip Lat Pulldown 3, Chest-Supported Dumbbell Row 3, Lateral Raise 3, Hammer Curl 3, Overhead Tricep Extension 3, Dead Bug 3 (~49 min)
+
+Main lifts: Incline Dumbbell Press, Neutral-Grip Lat Pulldown.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 30 | 30 | — | vs written: Chest-Supported Dumbbell Row 3→2, Lateral Raise 3→2, −Hammer Curl, −Overhead Tricep Extension, Dead Bug 3→2 | Incline Dumbbell Press 3, Neutral-Grip Lat Pulldown 3, Chest-Supported Dumbbell Row 2, Lateral Raise 2, Dead Bug 2 [core] |
+| 45 | 44 | 44 | — | Chest-Supported Dumbbell Row 2→3, Lateral Raise 2→3, +Hammer Curl 2, +Overhead Tricep Extension 2, Dead Bug 2→3 | Incline Dumbbell Press 3, Neutral-Grip Lat Pulldown 3, Chest-Supported Dumbbell Row 3, Lateral Raise 3, Hammer Curl 2, Overhead Tricep Extension 2, Dead Bug 3 [core] |
+| 60 | 59 | 59 | — | Incline Dumbbell Press 3→4, Neutral-Grip Lat Pulldown 3→4, Hammer Curl 2→3, Overhead Tricep Extension 2→3, +Face Pull 3 | Incline Dumbbell Press 4, Neutral-Grip Lat Pulldown 4, Chest-Supported Dumbbell Row 3, Lateral Raise 3, Hammer Curl 3, Overhead Tricep Extension 3, Dead Bug 3 [core], Face Pull 3 |
+| 90 | 90 | 79 | 11 | Chest-Supported Dumbbell Row 3→4, Lateral Raise 3→4, Hammer Curl 3→4, Overhead Tricep Extension 3→4, +Tricep Pushdown 2, +Seated Cable Row 3, +walk 11 min | Incline Dumbbell Press 4, Neutral-Grip Lat Pulldown 4, Chest-Supported Dumbbell Row 4, Lateral Raise 4, Hammer Curl 4, Overhead Tricep Extension 4, Dead Bug 3 [core], Face Pull 3, Tricep Pushdown 2, Seated Cable Row 3, Incline Treadmill Walk 11 min (optional) |
+
+#### Upper Push (new) — as written: Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 3, Tricep Pushdown 3, Overhead Tricep Extension 2, Plank 3 (~48 min)
+
+Main lifts: Dumbbell Press, Dumbbell Shoulder Press.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 26 | 26 | — | vs written: −Incline Dumbbell Press, Lateral Raise 3→2, −Tricep Pushdown, −Overhead Tricep Extension, Plank 3→2 | Dumbbell Press 3, Dumbbell Shoulder Press 3, Lateral Raise 2, Plank 2 [core] |
+| 45 | 43 | 43 | — | +Incline Dumbbell Press 3, Lateral Raise 2→3, +Tricep Pushdown 3, Plank 2→3 | Dumbbell Press 3, Dumbbell Shoulder Press 3, Incline Dumbbell Press 3, Lateral Raise 3, Tricep Pushdown 3, Plank 3 [core] |
+| 60 | 59 | 59 | — | Dumbbell Press 3→4, Dumbbell Shoulder Press 3→4, Lateral Raise 3→4, +Overhead Tricep Extension 2, +Face Pull 3 | Dumbbell Press 4, Dumbbell Shoulder Press 4, Incline Dumbbell Press 3, Lateral Raise 4, Tricep Pushdown 3, Overhead Tricep Extension 2, Plank 3 [core], Face Pull 3 |
+| 90 | 89 | 78 | 11 | Incline Dumbbell Press 3→4, Tricep Pushdown 3→4, Overhead Tricep Extension 2→3, +Triceps Kickback 3, +Cable Lateral Raise 3, +walk 11 min | Dumbbell Press 4, Dumbbell Shoulder Press 4, Incline Dumbbell Press 4, Lateral Raise 4, Tricep Pushdown 4, Overhead Tricep Extension 3, Plank 3 [core], Face Pull 3, Triceps Kickback 3, Cable Lateral Raise 3, Incline Treadmill Walk 11 min (optional) |
+
+#### Upper Pull (new) — as written: Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 3, Bicep Curl 3, Hammer Curl 2, Dead Bug 3 (~47 min)
+
+Main lifts: Lat Pulldown, Seated Cable Row.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 30 | 30 | — | vs written: Dumbbell Row 3→2, Face Pull 3→2, −Bicep Curl, −Hammer Curl, Dead Bug 3→2 | Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 2, Face Pull 2, Dead Bug 2 [core] |
+| 45 | 42 | 42 | — | Dumbbell Row 2→3, Face Pull 2→3, +Bicep Curl 3, Dead Bug 2→3 | Lat Pulldown 3, Seated Cable Row 3, Dumbbell Row 3, Face Pull 3, Bicep Curl 3, Dead Bug 3 [core] |
+| 60 | 59 | 59 | — | Lat Pulldown 3→4, Seated Cable Row 3→4, Dumbbell Row 3→4, +Hammer Curl 2, +Straight-Arm Pulldown 3 | Lat Pulldown 4, Seated Cable Row 4, Dumbbell Row 4, Face Pull 3, Bicep Curl 3, Hammer Curl 2, Dead Bug 3 [core], Straight-Arm Pulldown 3 |
+| 90 | 90 | 80 | 10 | Face Pull 3→4, Bicep Curl 3→4, Hammer Curl 2→3, +Close-Grip Lat Pulldown 3, +Chest-Supported Dumbbell Row 3, +walk 10 min | Lat Pulldown 4, Seated Cable Row 4, Dumbbell Row 4, Face Pull 4, Bicep Curl 4, Hammer Curl 3, Dead Bug 3 [core], Straight-Arm Pulldown 3, Close-Grip Lat Pulldown 3, Chest-Supported Dumbbell Row 3, Incline Treadmill Walk 10 min (optional) |
+
+#### Glute Pump (new) — as written: Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 3, Seated Hip Abduction 3, Glute Bridge 2 (~38 min)
+
+Main lifts: Hip Thrust, Walking Lunge.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 29 | 29 | — | vs written: Cable Kickback 3→2, Seated Hip Abduction 3→2, −Glute Bridge | Hip Thrust 3, Walking Lunge 3, Cable Pull-Through 3, Cable Kickback 2, Seated Hip Abduction 2 |
+| 45 | 45 | 45 | — | Hip Thrust 3→4, Walking Lunge 3→4, Cable Pull-Through 3→4, Cable Kickback 2→4, Seated Hip Abduction 2→4, +Glute Bridge 2 | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 2 |
+| 60 | 59 | 59 | — | Glute Bridge 2→3, +Leg Curl 3, +Dead Bug 3 | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 3, Leg Curl 3, Dead Bug 3 [core] |
+| 90 | 90 | 75 | 15 | +Standing Hip Abduction 3, +Back Extension 3, +Single-Leg Glute Bridge 2, +walk 15 min | Hip Thrust 4, Walking Lunge 4, Cable Pull-Through 4, Cable Kickback 4, Seated Hip Abduction 4, Glute Bridge 3, Leg Curl 3, Dead Bug 3 [core], Standing Hip Abduction 3, Back Extension 3, Single-Leg Glute Bridge 2, Incline Treadmill Walk 15 min (optional) |
+
+#### Full Body Glute (new) — as written: Goblet Squat 3, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 3 (~50 min)
+
+Main lifts: Goblet Squat, Single-Leg Hip Thrust, Incline Dumbbell Press, Lat Pulldown.
+
+| Length | Total | Lifting | Walk | Change vs shorter | Full workout |
+|---|---|---|---|---|---|
+| 30 | 26 | 26 | — | vs written: Goblet Squat 3→2, Single-Leg Hip Thrust 3→2, Incline Dumbbell Press 3→2, Lat Pulldown 3→2, −Seated Cable Row, −Plank | Goblet Squat 2, Single-Leg Hip Thrust 2, Incline Dumbbell Press 2, Lat Pulldown 2, Dumbbell Shoulder Press 2 |
+| 45 | 45 | 45 | — | Goblet Squat 2→3, Single-Leg Hip Thrust 2→3, Incline Dumbbell Press 2→3, Lat Pulldown 2→3, +Seated Cable Row 2, +Plank 2 | Goblet Squat 3, Single-Leg Hip Thrust 3, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 2, Dumbbell Shoulder Press 2, Plank 2 [core] |
+| 60 | 60 | 60 | — | Goblet Squat 3→4, Single-Leg Hip Thrust 3→4, Seated Cable Row 2→3, Plank 2→3, +Back Extension 3 | Goblet Squat 4, Single-Leg Hip Thrust 4, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 2, Plank 3 [core], Back Extension 3 |
+| 90 | 89 | 79 | 10 | Dumbbell Shoulder Press 2→3, +Cable Kickback 3, +Lateral Raise 3, +Bicep Curl 2, +walk 10 min | Goblet Squat 4, Single-Leg Hip Thrust 4, Incline Dumbbell Press 3, Lat Pulldown 3, Seated Cable Row 3, Dumbbell Shoulder Press 3, Plank 3 [core], Back Extension 3, Cable Kickback 3, Lateral Raise 3, Bicep Curl 2, Incline Treadmill Walk 10 min (optional) |
+
+### Weekly coverage (proposed schedules)
+
+| Days | Missing patterns at 30 / 45 / 60 / 90 | Glute-focused sets per week at 30 / 45 / 60 / 90 |
+|---|---|---|
+| 2 | horizontal pull / none / none / none | 6 / 12 / 19 / 27 |
+| 3 | horizontal pull / none / none / none | 6 / 16 / 26 / 40 |
+| 4 | none / none / none / none | 4 / 13 / 19 / 30 |
+| 5 | none / none / none / none | 14 / 31 / 38 / 55 |
+| 6 | none / none / none / none | 16 / 34 / 45 / 65 |
+
+Core survives every possible mix of session lengths at every frequency (checked exhaustively in tests). Glute-focused sets count hip thrusts, glute bridges, kickbacks, pull-throughs, abductions and back extensions; squats, lunges and RDLs also train the glutes but are not counted.
+
+### Decisions needed
+
+1. **The five new workouts above** (Upper B, Upper Push, Upper Pull, Glute Pump, Full Body Glute) replacing today's copies.
+2. **2- and 3-day schedules gain upper work:** 2 days becomes Glute A + Full Body Glute; 3 days becomes Glute A + Glute B + Full Body Glute. That is a `schedules.js` change. The alternative is keeping them lower-body only.
+3. **No walk at 60; optional 8–15 min walk at 90 only, after the lifting.**
+4. **The per-session priorities** in the tables. One known limit: a 2- or 3-day week done entirely at 30 minutes has no horizontal pull (Full Body Glute keeps the pulldown and overhead press at 30; fitting a row too would push it past 30).
+
 ## Rollout tracker
 
 ✓ = all four lengths validated and live · ◐ = validated, something pending · — = not started ·
@@ -461,7 +609,7 @@ No two frequencies share a rotation: 2 and 3 days are full-body, 4 is upper/lowe
 |---|---|---|---|---|---|---|
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
-| Glute Builder | — | — | — | — | — | |
+| Glute Builder | ◐ | ◐ | ◐ | ◐ | ◐ | content, schedules and plans proposed and validated on fixtures; awaiting approval |
 | Home Strength | — | — | — | — | — | |
 | Bodyweight Foundations | — | — | — | — | — | |
 | Bodyweight Fat Loss | — | — | ✗ | ✗ | ✗ | same four at 4–6 days |
