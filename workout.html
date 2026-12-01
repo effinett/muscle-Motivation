@@ -504,6 +504,13 @@
     .len-preview .len-est { color: var(--text); font-weight: 700; }
     .len-preview ul { margin: 6px 0 0; padding-left: 18px; }
     .len-preview a { color: var(--text); }
+    .len-preview .len-note { margin-top: 2px; }
+    .len-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 2px 0 -6px;
+      padding: 0; background: none; border: 0; color: var(--text-2, #B8B8B8); cursor: pointer;
+      font-family: 'Barlow', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .len-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+    .len-details[hidden] { display: none; }
+    .len-details .len-trim { margin-top: 6px; }
     .btn-tpl-start {
       padding: 9px 16px; background: var(--red); border: none; border-radius: 7px;
       color: #fff; font-family: 'Bebas Neue', sans-serif; font-size: 16px;
@@ -5129,6 +5136,14 @@
       '<div class="len-preview" id="lenPreview" aria-live="polite"></div>';
   }
 
+  // The exercise list under the length chips starts collapsed and stays the
+  // way the user left it while they compare lengths.
+  var lenDetailsOpen = false;
+  function toggleLenDetails() {
+    lenDetailsOpen = !lenDetailsOpen;
+    renderLengthPreview();
+  }
+
   function pickWorkoutLength(m) {
     chosenWorkoutMinutes = m;
     var chips = document.querySelectorAll('#recommendedWrap .len-chip');
@@ -5154,22 +5169,41 @@
     var shortNote = (r.fits && r.estimateMin <= chosenWorkoutMinutes - 5)
       ? 'This workout runs about ' + r.estimateMin + ' min, shorter than the ' + chosenWorkoutMinutes +
         ' you picked — it is a lighter day.' : '';
-    var note = '';
-    if (!r.fits) note = 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
-    else if (cut.length || fewer.length) note = 'Shortened: ' + cut.map(function (n) { return 'skipped ' + n; }).concat(fewer).join(', ') + '.';
-    else if (added.length) note = 'Added: ' + added.join(', ') + '.';
+    // Only what changes the decision before Start stays visible; how the
+    // session was fitted (trims, additions) lives with the exercise list.
+    var fitNote = r.fits ? '' : 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
+    // Set counts already show in the list, so the note only names what was
+    // dropped — the final result, never the builder's intermediate steps.
+    var kept = {};
+    r.exercises.forEach(function (e) { kept[e.name] = true; });
+    var dropped = cut.filter(function (n, i) { return !kept[n] && cut.indexOf(n) === i; });
+    var trimNote = !r.fits ? ''
+      : dropped.length ? 'Skipped to fit ' + chosenWorkoutMinutes + ' min: ' + dropped.join(', ') + '.'
+      : added.length ? 'Added: ' + added.join(', ') + '.' : '';
     // An optional block (the easy walk) is estimated apart and can be skipped.
     var split = (r.optionalMin > 0)
-      ? '<div>Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
+      ? '<div class="len-note">Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
         ' min — skip it and finish whenever you like.</div>' : '';
-    el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span>' +
-      (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only') + '</div>' + split +
-      (shortNote ? '<div>' + esc(shortNote) + '</div>' : '') +
-      (note ? '<div>' + esc(note) + '</div>' : '') +
-      '<ul>' + r.exercises.map(function (e) {
-        return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';
-      }).join('') + '</ul>' +
-      (L.hasUsual ? '' : '<div><a href="profile.html?edit=length">Set your usual workout length</a> so every workout fits your time.</div>');
+    var n = r.exercises.length;
+    // "Your usual length" only when the user has actually set one; the 60-min
+    // default is not theirs, so then the line offers the setting instead.
+    // With no usual length saved there is nothing for "today only" to differ
+    // from, so the line offers the setting instead.
+    var tag = !L.hasUsual ? ''
+      : (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only');
+    var setUsual = L.hasUsual ? '' : ' · <a href="profile.html?edit=length">Set your usual length</a>';
+    el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span> · ' +
+        n + (n === 1 ? ' exercise' : ' exercises') + tag + setUsual + '</div>' + split +
+      (shortNote ? '<div class="len-note">' + esc(shortNote) + '</div>' : '') +
+      (fitNote ? '<div class="len-note">' + esc(fitNote) + '</div>' : '') +
+      '<button type="button" class="len-toggle" aria-expanded="' + lenDetailsOpen + '" aria-controls="lenDetails"' +
+        ' onclick="toggleLenDetails()">' + (lenDetailsOpen ? 'Hide exercises' : 'See exercises') + '</button>' +
+      '<div class="len-details" id="lenDetails"' + (lenDetailsOpen ? '' : ' hidden') + '>' +
+        '<ul>' + r.exercises.map(function (e) {
+          return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';
+        }).join('') + '</ul>' +
+        (trimNote ? '<div class="len-trim">' + esc(trimNote) + '</div>' : '') +
+      '</div>';
   }
 
   function startRecommended(slug, key) {
