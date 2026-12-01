@@ -240,6 +240,26 @@ test('Profile\'s length sheet writes workout_minutes and nothing else', () => {
   assert.match(PROFILE, /get\('edit'\) === 'length'\) openLength\(\)/);
 });
 
+test('Profile shows "Not set" until a usual length is saved, matching Train\'s "Set your usual length"', () => {
+  const PROFILE = read('profile.html');
+  const show = (workout_minutes) => {
+    const els = {};
+    const sb = { document: { getElementById: (id) => (els[id] = els[id] || { textContent: '' }) },
+      GOAL_LABELS: {}, currentProfile: { workout_minutes } };
+    vm.createContext(sb);
+    vm.runInContext(['usualLength', 'hasUsualLength', 'renderTargets'].map((n) => extractFn(PROFILE, n)).join('\n'), sb);
+    sb.renderTargets();
+    return { label: els.lengthVal.textContent, preselect: sb.usualLength(sb.currentProfile), set: sb.hasUsualLength(sb.currentProfile) };
+  };
+  assert.deepEqual(show(null), { label: 'Not set', preselect: 60, set: false }, 'unsaved: not shown as 60, sheet still opens on 60');
+  assert.deepEqual(show(45), { label: '45 min', preselect: 45, set: true });
+  assert.deepEqual(show(60), { label: '60 min', preselect: 60, set: true }, 'a saved 60 is shown as set');
+  assert.deepEqual(show(50), { label: 'Not set', preselect: 60, set: false }, 'an invalid value counts as unset');
+  // Train decides "set" with the same rule.
+  assert.match(WORKOUT, /var hasUsual = \[30, 45, 60, 90\]\.indexOf\(um\) >= 0;/);
+  assert.match(extractFn(PROFILE, 'hasUsualLength'), /\[30, 45, 60, 90\]\.indexOf\(v\) >= 0/);
+});
+
 test('onboarding asks for the length and the draft accepts only the four lengths', () => {
   const D = require('./onboarding-draft.js');
   for (const m of W.LENGTHS) assert.ok(D.isValidField('workout_minutes', m), String(m));
