@@ -1,6 +1,6 @@
 /* ──────────────────────────────────────────────────────────────────────────
  * Saved rep range — full save-and-read flow on BOTH screens
- * (migration supabase/pending/20261130160000_workout_exercises_prescribed_rep_range.sql)
+ * (migration supabase/migrations/20261201041040_workout_exercises_prescribed_rep_range.sql)
  *
  * The REAL page scripts of workout.html and workout-complete.html run in a
  * sandbox, with the real modules each page loads, against an in-memory

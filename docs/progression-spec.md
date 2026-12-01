@@ -78,7 +78,7 @@ A plateau means the user has had enough chances to progress at this load.
   `Progression.trainingDay()`. A missing date anywhere from the baseline on →
   no verdict.
 - **Saved target.** `workout_exercises.reps_low` / `reps_high` (migration
-  `20261130160000`, nullable, no backfill) hold the range the workout's Goal
+  `20261201041040`, applied 2026-12-01; nullable, no backfill) hold the range the workout's Goal
   row displayed when the exercise was added: the Program or template
   prescription (after accepted step-ups), or the 8–12 default shown for a
   hand-added exercise. With no Goal row (progression engine unavailable) both

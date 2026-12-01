@@ -7,8 +7,7 @@ customer data, no auth users and no credentials.
 |---|---|
 | `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. |
 | `schema/baseline-pre-2026-06-09.sql` | Objects created before migration tracking began (`profiles`, `handle_new_user` + `on_auth_user_created`, `rls_auto_enable` + `ensure_rls`). Only needed to replay history. |
-| `migrations/` | The 85 migrations applied to production (as of 2026-11-30), with their original version numbers. History, not a rebuild script — see below. |
-| `pending/` | Reviewed migrations **not yet applied** to production. On release, apply one, then move it into `migrations/` under the version Supabase records, update the count above and regenerate `schema/current-schema.sql`. |
+| `migrations/` | The 86 migrations applied to production (as of 2026-12-01), with their original version numbers. History, not a rebuild script — see below. |
 
 ## Rebuild the structure on a new Supabase project
 
@@ -145,6 +144,17 @@ SELECT policies only, no UPDATE or DELETE, nothing for `anon`. It was appended t
 `program_routines.length_plan` jsonb (per-session essentials, minimum sets and trim/add order for
 `workout-duration.js`). Structure only; existing RLS already covers both tables. Added to
 `schema/current-schema.sql` by hand from the applied text.
+`20261201041040` (`workout_exercises_prescribed_rep_range`, owner-approved 2026-11-30, applied
+2026-12-01, PR #148) adds three nullable integer columns to `workout_exercises`: `reps_low`,
+`reps_high` (the range the workout displayed) and `target_sets` (the set count it prescribed
+after any length override), with no default and no backfill, plus the CHECK constraints
+`workout_exercises_rep_range_chk` and `workout_exercises_target_sets_chk` and three column
+comments. Structure only; the existing `workout_exercises_own` policy covers the new columns.
+Column, constraint and comment text was copied into `schema/current-schema.sql` from the live
+catalog. A rebuild of this snapshot then matched production on 2026-12-01 by catalog
+fingerprint across all of schema `public`: 324 columns, 109 constraints, 13 column comments,
+62 policies and 73 indexes (grants and functions were not part of that comparison). The repo file is production's stored statement byte for
+byte (without its trailing newline); its own header still reads as it did when reviewed.
 `20261126182616` (`phase_439g_muscle_gain_length_plans`, owner-approved 2026-11-26) writes
 `program_routines.length_plan` for 13 Muscle Gain sessions from the pilot fixture, guarded on each
 Routine's exact exercise ids and a NULL starting plan. Push B, Pull B and Legs B keep a NULL plan until
