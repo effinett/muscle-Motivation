@@ -70,6 +70,8 @@ const STUBS = `
   function closeExerciseSwap() {}
   function saveUserExercise(n) { saved.push(n); return Promise.resolve(); }
   function exerciseIdentityColumns(name, id) { return { exercise_id: id || null, user_exercise_id: null }; }
+  function savedTargetColumns() { return { reps_low: 8, reps_high: 12 }; }
+  function insertWorkoutExercise(row) { return supabaseClient.from('workout_exercises').insert(row).select().single(); }
   function addTemplateExercise(name, id) { writes.push(['template', name, id]); }
   function applyReviewResolution(name, id) { writes.push(['resolve', name, id]); }
   function renderBuilderExercises() {}

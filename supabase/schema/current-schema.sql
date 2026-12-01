@@ -466,7 +466,10 @@ CREATE TABLE public."workout_exercises" (
   "notes" text,
   "created_at" timestamp with time zone DEFAULT now(),
   "exercise_id" uuid,
-  "user_exercise_id" uuid
+  "user_exercise_id" uuid,
+  "reps_low" integer,
+  "reps_high" integer,
+  "target_sets" integer
 );
 CREATE TABLE public."workout_sets" (
   "id" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -577,6 +580,8 @@ ALTER TABLE public."user_programs" ADD CONSTRAINT "user_programs_pkey" PRIMARY K
 ALTER TABLE public."user_programs" ADD CONSTRAINT "user_programs_user_id_program_slug_key" UNIQUE (user_id, program_slug);
 ALTER TABLE public."workout_exercises" ADD CONSTRAINT "workout_exercises_pkey" PRIMARY KEY (id);
 ALTER TABLE public."workout_exercises" ADD CONSTRAINT "workout_exercises_identity_excl" CHECK (((exercise_id IS NULL) OR (user_exercise_id IS NULL)));
+ALTER TABLE public."workout_exercises" ADD CONSTRAINT "workout_exercises_rep_range_chk" CHECK ((((reps_low IS NULL) AND (reps_high IS NULL)) OR ((reps_low IS NOT NULL) AND (reps_high IS NOT NULL) AND (reps_low >= 1) AND (reps_high >= reps_low))));
+ALTER TABLE public."workout_exercises" ADD CONSTRAINT "workout_exercises_target_sets_chk" CHECK (((target_sets IS NULL) OR (target_sets >= 1)));
 ALTER TABLE public."workout_sets" ADD CONSTRAINT "workout_sets_pkey" PRIMARY KEY (id);
 ALTER TABLE public."workout_templates" ADD CONSTRAINT "workout_templates_pkey" PRIMARY KEY (id);
 ALTER TABLE public."workout_templates" ADD CONSTRAINT "workout_templates_goal_check" CHECK (((goal IS NULL) OR (goal = ANY (ARRAY['fatloss'::text, 'recomp'::text, 'muscle'::text]))));
@@ -777,6 +782,9 @@ GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public."user_programs" TO "authenticated";
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public."user_programs" TO "service_role";
 ALTER TABLE public."workout_exercises" ENABLE ROW LEVEL SECURITY;
+COMMENT ON COLUMN public."workout_exercises"."reps_low" IS 'Prescribed range low shown on the workout''s Goal row when this exercise was added (NULL = not saved / legacy).';
+COMMENT ON COLUMN public."workout_exercises"."reps_high" IS 'Prescribed range high shown on the workout''s Goal row when this exercise was added (NULL = not saved / legacy).';
+COMMENT ON COLUMN public."workout_exercises"."target_sets" IS 'Set count the workout prescribed for this exercise after any length override (NULL = none prescribed / legacy).';
 REVOKE ALL ON TABLE public."workout_exercises" FROM PUBLIC, anon, authenticated, service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public."workout_exercises" TO "anon";
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public."workout_exercises" TO "authenticated";

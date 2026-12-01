@@ -539,12 +539,30 @@
     return html;
   }
 
+  /* Schema transition (migration 20261201041040): same rule as workout.html.
+     Only an error naming reps_low / reps_high as an unknown column (PGRST204 /
+     42703 — nothing ran) switches this page to the old column set; every
+     other error goes to the existing handling. No saved range → normal advice. */
+  var repRangeColumns = true;
+  function repRangeColumnMissing(error){
+    if(!error || (error.code !== 'PGRST204' && error.code !== '42703')) return false;
+    return /\b(reps_low|reps_high|target_sets)\b/.test([error.message, error.details, error.hint].join(' '));
+  }
+  async function withRepRangeRead(run, withRange, withoutRange){
+    if(repRangeColumns){
+      var res = await run(withRange);
+      if(!res || !res.error || !repRangeColumnMissing(res.error)) return res;
+      repRangeColumns = false;
+    }
+    return run(withoutRange);
+  }
+
   async function loadAll(workoutId){
     // Current workout + its exercises + sets (RLS scopes to this user).
-    var { data: w } = await supabaseClient
-      .from('workouts')
-      .select('id,user_id,completed,name,created_at,date,duration_minutes,program_slug,session_key,mode, workout_exercises(id,exercise_name,exercise_id,user_exercise_id,order_index, workout_sets(set_number,weight_lbs,reps,completed,is_warmup))')
-      .eq('id', workoutId).maybeSingle();
+    var WSEL = 'id,user_id,completed,name,created_at,date,duration_minutes,program_slug,session_key,mode, workout_exercises(id,exercise_name,exercise_id,user_exercise_id,order_index,%R% workout_sets(set_number,weight_lbs,reps,completed,is_warmup))';
+    var { data: w } = await withRepRangeRead(function(cols){
+      return supabaseClient.from('workouts').select(cols).eq('id', workoutId).maybeSingle();
+    }, WSEL.replace('%R%', 'reps_low,reps_high,target_sets,'), WSEL.replace('%R%', ''));
     if(!w || w.user_id !== user.id) return null;
 
     var exs = (w.workout_exercises||[]).slice()
@@ -553,6 +571,11 @@
         return { name:e.exercise_name,
           exercise_id: e.exercise_id != null ? e.exercise_id : null,
           customId: e.user_exercise_id != null ? e.user_exercise_id : null,
+          // The target this workout displayed and saved (null = legacy row).
+          savedLow: e.reps_low != null ? e.reps_low : null,
+          savedHigh: e.reps_high != null ? e.reps_high : null,
+          // The set count this workout prescribed, after any length override.
+          savedSets: e.target_sets != null ? e.target_sets : null,
           sets:(e.workout_sets||[]).slice().sort(function(a,b){ return (a.set_number||0)-(b.set_number||0); }) };
       });
 
@@ -587,22 +610,25 @@
   async function loadHistory(exs, excludeWorkoutId){
     exs.forEach(function(e){ e.history = []; });
     try {
-      var SEL = 'id,exercise_name,exercise_id,user_exercise_id,workout_id';
+      var SEL = 'id,exercise_name,exercise_id,user_exercise_id,workout_id,reps_low,reps_high,target_sets';
+      var SEL_OLD = 'id,exercise_name,exercise_id,user_exercise_id,workout_id';
+      var wex = function(col, vals){ return withRepRangeRead(function(cols){
+        return supabaseClient.from('workout_exercises').select(cols).in(col, vals); }, SEL, SEL_OLD); };
       var names   = [...new Set(exs.map(function(e){ return e.name; }))];
       var exIds   = [...new Set(exs.map(function(e){ return e.exercise_id; }).filter(function(x){ return x!=null; }))];
       var custIds = [...new Set(exs.map(function(e){ return e.customId; }).filter(function(x){ return x!=null; }))];
       var buckets = [];
-      if(names.length){   var a=await supabaseClient.from('workout_exercises').select(SEL).in('exercise_name', names);      if(a.data) buckets=buckets.concat(a.data); }
-      if(exIds.length){   var b=await supabaseClient.from('workout_exercises').select(SEL).in('exercise_id', exIds);        if(b.data) buckets=buckets.concat(b.data); }
-      if(custIds.length){ var c=await supabaseClient.from('workout_exercises').select(SEL).in('user_exercise_id', custIds); if(c.data) buckets=buckets.concat(c.data); }
+      if(names.length){   var a=await wex('exercise_name', names);      if(a.data) buckets=buckets.concat(a.data); }
+      if(exIds.length){   var b=await wex('exercise_id', exIds);        if(b.data) buckets=buckets.concat(b.data); }
+      if(custIds.length){ var c=await wex('user_exercise_id', custIds); if(c.data) buckets=buckets.concat(c.data); }
       var seen={}, wexs=[];
       buckets.forEach(function(x){ if(!seen[x.id]){ seen[x.id]=1; wexs.push(x); } });
       if(!wexs.length) return;
       var ids = [...new Set(wexs.map(function(x){return x.workout_id;}))];
       var { data: ws } = await supabaseClient
-        .from('workouts').select('id,created_at,program_slug').eq('user_id', user.id).eq('completed', true).in('id', ids);
-      var when = {}, freeW = {};
-      (ws||[]).forEach(function(x){ when[x.id]=x.created_at; freeW[x.id]=EQUIPMENT_FREE_PROGRAMS[x.program_slug]===true; });
+        .from('workouts').select('id,created_at,program_slug,date').eq('user_id', user.id).eq('completed', true).in('id', ids);
+      var when = {}, freeW = {}, trained = {};
+      (ws||[]).forEach(function(x){ when[x.id]=x.created_at; trained[x.id]=x.date; freeW[x.id]=EQUIPMENT_FREE_PROGRAMS[x.program_slug]===true; });
       var valid = wexs.filter(function(x){ return when[x.workout_id] && x.workout_id !== excludeWorkoutId; });
       var wexIds = valid.map(function(x){ return x.id; });
       if(!wexIds.length) return;
@@ -617,7 +643,7 @@
         matches.forEach(function(x){
           var ss = (byWex[x.id]||[]).slice().sort(function(a,b){ return (a.set_number||0)-(b.set_number||0); });
           if(!ss.length) return;
-          e.history.push({ date:when[x.workout_id], equipmentFree:freeW[x.workout_id], sets:ss });
+          e.history.push({ date:when[x.workout_id], trainedOn:trained[x.workout_id], savedAt:when[x.workout_id], repsLow:x.reps_low, repsHigh:x.reps_high, targetSets:x.target_sets, equipmentFree:freeW[x.workout_id], sets:ss });
         });
         e.history.sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
       });
@@ -802,9 +828,18 @@
       // ---- progression recommendation (reflects today) ----
       if(ws.length && typeof Progression!=='undefined' && Progression.analyze){
         var tmpl = ranges[e.name.toLowerCase()] || {};
-        var hist = [{ date:w.created_at, equipmentFree: EQUIPMENT_FREE_PROGRAMS[w.program_slug]===true, sets: e.sets.map(mapSet) }]
-                   .concat(sessions.map(function(s){ return { date:s.date, sets:s.sets.map(mapSet) }; }));
-        var rec = Progression.analyze(Object.assign({ exerciseName:e.name, repsLow:tmpl.reps_low, repsHigh:tmpl.reps_high, targetSets:tmpl.sets, history:hist },
+        // Today's saved target is what this workout displayed; a legacy row
+        // (none saved) keeps the re-derived Program range as before.
+        var hasSaved = e.savedLow != null && e.savedHigh != null;
+        var rxLow = hasSaved ? e.savedLow : tmpl.reps_low, rxHigh = hasSaved ? e.savedHigh : tmpl.reps_high;
+        // Today's saved set count (a 30-min session can prescribe fewer sets than
+        // the Program template); legacy rows keep the template's count.
+        var rxSets = e.savedSets != null ? e.savedSets : tmpl.sets;
+        var hist = [{ date:w.created_at, trainedOn:w.date, savedAt:w.created_at, repsLow:e.savedLow, repsHigh:e.savedHigh, targetSets:e.savedSets, equipmentFree: EQUIPMENT_FREE_PROGRAMS[w.program_slug]===true, sets: e.sets.map(mapSet) }]
+                   .concat(sessions.map(function(s){ return { date:s.date, trainedOn:s.trainedOn, savedAt:s.savedAt, repsLow:s.repsLow, repsHigh:s.repsHigh, targetSets:s.targetSets, equipmentFree:s.equipmentFree===true, sets:s.sets.map(mapSet) }; }));
+        // plateauHistory: the full saved history; progression.js applies the
+        // same six-week selection workout.html fetches, so both screens agree.
+        var rec = Progression.analyze(Object.assign({ exerciseName:e.name, repsLow:rxLow, repsHigh:rxHigh, targetSets:rxSets, history:hist, plateauHistory:hist },
                                                     noteMetaFor(e, hist)));
         var bw = bwGuidance(w, e, tmpl, sessions, d.steps, bwStatuses);
         progItems.push('<div class="prog-item"><div class="prog-ex">'+esc(e.name)+'</div>'+

@@ -24,7 +24,6 @@
 
   var DEFAULT_LOW  = 8;
   var DEFAULT_HIGH = 12;
-  var PLATEAU_SESSIONS = 3; // sessions without improvement before flagging plateau
 
   /* ── Tracking units (Phase 4.3.9B CP3d-2a) ────────────────────────────────
    * ONE semantic classification of what a prescription's numbers MEAN, so no
@@ -304,37 +303,209 @@
     return wLabel + ' × ' + repsList.join(', ');
   }
 
-  // ── Plateau / deload detection ─────────────────────────────────────────────
-  // Looks at the best estimated-1RM (or weight×reps for bodyweight) of each of
-  // the last N sessions. No improvement across the window = plateau. A clear
-  // downward trend, or a flat/declining plateau, suggests a deload.
-  function sessionScore(session) {
-    var ws = workingSets(session);
-    var best = 0;
-    ws.forEach(function (s) {
-      var w = num(s.weight), r = num(s.reps);
-      if (r === null) return;
-      var score = (w === null) ? r : (estimate1RM(w, r) || 0);
-      if (score > best) best = score;
-    });
-    return best;
+  // ── Plateau / decline detection (owner rule 2026-11-30) ───────────────────
+  // A plateau means "you've had enough chances to progress at this load": a
+  // baseline workout plus three later chances to beat it, spanning 14+ days of
+  // TRAINING dates. Progress is measured on the WHOLE exercise — total reps
+  // across the working sets at the working load — so adding reps to a lagging
+  // set counts, and reps merely shifting between sets (same total) is a hold.
+  //
+  // Only COMPARABLE workouts count: same load, same working-set count and the
+  // same SAVED prescribed rep range. The run stops at the first workout that
+  // differs, so a weight increase, a lower assist or a changed prescription
+  // starts a fresh baseline and the expected rep drop after a move-up can never
+  // read as a plateau. A harder variation is a different exercise with its own
+  // history. Incomplete workouts (fewer working sets than the target) are left
+  // out rather than ending the run.
+  //
+  // Evidence must be complete. A workout with no saved rep range (every legacy
+  // workout) or no training date cannot be proven comparable, so it ends the
+  // run and the normal progression advice stands.
+  //
+  // Declining is separate from stalled: flat history stays a plateau forever
+  // and never suggests a lighter session. That is only offered when the
+  // plateau rule is met AND the two latest comparable workouts each fell below
+  // the prescribed minimum on at least half their working sets, after an
+  // earlier workout at this load met the minimum on every working set.
+  //
+  // Session fields read here (callers set them from saved rows):
+  //   trainedOn  workouts.date — the day the user trained ('YYYY-MM-DD')
+  //   savedAt    workouts.created_at — tie-break for the same training day
+  //   repsLow / repsHigh  the saved prescription for that exercise
+  var PLATEAU_MIN_WORKOUTS = 4;    // baseline + three chances to beat it
+  var PLATEAU_MIN_DAYS = 14;       // baseline → newest, in training days
+  // History selection shared by both screens: every workout trained within
+  // this many days of the newest one, up to the cap. Six weeks always holds a
+  // 14-day baseline, however often the exercise is trained.
+  var PLATEAU_LOOKBACK_DAYS = 42;
+  var PLATEAU_MAX_WORKOUTS = 40;
+
+  // The ONE training-day calculation both screens use: a calendar date
+  // ('YYYY-MM-DD', or a timestamp starting with one) → whole days since epoch.
+  // The date is read as written, so no time zone can shift it. Anything else
+  // is null: no reliable date, no plateau verdict.
+  function trainingDay(value) {
+    if (typeof value !== 'string') return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    var t = Date.UTC(y, mo - 1, d);
+    var check = new Date(t);
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+    return Math.round(t / 86400000);
   }
 
-  function detectPlateau(history, sessionsWanted) {
-    var n = sessionsWanted || PLATEAU_SESSIONS;
-    var sessions = (history || []).slice(0, n);
-    if (sessions.length < n) return { plateau: false, declining: false, sessions: sessions.length };
+  function savedTime(session) {
+    var t = session && session.savedAt != null ? new Date(session.savedAt).getTime() : NaN;
+    return isFinite(t) ? t : -Infinity;
+  }
 
-    var scores = sessions.map(sessionScore); // newest first
-    var newest = scores[0];
-    var oldest = scores[scores.length - 1];
-    var EPS = 0.01;
+  // Newest training day first, then newest save; a missing date sorts last.
+  function orderByTraining(sessions) {
+    return (sessions || []).map(function (s, i) { return { s: s, i: i, d: trainingDay(s && s.trainedOn) }; })
+      .sort(function (a, b) {
+        var da = a.d === null ? -Infinity : a.d, db = b.d === null ? -Infinity : b.d;
+        if (da !== db) return db - da;
+        var ta = savedTime(a.s), tb = savedTime(b.s);
+        if (ta !== tb) return tb - ta;
+        return a.i - b.i;
+      })
+      .map(function (x) { return x.s; });
+  }
 
-    var improved = newest > oldest + EPS;
-    var plateau  = !improved; // flat or down across the whole window
-    var declining = newest < oldest - EPS;
+  // Shared history selection. workout.html runs it over workout METADATA to
+  // decide which sets to fetch; analyze() runs it again over whatever a screen
+  // passes, so a screen holding more history (workout-complete loads it all)
+  // still reaches the same verdict. opts.extraDays widens the fetch only.
+  function selectPlateauHistory(sessions, opts) {
+    var ordered = orderByTraining(sessions);
+    var newest = ordered.length ? trainingDay(ordered[0] && ordered[0].trainedOn) : null;
+    if (newest === null) return [];
+    var cutoff = newest - PLATEAU_LOOKBACK_DAYS - ((opts && num(opts.extraDays)) || 0);
+    var out = [];
+    for (var i = 0; i < ordered.length && out.length < PLATEAU_MAX_WORKOUTS; i++) {
+      var d = trainingDay(ordered[i] && ordered[i].trainedOn);
+      if (d !== null && d < cutoff) break;
+      out.push(ordered[i]);
+    }
+    return out;
+  }
 
-    return { plateau: plateau, declining: declining, sessions: sessions.length };
+  // The comparable shape of one workout: its working load, the reps of the
+  // working sets at that load, and whether the sets were split across loads.
+  function comparableShape(session) {
+    var ws = workingSets(session);
+    if (!ws.length) return null;
+    var load = pickBaseWeight(ws);
+    var reps = ws.filter(function (s) {
+      return load === null ? num(s.weight) === null : num(s.weight) === load;
+    }).map(function (s) { return num(s.reps); });
+    var total = reps.reduce(function (a, r) { return a + r; }, 0);
+    return { load: load, reps: reps, sets: reps.length, total: total, mixed: reps.length !== ws.length };
+  }
+
+  // Only a workout whose SAVED range matches today's prescription is comparable.
+  function samePrescription(session, low, high) {
+    return num(session && session.repsLow) === low && num(session && session.repsHigh) === high;
+  }
+
+  function hasSavedTarget(session) {
+    return num(session && session.repsLow) !== null && num(session && session.repsHigh) !== null;
+  }
+
+  // Newest → oldest, stop at the first LOGGED workout with no saved target.
+  // This runs before any other filter (load policy, incomplete skip), so a
+  // newer workout whose target is unknown can never be stepped over to build a
+  // plateau out of older records. A row with nothing logged is no evidence
+  // either way and is passed through.
+  function cutAtMissingTarget(sessions) {
+    var out = [];
+    for (var i = 0; i < (sessions || []).length; i++) {
+      var s = sessions[i];
+      if (workingSets(s).length && !hasSavedTarget(s)) break;
+      out.push(s);
+    }
+    return out;
+  }
+
+  // The range a workout DISPLAYS on its Goal row, as the workout_exercises
+  // columns workout.html saves: the prescription, or the 8–12 default analyze()
+  // shows when none was prescribed — the same normalisation analyze() uses.
+  // Anything the database CHECK would reject is saved as no target (both null).
+  function targetColumns(repsLow, repsHigh) {
+    var low = num(repsLow), high = num(repsHigh);
+    if (low === null || high === null || low > high) { low = DEFAULT_LOW; high = DEFAULT_HIGH; }
+    var ok = Number.isInteger(low) && Number.isInteger(high) && low >= 1 && high >= low && high <= 2147483647;
+    return ok ? { reps_low: low, reps_high: high } : { reps_low: null, reps_high: null };
+  }
+
+  function detectPlateau(history, opts) {
+    opts = opts || {};
+    var low = num(opts.repsLow), high = num(opts.repsHigh);
+    if (low === null || high === null || low > high) { low = DEFAULT_LOW; high = DEFAULT_HIGH; }
+    var target = num(opts.targetSets) || 0;
+    var out = { plateau: false, declining: false, sessions: 0, chances: 0, spanDays: null, baselineTotal: null, load: null };
+
+    // Newest → oldest run of comparable, completed workouts.
+    var run = [];
+    var key = null;
+    var list = history || [];
+    for (var i = 0; i < list.length; i++) {
+      var shape = comparableShape(list[i]);
+      if (!shape) continue;                       // exercise skipped — no evidence
+      // Target first: a missing or different saved range ends the run even
+      // when the workout is also incomplete, so it can never be skipped over.
+      if (!samePrescription(list[i], low, high)) break;
+      if (shape.mixed) break;
+      // Set count (2026-11-30 review): compare against the set count that
+      // workout was PRESCRIBED, not today's. A workout-length override can
+      // prescribe fewer sets for the same exercise, and a completed shorter
+      // prescription must start a fresh baseline, never be skipped as an
+      // unfinished workout so the run reaches older history.
+      var savedSets = num(list[i].targetSets);
+      if (savedSets !== null) {
+        if (savedSets !== target) break;           // different prescription → new baseline
+        if (shape.sets < savedSets) continue;      // unfinished at the same prescription → excluded
+        if (shape.sets > savedSets) break;         // extra sets → totals not comparable
+      } else if (shape.sets !== target) {
+        break;                                     // prescription unknown: short ≠ provably unfinished
+      }
+      if (key === null) key = shape;
+      else if (shape.load !== key.load || shape.sets !== key.sets) break;
+      run.push({ shape: shape, day: trainingDay(list[i].trainedOn) });
+    }
+    out.sessions = run.length;
+    out.load = key ? key.load : null;             // the load every workout in the run shares
+    if (run.length < PLATEAU_MIN_WORKOUTS) return out;
+
+    var chron = run.slice().reverse();            // oldest first
+    var baseIdx = 0;                              // a new best becomes the baseline
+    for (var j = 1; j < chron.length; j++) {
+      if (chron[j].shape.total > chron[baseIdx].shape.total) baseIdx = j;
+    }
+    var last = chron.length - 1;
+    out.chances = last - baseIdx;
+    out.baselineTotal = chron[baseIdx].shape.total;
+    if (out.chances < PLATEAU_MIN_WORKOUTS - 1) return out;
+
+    // Every workout from the baseline on needs a training date; a gap means we
+    // can't prove the 14 days, so the normal advice stands.
+    for (var k = baseIdx; k <= last; k++) if (chron[k].day === null) return out;
+    out.spanDays = chron[last].day - chron[baseIdx].day;
+    if (out.spanDays < PLATEAU_MIN_DAYS) return out;
+    out.plateau = true;
+
+    // Decline: the two latest each below the minimum on ≥ half their sets…
+    var belowHalf = function (shape) {
+      var below = shape.reps.filter(function (r) { return r < low; }).length;
+      return below * 2 >= shape.sets;
+    };
+    // …after an earlier workout at this load met the minimum on every set.
+    var metBefore = chron.slice(0, last - 1).some(function (c) {
+      return c.shape.reps.every(function (r) { return r >= low; });
+    });
+    out.declining = belowHalf(chron[last].shape) && belowHalf(chron[last - 1].shape) && metBefore;
+    return out;
   }
 
   // ── Main engine ────────────────────────────────────────────────────────────
@@ -431,16 +602,6 @@
     return null;
   }
 
-  // True when the assist weight came down across the newest `n` sessions —
-  // real progress on an assisted machine even if the 1RM score fell.
-  function assistReducedAcross(history, n) {
-    var list = (history || []).slice(0, n);
-    if (list.length < 2) return false;
-    var newest = pickBaseWeight(workingSets(list[0]));
-    var oldest = pickBaseWeight(workingSets(list[list.length - 1]));
-    return newest !== null && oldest !== null && newest < oldest;
-  }
-
   function analyze(input) {
     input = input || {};
     var name = input.exerciseName || '';
@@ -457,7 +618,8 @@
     var high = num(input.repsHigh);
     if (low === null || high === null || low > high) { low = DEFAULT_LOW; high = DEFAULT_HIGH; }
 
-    var history = Array.isArray(input.history) ? input.history : [];
+    var rawHistory = Array.isArray(input.history) ? input.history : [];
+    var history = rawHistory;
     if (LOAD_POLICY_SET[input.load] === true) history = referenceHistory(history, input.load);
     var last = history.length ? history[0] : null;
     var lastWorking = workingSets(last);
@@ -552,8 +714,6 @@
     // is the COMPLETED set count (or all logged sets when none were ticked).
     var targetSets    = resolveTargetSets(input, history);
     var completedSets = lastWorking.length;
-
-    var plat = detectPlateau(history);
 
     var action, recWeight, recReps, note;
     var inc = weightIncrement(equip, name);
@@ -655,63 +815,52 @@
                     : 'Stay at this weight until you hit at least ' + low + noun + ' on every set.';
     }
 
-    // ── Deload detection (advisory only — never lowers recommendedWeight) ────
-    // Two independent triggers, neither fires when the user just earned an
-    // increase:
-    //   • regression — best estimated-1RM dropped >10% vs the previous session
-    //   • stall      — same working weight for 3 sessions with no 1RM improvement
-    // The recommended (pre-filled) weight stays at the current load; deloadWeight
-    // is what the user gets IF they accept the suggestion.
+    // ── Plateau & lighter-session suggestion (advisory only) ────────────────
+    // Only ever on a HOLD: an earned increase shows neither. Rep-tracked work
+    // only — the caller must positively say so (workout.html passes `unit`,
+    // workout-complete passes the catalog `trackingType`); timed, distance and
+    // unresolved exercises keep their flag off. The recommended (pre-filled)
+    // weight stays at the current load; deloadWeight is what the user gets IF
+    // they accept the lighter session, for this exercise only.
+    var plat = { plateau: false, declining: false };
+    if (action === 'hold' && unitAware && goalUnit === TRACKING_UNIT.REPS) {
+      // Same selection on both screens; `plateauHistory` is the deeper read a
+      // screen fetched for this (falls back to `history`).
+      var platHistory = cutAtMissingTarget(
+        selectPlateauHistory(Array.isArray(input.plateauHistory) ? input.plateauHistory : rawHistory));
+      if (LOAD_POLICY_SET[input.load] === true) platHistory = referenceHistory(platHistory, input.load);
+      plat = detectPlateau(platHistory, { repsLow: low, repsHigh: high, targetSets: targetSets });
+      // One load for the whole verdict: the qualifying history must be at the
+      // load today's recommendation comes from. History ordering can make them
+      // differ (e.g. a backdated workout at another weight); then the normal
+      // advice stands, so a lighter session is never computed from a load the
+      // decline wasn't measured at.
+      if (plat.load !== base) plat = { plateau: false, declining: false };
+    }
     var deloadSuggested = false;
     var deloadReason = null;
     var deloadWeight = null;
-    if (action !== 'increase') {
-      // Regression: one clear drop session-over-session.
-      if (history.length >= 2) {
-        var eLast = sessionScore(history[0]);
-        var ePrev = sessionScore(history[1]);
-        var assistLowered = assisted &&
-          (pickBaseWeight(workingSets(history[0])) !== null) &&
-          (pickBaseWeight(workingSets(history[1])) !== null) &&
-          pickBaseWeight(workingSets(history[0])) < pickBaseWeight(workingSets(history[1]));
-        if (ePrev > 0 && eLast < 0.9 * ePrev && !assistLowered) {
-          deloadSuggested = true;
-          deloadReason = 'regression';
-        }
+    if (plat.plateau && plat.declining) {
+      deloadSuggested = true;
+      deloadReason = 'decline';
+      if (assisted && base !== null) {
+        // Easier = MORE assist.
+        deloadWeight = roundWeight(base + inc, equip);
+        if (deloadWeight <= base) deloadWeight = base + inc;
+      } else if (base !== null && equip !== 'bodyweight') {
+        deloadWeight = roundWeight(base * 0.9, equip);
+        if (deloadWeight >= base) deloadWeight = Math.max(0, base - inc);
       }
-      // Stall: three sessions at the same working weight with no improvement.
-      if (!deloadSuggested && history.length >= 3) {
-        var b0 = pickBaseWeight(workingSets(history[0]));
-        var b1 = pickBaseWeight(workingSets(history[1]));
-        var b2 = pickBaseWeight(workingSets(history[2]));
-        var sameWeight = b0 !== null && b0 === b1 && b1 === b2;
-        var improved3 = sessionScore(history[0]) > sessionScore(history[2]) + 0.01;
-        if (sameWeight && !improved3) {
-          deloadSuggested = true;
-          deloadReason = 'stall';
-        }
-      }
-      if (deloadSuggested) {
-        if (assisted && base !== null) {
-          // Easier = MORE assist.
-          deloadWeight = roundWeight(base + inc, equip);
-          if (deloadWeight <= base) deloadWeight = base + inc;
-        } else if (base !== null && equip !== 'bodyweight') {
-          deloadWeight = roundWeight(base * 0.9, equip);
-          if (deloadWeight >= base) deloadWeight = Math.max(0, base - inc);
-        }
-        note = (deloadReason === 'regression'
-                 ? 'Your top set dropped noticeably from last time. '
-                 : 'Progress has stalled for 3 sessions. ')
-             + (deloadWeight !== null && assisted
-                 ? 'Consider a deload — add assist up to about ' + fmtNum(deloadWeight) + ' lb and rebuild.'
-                 : deloadWeight !== null
-                 ? 'Consider a deload — drop to about ' + fmtNum(deloadWeight) + ' lb and rebuild.'
-                 : 'Consider an easier variation or extra rest, then rebuild.');
-      } else if (plat.plateau && action === 'hold' &&
-                 !(assisted && assistReducedAcross(history, PLATEAU_SESSIONS))) {
-        note += ' You\'ve held here ' + plat.sessions + ' sessions — push for the top of the range.';
-      }
+      note = 'You fell below ' + low + ' reps on at least half your sets two workouts in a row. '
+           + (deloadWeight !== null && assisted
+               ? 'Optional: do a lighter session on this exercise — add assist up to about ' + fmtNum(deloadWeight) + ' lb — then rebuild.'
+               : deloadWeight !== null
+               ? 'Optional: do a lighter session on this exercise — about ' + fmtNum(deloadWeight) + ' lb — then rebuild.'
+               : 'Optional: try an easier variation or extra rest for this exercise, then rebuild.');
+    } else if (plat.plateau) {
+      note += ' Plateau: your last ' + plat.chances + ' workouts (over ' + plat.spanDays +
+              ' days) haven\'t beaten your best of ' + plat.baselineTotal + ' total reps at this ' +
+              (base === null ? 'level' : assisted ? 'assist' : 'weight') + '.';
     }
 
     return {
@@ -879,7 +1028,15 @@
     DEFAULT_HIGH: DEFAULT_HIGH,
     DEFAULT_TARGET_SETS: DEFAULT_TARGET_SETS,
     MIN_SESSIONS_FOR_ESTABLISHED_TARGET: MIN_SESSIONS_FOR_ESTABLISHED_TARGET,
-    PLATEAU_SESSIONS: PLATEAU_SESSIONS
+    PLATEAU_MIN_WORKOUTS: PLATEAU_MIN_WORKOUTS,
+    PLATEAU_MIN_DAYS: PLATEAU_MIN_DAYS,
+    PLATEAU_LOOKBACK_DAYS: PLATEAU_LOOKBACK_DAYS,
+    PLATEAU_MAX_WORKOUTS: PLATEAU_MAX_WORKOUTS,
+    trainingDay: trainingDay,
+    orderByTraining: orderByTraining,
+    selectPlateauHistory: selectPlateauHistory,
+    cutAtMissingTarget: cutAtMissingTarget,
+    targetColumns: targetColumns
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = Progression;

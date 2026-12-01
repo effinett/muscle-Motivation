@@ -840,7 +840,8 @@ test('bootstrap: source uses a booted guard so repeated evaluation cannot double
 
 test('workout-signal: loadAll selects the completed column', () => {
   const wc = read('workout-complete.html');
-  const sel = wc.match(/\.select\('id,user_id,completed,[^']*workout_exercises/);
+  // The select string may sit in loadAll's WSEL (schema-transition fallback).
+  const sel = wc.match(/(\.select\(|var WSEL = )'id,user_id,completed,[^']*workout_exercises/);
   assert.ok(sel, 'workouts select must include the completed column');
 });
 
