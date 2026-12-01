@@ -721,12 +721,81 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   const { sb } = trainSandbox({ document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '' }) } });
   vm.runInContext(extractFn(WORKOUT, 'renderLengthPreview'), sb);
   sb.recommendedLaunch = { sess: { exercises: GB.SESSIONS.glute_pump, lengthPlan: GB.PLANS.glute_pump }, hasUsual: true };
-  sb.chosenWorkoutMinutes = 90; sb.usualWorkoutMinutes = 60;
+  sb.chosenWorkoutMinutes = 90; sb.usualWorkoutMinutes = 60; sb.lenDetailsOpen = false;
   sb.renderLengthPreview();
   const html = els.lenPreview.innerHTML;
   assert.match(html, /About 74 min/);
   assert.match(html, /shorter than the 90 you picked/);
   assert.match(html, /optional walk about 15 min/);
+});
+
+/* ── Train length preview: one summary line, details on request ─────────── */
+
+function previewFor({ sess, plan, chosen, usual = 60, hasUsual, open = false }) {
+  const els = {};
+  const { sb } = trainSandbox({ document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '' }) } });
+  vm.runInContext(extractFn(WORKOUT, 'renderLengthPreview'), sb);
+  sb.recommendedLaunch = { sess: { exercises: sess, lengthPlan: plan }, hasUsual };
+  sb.chosenWorkoutMinutes = chosen; sb.usualWorkoutMinutes = usual; sb.lenDetailsOpen = open;
+  sb.renderLengthPreview();
+  const html = els.lenPreview.innerHTML;
+  const [summary] = html.split('<button');
+  const details = (html.match(/<div class="len-details"[\s\S]*$/) || [''])[0];
+  return { html, summary, details, r: W.build(sess, plan, chosen) };
+}
+
+test('Train preview: no saved length → no "your usual length", one short set-length link on the summary line', () => {
+  const { summary, html, r } = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 60, hasUsual: false });
+  assert.doesNotMatch(html, /· your usual length/);
+  assert.match(summary, new RegExp('About ' + r.estimateMin + ' min</span> · ' + r.exercises.length + ' exercises'));
+  assert.match(summary, /<a href="profile\.html\?edit=length">Set your usual length<\/a><\/div>/);
+  assert.doesNotMatch(html, /so every workout fits your time/);
+});
+
+test('Train preview: a saved usual length is named; any other length is "today only" (and no set-length link)', () => {
+  const usual = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 45, usual: 45, hasUsual: true });
+  assert.match(usual.summary, /· your usual length<\/div>/);
+  assert.doesNotMatch(usual.html, /Set your usual length/);
+  const other = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, usual: 45, hasUsual: true });
+  assert.match(other.summary, /· today only<\/div>/);
+  // No usual length saved: nothing for "today only" to differ from.
+  const unsetOther = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: false });
+  assert.match(unsetOther.summary, /exercises · <a href="profile\.html\?edit=length">Set your usual length<\/a><\/div>/);
+  assert.doesNotMatch(unsetOther.html, /today only/);
+});
+
+test('Train preview: exercises and trims sit behind "See exercises", collapsed by default', () => {
+  const closed = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true });
+  assert.match(closed.html, /<button type="button" class="len-toggle" aria-expanded="false" aria-controls="lenDetails" onclick="toggleLenDetails\(\)">See exercises<\/button>/);
+  assert.match(closed.details, /^<div class="len-details" id="lenDetails" hidden>/);
+  assert.doesNotMatch(closed.summary, /<li>|skipped|cut to|Shortened/, 'nothing about trims or the list above the toggle');
+  // The list and the plain-words trims are inside the collapsed block.
+  for (const e of closed.r.exercises) assert.ok(closed.details.includes('<li>' + e.name + ' · ' + e.sets), e.name);
+  // One line naming only what was finally dropped, each once; set counts are
+  // already in the list, so no "cut to N sets" step-by-step log.
+  const keptNames = new Set(closed.r.exercises.map((e) => e.name));
+  const dropped = [...new Set(closed.r.changes.filter((c) => c.action === 'removed').map((c) => c.name))]
+    .filter((n) => !keptNames.has(n));
+  assert.ok(dropped.length > 0, 'Full Body A at 30 drops something');
+  assert.ok(closed.details.includes('<div class="len-trim">Skipped to fit 30 min: ' + dropped.join(', ') + '.</div>'));
+  assert.doesNotMatch(closed.html, /Shortened:|cut to \d/);
+  for (const n of keptNames) assert.doesNotMatch(closed.details.split('len-trim')[1] || '', new RegExp(n), n + ' is kept, not listed as skipped');
+  const open = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true, open: true });
+  assert.match(open.html, /aria-expanded="true"[^>]*>Hide exercises<\/button>/);
+  assert.match(open.details, /^<div class="len-details" id="lenDetails">/);
+});
+
+test('Train preview: decision-changing notes stay visible above the toggle', () => {
+  const gp = previewFor({ sess: GB.SESSIONS.glute_pump, plan: GB.PLANS.glute_pump, chosen: 90, hasUsual: true });
+  assert.match(gp.summary, /shorter than the 90 you picked/);
+  assert.match(gp.summary, /optional walk about 15 min/);
+});
+
+test('Train preview: the toggle keeps its state across length changes and re-renders', () => {
+  const src = WORKOUT;
+  assert.match(src, /var lenDetailsOpen = false;\s*\n\s*function toggleLenDetails\(\) \{\s*\n\s*lenDetailsOpen = !lenDetailsOpen;\s*\n\s*renderLengthPreview\(\);/);
+  assert.match(extractFn(WORKOUT, 'pickWorkoutLength'), /renderLengthPreview\(\)/);
+  assert.doesNotMatch(extractFn(WORKOUT, 'pickWorkoutLength'), /lenDetailsOpen/, 'changing length never resets it');
 });
 
 /* ── Applied Glute Builder migration stays tied to the reviewed fixture ───── */
