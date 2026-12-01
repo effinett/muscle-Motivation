@@ -5165,10 +5165,8 @@
     var fewer = r.changes.filter(function (c) { return c.action === 'sets_reduced'; }).map(function (c) { return c.name + ' ' + c.to + ' sets'; });
     var added = r.changes.filter(function (c) { return c.action === 'added' || c.action === 'sets_added'; })
       .map(function (c) { return c.action === 'added' ? c.name : c.name + ' ' + c.to + ' sets'; });
-    // A lighter day may plan less than the chosen time; say so plainly before Start.
-    var shortNote = (r.fits && r.estimateMin <= chosenWorkoutMinutes - 5)
-      ? 'This workout runs about ' + r.estimateMin + ' min, shorter than the ' + chosenWorkoutMinutes +
-        ' you picked — it is a lighter day.' : '';
+    // A session that lands under the chosen time needs no warning: the
+    // summary's "About N min" already says it (owner decision 2026-12-01).
     // Only what changes the decision before Start stays visible; how the
     // session was fitted (trims, additions) lives with the exercise list.
     var fitNote = r.fits ? '' : 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
@@ -5194,7 +5192,6 @@
     var setUsual = L.hasUsual ? '' : ' · <a href="profile.html?edit=length">Set your usual length</a>';
     el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span> · ' +
         n + (n === 1 ? ' exercise' : ' exercises') + tag + setUsual + '</div>' + split +
-      (shortNote ? '<div class="len-note">' + esc(shortNote) + '</div>' : '') +
       (fitNote ? '<div class="len-note">' + esc(fitNote) + '</div>' : '') +
       '<button type="button" class="len-toggle" aria-expanded="' + lenDetailsOpen + '" aria-controls="lenDetails"' +
         ' onclick="toggleLenDetails()">' + (lenDetailsOpen ? 'Hide exercises' : 'See exercises') + '</button>' +

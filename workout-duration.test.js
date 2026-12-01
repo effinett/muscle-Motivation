@@ -711,7 +711,7 @@ test('glute_builder walk rule: optional, 90 only, always last, needs 8 minutes, 
   }
 });
 
-test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 15, shown as shorter in Train', () => {
+test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 15; Train shows the estimate, no "shorter" note', () => {
   const r = W.build(GB.SESSIONS.glute_pump, GB.PLANS.glute_pump, 90);
   assert.strictEqual(r.estimateMin, 74);
   assert.strictEqual(r.optionalMin, 15);
@@ -725,7 +725,8 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   sb.renderLengthPreview();
   const html = els.lenPreview.innerHTML;
   assert.match(html, /About 74 min/);
-  assert.match(html, /shorter than the 90 you picked/);
+  // Owner decision 2026-12-01: "About 74 min" already says it; no extra sentence.
+  assert.doesNotMatch(html, /shorter than|lighter day/);
   assert.match(html, /optional walk about 15 min/);
 });
 
@@ -785,10 +786,24 @@ test('Train preview: exercises and trims sit behind "See exercises", collapsed b
   assert.match(open.details, /^<div class="len-details" id="lenDetails">/);
 });
 
-test('Train preview: decision-changing notes stay visible above the toggle', () => {
+test('Train preview: the optional-walk note stays visible above the toggle; no "shorter" sentence', () => {
   const gp = previewFor({ sess: GB.SESSIONS.glute_pump, plan: GB.PLANS.glute_pump, chosen: 90, hasUsual: true });
-  assert.match(gp.summary, /shorter than the 90 you picked/);
+  assert.match(gp.summary, /About 74 min<\/span>/);
   assert.match(gp.summary, /optional walk about 15 min/);
+  assert.doesNotMatch(gp.html, /shorter than|lighter day/);
+});
+
+test('Train preview: no session at any length gets a "shorter than you picked" line', () => {
+  for (const [S, P] of [[SESSIONS, PLANS], [GB.SESSIONS, GB.PLANS]]) {
+    for (const key of Object.keys(P)) {
+      const sess = Array.isArray(S[key]) ? S[key] : (S[key] && S[key].exercises);
+      if (!sess) continue;
+      for (const m of W.LENGTHS) {
+        const { html } = previewFor({ sess, plan: P[key], chosen: m, hasUsual: true });
+        assert.doesNotMatch(html, /shorter than|lighter day/, key + ' @' + m);
+      }
+    }
+  }
 });
 
 test('Train preview: the toggle keeps its state across length changes and re-renders', () => {
