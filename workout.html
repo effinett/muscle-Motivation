@@ -510,7 +510,6 @@
       font-family: 'Barlow', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
     .len-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
     .len-details[hidden] { display: none; }
-    .len-details .len-trim { margin-top: 6px; }
     .btn-tpl-start {
       padding: 9px 16px; background: var(--red); border: none; border-radius: 7px;
       color: #fff; font-family: 'Bebas Neue', sans-serif; font-size: 16px;
@@ -5161,32 +5160,20 @@
     if (!el || !L || !L.sess) return;
     var r = lengthAdjustedSession(L.sess, chosenWorkoutMinutes);
     if (!r) { el.innerHTML = ''; return; }
-    var cut = r.changes.filter(function (c) { return c.action === 'removed'; }).map(function (c) { return c.name; });
-    var fewer = r.changes.filter(function (c) { return c.action === 'sets_reduced'; }).map(function (c) { return c.name + ' ' + c.to + ' sets'; });
-    var added = r.changes.filter(function (c) { return c.action === 'added' || c.action === 'sets_added'; })
-      .map(function (c) { return c.action === 'added' ? c.name : c.name + ' ' + c.to + ' sets'; });
     // A session that lands under the chosen time needs no warning: the
     // summary's "About N min" already says it (owner decision 2026-12-01).
-    // Only what changes the decision before Start stays visible; how the
-    // session was fitted (trims, additions) lives with the exercise list.
+    // Only what changes the decision before Start stays visible.
     var fitNote = r.fits ? '' : 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
-    // Set counts already show in the list, so the note only names what was
-    // dropped — the final result, never the builder's intermediate steps.
-    var kept = {};
-    r.exercises.forEach(function (e) { kept[e.name] = true; });
-    var dropped = cut.filter(function (n, i) { return !kept[n] && cut.indexOf(n) === i; });
-    var trimNote = !r.fits ? ''
-      : dropped.length ? 'Skipped to fit ' + chosenWorkoutMinutes + ' min: ' + dropped.join(', ') + '.'
-      : added.length ? 'Added: ' + added.join(', ') + '.' : '';
+    // No "Added" / "Skipped" line (owner decision 2026-12-01): it compared
+    // against the session as written, which the user never sees, so it read
+    // wrong on their own usual length. The list itself is the plan.
     // An optional block (the easy walk) is estimated apart and can be skipped.
     var split = (r.optionalMin > 0)
       ? '<div class="len-note">Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
         ' min — skip it and finish whenever you like.</div>' : '';
     var n = r.exercises.length;
-    // "Your usual length" only when the user has actually set one; the 60-min
-    // default is not theirs, so then the line offers the setting instead.
-    // With no usual length saved there is nothing for "today only" to differ
-    // from, so the line offers the setting instead.
+    // "Your usual length" / "today only" only once the user has saved a usual
+    // length; until then the line offers the setting instead.
     var tag = !L.hasUsual ? ''
       : (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only');
     var setUsual = L.hasUsual ? '' : ' · <a href="profile.html?edit=length">Set your usual length</a>';
@@ -5199,7 +5186,6 @@
         '<ul>' + r.exercises.map(function (e) {
           return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';
         }).join('') + '</ul>' +
-        (trimNote ? '<div class="len-trim">' + esc(trimNote) + '</div>' : '') +
       '</div>';
   }
 
