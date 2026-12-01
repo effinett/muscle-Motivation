@@ -785,22 +785,17 @@ test('Train preview: a saved usual length is named; any other length is "today o
   assert.doesNotMatch(unsetOther.html, /today only/);
 });
 
-test('Train preview: exercises and trims sit behind "See exercises", collapsed by default', () => {
+test('Train preview: the exercise list sits behind "See exercises", collapsed, with no added/skipped line', () => {
   const closed = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true });
   assert.match(closed.html, /<button type="button" class="len-toggle" aria-expanded="false" aria-controls="lenDetails" onclick="toggleLenDetails\(\)">See exercises<\/button>/);
   assert.match(closed.details, /^<div class="len-details" id="lenDetails" hidden>/);
   assert.doesNotMatch(closed.summary, /<li>|skipped|cut to|Shortened/, 'nothing about trims or the list above the toggle');
   // The list and the plain-words trims are inside the collapsed block.
   for (const e of closed.r.exercises) assert.ok(closed.details.includes('<li>' + e.name + ' · ' + e.sets), e.name);
-  // One line naming only what was finally dropped, each once; set counts are
-  // already in the list, so no "cut to N sets" step-by-step log.
-  const keptNames = new Set(closed.r.exercises.map((e) => e.name));
-  const dropped = [...new Set(closed.r.changes.filter((c) => c.action === 'removed').map((c) => c.name))]
-    .filter((n) => !keptNames.has(n));
-  assert.ok(dropped.length > 0, 'Full Body A at 30 drops something');
-  assert.ok(closed.details.includes('<div class="len-trim">Skipped to fit 30 min: ' + dropped.join(', ') + '.</div>'));
-  assert.doesNotMatch(closed.html, /Shortened:|cut to \d/);
-  for (const n of keptNames) assert.doesNotMatch(closed.details.split('len-trim')[1] || '', new RegExp(n), n + ' is kept, not listed as skipped');
+  // Owner decision 2026-12-01: no line comparing against the session as
+  // written (the user never sees it); the list is the plan.
+  assert.ok(closed.r.changes.some((c) => c.action === 'removed'), 'Full Body A at 30 does trim, yet says nothing');
+  assert.doesNotMatch(closed.html, /Skipped|Added|Shortened|cut to \d|len-trim/);
   const open = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true, open: true });
   assert.match(open.html, /aria-expanded="true"[^>]*>Hide exercises<\/button>/);
   assert.match(open.details, /^<div class="len-details" id="lenDetails">/);
@@ -813,7 +808,7 @@ test('Train preview: the optional-walk note stays visible above the toggle; no "
   assert.doesNotMatch(gp.html, /shorter than|lighter day/);
 });
 
-test('Train preview: no session at any length gets a "shorter than you picked" line', () => {
+test('Train preview: no session at any length gets a "shorter than you picked" or added/skipped line', () => {
   for (const [S, P] of [[SESSIONS, PLANS], [GB.SESSIONS, GB.PLANS]]) {
     for (const key of Object.keys(P)) {
       const sess = Array.isArray(S[key]) ? S[key] : (S[key] && S[key].exercises);
@@ -821,6 +816,7 @@ test('Train preview: no session at any length gets a "shorter than you picked" l
       for (const m of W.LENGTHS) {
         const { html } = previewFor({ sess, plan: P[key], chosen: m, hasUsual: true });
         assert.doesNotMatch(html, /shorter than|lighter day/, key + ' @' + m);
+        assert.doesNotMatch(html, /Added|Skipped|Shortened/, key + ' @' + m + ': no added/skipped line');
       }
     }
   }
