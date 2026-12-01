@@ -603,7 +603,7 @@ Per workout now (direct + compound glute sets):
 | Glute Pump | 10 + 3 (29 min) | 12 + 3 (44 min) | 12 + 3 (57 min) | 12 + 3 (74 min) |
 | Full Body Glute | 2 + 2 (29 min) | 3 + 3 (45 min) | 3 + 4 (60 min) | 3 + 4 (90 min) |
 
-**Glute Bridge burnout removed from Glute Pump (approved 2026-11-30).** It repeated the hip thrust done earlier in the same session. Pump is now Hip Thrust, Walking Lunge, Cable Pull-Through, Cable Kickback and Seated Hip Abduction, 12 direct sets as written. At 90 it estimates 74 minutes (59 lifting + the optional 15-minute walk) because it adds no glute work and the walk is capped at 15. That shorter estimate is shown in Train and on the preview before starting: "This workout runs about 74 min, shorter than the 90 you picked."
+**Glute Bridge burnout removed from Glute Pump (approved 2026-11-30).** It repeated the hip thrust done earlier in the same session. Pump is now Hip Thrust, Walking Lunge, Cable Pull-Through, Cable Kickback and Seated Hip Abduction, 12 direct sets as written. At 90 it estimates 74 minutes (59 lifting + the optional 15-minute walk) because it adds no glute work and the walk is capped at 15. Train shows that estimate on the preview before starting ("About 74 min"). The extra sentence "This workout runs about 74 min, shorter than the 90 you picked" was removed on 2026-12-01 (owner decision): the estimate already says it, and the plans keep sessions close to the chosen length.
 
 ### 6-day week, including the week boundary
 
