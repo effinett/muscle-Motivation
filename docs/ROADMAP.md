@@ -924,6 +924,29 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot NOT STARTED).** Owner-approved
+  direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
+  goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
+  frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
+  phases: `docs/adaptive-programs-plan.md`.
+  - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
+    a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
+    scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.
+  - **Binding requirements:** experience changes programming decisions (split, volume, effort, exercise
+    complexity), not only difficulty or load · each supported day count keeps its own split · workout
+    length, progression, Plateau, scheduling and optional cardio are preserved · equipment compatibility
+    is enforced per exercise · a movement that can't be covered restructures the workout instead of
+    forcing a substitution · bodyweight-only stays genuinely equipment-free (the reviewed allowlist and
+    4.3.9X.3's binding rule are unchanged) · Glute Builder keeps its specialised programming · existing
+    customers, purchases, enrollments, workout history and progression data are not disrupted.
+  - **Not approved by this entry (each needs its own owner approval):** production schema or data
+    changes, the proposed catalog additions (6 exercises), Stripe changes, publishing any Program or
+    Routine, retiring, merging or editing any existing Program, and enabling the flag for real users.
+  - **Unchanged by this entry:** all 9 existing Programs stay intact during the pilot. The six-Program
+    coverage catalog approval, its prices, and 4.3.9C/4.3.9D stand as recorded; whether to pause new
+    standalone Programs during the pilot is an open owner decision. No phase is renumbered or reordered.
+  - **Recorded dependency:** `advanced_muscle`, `advanced_home_strength` and `home_strength` repeat one
+    rotation at every day count; they need per-frequency splits before becoming a level or setup.
 
 **Binding constraints.**
 
