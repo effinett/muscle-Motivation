@@ -147,6 +147,15 @@ To keep every current reader untouched, variants do **not** go into `program_rou
   → workout_templates.id, length_plan jsonb, slot_spec jsonb)`, unique `(program_routine_id, setup)`,
   RLS mirroring `program_routines_read_entitled`. Existing `program_routines` rows, Routines and plans
   are not edited.
+- **Routine read policy (Codex review, PR #156).** `workout_templates_select` lets a non-author read a
+  platform Routine only through a matching `program_routines.routine_id`. A Routine linked only from
+  `program_routine_variants` would be invisible to every entitled member except its author. Phase 5
+  therefore also extends that policy with a second `EXISTS` path, through the variant's parent
+  `program_routines` row and its Program, keeping exactly the same conditions: `is_platform`,
+  `visibility = 'published'`, and the same purchase / membership entitlement. This is a policy change
+  and needs its own owner approval with the migration.
+- **Non-author test:** validation must use an entitled account that is **not** the Routine author (and
+  an unentitled one that must see nothing), because the author's own-row path would mask this failure.
 - `profiles.equipment text[]` (nullable; null = derive from `gym_access` as today).
 - The person's setup is derived from the equipment list, not stored per enrollment, so
   `user_programs.schedule_keys` and `current_index` are unchanged.
@@ -255,6 +264,8 @@ lists (full home kit; no door anchor; no bench; home kit + pull-up bar), 160 run
 3. Every exercise is supported by the equipment list (R5); no equipment-free violation (R7).
 4. Home schedule equals the gym schedule for each day count (R3).
 5. Gym output is byte-identical to the locked baseline (R4, R11).
+6. After phase 5: an entitled non-author account can load every home variant Routine, and an unentitled
+   account loads none (RLS).
 
 **Owner review on device:** one beginner and one intermediate week at 2 days/45 min, 3/60, 4/30, 5/45 and
 6/90. Together these cover all 13 workouts and all 4 lengths.
@@ -273,7 +284,7 @@ verify` green · Codex finds nothing blocking.
 | 2 Shared engine | `program-variants.js` + `program-variants.test.js`: vocabulary, requirement table, `adapt`, fallbacks, experience rules, weekly matrix check | none | owner merges |
 | 3 Catalog additions | Migration for the 6 exercises, review copy + dry run first | inserts 6 `exercises` rows | owner approves applying |
 | 4 Home workouts | 13 slot specs, generated Routines and length plans, 160-run report, side-by-side review | none | owner approves the 13 workouts |
-| 5 Storage | `program_routine_variants`, `profiles.equipment`, home variant rows inserted | new table/column, inserts only | owner approves applying |
+| 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
 | 6 Wiring | Train / workout load variants, today-only setup switch, Profile equipment checklist, Swap and picker gate; flag off except test account | none | owner merges (deploys) |
 | 7 Validation | Matrix green, device review weeks, one full workout per day count, production parity check | read-only | owner signs off |
 
