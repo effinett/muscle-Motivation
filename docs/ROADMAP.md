@@ -924,7 +924,7 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot NOT STARTED).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–2 of 8 done).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
@@ -960,6 +960,19 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     before approval; bodyweight-only stays genuinely equipment-free · D6 validation covers all 40 weekly
     combinations × 4 equipment configurations, with a normal paying member account and a flag-off
     rollback with no data loss · D7 the repeated-rotation issues are tracked as §10.15.
+  - **Status (2026-12-03):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
+    (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog) waits for the
+    owner's batch approval; phases 4–7 not started.
+  - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
+    alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
+    needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the
+    treadmill walk, March in Place indoors, both optional, Brisk Walk equipment-free · D11 calf raises:
+    bodyweight and dumbbell, two-leg and single-leg, with a progression pathway · D12 exercise
+    classification keeps resistance, required equipment, ownership, safe household alternatives and
+    equipment-free status separate, with no new catalog columns · D13 phase 4 review shows the actual
+    workouts (order, sets, rep ranges, durations, weekly volume, equipment, beginner adjustments,
+    deviations from the gym baseline). The proposed catalog batch is 10 exercises; **not approved or
+    applied yet.**
   - **Required before those Programs become adaptive levels or setups (§10.15):** `advanced_muscle`,
     `advanced_home_strength` and `home_strength` (and `home_fat_loss` and `bodyweight_fat_loss`, which
     show the same issue) must each get a distinct split per supported day count.

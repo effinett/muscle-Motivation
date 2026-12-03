@@ -2090,3 +2090,19 @@ member test and a flag-off rollback (D6); the repeated-rotation issues are track
 §10.15 (D7). Detail: `docs/adaptive-programs-plan.md`.
 
 **Planning record only.** No production code, schema, permission, catalog, Program or Stripe change.
+
+## 2026-12-03 — 4.3.9H phases 1–2 merged; owner decisions D8–D13
+
+**Completed repository actions:** PR #158 merged (`c3fdcc9`) after the owner's approval in principle and a
+check of every merge condition: CI `verify` green, Codex review clean with no unresolved findings, no
+migration, no production data change, and no page, service worker, API route or config loading
+`program-variants.js`. It adds the Muscle Gain gym baseline lock (phase 1) and the unwired engine (phase 2).
+
+**Owner decisions (2026-12-03, second round):** Dumbbell Floor Press approved (D8); Slider Leg Curl
+approved with resistance and required equipment kept separate, never equipment-free (D9); Brisk Walk and
+March in Place both approved as optional finishers, Brisk Walk equipment-free (D10); four calf raises
+considered (D11); exercise classification without new columns (D12); the phase 4 review package (D13).
+Detail: `docs/adaptive-programs-plan.md`.
+
+**Not done:** no catalog migration, permission, Program, Stripe or activation change. The 10-exercise
+catalog batch awaits owner approval.
