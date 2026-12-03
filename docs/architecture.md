@@ -576,6 +576,48 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
 
+### Adaptive goal Programs engine — `program-variants.js` (`Planned`; not loaded by any page, roadmap 4.3.9H phase 2)
+
+- Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
+  Reads two shared modules: the equipment-free allowlist from `exercise-filters.js` and `estimate` /
+  `OVER_TOLERANCE_SEC` from `workout-duration.js`. Design: `docs/adaptive-programs-plan.md`.
+- **Equipment as ownership.** `normalizeInventory(items)` → `{ fullGym, items }` (unknown items ignored,
+  `adjustable_bench` implies `flat_bench`, `'full_gym'` means everything). `REFERENCE_KIT` (dumbbells
+  required; adjustable bench, bands + door anchor and sliders in the kit; pull-up bar and step extra),
+  `TEST_CONFIGURATIONS` A–D, `hasHomeMinimum`.
+- **Requirements.** `REQUIREMENTS`: reviewed `exercise_id → any-of [all-of [items]]`. `canPerform(id,
+  inventory)` is true for a full gym, for allowlisted equipment-free exercises, or when one alternative is
+  owned; **anything else is false (fail closed)**. `allowedInSetup(id, setup, inventory)`: `'bodyweight'`
+  accepts only the allowlist whatever the person owns; `'gym'` accepts everything.
+- **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
+  beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
+  (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
+  others −1, never below 2), and an `effort_note`. **Never reads equipment
+  or setup.** Where it runs is `PILOT_POLICY.experienceRulesSetups` (`['home']`), checked by
+  `experienceRulesApply`.
+- **Restructuring.** `adaptForEquipment(exercises, { inventory, slots, setup })`: per written slot, the
+  first allowed option (keeps built `sets`, any `effort_note` and the optional-cardio `optional` flag), else
+  the fallback: `option`, `move_sets` (onto a kept
+  exercise, +2 sets max per target, follows a target that was itself swapped) or `drop` with its written
+  reason. An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the exercise
+  as written; a beginner option carries an internal `slot_id` so its slot still resolves, and `adapt`
+  strips `slot_id` from what it returns. `adapt(built, ctx)` runs
+  experience (when the policy covers the setup), then equipment, then re-estimates with the plan's own overrun tolerance (as `build` resolves it): a session that no
+  longer fits is flagged `fits: false`, never cut.
+- **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
+  (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
+  applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
+  sessions, ≥ 6 direct sets, week treated as repeating). Cardio (`gait`) and `mobility` never count.
+  `reviewTriggers(variant, gym)` → volume below 80%, a lost pattern, worse recovery: **review prompts,
+  never failures, never added volume**. `hardChecks(week)` → `split`, `duration` (fail closed: a session
+  without `fits: true` fails), `equipment`, `equipment_free` failures. `adapt` takes the target length from
+  `ctx.lengthMin` or the build result's own `lengthMin`.
+- **Invariants:** inputs never mutated; gym sessions pass through `adapt` unchanged (locked against the
+  baseline for all 20 cells); the equipment-free allowlist is the only source of "needs nothing".
+- Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:
+  `benchmarks/muscle-gain-baseline.js` + `.json`, test `muscle-gain-baseline.test.js`. Tests:
+  `program-variants.test.js`.
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.

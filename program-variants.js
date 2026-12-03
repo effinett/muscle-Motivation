@@ -1,0 +1,515 @@
+/* program-variants.js — adaptive goal Programs engine (roadmap 4.3.9H, phase 2).
+ *
+ * Owns the shared reasoning that lets one goal Program adapt to the person:
+ *   • equipment as individual ownership (items, reference kit, test configurations)
+ *   • per-exercise equipment requirements (reviewed table, fail closed)
+ *   • restructuring a workout when the person can't do an exercise (options, fallbacks)
+ *   • experience rules that never read equipment (beginner options, starting-volume ramp, effort)
+ *   • the weekly evaluation that compares a variant with the gym baseline
+ *     (hard checks, and review triggers that never add volume)
+ *
+ * STATUS: not loaded by any page. Nothing here reads or writes the database.
+ * Design: docs/adaptive-programs-plan.md. Owner decisions D1–D7 (2026-12-03).
+ *
+ * Pure: no DOM, fetch, DB, env or clock. Runs in the browser as the global
+ * `ProgramVariants` and in Node via module.exports. Every function returns new
+ * objects and never mutates its inputs.
+ */
+(function (root) {
+  'use strict';
+
+  var VERSION = 1;
+
+  function freezeDeep(o) {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+      Object.freeze(o);
+      Object.keys(o).forEach(function (k) { freezeDeep(o[k]); });
+    }
+    return o;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  // ── Dependencies (shared modules; injected in the browser, required in Node) ──
+  function filters() {
+    if (root && root.ExerciseFilters) return root.ExerciseFilters;
+    if (typeof require === 'function') return require('./exercise-filters.js');
+    return null;
+  }
+  function duration() {
+    if (root && root.WorkoutDuration) return root.WorkoutDuration;
+    if (typeof require === 'function') return require('./workout-duration.js');
+    return null;
+  }
+
+  // ── Equipment: individual ownership (D1) ──────────────────────────────────
+  var ITEMS = ['dumbbells', 'adjustable_bench', 'flat_bench', 'resistance_bands', 'door_anchor',
+    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine'];
+  var ITEM_SET = {};
+  ITEMS.forEach(function (i) { ITEM_SET[i] = true; });
+  // Owning one item means owning another (an adjustable bench lies flat).
+  var IMPLIES = { adjustable_bench: ['flat_bench'] };
+  var FULL_GYM = 'full_gym';
+
+  // What the home workouts are written for. Only `required` is needed for the
+  // home setup to apply at all.
+  var REFERENCE_KIT = freezeDeep({
+    required: ['dumbbells'],
+    included: ['adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders'],
+    extras: ['pull_up_bar', 'step']
+  });
+
+  var TEST_CONFIGURATIONS = freezeDeep([
+    { id: 'A', label: 'Dumbbells only', items: ['dumbbells'] },
+    { id: 'B', label: 'Dumbbells + adjustable bench', items: ['dumbbells', 'adjustable_bench'] },
+    { id: 'C', label: 'Reference kit', items: ['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders'] },
+    { id: 'D', label: 'Fully equipped home', items: ['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step'] }
+  ]);
+
+  // Normalize what a person owns. Unknown items are ignored (fail closed);
+  // implied items are added. `full_gym` means every exercise is available.
+  function normalizeInventory(input) {
+    var list = Array.isArray(input) ? input : (input == null ? [] : [input]);
+    if (list.indexOf(FULL_GYM) !== -1) return freezeDeep({ fullGym: true, items: ITEMS.slice() });
+    var owned = {};
+    list.forEach(function (i) {
+      if (!ITEM_SET[i]) return;
+      owned[i] = true;
+      (IMPLIES[i] || []).forEach(function (j) { owned[j] = true; });
+    });
+    return freezeDeep({ fullGym: false, items: ITEMS.filter(function (i) { return owned[i]; }) });
+  }
+  function asInventory(inv) {
+    return (inv && typeof inv === 'object' && !Array.isArray(inv) && Array.isArray(inv.items))
+      ? inv : normalizeInventory(inv);
+  }
+  function owns(inv, item) { return inv.fullGym || inv.items.indexOf(item) !== -1; }
+
+  // The home setup applies only when the person owns the required kit.
+  function hasHomeMinimum(inventory) {
+    var inv = asInventory(inventory);
+    return REFERENCE_KIT.required.every(function (i) { return owns(inv, i); });
+  }
+
+  // ── Per-exercise requirements (R5), reviewed 2026-12-03 ──────────────────
+  // exercise_id → any-of [ all-of [items] ]. Exercises on the reviewed
+  // equipment-free allowlist (exercise-filters.js) need nothing and are not
+  // repeated here. Anything else that is absent is unavailable outside a full
+  // gym (fail closed): Inverted Row, Dips, Box Jump, Back Extension, Ab Wheel
+  // Rollout and Pistol Squat stay out until reviewed.
+  var DB = ['dumbbells'];
+  var REQUIREMENTS = freezeDeep({
+    // Dumbbells only
+    '5f9b8812-feca-4bbd-92ab-2df3a752ef39': [DB], // Arnold Press
+    'a3882f86-1868-4143-8a8b-494880366993': [DB], // Bicep Curl
+    '1815fccc-48d2-41f2-966a-8e67f8ee9fd6': [DB], // Concentration Curl
+    '6107df4c-5295-4268-9dc5-46e922ca9db9': [DB], // Dumbbell Romanian Deadlift
+    'c06a8a91-151b-428d-9144-9e9730ca4652': [DB], // Dumbbell Row (hand braced on the knee)
+    '3180d0e0-3cd1-4bed-b699-cf8cb9a4a2ac': [DB], // Dumbbell Shoulder Press
+    '9beb1336-4ba4-49bd-936d-f64abc0c94d9': [DB], // Dumbbell Shrug
+    '889e224a-c534-48b4-a5f8-55d8bada6af3': [DB], // Dumbbell Squat
+    'ced48a22-86f4-445c-a0c7-1e490791dbb4': [DB], // Farmer Carry
+    'd230aa81-cd32-42f5-9505-34855af61f04': [DB], // Front Raise
+    '72f1d568-5da2-4351-8bac-9656c99f3557': [DB], // Goblet Squat
+    'f19396bd-a73c-442e-a705-9439c6d5b575': [DB], // Hammer Curl
+    'd327531a-34fa-4ffa-a019-5bd03db30c57': [DB], // Lateral Raise
+    '1b4b6bf8-83df-4c8e-836a-48f1fea82d8d': [DB], // Overhead Tricep Extension
+    'd215f1b8-3c36-45d9-9767-0517b5f29232': [DB], // Rear Delt Fly
+    '38afdd22-387a-4b76-a895-e815ea24f28c': [DB], // Single-Leg Romanian Deadlift
+    '62d76b3c-e7ee-4cfe-871d-f302d0b6bf72': [DB], // Triceps Kickback
+    'ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88': [DB], // Walking Lunge
+    // Dumbbells + a bench (or a step where either works)
+    '1afc0077-569c-4120-aee3-18d821056a15': [['dumbbells', 'flat_bench']], // Dumbbell Press
+    'd4b9f7e6-06f3-4caf-aaee-977061ee9258': [['dumbbells', 'flat_bench']], // Dumbbell Fly
+    'd37f2707-82db-4e79-ae7f-e313bd805780': [['dumbbells', 'adjustable_bench']], // Incline Dumbbell Press
+    '1b45741b-4326-4158-ac56-ede5744d3e54': [['dumbbells', 'adjustable_bench']], // Chest-Supported Dumbbell Row
+    '820e77e6-ea59-4767-987f-618f6f7cfc01': [['dumbbells', 'adjustable_bench']], // Incline Dumbbell Curl
+    '0b493aa0-a10c-4b39-97c1-38a9ba394fab': [['dumbbells', 'adjustable_bench']], // Spider Curl
+    '19b2ab5c-b3ad-444c-8d44-a42b3700765a': [['dumbbells', 'flat_bench'], ['dumbbells', 'step']], // Bulgarian Split Squat
+    'eb94f2b0-c6a9-443c-a597-e56006fa3127': [['dumbbells', 'step'], ['dumbbells', 'flat_bench']], // Dumbbell Step-Up
+    // Bodyweight, but needs support (not on the equipment-free allowlist)
+    'b3661213-09f8-45bf-83fa-72edebca5001': [['flat_bench']], // Bench Dip
+    'eecf2677-57d4-4bc1-a0e9-bd3ffe59ab15': [['flat_bench'], ['step']], // Decline Push-Up (feet raised)
+    'c6b852dd-8773-4417-9244-b51989a308b1': [['flat_bench'], ['step']], // Incline Push-Up (hands raised)
+    '9daedcaa-e007-488f-8a4d-17957361b10e': [['pull_up_bar']], // Chin-Up
+    '39e89b3b-bc0c-4cf3-b78f-dff5fcdc6481': [['pull_up_bar']], // Pull-Up
+    '5df17fbb-fe7e-4a33-bc4b-a8be97e3d9e5': [['pull_up_bar']], // Hanging Knee Raise
+    'd06aa93c-276f-4b9e-ad8f-3477c96f4f4e': [['pull_up_bar']], // Hanging Leg Raise
+    // Bands
+    '2c6c689e-c443-4a2f-afc7-05aae25ff549': [['resistance_bands', 'door_anchor']], // Band Row
+    '6d7b582c-02cd-4a69-9c4d-490c15a6abc2': [['resistance_bands', 'door_anchor']], // Band Chest Press
+    '7033cf0a-6ce8-4008-a698-b6e10fc497f2': [['resistance_bands']], // Band Bicep Curl
+    '4331a223-ad04-4b87-9f36-817ee2b8dea5': [['resistance_bands']], // Band Lateral Raise
+    '66255be0-4c5d-4ea1-9b75-02029ab88d4b': [['resistance_bands']], // Band Pull-Apart
+    '72f01eeb-6e45-4165-b575-154917a1aa8d': [['resistance_bands']], // Band Squat
+    'eb428a86-18d8-42cc-b7bf-f2808897bf74': [['resistance_bands', 'door_anchor']], // Band Triceps Extension (high-anchored pushdown)
+    '00ac1d4d-cb22-46ab-89ac-0fb1618110cc': [['resistance_bands']], // Standing Hip Abduction
+    // Other
+    '1d49b4cb-7006-4a4b-99ed-390d0f7c2072': [['kettlebell']] // Kettlebell Swing
+  });
+
+  // Membership of the reviewed equipment-free allowlist in exercise-filters.js,
+  // the single source of truth for "needs nothing" (R7). No allowlist → false.
+  var freeSet = null;
+  function isEquipmentFree(exerciseId) {
+    if (!freeSet) {
+      var f = filters();
+      var ids = (f && f.EQUIPMENT_FREE_EXERCISE_IDS) || [];
+      freeSet = {};
+      ids.forEach(function (id) { freeSet[String(id)] = true; });
+    }
+    return freeSet[String(exerciseId)] === true;
+  }
+
+  // Can a person with this inventory do this exercise? Fail closed.
+  function canPerform(exerciseId, inventory) {
+    var inv = asInventory(inventory);
+    if (inv.fullGym) return true;
+    if (isEquipmentFree(exerciseId)) return true;
+    var req = REQUIREMENTS[exerciseId];
+    if (!req) return false;
+    return req.some(function (allOf) {
+      return allOf.every(function (item) { return owns(inv, item); });
+    });
+  }
+
+  // The bodyweight setup is genuinely equipment-free: only the reviewed
+  // allowlist counts, whatever the person owns (R7).
+  var EQUIPMENT_FREE_SETUPS = { bodyweight: true };
+  function allowedInSetup(exerciseId, setup, inventory) {
+    if (EQUIPMENT_FREE_SETUPS[setup]) return isEquipmentFree(exerciseId);
+    if (setup === 'gym') return true;
+    return canPerform(exerciseId, inventory);
+  }
+
+  // ── Experience rules (R2, R13): never read equipment ──────────────────────
+  var EXPERIENCE_RULES = freezeDeep({
+    beginner: { level: 'foundation', rampWeeks: 2, beginnerOptions: true, effort: 'Stop 2–3 reps short of failure.' },
+    intermediate: { level: 'foundation', rampWeeks: 0, beginnerOptions: false, effort: 'Stop 1–2 reps short of failure.' },
+    advanced: { level: 'advanced', rampWeeks: 0, beginnerOptions: false, effort: 'On the last set, stop 0–1 reps short of failure.' }
+  });
+  // Where the experience rules apply. Pilot (D3): the home variant only, so the
+  // gym baseline stays unchanged. Widening this needs owner approval.
+  var PILOT_POLICY = freezeDeep({ experienceRulesSetups: ['home'] });
+
+  function experienceRulesApply(setup, policy) {
+    var p = policy || PILOT_POLICY;
+    return (p.experienceRulesSetups || []).indexOf(setup) !== -1;
+  }
+
+  function normalizeExperience(x) {
+    return Object.prototype.hasOwnProperty.call(EXPERIENCE_RULES, x) ? x : null;
+  }
+
+  // Apply experience rules to one session's exercises. ctx:
+  //   experience          'beginner' | 'intermediate' | 'advanced'
+  //   completedInProgram  workouts already completed in this Program
+  //   trainingDays        2–6
+  //   plan                the session's length plan (for essentials' minSets)
+  // An exercise may carry `beginner_option` (a full exercise row, written by
+  // the author). Unknown experience → no change.
+  function applyExperience(exercises, ctx) {
+    ctx = ctx || {};
+    var exp = normalizeExperience(ctx.experience);
+    var out = clone(exercises || []);
+    var changes = [];
+    if (!exp) return { exercises: out, changes: changes };
+    var rules = EXPERIENCE_RULES[exp];
+    // Essentials and their floors resolve exactly as WorkoutDuration.build does:
+    // refs are exercise_id or name, and an essential's floor defaults to 3.
+    var minSets = (ctx.plan && ctx.plan.minSets) || {};
+    var essentialRefs = (ctx.plan && ctx.plan.essential) || [];
+    function isEssential(ex) {
+      return essentialRefs.indexOf(ex.exercise_id) >= 0 || essentialRefs.indexOf(ex.name) >= 0;
+    }
+    function essentialFloor(ex) {
+      var f = minSets[ex.exercise_id];
+      if (f == null) f = minSets[ex.name];
+      var n = parseInt(f, 10);
+      return isNaN(n) ? 3 : n;
+    }
+    var days = Number(ctx.trainingDays) || 0;
+    var done = Number(ctx.completedInProgram) || 0;
+    var ramping = rules.rampWeeks > 0 && days > 0 && done < rules.rampWeeks * days;
+
+    out = out.map(function (ex) {
+      var original = ex;
+      var row = ex;
+      if (rules.beginnerOptions && ex.beginner_option && ex.beginner_option.exercise_id) {
+        // slot_id keeps the slot's identity (the exercise as written) so the
+        // equipment step still finds this slot's options and fallback.
+        row = Object.assign({}, ex.beginner_option, { sets: ex.sets, slot_id: ex.slot_id || ex.exercise_id });
+        changes.push({ type: 'beginner_option', from: ex.name, to: row.name });
+      }
+      delete row.beginner_option;
+      if (ramping) {
+        var to;
+        if (isEssential(original)) to = Math.min(row.sets, essentialFloor(original));
+        else to = row.sets > 2 ? row.sets - 1 : row.sets;
+        if (to !== row.sets) {
+          changes.push({ type: 'ramp', name: row.name, from: row.sets, to: to });
+          row = Object.assign({}, row, { sets: to });
+        }
+      }
+      return Object.assign({}, row, { effort_note: rules.effort });
+    });
+    return { exercises: out, changes: changes };
+  }
+
+  // ── Restructuring for equipment (R5, R6) ──────────────────────────────────
+  // slots: { <exercise_id as written>: { options: [exercise rows], fallback } }
+  // fallback: { type: 'move_sets', to: <exercise_id>, max?: 2 }
+  //         | { type: 'option', exercise: <exercise row> }
+  //         | { type: 'drop', reason: '<written reason>' }
+  // A swapped exercise keeps the built `sets`; everything else comes from the
+  // option row. Never substitutes an exercise for a different target muscle:
+  // the author writes options and fallbacks, this only applies them.
+  var MOVE_SETS_MAX = 2;
+
+  function adaptForEquipment(exercises, ctx) {
+    ctx = ctx || {};
+    var inv = asInventory(ctx.inventory);
+    var slots = ctx.slots || {};
+    var setup = ctx.setup || 'home';
+    var ok = function (id) { return allowedInSetup(id, setup, inv); };
+    var changes = [];
+    var unresolved = [];
+    var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });
+
+    // Pass 1: keep, swap to an option, or mark for a set move / drop.
+    rows.forEach(function (r) {
+      if (ok(r.ex.exercise_id)) return;
+      var slot = slots[r.from];
+      var opt = slot && (slot.options || []).filter(function (o) { return o && ok(o.exercise_id); })[0];
+      if (!opt && slot && slot.fallback && slot.fallback.type === 'option' &&
+          slot.fallback.exercise && ok(slot.fallback.exercise.exercise_id)) opt = slot.fallback.exercise;
+      if (opt) {
+        changes.push({ type: 'swap', from: r.ex.name, to: opt.name, sets: r.ex.sets });
+        // The replacement keeps the built sets and any experience effort note,
+        // so the experience prescription never depends on equipment.
+        var keep = { sets: r.ex.sets };
+        if (r.ex.effort_note != null) keep.effort_note = r.ex.effort_note;
+        if (r.ex.optional != null) keep.optional = r.ex.optional;     // optional cardio stays optional
+        if (r.ex.slot_id != null) keep.slot_id = r.ex.slot_id;
+        r.ex = Object.assign({}, clone(opt), keep);
+        return;
+      }
+      r.pending = slot && slot.fallback ? slot.fallback : { type: 'none' };
+    });
+
+    // Pass 2: move sets onto a kept exercise, or drop with the written reason.
+    var extra = {};
+    rows.forEach(function (r) {
+      if (!r.pending) return;
+      var fb = r.pending;
+      if (fb.type === 'move_sets') {
+        var target = rows.filter(function (t) {
+          return !t.pending && (t.from === fb.to || t.ex.exercise_id === fb.to);
+        })[0];
+        // An authored max may lower the limit, never raise it (+2 per target).
+        var cap = fb.max != null ? Math.min(Number(fb.max) || 0, MOVE_SETS_MAX) : MOVE_SETS_MAX;
+        var key = target ? target.from : null;
+        var room = target ? cap - (extra[key] || 0) : 0;
+        if (target && room > 0) {
+          var add = Math.min(room, Number(r.ex.sets) || 0);
+          extra[key] = (extra[key] || 0) + add;
+          target.ex = Object.assign({}, target.ex, { sets: target.ex.sets + add });
+          changes.push({ type: 'move_sets', from: r.ex.name, to: target.ex.name, sets: add });
+        } else {
+          changes.push({ type: 'drop', name: r.ex.name, reason: 'move_sets target unavailable' });
+        }
+      } else if (fb.type === 'drop') {
+        changes.push({ type: 'drop', name: r.ex.name, reason: fb.reason || '' });
+      } else {
+        changes.push({ type: 'drop', name: r.ex.name, reason: 'no usable option or fallback' });
+        unresolved.push(r.ex.name);
+      }
+    });
+
+    var out = rows.filter(function (r) { return !r.pending; }).map(function (r) { return r.ex; });
+    return { exercises: out, changes: changes, unresolved: unresolved };
+  }
+
+  // One session, end to end: experience (when the policy covers this setup),
+  // then equipment, then a re-estimate against the target length. Mirrors
+  // workout-duration.js: a session that no longer fits is flagged, never cut.
+  function adapt(built, ctx) {
+    ctx = ctx || {};
+    var setup = ctx.setup || 'home';
+    var exercises = (built && built.exercises) || built || [];
+    var changes = [];
+    if (experienceRulesApply(setup, ctx.policy)) {
+      var e = applyExperience(exercises, ctx);
+      exercises = e.exercises;
+      changes = changes.concat(e.changes);
+    }
+    var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup });
+    changes = changes.concat(q.changes);
+    // slot_id is internal bookkeeping; the session handed back carries none.
+    var finalRows = q.exercises.map(function (ex) {
+      if (!('slot_id' in ex)) return ex;
+      var c = Object.assign({}, ex);
+      delete c.slot_id;
+      return c;
+    });
+    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
+    var W = duration();
+    // The target comes from ctx, or from the build result itself.
+    var lengthMin = ctx.lengthMin || (built && !Array.isArray(built) && built.lengthMin) || null;
+    if (W && lengthMin) {
+      var sec = W.estimate(finalRows, lengthMin);
+      result.estimateMin = Math.round(sec / 60);
+      // Same tolerance rule as WorkoutDuration.build: a plan may tighten it.
+      var plan = ctx.plan || {};
+      var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
+        ? Math.max(0, plan.overToleranceSec) : W.OVER_TOLERANCE_SEC;
+      result.lengthMin = lengthMin;
+      result.fits = sec <= lengthMin * 60 + overSec;
+    }
+    return result;
+  }
+
+  // ── Weekly evaluation (D2) ────────────────────────────────────────────────
+  // Catalog muscles roll up into these groups. Others (Traps, Lower Back,
+  // Grip, Hip Flexors, Adductors, Abductors, Legs, Full Body, Diaphragm) are
+  // reported under `other` and never trigger a review.
+  var MUSCLE_GROUPS = freezeDeep({
+    'Chest': 'Chest', 'Upper Chest': 'Chest',
+    'Back': 'Back', 'Lats': 'Back', 'Upper Back': 'Back',
+    'Shoulders': 'Shoulders', 'Front Delts': 'Shoulders', 'Rear Delts': 'Shoulders',
+    'Biceps': 'Biceps', 'Brachialis': 'Biceps',
+    'Triceps': 'Triceps',
+    'Quads': 'Quads', 'Hamstrings': 'Hamstrings', 'Glutes': 'Glutes', 'Calves': 'Calves',
+    'Core': 'Core', 'Abs': 'Core'
+  });
+  var GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'];
+  var NON_VOLUME_PATTERNS = { gait: true, mobility: true };
+  var INDIRECT_WEIGHT = 0.5;      // applied once, in effective volume
+  var HARD_SESSION_SETS = 6;      // direct sets that make a session "hard" for a muscle
+  var REVIEW_RATIO = 0.8;         // effective volume below 80% of gym → review (not a minimum)
+
+  // sessions: [{ key, exercises: [{ exercise_id, sets }] }] in schedule order.
+  // catalog: { <exercise_id>: { primary, secondary, pattern, difficulty } }
+  function evaluateWeek(sessions, catalog) {
+    var muscles = {};
+    GROUPS.forEach(function (g) { muscles[g] = { direct: 0, indirect: 0, effective: 0 }; });
+    var patterns = {};
+    var difficulty = { beginner: 0, intermediate: 0, advanced: 0 };
+    var perSession = [];
+    var unknown = [];
+    (sessions || []).forEach(function (s) {
+      var direct = {};
+      (s.exercises || []).forEach(function (ex) {
+        var meta = catalog && catalog[ex.exercise_id];
+        if (!meta) { unknown.push(ex.exercise_id); return; }
+        if (NON_VOLUME_PATTERNS[meta.pattern]) return;
+        var sets = Number(ex.sets) || 0;
+        patterns[meta.pattern] = (patterns[meta.pattern] || 0) + sets;
+        if (difficulty[meta.difficulty] != null) difficulty[meta.difficulty] += sets;
+        var pg = MUSCLE_GROUPS[meta.primary];
+        if (pg) { muscles[pg].direct += sets; direct[pg] = (direct[pg] || 0) + sets; }
+        var seen = {};
+        (meta.secondary || []).forEach(function (m) {
+          var g = MUSCLE_GROUPS[m];
+          if (!g || g === pg || seen[g]) return;
+          seen[g] = true;
+          muscles[g].indirect += sets;
+        });
+      });
+      perSession.push(direct);
+    });
+    GROUPS.forEach(function (g) {
+      muscles[g].effective = muscles[g].direct + INDIRECT_WEIGHT * muscles[g].indirect;
+    });
+    var recovery = { maxSessionDirect: {}, backToBack: {} };
+    GROUPS.forEach(function (g) {
+      recovery.maxSessionDirect[g] = perSession.reduce(function (m, d) { return Math.max(m, d[g] || 0); }, 0);
+      var n = perSession.length, count = 0;
+      if (n > 1) {
+        for (var i = 0; i < n; i++) {
+          var next = perSession[(i + 1) % n];   // the week repeats
+          if (n === 2 && i === 1) break;       // two sessions form one pair, not two
+          if ((perSession[i][g] || 0) >= HARD_SESSION_SETS && (next[g] || 0) >= HARD_SESSION_SETS) count++;
+        }
+      }
+      recovery.backToBack[g] = count;
+    });
+    return { muscles: muscles, patterns: patterns, difficulty: difficulty, recovery: recovery, unknown: unknown };
+  }
+
+  // Review triggers: a variant week compared with the gym week. Triggers ask
+  // for the owner's review and a written explanation; they never fail a build
+  // and never add volume (D2).
+  function reviewTriggers(variant, gym, opts) {
+    var ratio = (opts && opts.ratio) || REVIEW_RATIO;
+    var out = [];
+    GROUPS.forEach(function (g) {
+      var v = variant.muscles[g].effective, b = gym.muscles[g].effective;
+      if (b > 0 && v < ratio * b) out.push({ kind: 'volume', group: g, variant: v, gym: b, share: Math.round((v / b) * 100) / 100 });
+    });
+    Object.keys(gym.patterns).forEach(function (p) {
+      if (gym.patterns[p] > 0 && !variant.patterns[p]) out.push({ kind: 'coverage', pattern: p });
+    });
+    GROUPS.forEach(function (g) {
+      if (variant.recovery.maxSessionDirect[g] > gym.recovery.maxSessionDirect[g]) {
+        out.push({ kind: 'recovery', group: g, measure: 'session_sets', variant: variant.recovery.maxSessionDirect[g], gym: gym.recovery.maxSessionDirect[g] });
+      }
+      if (variant.recovery.backToBack[g] > gym.recovery.backToBack[g]) {
+        out.push({ kind: 'recovery', group: g, measure: 'back_to_back', variant: variant.recovery.backToBack[g], gym: gym.recovery.backToBack[g] });
+      }
+    });
+    return out;
+  }
+
+  // Hard checks for one week of built sessions (any failure blocks). Each
+  // session must carry `fits: true`; a missing duration check fails.
+  // week: { setup, inventory, scheduleKeys, expectedKeys, sessions: [{ key, exercises, fits }] }
+  function hardChecks(week) {
+    var failures = [];
+    var inv = asInventory(week.inventory);
+    if (JSON.stringify(week.scheduleKeys || []) !== JSON.stringify(week.expectedKeys || [])) {
+      failures.push({ kind: 'split', scheduleKeys: week.scheduleKeys, expectedKeys: week.expectedKeys });
+    }
+    (week.sessions || []).forEach(function (s) {
+      // Fail closed: a session whose duration was never checked does not pass.
+      if (s.fits !== true) failures.push({ kind: 'duration', session: s.key, checked: s.fits === false });
+      (s.exercises || []).forEach(function (ex) {
+        if (EQUIPMENT_FREE_SETUPS[week.setup]) {
+          if (!isEquipmentFree(ex.exercise_id)) failures.push({ kind: 'equipment_free', session: s.key, exercise: ex.name });
+        } else if (!allowedInSetup(ex.exercise_id, week.setup || 'home', inv)) {
+          failures.push({ kind: 'equipment', session: s.key, exercise: ex.name });
+        }
+      });
+    });
+    return failures;
+  }
+
+  var api = {
+    VERSION: VERSION,
+    ITEMS: freezeDeep(ITEMS.slice()),
+    REFERENCE_KIT: REFERENCE_KIT,
+    TEST_CONFIGURATIONS: TEST_CONFIGURATIONS,
+    REQUIREMENTS: REQUIREMENTS,
+    EXPERIENCE_RULES: EXPERIENCE_RULES,
+    PILOT_POLICY: PILOT_POLICY,
+    MUSCLE_GROUPS: MUSCLE_GROUPS,
+    GROUPS: freezeDeep(GROUPS.slice()),
+    INDIRECT_WEIGHT: INDIRECT_WEIGHT,
+    HARD_SESSION_SETS: HARD_SESSION_SETS,
+    REVIEW_RATIO: REVIEW_RATIO,
+    MOVE_SETS_MAX: MOVE_SETS_MAX,
+    normalizeInventory: normalizeInventory,
+    hasHomeMinimum: hasHomeMinimum,
+    canPerform: canPerform,
+    allowedInSetup: allowedInSetup,
+    experienceRulesApply: experienceRulesApply,
+    applyExperience: applyExperience,
+    adaptForEquipment: adaptForEquipment,
+    adapt: adapt,
+    evaluateWeek: evaluateWeek,
+    reviewTriggers: reviewTriggers,
+    hardChecks: hardChecks
+  };
+
+  root.ProgramVariants = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
