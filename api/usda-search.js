@@ -83,6 +83,22 @@ function pickNutrient(nutrients, ids) {
   return 0;
 }
 
+// True when USDA actually reports an energy value. A record with NO energy
+// nutrient is incomplete, not zero-calorie: some 2026 Foundation records
+// (e.g. fdcId 2758986 "Mayonnaise, Regular") list water, protein and fatty
+// acids but no energy, fat or carbs, and pickNutrient would read them as 0 —
+// a 0 kcal mayonnaise. Foods that truly have 0 kcal (water, black coffee)
+// report energy = 0 and are kept.
+function hasEnergy(f) {
+  const nutrients = Array.isArray(f && f.foodNutrients) ? f.foodNutrients : [];
+  return nutrients.some(function (n) { return N_ENERGY.indexOf(n.nutrientId) !== -1 && n.value != null; });
+}
+
+// Raw USDA foods → trimmed pool, dropping records with no energy value.
+function trimPool(foods) {
+  return Array.isArray(foods) ? foods.filter(hasEnergy).map(trimFood) : [];
+}
+
 // Compact shape returned to the client. Nutrient values are per 100 g (USDA's
 // standardized representation in search results); serving info lets the client
 // normalizer compute the per-serving amounts. `group` ('branded'|'generic') and
@@ -333,7 +349,7 @@ async function searchFoods(q, _retried, opts) {
         noteQuota(r);                       // before the ok check, so a 429 is logged with its numbers
         if (!r.ok) { const e = new Error('upstream'); e.status = r.status; throw e; }
         const d = await r.json();
-        return Array.isArray(d.foods) ? d.foods.map(trimFood) : [];
+        return trimPool(d.foods);
       });
     }
 
@@ -353,9 +369,9 @@ async function searchFoods(q, _retried, opts) {
         const d = await r.json();
         // FNDDS also lists recipe COMPONENTS ("Tomatoes as ingredient in
         // omelet") — parts of a survey recipe, never a food anyone logs.
-        return Array.isArray(d.foods)
-          ? d.foods.filter(function (f) { return !SURVEY_COMPONENT_RE.test(f.description || ''); }).map(trimFood)
-          : [];
+        return trimPool(Array.isArray(d.foods)
+          ? d.foods.filter(function (f) { return !SURVEY_COMPONENT_RE.test(f.description || ''); })
+          : []);
       });
     }
 
@@ -635,7 +651,7 @@ module.exports = async (req, res) => {
 // Shapes/names preserved from before the Phase 4.2.2 extraction — the pure
 // entries now delegate to food-ranking.js (one source of truth).
 module.exports._internals = {
-  trimFood, buildResponse, mergeGeneric, searchFoods, addCommunityFoods,
+  trimFood, trimPool, hasEnergy, buildResponse, mergeGeneric, searchFoods, addCommunityFoods,
   cachedPool, poolCache, POOL_CACHE_TTL_MS, POOL_CACHE_MAX,
   noteQuota, quotaState,
   SURVEY_DATA_TYPE, SURVEY_PAGE_SIZE, SURVEY_COMPONENT_RE,
