@@ -38,6 +38,7 @@ If yes, include it. If it is per-module implementation detail, it belongs in
   - `docs/exercise-intelligence-roadmap.md` (**superseded for roadmap numbering**) + `docs/exercise-intelligence-architecture.md` — Phase 4.2.1E plan; `docs/exercise-intelligence-foundation.md` — the shipped `exercise-core.js` foundation reference.
   - `docs/pwa-foundation.md` — PWA install + service-worker design record. **Superseded for roadmap numbering.**
   - `docs/progression-spec.md` — progressive-overload logic.
+  - `docs/adaptive-programs-plan.md` — adaptive goal Programs architecture and Muscle Gain home pilot (4.3.9H).
 
 ---
 
