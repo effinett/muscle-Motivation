@@ -138,7 +138,7 @@ today's experience.
 |---|---|---|---|---|
 | Owns | dumbbells | dumbbells, adjustable bench | dumbbells, adjustable bench, bands + door anchor, sliders | C + pull-up bar + step |
 | Flat press | Push-Up (fallback; see §6 open question on Dumbbell Floor Press) | Dumbbell Press | Dumbbell Press | Dumbbell Press |
-| Incline press | Decline Push-Up | Incline Dumbbell Press | Incline Dumbbell Press | Incline Dumbbell Press |
+| Incline press | sets moved to Push-Up (feet-raised push-ups need a bench or step) | Incline Dumbbell Press | Incline Dumbbell Press | Incline Dumbbell Press |
 | Vertical pull | sets moved to Dumbbell Row | sets moved to Dumbbell Row | Band Lat Pulldown* | Chin-Up / Pull-Up (Band Lat Pulldown for beginners*) |
 | Leg curl | sets moved to Dumbbell RDL | sets moved to Dumbbell RDL | Slider Leg Curl* | Slider Leg Curl* |
 | Leg extension | sets moved to Goblet Squat | sets moved to Goblet Squat | Band Leg Extension* | Band Leg Extension* |
@@ -147,7 +147,8 @@ today's experience.
 | Lat isolation | sets moved to Dumbbell Row | Dumbbell Pullover* | Dumbbell Pullover* | Dumbbell Pullover* |
 | Calves | Single-Leg Dumbbell Calf Raise* on flat floor | same | same | on a step, full range |
 
-\* proposed catalog addition (§6), not yet approved; until approved those slots use the fallback.
+\* proposed catalog addition (§6), not yet approved; until approved those slots use the fallback. Calves
+have no fallback, so until then they are dropped and raised as a review trigger.
 
 **Per-exercise requirements:** a reviewed table `exercise_id → any-of [all-of [items]]` (Dumbbell Press →
 `[['dumbbells','flat_bench']]`; Dumbbell Row → `[['dumbbells']]`). For the pilot it lives in code, like
@@ -348,8 +349,8 @@ fails the build and never adds volume automatically). Per cell and muscle, compa
 | Measure | How it is counted | Review trigger |
 |---|---|---|
 | Direct volume | Working sets on the exercise's primary muscle | — (reported) |
-| Indirect volume | Working sets on secondary muscles, counted at 0.5 | — (reported) |
-| Effective weekly volume | Direct + 0.5 × indirect | Below 80% of the gym cell |
+| Indirect volume | Working sets where the muscle is secondary (raw count) | — (reported) |
+| Effective weekly volume | Direct + 0.5 × indirect (the only place the 0.5 weight applies) | Below 80% of the gym cell |
 | Movement coverage | Movement patterns trained that week | A pattern the gym cell trains is missing |
 | Exercise difficulty | Beginner / intermediate / advanced mix, and load ceiling for home | Shown for the owner's judgement |
 | Recovery | Most direct sets for one muscle in one session; the same muscle trained hard in back-to-back scheduled sessions | Worse than the gym cell |
