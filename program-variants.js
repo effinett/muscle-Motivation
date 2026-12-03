@@ -356,7 +356,11 @@
     if (W && ctx.lengthMin) {
       var sec = W.estimate(finalRows, ctx.lengthMin);
       result.estimateMin = Math.round(sec / 60);
-      result.fits = sec <= ctx.lengthMin * 60 + W.OVER_TOLERANCE_SEC;
+      // Same tolerance rule as WorkoutDuration.build: a plan may tighten it.
+      var plan = ctx.plan || {};
+      var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
+        ? Math.max(0, plan.overToleranceSec) : W.OVER_TOLERANCE_SEC;
+      result.fits = sec <= ctx.lengthMin * 60 + overSec;
     }
     return result;
   }

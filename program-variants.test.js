@@ -259,6 +259,16 @@ test('an exercise with no slot is removed and reported, never forced (fail close
   assert.strictEqual(JSON.stringify(ex), before, 'input not mutated');
 });
 
+test('the duration recheck honours a plan that tightens the overrun tolerance, as WorkoutDuration.build does', () => {
+  const ex = [row('Goblet Squat', 3, 8, 12, 90), row('Dumbbell Row', 3, 8, 12, 90), row('Dumbbell Press', 3, 8, 12, 90), row('Bicep Curl', 3, 8, 12, 90)];
+  for (const plan of [{}, { overToleranceSec: 0 }]) {
+    const built = W.build(ex, plan, 30);
+    const r = PV.adapt({ exercises: built.exercises }, { setup: 'home', inventory: CONFIG.D, slots: {}, lengthMin: 30, plan });
+    assert.strictEqual(r.fits, built.fits, JSON.stringify(plan));
+  }
+  assert.strictEqual(W.build(ex, { overToleranceSec: 0 }, 30).fits, false, 'the case actually exercises the tighter tolerance');
+});
+
 test('a session pushed past its length by restructuring is flagged, not cut', () => {
   const ex = [row('Goblet Squat', 6, 8, 12, 180), row('Dumbbell Row', 6, 8, 12, 180), row('Dumbbell Press', 6, 8, 12, 180)];
   const r = PV.adapt({ exercises: ex }, { setup: 'home', inventory: CONFIG.D, slots: {}, lengthMin: 30 });

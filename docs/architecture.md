@@ -602,7 +602,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   reason. An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the exercise
   as written; a beginner option carries an internal `slot_id` so its slot still resolves, and `adapt`
   strips `slot_id` from what it returns. `adapt(built, ctx)` runs
-  experience (when the policy covers the setup), then equipment, then re-estimates: a session that no
+  experience (when the policy covers the setup), then equipment, then re-estimates with the plan's own overrun tolerance (as `build` resolves it): a session that no
   longer fits is flagged `fits: false`, never cut.
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
