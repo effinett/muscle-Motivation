@@ -1555,6 +1555,26 @@ exercise-metadata seam). Audit and extend; do not recreate.
   animations must permit use inside a paid app, and the licence source is recorded per asset. An exercise
   without a demo keeps today's text-only card. Photos, muscle diagrams, video and full-catalog coverage stay
   in 5.1.6.
+- **5.1.6-L acquisition milestone — Exercise Video Acquisition & Integration** *(owner-approved
+  2026-12-03; priority immediately after 4.3.9H completion and validation, not dependent on unrelated
+  features or native mobile release).* Preparatory matching may run in parallel, but do not submit
+  the final bulk list or pay until the adaptive Programs and their required catalog changes are complete.
+  Preserve G7; if sequencing conflicts, escalate for owner approval rather than waive either gate.
+  - Export the finalized canonical exercise catalog, including all Programs, custom workouts,
+    equipment substitutions, progressions/regressions and duration/frequency variants. Deduplicate
+    by canonical identity and reconcile against the validated engine's reachable exercises.
+  - Match each exercise to Gym Visual's video ID; list missing exercises for custom creation and
+    review movement/equipment accuracy. Prepare one consolidated order manifest and cost.
+  - Vendor email dated 2026-11-26 quotes $0.50/video, custom missing exercises at the same price,
+    non-exclusive commercial royalty-free paid/subscription web and mobile app use, looping
+    1920×1080 MP4 with white and green backgrounds, and carryover of bulk discounts to future orders.
+    Confirm exact small-order rate, background pricing, quote validity and custom turnaround before payment.
+  - Obtain owner approval of final manifest and total, then order/pay promptly; no spending
+    authorization is implied by roadmap approval. Record license and vendor ID per asset, validate
+    delivery and integrate with the canonical media architecture, accessible playback and fallback.
+  - Exit: finalized catalog reconciled, approved order received and verified, asset mapping and
+    licensing recorded, demo coverage and playback tested; future catalog additions enter a
+    repeatable procurement/asset-mapping workflow. Other 5.1.6 media scope remains unchanged.
 - **5.1.7 — Training analytics** *(filed here, not under body composition)*. Weekly sets · volume by muscle ·
   exercise volume · frequency · workload · longer-term training trends · MEV/MAV/MRV volume-landmark
   concepts where scientifically and practically appropriate. Keyed on canonical exercise identity.
@@ -2287,7 +2307,7 @@ Reordered 2026-09-02. Rationale and binding gates G1–G6 are in §4.
 
 **Parallel, gated:** **4.3.9-L** Recommendation Catalog Coverage (§4.3.9; G1 makes it an early-4.4
 dependency, not an independent track with slack) · **validation-debt closure** VD-A through VD-F (§10.13) ·
-**5.1.6-L** Launch Exercise Demos (§5.1; G7 lands it before 4.3.8's copy lock).
+**5.1.6-L** Launch Exercise Demos (§5.1; G7 lands it before 4.3.8's copy lock; bulk acquisition is the immediate milestone after validated 4.3.9H completion).
 
 ## Then, in order — post-launch
 
