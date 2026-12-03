@@ -807,3 +807,34 @@ test('FNDDS: a failed survey fetch never sinks the search, and is not cached', a
   await withFetch(ok.impl, async () => { await searchFoods('banana'); });
   assert.strictEqual(ok.calls.filter((c) => c.method === 'POST').length, 1, 'the failure was retried on the next search');
 });
+
+// Regression (2026-12-03): USDA Foundation fdcId 2758986 "Mayonnaise, Regular"
+// reports protein but NO energy, fat or carbs. It used to rank first for "mayo"
+// and log as 0 kcal. A record with no energy value is incomplete and is dropped;
+// a food that reports energy = 0 (water) is kept.
+test('trimPool drops USDA records with no energy value, keeps true 0 kcal foods', () => {
+  const { trimPool, hasEnergy } = _internals;
+  const noEnergyMayo = {
+    fdcId: 2758986, description: 'Mayonnaise, Regular', dataType: 'Foundation',
+    foodNutrients: [{ nutrientId: 1051, value: 16.63 }, { nutrientId: 1003, value: 1.25 }],
+  };
+  const realMayo = {
+    fdcId: 1, description: 'Mayonnaise, regular', dataType: 'SR Legacy',
+    foodNutrients: [{ nutrientId: 1008, value: 680 }, { nutrientId: 1004, value: 75 }, { nutrientId: 1003, value: 1 }],
+  };
+  const atwaterOnly = {
+    fdcId: 2, description: 'Oil, olive', dataType: 'Foundation',
+    foodNutrients: [{ nutrientId: 2047, value: 884 }, { nutrientId: 1004, value: 100 }],
+  };
+  const water = {
+    fdcId: 3, description: 'Water, tap', dataType: 'SR Legacy',
+    foodNutrients: [{ nutrientId: 1008, value: 0 }],
+  };
+  assert.strictEqual(hasEnergy(noEnergyMayo), false);
+  const pool = trimPool([noEnergyMayo, realMayo, atwaterOnly, water]);
+  assert.deepStrictEqual(pool.map((f) => f.fdcId), [1, 2, 3]);
+  assert.strictEqual(pool[0].nutrients.kcal, 680);
+  assert.strictEqual(pool[1].nutrients.kcal, 884);
+  assert.strictEqual(pool[2].nutrients.kcal, 0);
+  assert.deepStrictEqual(trimPool(undefined), []);
+});
