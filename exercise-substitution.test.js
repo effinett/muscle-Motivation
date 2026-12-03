@@ -354,15 +354,19 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
   // Shoulders hold (it must never inherit Pike Push-Up's rep prescription), and
   // five mobility drills are alone in their (muscle × timed) cell — offering a
   // strength exercise instead would be the wrong answer.
+  //
+  // 4.3.9H phase 3: Incline Treadmill Walk is no longer alone. Brisk Walk shares
+  // its muscle (Legs) and timed tracking, and is its approved alternative.
   assert.deepStrictEqual(zero.sort(), [
     '90/90 Hip Rotation', 'Diaphragmatic Breathing', 'Farmer Carry', 'Hip Adduction',
-    'Incline Treadmill Walk', 'Kneeling Hip Flexor Stretch', 'Pike Lean',
+    'Kneeling Hip Flexor Stretch', 'Pike Lean',
     'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Wall Sit'
   ]);
 });
 
 /* ── Phase 4.3.9B CP4b — containment for the fifteen catalog additions ───── */
 
+const H3_NAMES = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.name));
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
   'Cat-Cow', 'Quadruped Thoracic Rotation', 'Wall Slide', 'Kneeling Hip Flexor Stretch', '90/90 Hip Rotation',
   'Supine Hamstring Stretch', 'Standing Ankle Rock', 'Supine Spinal Twist', 'Diaphragmatic Breathing'];
@@ -383,7 +387,8 @@ test('CP4b: Pike Lean and Pike Push-Up never substitute for each other (tracking
 test('CP4b: Wall Push-Up joins only the rep-tracked chest/push group', () => {
   const r = swapOf('Wall Push-Up');
   assert.deepStrictEqual(names(r.best),
-    ['Incline Push-Up', 'Knee Push-Up', 'Push-Up', 'Decline Push-Up', 'Dumbbell Press']);
+    // 4.3.9H phase 3: Dumbbell Floor Press ties Dumbbell Press and wins on name.
+    ['Incline Push-Up', 'Knee Push-Up', 'Push-Up', 'Decline Push-Up', 'Dumbbell Floor Press']);
   assert.deepStrictEqual(names(r.other), ['Dumbbell Fly', 'Cable Fly', 'Pec Deck']);
   r.best.concat(r.other).forEach((c) => {
     const cand = byName(c.name);
@@ -416,8 +421,9 @@ test('CP4b: mobility never pairs with strength work in either direction', () => 
 
 test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Push-Up additions', () => {
   const added = new Set(CP4B_NAMES);
-  // Rows added after CP4b (Assisted Dip, 2026-11-24) are outside this snapshot.
-  const postCp4b = EXERCISE_CATALOG.filter((e) => e.name !== 'Assisted Dip');
+  // Rows added after CP4b (Assisted Dip, 2026-11-24; the 4.3.9H phase 3
+  // additions) are outside this snapshot.
+  const postCp4b = EXERCISE_CATALOG.filter((e) => e.name !== 'Assisted Dip' && !H3_NAMES.has(e.name));
   const prior = postCp4b.filter((e) => !added.has(e.name));
   assert.strictEqual(prior.length, 144);
   const changed = [];
@@ -447,7 +453,31 @@ test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Pu
   });
   assert.deepStrictEqual(changed.sort(), ['Decline Push-Up', 'Incline Push-Up', 'Knee Push-Up', 'Push-Up']);
   ['Plank', 'Wall Sit', 'Mountain Climber', 'Side Plank', 'Treadmill Run', 'Incline Treadmill Walk']
-    .forEach((n) => assert.deepStrictEqual(allNames(swapOf(n)), allNames(swapOf(n, prior)), n));
+    .forEach((n) => assert.deepStrictEqual(allNames(swapOf(n, postCp4b)), allNames(swapOf(n, prior)), n));
+});
+
+/* ── Roadmap 4.3.9H phase 3 — containment for the ten home additions ─────── */
+
+test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
+  const before = EXERCISE_CATALOG.filter((e) => !H3_NAMES.has(e.name));
+  assert.strictEqual(before.length, 160);
+  const changed = [];
+  before.forEach((e) => {
+    const a = swapOf(e.name, before);
+    const b = swapOf(e.name, EXERCISE_CATALOG);
+    if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
+    changed.push(e.name);
+    allNames(b).filter((n) => !allNames(a).includes(n))
+      .forEach((n) => assert.ok(H3_NAMES.has(n), e.name + ' gained a non-4.3.9H exercise: ' + n));
+    ['best', 'other'].forEach((tier) => {
+      const kept = names(b[tier]).filter((n) => !H3_NAMES.has(n));
+      assert.deepStrictEqual(kept, names(a[tier]).slice(0, kept.length), e.name + ' ' + tier + ' reordered');
+    });
+    // Nothing changes tier.
+    names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
+  });
+  // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 48 of 160.
+  assert.strictEqual(changed.length, 48);
 });
 
 /* ── Phase 4.3.9B — equipment-free candidates (candidateFilter) ────────────
@@ -476,7 +506,8 @@ test('4.3.9B: Push-Up keeps its equipment-free progressions and loses the bench 
   ['Knee Push-Up', 'Wall Push-Up'].forEach((n) => assert.ok(free.includes(n), n + ' is offered'));
   // Each of these is offered today without the rule, so its absence is real.
   const all = allNames(swapAll('Push-Up'));
-  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Press', 'Cable Fly', 'Pec Deck'].forEach((n) => {
+  // 4.3.9H phase 3: Dumbbell Floor Press is now Push-Up's dumbbell-press candidate.
+  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Floor Press', 'Cable Fly', 'Pec Deck'].forEach((n) => {
     assert.ok(all.includes(n), n + ' is an unrestricted candidate');
     assert.ok(!free.includes(n), n + ' is not offered');
   });

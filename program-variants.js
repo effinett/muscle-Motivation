@@ -42,8 +42,12 @@
   }
 
   // ── Equipment: individual ownership (D1) ──────────────────────────────────
+  // `door_anchor` is one anchor, fixed high or low on a door as the exercise
+  // says. `sturdy_chair` is an exercise-specific household seat: only Band Leg
+  // Extension lists it, so owning a chair never stands in for a bench anywhere
+  // else (owner decision 2026-12-03).
   var ITEMS = ['dumbbells', 'adjustable_bench', 'flat_bench', 'resistance_bands', 'door_anchor',
-    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine'];
+    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine', 'sturdy_chair'];
   var ITEM_SET = {};
   ITEMS.forEach(function (i) { ITEM_SET[i] = true; });
   // Owning one item means owning another (an adjustable bench lies flat).
@@ -56,6 +60,15 @@
     required: ['dumbbells'],
     included: ['adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders'],
     extras: ['pull_up_bar', 'step']
+  });
+
+  // Safe household alternatives (plan §3.3a): owning one counts as owning the
+  // item. Listed only when safe for every exercise that requires the item; a
+  // flat bench, door anchor, dumbbells, bands and a pull-up bar have none.
+  var HOUSEHOLD_ALTERNATIVES = freezeDeep({
+    sliders: ['A towel or paper plates on a smooth hard floor', 'Paper plates or furniture gliders on carpet'],
+    step: ['The bottom stair', 'A sturdy low box'],
+    sturdy_chair: ['A stable chair that does not slide (seat for Band Leg Extension only)']
   });
 
   var TEST_CONFIGURATIONS = freezeDeep([
@@ -144,7 +157,29 @@
     'eb428a86-18d8-42cc-b7bf-f2808897bf74': [['resistance_bands', 'door_anchor']], // Band Triceps Extension (high-anchored pushdown)
     '00ac1d4d-cb22-46ab-89ac-0fb1618110cc': [['resistance_bands']], // Standing Hip Abduction
     // Other
-    '1d49b4cb-7006-4a4b-99ed-390d0f7c2072': [['kettlebell']] // Kettlebell Swing
+    '1d49b4cb-7006-4a4b-99ed-390d0f7c2072': [['kettlebell']], // Kettlebell Swing
+    // 4.3.9H phase 3 catalog additions (pending migration phase_439h_home_catalog_additions).
+    // The two bodyweight calf raises and Brisk Walk need nothing: they are on the
+    // equipment-free allowlist, not here.
+    '78e38f1f-b560-40e7-ac1d-770e56b2f96e': [DB], // Dumbbell Floor Press
+    'b3f2adba-39c3-44f2-bf28-899aabc2308d': [['resistance_bands', 'door_anchor']], // Band Lat Pulldown (anchor high)
+    'a3694127-7d5e-47e7-a3ed-2107972f94ee': [['dumbbells', 'flat_bench']], // Dumbbell Pullover
+    '2b6979a0-e50b-47ae-92db-a4c0b81d5c1d': [['sliders']], // Slider Leg Curl (bodyweight resistance, not equipment-free)
+    // Band Leg Extension: bands, the anchor fixed LOW, and a supported seat.
+    '39138948-2515-4918-8135-27e4cbfedcf8': [['resistance_bands', 'door_anchor', 'flat_bench'],
+                                             ['resistance_bands', 'door_anchor', 'sturdy_chair']],
+    '74914ea0-30e3-4852-91a2-194763d810f2': [DB], // Standing Dumbbell Calf Raise
+    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB]  // Single-Leg Dumbbell Calf Raise
+  });
+
+  // Optional range-of-motion variations: when the person owns the item, the
+  // exercise carries a note offering it. The exercise itself never requires it.
+  var STEP_NOTE = 'Got a stair? Stand on its edge and lower your heels below it for more range.';
+  var OPTIONAL_VARIATIONS = freezeDeep({
+    '67b27413-bf52-4b97-948b-6fe80dbfc8db': { item: 'step', note: STEP_NOTE }, // Standing Bodyweight Calf Raise
+    '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3': { item: 'step', note: STEP_NOTE }, // Single-Leg Bodyweight Calf Raise
+    '74914ea0-30e3-4852-91a2-194763d810f2': { item: 'step', note: STEP_NOTE }, // Standing Dumbbell Calf Raise
+    '58a46efc-d166-47be-8b9e-2b26211e2e59': { item: 'step', note: STEP_NOTE }  // Single-Leg Dumbbell Calf Raise
   });
 
   // Membership of the reviewed equipment-free allowlist in exercise-filters.js,
@@ -326,6 +361,14 @@
     });
 
     var out = rows.filter(function (r) { return !r.pending; }).map(function (r) { return r.ex; });
+    // Optional variations the person can use (never in a gym session, whose
+    // output stays exactly as built).
+    if (setup !== 'gym') {
+      out = out.map(function (ex) {
+        var v = OPTIONAL_VARIATIONS[ex.exercise_id];
+        return (v && owns(inv, v.item)) ? Object.assign({}, ex, { variation_note: v.note }) : ex;
+      });
+    }
     return { exercises: out, changes: changes, unresolved: unresolved };
   }
 
@@ -487,6 +530,8 @@
     VERSION: VERSION,
     ITEMS: freezeDeep(ITEMS.slice()),
     REFERENCE_KIT: REFERENCE_KIT,
+    HOUSEHOLD_ALTERNATIVES: HOUSEHOLD_ALTERNATIVES,
+    OPTIONAL_VARIATIONS: OPTIONAL_VARIATIONS,
     TEST_CONFIGURATIONS: TEST_CONFIGURATIONS,
     REQUIREMENTS: REQUIREMENTS,
     EXPERIENCE_RULES: EXPERIENCE_RULES,

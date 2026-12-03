@@ -34,8 +34,10 @@
   var VERSION = 1;
   var REQUIRED_STREAK = 2;
 
-  // Canonical ids (public.exercises). Every one is in the reviewed 38-exercise
-  // equipment-free pool, so a step can never leave Bodyweight Foundations' pool.
+  // Canonical ids (public.exercises). Every one is in the reviewed equipment-free
+  // pool (ExerciseFilters.EQUIPMENT_FREE_EXERCISE_IDS), so a step can never leave
+  // Bodyweight Foundations' pool. The two calf raises arrive with roadmap 4.3.9H
+  // phase 3 (pending migration phase_439h_home_catalog_additions).
   var EX = {
     WALL_PUSH_UP:     '784a0508-84c3-42a6-98b1-c00cc780e5cd',
     KNEE_PUSH_UP:     'a1bb3980-ae49-48ce-a0b5-91bffd5daeda',
@@ -59,12 +61,20 @@
     REVERSE_LUNGE:    'd2812c92-d4c6-420c-b2d9-d2c5757871c9',
     LATERAL_LUNGE:    'eee8a605-10d6-41ad-9b79-65d626b598db',
     BICYCLE_CRUNCH:   '694c48ac-9251-4fa7-bb25-23353048963c',
-    RUSSIAN_TWIST:    'e4015387-bed0-43e2-9129-4ca3c2b67414'
+    RUSSIAN_TWIST:    'e4015387-bed0-43e2-9129-4ca3c2b67414',
+    BW_CALF_RAISE:    '67b27413-bf52-4b97-948b-6fe80dbfc8db',
+    SL_BW_CALF_RAISE: '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3'
   };
 
   // Approved paths (owner-approved 2026-11-16). `to` carries the prescription
   // the slot uses after the step: the range the Program already prescribes for
   // that exercise elsewhere. Lying Leg Raise 8–12 is proposed, pending review.
+  // Calves (owner-approved 2026-12-03): the default equipment-free progression is
+  // two-leg floor raises → single-leg floor raises. A step is an optional
+  // range-of-motion variation, not a step on this path; dumbbell calf raises add
+  // load outside v1 (they need equipment). No Program prescribes the single-leg
+  // raise yet, so its 10–15 range is the agent's choice (owner preference
+  // 2026-11-16), for review.
   var PATHS = [
     { from: EX.WALL_PUSH_UP,     to: EX.KNEE_PUSH_UP,    toName: 'Knee Push-Up',            reps_low: 8, reps_high: 12, unit: 'reps' },
     { from: EX.KNEE_PUSH_UP,     to: EX.PUSH_UP,         toName: 'Push-Up',                 reps_low: 6, reps_high: 12, unit: 'reps' },
@@ -72,16 +82,18 @@
     { from: EX.BODYWEIGHT_SQUAT, to: EX.SPLIT_SQUAT,     toName: 'Split Squat',             reps_low: 8, reps_high: 12, unit: 'reps' },
     { from: EX.GLUTE_BRIDGE,     to: EX.SL_GLUTE_BRIDGE, toName: 'Single-Leg Glute Bridge', reps_low: 8, reps_high: 12, unit: 'reps' },
     { from: EX.REVERSE_CRUNCH,   to: EX.LYING_LEG_RAISE, toName: 'Lying Leg Raise',         reps_low: 8, reps_high: 12, unit: 'reps' },
-    { from: EX.CRUNCHES,         to: EX.SIT_UP,          toName: 'Sit-Up',                  reps_low: 8, reps_high: 12, unit: 'reps' }
+    { from: EX.CRUNCHES,         to: EX.SIT_UP,          toName: 'Sit-Up',                  reps_low: 8, reps_high: 12, unit: 'reps' },
+    { from: EX.BW_CALF_RAISE,    to: EX.SL_BW_CALF_RAISE, toName: 'Single-Leg Bodyweight Calf Raise', reps_low: 10, reps_high: 15, unit: 'reps' }
   ];
 
   // End of path in v1. The first nine are the owner-reviewed list; the rest
-  // have no approved path either (the last three are path destinations).
+  // have no approved path either (the last four are path destinations).
   var TERMINAL = [
     EX.PUSH_UP, EX.SPLIT_SQUAT, EX.SL_GLUTE_BRIDGE, EX.DEAD_BUG, EX.BIRD_DOG,
     EX.SUPERMAN, EX.PLANK, EX.SIDE_PLANK, EX.WALL_SIT,
     EX.REVERSE_LUNGE, EX.LATERAL_LUNGE, EX.BICYCLE_CRUNCH, EX.RUSSIAN_TWIST,
-    EX.PIKE_PUSH_UP, EX.LYING_LEG_RAISE, EX.SIT_UP
+    EX.PIKE_PUSH_UP, EX.LYING_LEG_RAISE, EX.SIT_UP,
+    EX.SL_BW_CALF_RAISE  // end of the equipment-free calf path (4.3.9H)
   ];
 
   var STATUS = {

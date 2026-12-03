@@ -190,8 +190,8 @@ only if it is safe for **every** exercise that requires the item.
 **Picker note (recorded, not changed):** the picker's Bodyweight equipment filter follows resistance
 (`exercise-filters.js` `getExerciseEquipment`: `is_bodyweight` maps an untagged row to Bodyweight), so it
 already lists Pull-Up and Ab Wheel Rollout and will list Slider Leg Curl. It is not an equipment-free
-filter; equipment-free Programs use the allowlist. A `workout.html` comment describes `is_bodyweight` as
-"can be done without equipment", which the catalog data contradicts; recorded, not changed.
+filter; equipment-free Programs use the allowlist. A `workout.html` comment that described `is_bodyweight` as
+"can be done without equipment" was corrected in phase 3 (2026-12-03): it means bodyweight resistance.
 
 ### 3.4 Runtime pipeline (flag on only)
 
@@ -335,7 +335,7 @@ Store, publishing, retiring or merging any Program.
 Every cell fits its target length today. Some 90-minute 5- and 6-day sessions end at 68–75 min because
 their add lists run out; that is approved behaviour and the home version is held to the same standard.
 
-## 6. Catalog additions (batch awaiting owner approval)
+## 6. Catalog additions (approved for preparation 2026-12-03; prepared, not applied)
 
 The full batch, with aliases, instructions, tips, safety, alternatives and progression for each exercise,
 is in the proposal's **Catalog review** tab. Summary:
@@ -346,7 +346,7 @@ is in the proposal's **Catalog review** tab. Summary:
 | Band Lat Pulldown | Vertical pull (5 sessions) | Band · band | bands + door anchor (high) | vertical_pull · Lats (Biceps) | No |
 | Dumbbell Pullover | Lat isolation | Dumbbell · dumbbell | dumbbells + flat bench | isolation · Lats (Chest) | No |
 | Slider Leg Curl | Leg curl (5 sessions) | Bodyweight · bodyweight | sliders or a household alternative | isolation · Hamstrings (Glutes) | No |
-| Band Leg Extension | Leg extension (3 sessions) | Band · band | bands + door anchor (low); bench or sturdy chair | isolation · Quads | No |
+| Band Leg Extension | Leg extension (3 sessions) | Band · band | bands + door anchor (low) + a supported seat: flat bench or sturdy chair | isolation · Quads | No |
 | Standing Bodyweight Calf Raise | Calves | Bodyweight · bodyweight | nothing (step optional) | isolation · Calves | **Yes** |
 | Single-Leg Bodyweight Calf Raise | Calves | Bodyweight · bodyweight | nothing (wall for balance) | isolation · Calves | **Yes** |
 | Standing Dumbbell Calf Raise | Calves | Dumbbell · dumbbells | dumbbells | isolation · Calves | No |
@@ -355,9 +355,20 @@ is in the proposal's **Catalog review** tab. Summary:
 
 March in Place (existing) stays as the indoor alternative to Brisk Walk.
 
-**Calf pathway:** Standing Bodyweight (floor) → on a step for full range → Single-Leg Bodyweight →
-Single-Leg Dumbbell; with dumbbells from the start, Standing Dumbbell → Single-Leg Dumbbell. Load never
-carries over between them (CP5).
+**Calf pathway (owner decision 2026-12-03):** the default equipment-free progression is two-leg floor
+raises → single-leg floor raises (Standing → Single-Leg Bodyweight Calf Raise, 10–15 reps, in
+`bodyweight-progression.js`). A step is an optional range-of-motion variation shown when the person owns
+one, never a path step. With dumbbells, Standing Dumbbell → Single-Leg Dumbbell adds load outside the
+bodyweight path. Load never carries over between them (CP5).
+
+**Seat rule:** a sturdy chair satisfies only Band Leg Extension's seating requirement; it never stands in
+for a bench anywhere else (`sturdy_chair` appears in no other requirement row).
+
+**Prepared (2026-12-03):** migration `supabase/pending/phase_439h_home_catalog_additions.sql` (generated
+from `benchmarks/home-catalog-additions.js`), dry-run on PostgreSQL 16 and preflighted read-only against
+production; report: `docs/adaptive-programs-phase3-dry-run.md`. Aliases settled by the dry run: Floor
+Press uses `db floor press`, `floor press`; Single-Leg Dumbbell Calf Raise uses `single leg db calf raise`.
+Applying it needs the owner's separate go-ahead.
 
 **Approving the batch covers:** the 10 rows; adding the 3 equipment-free exercises to the allowlist
 (which also makes them available in Swap and the picker inside Bodyweight Foundations, with no workout
@@ -440,7 +451,7 @@ verify` green · Codex finds nothing blocking.
 | 0 Direction — **done** (PR #156) | Roadmap 4.3.9H, this plan, Codex architecture review | none | owner merges |
 | 1 Baseline lock — **done** (PR #158) | Fixture + strict test that fails if gym output changes | none | owner merges |
 | 2 Shared engine — **done** (PR #158) | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
-| 3 Catalog additions | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
+| 3 Catalog additions — **prepared, not applied** (dry run: `docs/adaptive-programs-phase3-dry-run.md`) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
 | 4 Home workouts | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 2,560-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
 | 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
 | 6 Wiring | Train / workout load variants, today-only setup switch, Profile equipment checklist, Swap and picker gate; flag off except test account | none | owner merges (deploys) |

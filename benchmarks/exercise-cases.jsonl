@@ -209,3 +209,18 @@
 {"id":"cp4b-disc-wall-pushup-bodyweight","input":{"query":"wall push up","filters":{"equipment":["bodyweight"]}},"expect":{"discoveryTop":"Wall Push-Up","discoveryEquip":["Bodyweight"]},"tags":["cp4b","discovery","equipment"]}
 {"id":"assisted-dip-canonical","input":{"query":"assisted dip"},"expect":{"name":"Assisted Dip","matchType":"exact_canonical"},"tags":["variant","assisted"]}
 { "id": "logid-dips-vs-assisted", "identity": { "a": "Dips", "b": "Assisted Dip", "sameExercise": false }, "tags": ["logging-identity", "assisted"] }
+{"id":"h3-floor-press","input":{"query":"floor press"},"expect":{"name":"Dumbbell Floor Press"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-db-floor-press","input":{"query":"db floor press"},"expect":{"name":"Dumbbell Floor Press"},"tags":["home-4.3.9h","abbreviation"]}
+{"id":"h3-band-pulldown","input":{"query":"band pulldown"},"expect":{"name":"Band Lat Pulldown"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-pulldown-still-cable","input":{"query":"pulldown"},"expect":{"name":"Lat Pulldown"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-towel-leg-curl","input":{"query":"towel leg curl"},"expect":{"name":"Slider Leg Curl"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-leg-curl-still-machine","input":{"query":"leg curl"},"expect":{"name":"Leg Curl"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-band-leg-extension","input":{"query":"band leg extension"},"expect":{"name":"Band Leg Extension"},"tags":["home-4.3.9h","exact"]}
+{"id":"h3-leg-extension-still-machine","input":{"query":"leg extension"},"expect":{"name":"Leg Extension"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-bodyweight-calf-raise","input":{"query":"bodyweight calf raise"},"expect":{"name":"Standing Bodyweight Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-single-leg-calf-raise","input":{"query":"single leg calf raise"},"expect":{"name":"Single-Leg Bodyweight Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-dumbbell-calf-raise","input":{"query":"dumbbell calf raise"},"expect":{"name":"Standing Dumbbell Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-single-leg-db-calf-raise","input":{"query":"single leg db calf raise"},"expect":{"name":"Single-Leg Dumbbell Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-db-pullover","input":{"query":"db pullover"},"expect":{"name":"Dumbbell Pullover"},"tags":["home-4.3.9h","abbreviation"]}
+{"id":"h3-walk","input":{"query":"walk"},"expect":{"name":"Brisk Walk"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-treadmill-walk-still","input":{"query":"treadmill walk"},"expect":{"name":"Incline Treadmill Walk"},"tags":["home-4.3.9h","regression"]}

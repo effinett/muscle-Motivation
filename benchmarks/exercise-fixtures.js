@@ -1,7 +1,8 @@
 // Exercise-intelligence benchmark/test fixture (Phase 4.2.1E; expanded 4.2.1G,
-// 4.3.9B CP3b, 4.3.9B CP4b, Assisted Dip 2026-11-24).
+// 4.3.9B CP3b, 4.3.9B CP4b, Assisted Dip 2026-11-24, 4.3.9H phase 3 pending).
 //
-// A deterministic snapshot of the live `public.exercises` catalog (all 160 rows),
+// A deterministic snapshot of the live `public.exercises` catalog (160 rows) plus the ten
+// 4.3.9H phase 3 rows awaiting the owner's go-ahead to apply,
 // trimmed to the identity + classification fields the shared exercise-core
 // intelligence reasons over (instructions/tips omitted — not used by resolution,
 // families, or relationships). IDs are the REAL exercises.id values, so a
@@ -9,8 +10,9 @@
 //
 // This is a TEST FIXTURE, not a production data source: the browser/app loads
 // the catalog from Supabase at runtime. Regenerate from the DB if the catalog
-// changes. Checksum = md5 of the sorted id set joined by ',' (Assisted Dip, 160 rows):
-// ddd0882c640a4f8711db351db625b051. Prior values: 159 rows (Phase 4.3.9B CP4b)
+// changes. Checksum = md5 of the sorted id set joined by ',': with the 4.3.9H phase 3
+// additions (170 rows, pending in production) 37a03cead5e0d6a2bdb7693f21745ac6; live
+// production before them (Assisted Dip, 160 rows) ddd0882c640a4f8711db351db625b051. Prior values: 159 rows (Phase 4.3.9B CP4b)
 // dec5ac379151ad7d0f6463820dc76dc8; 144 rows (Phase 4.3.9B CP3b)
 // a1314c867b375fad835b246f7536ec68; 141 rows (Phase 4.2.1G)
 // 3f740fb4f3466d3e15aee5718f4a910e.
@@ -187,7 +189,19 @@ const EXERCISE_CATALOG = [
   { id: '4b0b5faa-4704-4959-a550-c01de705a540', name: 'Supine Hamstring Stretch', category: 'Mobility', equipment: 'Bodyweight', primary_muscle: 'Hamstrings', secondary_muscles: ['Calves'], aliases: ['lying hamstring stretch', 'hamstring stretch'], movement_pattern: 'mobility', force_type: 'static', difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, tracking_type: 'time', default_unit: 'sec' },
   { id: '53c57e39-51e9-42e5-991a-3357bd610b4a', name: 'Standing Ankle Rock', category: 'Mobility', equipment: 'Bodyweight', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['ankle rock', 'ankle rocks'], movement_pattern: 'mobility', force_type: 'static', difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, tracking_type: 'time', default_unit: 'sec' },
   { id: 'fd10bcf3-a09f-41fe-aca5-7996972d496f', name: 'Supine Spinal Twist', category: 'Mobility', equipment: 'Bodyweight', primary_muscle: 'Lower Back', secondary_muscles: ['Glutes'], aliases: ['lying spinal twist', 'supine twist'], movement_pattern: 'mobility', force_type: 'static', difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, tracking_type: 'time', default_unit: 'sec' },
-  { id: '04429fae-c385-47dd-91ec-7e1fe3a4a83c', name: 'Diaphragmatic Breathing', category: 'Mobility', equipment: 'Bodyweight', primary_muscle: 'Diaphragm', secondary_muscles: ['Core'], aliases: ['belly breathing', 'deep breathing'], movement_pattern: 'mobility', force_type: 'static', difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, tracking_type: 'time', default_unit: 'sec' }
+  { id: '04429fae-c385-47dd-91ec-7e1fe3a4a83c', name: 'Diaphragmatic Breathing', category: 'Mobility', equipment: 'Bodyweight', primary_muscle: 'Diaphragm', secondary_muscles: ['Core'], aliases: ['belly breathing', 'deep breathing'], movement_pattern: 'mobility', force_type: 'static', difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, tracking_type: 'time', default_unit: 'sec' },
+  // Roadmap 4.3.9H phase 3 additions (pending migration phase_439h_home_catalog_additions;
+  // generated from benchmarks/home-catalog-additions.js; not yet in production).
+  { id: '78e38f1f-b560-40e7-ac1d-770e56b2f96e', name: 'Dumbbell Floor Press', category: 'Horizontal Push', equipment: 'Dumbbell', primary_muscle: 'Chest', secondary_muscles: ['Triceps'], aliases: ['db floor press', 'floor press'], movement_pattern: 'horizontal_push', force_type: 'push', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: 'b3f2adba-39c3-44f2-bf28-899aabc2308d', name: 'Band Lat Pulldown', category: 'Vertical Pull', equipment: 'Band', primary_muscle: 'Lats', secondary_muscles: ['Biceps'], aliases: ['band pulldown', 'resistance band lat pulldown', 'banded lat pulldown'], movement_pattern: 'vertical_pull', force_type: 'pull', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: 'a3694127-7d5e-47e7-a3ed-2107972f94ee', name: 'Dumbbell Pullover', category: 'Vertical Pull', equipment: 'Dumbbell', primary_muscle: 'Lats', secondary_muscles: ['Chest'], aliases: ['db pullover', 'dumbbell lat pullover'], movement_pattern: 'isolation', force_type: 'pull', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: '2b6979a0-e50b-47ae-92db-a4c0b81d5c1d', name: 'Slider Leg Curl', category: 'Hinge', equipment: 'Bodyweight', primary_muscle: 'Hamstrings', secondary_muscles: ['Glutes'], aliases: ['sliding leg curl', 'towel leg curl', 'slider hamstring curl'], movement_pattern: 'isolation', force_type: 'pull', difficulty: 'intermediate', is_bodyweight: true, is_unilateral: false, tracking_type: 'bodyweight_reps', default_unit: 'lb' },
+  { id: '39138948-2515-4918-8135-27e4cbfedcf8', name: 'Band Leg Extension', category: 'Squat', equipment: 'Band', primary_muscle: 'Quads', secondary_muscles: [], aliases: ['banded leg extension', 'resistance band leg extension', 'band knee extension'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'beginner', is_bodyweight: false, is_unilateral: true, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: '67b27413-bf52-4b97-948b-6fe80dbfc8db', name: 'Standing Bodyweight Calf Raise', category: 'Calves', equipment: 'Bodyweight', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['bodyweight calf raise', 'calf raise no weight'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, tracking_type: 'bodyweight_reps', default_unit: 'lb' },
+  { id: '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3', name: 'Single-Leg Bodyweight Calf Raise', category: 'Calves', equipment: 'Bodyweight', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['single leg calf raise', 'one leg calf raise'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, tracking_type: 'bodyweight_reps', default_unit: 'lb' },
+  { id: '74914ea0-30e3-4852-91a2-194763d810f2', name: 'Standing Dumbbell Calf Raise', category: 'Calves', equipment: 'Dumbbell', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['dumbbell calf raise', 'db calf raise'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: '58a46efc-d166-47be-8b9e-2b26211e2e59', name: 'Single-Leg Dumbbell Calf Raise', category: 'Calves', equipment: 'Dumbbell', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['single leg db calf raise', 'one leg dumbbell calf raise'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'intermediate', is_bodyweight: false, is_unilateral: true, tracking_type: 'weight_reps', default_unit: 'lb' },
+  { id: '445751b6-cf79-4253-ae21-92fbb71b1d57', name: 'Brisk Walk', category: 'Cardio', equipment: 'Bodyweight', primary_muscle: 'Legs', secondary_muscles: ['Calves'], aliases: ['walk', 'outdoor walk', 'power walk'], movement_pattern: 'gait', force_type: 'push', difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, tracking_type: 'time', default_unit: 'sec' }
 ];
 
 module.exports = { EXERCISE_CATALOG };

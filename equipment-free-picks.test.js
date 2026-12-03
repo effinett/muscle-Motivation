@@ -292,7 +292,9 @@ for (const [label, workout] of [['another Program', FAT_LOSS], ['a manual workou
     }
     assert.ok(pick(h, 'workout', 'bench').list.includes('Bench Press'));
     assert.notEqual(pick(h, 'workout', 'brand new thing').add, '', '"+ Add" still offered');
-    assert.ok(swapNames(h, 'Push-Up').names.includes('Dumbbell Press'), 'Swap unrestricted');
+    // 4.3.9H phase 3: Dumbbell Floor Press now takes Push-Up's dumbbell-press
+    // slot (Swap tie-break by name); still an equipment exercise.
+    assert.ok(swapNames(h, 'Push-Up').names.includes('Dumbbell Floor Press'), 'Swap unrestricted');
     vm.runInContext('pickerMode = "workout";', h.s);
     await h.s.selectExercise('Bench Press', byName('Bench Press').id);
     assert.equal(plain(h.s.writes)[0][0], 'insert', 'an equipment exercise still commits');
@@ -324,7 +326,8 @@ for (const [label, workout] of [['another Program', FAT_LOSS], ['a manual workou
     assert.notEqual(pick(h, 'workout', 'brand new thing').add, '', '"+ Add" is still offered');
     assert.ok(pick(h, 'workout', 'sled').list.includes('Sled Push'), 'customs are still offered');
     const sw = swapNames(h, 'Push-Up');
-    ['Incline Push-Up', 'Dumbbell Press', 'Cable Fly'].forEach((n) => assert.ok(sw.names.includes(n), n));
+    // 4.3.9H phase 3: Dumbbell Floor Press replaces Dumbbell Press here (Swap diff).
+    ['Incline Push-Up', 'Dumbbell Floor Press', 'Cable Fly'].forEach((n) => assert.ok(sw.names.includes(n), n));
     assert.ok(swapNames(h, 'Pike Push-Up').names.length > 0, 'equipment presses still offered');
   });
 }
@@ -342,7 +345,7 @@ test('a Routine draft and a history review are never restricted, even mid-sessio
   assert.ok(pick(h, 'template', 'bench press').list.includes('Bench Press'));
   assert.ok(pick(h, 'resolve', 'bench press').list.includes('Bench Press'));
   // A Routine-draft Swap is unrestricted too.
-  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Press'));
+  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Floor Press')); // 4.3.9H Swap diff
   // A manual pick for a Routine-draft swap is unrestricted.
   const r = pick(h, 'swap', 'bench press', { mode: 'template', exIdx: 0, ref: {} });
   assert.ok(r.list.includes('Bench Press'));
