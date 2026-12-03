@@ -210,6 +210,23 @@ test('an equipment swap keeps the experience effort note, including a fallback o
   ]);
 });
 
+test('a beginner option keeps its slot: equipment options and fallbacks still apply to it', () => {
+  const built = [Object.assign(row('Pull-Up', 3, 5, 10), { beginner_option: row('Band Row', 0, 10, 15) }), row('Goblet Squat', 3)];
+  const slots = { [id('Pull-Up')]: { options: [row('Dumbbell Row', 0, 8, 12)] } };
+  const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: CONFIG.A, slots, experience: 'beginner', completedInProgram: 99, trainingDays: 3 });
+  assert.deepStrictEqual(r.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 3], ['Goblet Squat', 3]]);
+  assert.deepStrictEqual(r.unresolved, []);
+  assert.ok(r.exercises.every((e) => !('slot_id' in e)), 'internal slot_id never leaves adapt');
+});
+
+test('a swapped optional cardio block stays optional', () => {
+  const walk = Object.assign(row('Incline Treadmill Walk', 1, 480, 900, 0), { tracking: 'time', optional: true });
+  const slots = { [id('Incline Treadmill Walk')]: { options: [], fallback: { type: 'option', exercise: Object.assign(row('March in Place', 0, 480, 900, 0), { tracking: 'time' }) } } };
+  const r = PV.adapt({ exercises: [row('Goblet Squat', 3), walk] }, { setup: 'home', inventory: CONFIG.A, slots, experience: 'intermediate' });
+  assert.strictEqual(r.exercises[1].name, 'March in Place');
+  assert.strictEqual(r.exercises[1].optional, true);
+});
+
 test('move_sets is capped at +2 sets per target and follows a target that was itself swapped', () => {
   const ex = [row('Bench Press', 4), row('Barbell Row', 4), row('Lat Pulldown', 3), row('Straight-Arm Pulldown', 3)];
   const slots = {

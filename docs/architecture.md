@@ -596,9 +596,12 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   or setup.** Where it runs is `PILOT_POLICY.experienceRulesSetups` (`['home']`), checked by
   `experienceRulesApply`.
 - **Restructuring.** `adaptForEquipment(exercises, { inventory, slots, setup })`: per written slot, the
-  first allowed option (keeps built `sets` and any `effort_note`), else the fallback: `option`, `move_sets` (onto a kept
+  first allowed option (keeps built `sets`, any `effort_note` and the optional-cardio `optional` flag), else
+  the fallback: `option`, `move_sets` (onto a kept
   exercise, +2 sets max per target, follows a target that was itself swapped) or `drop` with its written
-  reason. An exercise with no slot is removed and listed in `unresolved`. `adapt(built, ctx)` runs
+  reason. An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the exercise
+  as written; a beginner option carries an internal `slot_id` so its slot still resolves, and `adapt`
+  strips `slot_id` from what it returns. `adapt(built, ctx)` runs
   experience (when the policy covers the setup), then equipment, then re-estimates: a session that no
   longer fits is flagged `fits: false`, never cut.
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`

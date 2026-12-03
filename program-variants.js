@@ -235,7 +235,9 @@
       var original = ex;
       var row = ex;
       if (rules.beginnerOptions && ex.beginner_option && ex.beginner_option.exercise_id) {
-        row = Object.assign({}, ex.beginner_option, { sets: ex.sets });
+        // slot_id keeps the slot's identity (the exercise as written) so the
+        // equipment step still finds this slot's options and fallback.
+        row = Object.assign({}, ex.beginner_option, { sets: ex.sets, slot_id: ex.slot_id || ex.exercise_id });
         changes.push({ type: 'beginner_option', from: ex.name, to: row.name });
       }
       delete row.beginner_option;
@@ -271,7 +273,7 @@
     var ok = function (id) { return allowedInSetup(id, setup, inv); };
     var changes = [];
     var unresolved = [];
-    var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.exercise_id, pending: null }; });
+    var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });
 
     // Pass 1: keep, swap to an option, or mark for a set move / drop.
     rows.forEach(function (r) {
@@ -286,6 +288,8 @@
         // so the experience prescription never depends on equipment.
         var keep = { sets: r.ex.sets };
         if (r.ex.effort_note != null) keep.effort_note = r.ex.effort_note;
+        if (r.ex.optional != null) keep.optional = r.ex.optional;     // optional cardio stays optional
+        if (r.ex.slot_id != null) keep.slot_id = r.ex.slot_id;
         r.ex = Object.assign({}, clone(opt), keep);
         return;
       }
@@ -340,10 +344,17 @@
     }
     var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup });
     changes = changes.concat(q.changes);
-    var result = { exercises: q.exercises, changes: changes, unresolved: q.unresolved };
+    // slot_id is internal bookkeeping; the session handed back carries none.
+    var finalRows = q.exercises.map(function (ex) {
+      if (!('slot_id' in ex)) return ex;
+      var c = Object.assign({}, ex);
+      delete c.slot_id;
+      return c;
+    });
+    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     var W = duration();
     if (W && ctx.lengthMin) {
-      var sec = W.estimate(q.exercises, ctx.lengthMin);
+      var sec = W.estimate(finalRows, ctx.lengthMin);
       result.estimateMin = Math.round(sec / 60);
       result.fits = sec <= ctx.lengthMin * 60 + W.OVER_TOLERANCE_SEC;
     }
