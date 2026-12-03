@@ -62,6 +62,14 @@ The pure candidate-reranking intelligence behind every food search — extracted
   Every food passes `offToFood`, which accepts energy anywhere between "fiber and sugar alcohols count
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
+- **Panel plausibility gate (`Live`, 2026-12-03).** One shared rule, `energyAgrees` in
+  `api/_panel.js`, decides whether a food's calories match its macros (Atwater 4/4/9 plus 7 for
+  alcohol; fiber and sugar alcohols may count zero; a 0 kcal panel whose macros carry energy is a
+  missing value). Open Food Facts (`offToFood`), USDA search (`trimPool` → `usablePanel`, applied to
+  every pool before ranking) and USDA barcode (a failing match is treated as no USDA match, so Open
+  Food Facts may answer) all use it. USDA records with no energy nutrient at all are dropped. Carbs
+  fall back to "by summation" (1050) and fat to NLEA (1085) when the primary nutrient is absent.
+  Covered by `panel.test.js`.
 - **Extension seam:** `options.signals` — pure `(candidate, features, ctx) → number` passes.
   Phases 4.2.3+ (confidence, correction memory, portion compatibility, meal context,
   preferences) plug in there without touching candidate acquisition or creating a second

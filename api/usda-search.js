@@ -30,6 +30,7 @@ const ranking = require('../food-ranking.js');
 const memory  = require('../food-memory.js');
 const mealctx = require('../food-meal.js');
 const off     = require('./_off.js');
+const { energyAgrees } = require('./_panel.js');
 
 const SUPABASE_URL      = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -53,8 +54,10 @@ const SURVEY_COMPONENT_RE = /\bas ingredient in\b/i;
 // Energy has a few variants; we try them in order of preference.
 const N_ENERGY = [1008, 2048, 2047]; // kcal, Atwater General, Atwater Specific
 const N_PROTEIN = 1003;
-const N_FAT     = 1004;
-const N_CARBS   = 1005;
+const N_FAT     = [1004, 1085];  // Total lipid; Total fat (NLEA) when 1004 is absent
+const N_CARBS   = [1005, 1050];  // By difference; by summation (some Foundation records)
+const N_ALCOHOL = 1018;          // Alcohol, ethyl — energy without macros (beer, wine, spirits)
+const N_POLYOLS = 1086;          // Total sugar alcohols — inside carbs, ~0 kcal/g
 const N_FIBER   = 1079;
 const N_SUGAR   = [2000, 1063]; // Sugars total incl NLEA, Sugars Total NLEA
 
@@ -94,9 +97,27 @@ function hasEnergy(f) {
   return nutrients.some(function (n) { return N_ENERGY.indexOf(n.nutrientId) !== -1 && n.value != null; });
 }
 
-// Raw USDA foods → trimmed pool, dropping records with no energy value.
+// True when a raw USDA food has a usable panel: energy is reported AND it
+// agrees with the macros (shared rule, api/_panel.js — the same one Open Food
+// Facts passes). Catches USDA label errors such as a 0 kcal KIND pint with
+// 26 g carbs and 13 g fat, or a 53 kcal trail mix whose macros make ~565.
+function usablePanel(f) {
+  if (!hasEnergy(f)) return false;
+  const nutrients = Array.isArray(f.foodNutrients) ? f.foodNutrients : [];
+  return energyAgrees({
+    kcal:    pickNutrient(nutrients, N_ENERGY),
+    protein: pickNutrient(nutrients, N_PROTEIN),
+    carbs:   pickNutrient(nutrients, N_CARBS),
+    fat:     pickNutrient(nutrients, N_FAT),
+    fiber:   pickNutrient(nutrients, N_FIBER),
+    polyols: pickNutrient(nutrients, N_POLYOLS),
+    alcohol: pickNutrient(nutrients, N_ALCOHOL),
+  });
+}
+
+// Raw USDA foods → trimmed pool, dropping records whose panel is unusable.
 function trimPool(foods) {
-  return Array.isArray(foods) ? foods.filter(hasEnergy).map(trimFood) : [];
+  return Array.isArray(foods) ? foods.filter(usablePanel).map(trimFood) : [];
 }
 
 // Compact shape returned to the client. Nutrient values are per 100 g (USDA's
@@ -197,6 +218,7 @@ const RANKING_FINGERPRINT = (function () {
       h.update(fs.readFileSync(require.resolve(f)));
     });
     h.update(fs.readFileSync(require.resolve('./_off.js')));
+    h.update(fs.readFileSync(require.resolve('./_panel.js')));
     h.update(fs.readFileSync(__filename));
     return h.digest('hex').slice(0, 12);
   } catch (e) {
@@ -651,7 +673,7 @@ module.exports = async (req, res) => {
 // Shapes/names preserved from before the Phase 4.2.2 extraction — the pure
 // entries now delegate to food-ranking.js (one source of truth).
 module.exports._internals = {
-  trimFood, trimPool, hasEnergy, buildResponse, mergeGeneric, searchFoods, addCommunityFoods,
+  trimFood, trimPool, hasEnergy, usablePanel, buildResponse, mergeGeneric, searchFoods, addCommunityFoods,
   cachedPool, poolCache, POOL_CACHE_TTL_MS, POOL_CACHE_MAX,
   noteQuota, quotaState,
   SURVEY_DATA_TYPE, SURVEY_PAGE_SIZE, SURVEY_COMPONENT_RE,
