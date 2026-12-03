@@ -100,10 +100,41 @@ test('every equipment-needing addition has an engine requirement row; the free o
   });
 });
 
+test('every addition has a curated family: the movement it performs, never a name-derived fallback', () => {
+  const want = {
+    'Dumbbell Floor Press': 'bench-press', 'Band Lat Pulldown': 'pulldown', 'Dumbbell Pullover': 'pullover',
+    'Slider Leg Curl': 'leg-curl', 'Band Leg Extension': 'leg-extension',
+    'Standing Bodyweight Calf Raise': 'calf-raise', 'Single-Leg Bodyweight Calf Raise': 'calf-raise',
+    'Standing Dumbbell Calf Raise': 'calf-raise', 'Single-Leg Dumbbell Calf Raise': 'calf-raise', 'Brisk Walk': 'walk'
+  };
+  H.ROWS.forEach((r) => assert.strictEqual(EX.getExerciseFamily(r), want[r.name], r.name));
+  // A family never spans movement patterns (exercise-core §5).
+  H.ROWS.forEach((r) => EXERCISE_CATALOG.filter((e) => EX.getExerciseFamily(e) === want[r.name])
+    .forEach((e) => assert.strictEqual(e.movement_pattern, r.movement_pattern, r.name + ' vs ' + e.name)));
+});
+
 test('every addition resolves to itself by name and by every alias', () => {
   const idx = EX.createExerciseIndex(EXERCISE_CATALOG);
   H.ROWS.forEach((r) => {
     assert.strictEqual(idx.resolve(r.name).canonicalExerciseId, r.id, r.name);
     r.aliases.forEach((a) => assert.strictEqual(idx.resolve(a).canonicalExerciseId, r.id, r.name + ' via "' + a + '"'));
   });
+});
+
+test('recovery: generated from the same rows, deletes only the ten, and checks every column that stores an exercise id', () => {
+  const rec = fs.readFileSync(G.RECOVERY_FILE, 'utf8');
+  assert.strictEqual(rec, G.buildRecovery());
+  assert.ok(G.RECOVERY_FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions_recovery.sql'));
+  const body = rec.replace(/^--.*$/gm, '');
+  assert.deepStrictEqual(body.match(/\b(DELETE FROM|INSERT INTO|UPDATE) [a-z_.]+/gi), ['DELETE FROM public.exercises']);
+  assert.doesNotMatch(body, /\b(ALTER|DROP|TRUNCATE|GRANT|REVOKE|COMMIT|ROLLBACK)\b/i);
+  assert.match(body, /DELETE FROM public\.exercises WHERE id = ANY \(k_ids\);/);
+  H.ROWS.forEach((r) => assert.ok(rec.includes("'" + r.id + "'"), r.name));
+  // Production columns holding an exercises.id (information_schema, read 2026-12-03):
+  // five FK columns and three JSON columns. Every one is checked before deleting.
+  const cols = ['workout_exercises.exercise_id', 'personal_records.exercise_id', 'user_exercise_favorites.exercise_id',
+    'user_exercise_progressions.from_exercise_id', 'user_exercise_progressions.to_exercise_id',
+    'workout_templates.exercises', 'program_workouts.exercises', 'program_routines.length_plan'];
+  cols.forEach((c) => assert.ok(body.includes("'" + c + "'"), c + ' is checked'));
+  assert.strictEqual(G.REF_COLUMNS.length + G.REF_JSON.length, cols.length);
 });

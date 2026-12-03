@@ -476,8 +476,9 @@ test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothin
     // Nothing changes tier.
     names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
   });
-  // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 48 of 160.
-  assert.strictEqual(changed.length, 48);
+  // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 61 of 160
+  // (48 before the additions got their curated families).
+  assert.strictEqual(changed.length, 61);
 });
 
 /* ── Phase 4.3.9B — equipment-free candidates (candidateFilter) ────────────

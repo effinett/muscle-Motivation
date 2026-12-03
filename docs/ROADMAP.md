@@ -962,9 +962,10 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     rollback with no data loss · D7 the repeated-rotation issues are tracked as §10.15.
   - **Status (2026-12-03):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
     (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog): the ten
-    exercises are approved for preparation and dry-run review (2026-12-03); the migration is prepared and
-    dry-run (`docs/adaptive-programs-phase3-dry-run.md`), **not applied** — applying it needs a separate
-    owner approval. Phases 4–7 not started.
+    exercises, their equipment requirements, equipment-free classifications and calf progression are
+    owner-approved (2026-12-03); the migration is prepared and dry-run
+    (`docs/adaptive-programs-phase3-dry-run.md`) and **held, not applied**, until the Swap suitability
+    findings (§10.16) are addressed — applying it needs a separate owner approval. Phases 4–7 not started.
   - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
     alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
     needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the
