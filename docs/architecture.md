@@ -591,11 +591,12 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   accepts only the allowlist whatever the person owns; `'gym'` accepts everything.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
-  (essentials to `plan.minSets`, others −1, never below 2), and an `effort_note`. **Never reads equipment
+  (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
+  others −1, never below 2), and an `effort_note`. **Never reads equipment
   or setup.** Where it runs is `PILOT_POLICY.experienceRulesSetups` (`['home']`), checked by
   `experienceRulesApply`.
 - **Restructuring.** `adaptForEquipment(exercises, { inventory, slots, setup })`: per written slot, the
-  first allowed option (keeps built `sets`), else the fallback: `option`, `move_sets` (onto a kept
+  first allowed option (keeps built `sets` and any `effort_note`), else the fallback: `option`, `move_sets` (onto a kept
   exercise, +2 sets max per target, follows a target that was itself swapped) or `drop` with its written
   reason. An exercise with no slot is removed and listed in `unresolved`. `adapt(built, ctx)` runs
   experience (when the policy covers the setup), then equipment, then re-estimates: a session that no

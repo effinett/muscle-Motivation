@@ -214,15 +214,25 @@
     var changes = [];
     if (!exp) return { exercises: out, changes: changes };
     var rules = EXPERIENCE_RULES[exp];
+    // Essentials and their floors resolve exactly as WorkoutDuration.build does:
+    // refs are exercise_id or name, and an essential's floor defaults to 3.
     var minSets = (ctx.plan && ctx.plan.minSets) || {};
-    var essential = {};
-    ((ctx.plan && ctx.plan.essential) || []).forEach(function (id) { essential[id] = true; });
+    var essentialRefs = (ctx.plan && ctx.plan.essential) || [];
+    function isEssential(ex) {
+      return essentialRefs.indexOf(ex.exercise_id) >= 0 || essentialRefs.indexOf(ex.name) >= 0;
+    }
+    function essentialFloor(ex) {
+      var f = minSets[ex.exercise_id];
+      if (f == null) f = minSets[ex.name];
+      var n = parseInt(f, 10);
+      return isNaN(n) ? 3 : n;
+    }
     var days = Number(ctx.trainingDays) || 0;
     var done = Number(ctx.completedInProgram) || 0;
     var ramping = rules.rampWeeks > 0 && days > 0 && done < rules.rampWeeks * days;
 
     out = out.map(function (ex) {
-      var originalId = ex.exercise_id;
+      var original = ex;
       var row = ex;
       if (rules.beginnerOptions && ex.beginner_option && ex.beginner_option.exercise_id) {
         row = Object.assign({}, ex.beginner_option, { sets: ex.sets });
@@ -231,7 +241,7 @@
       delete row.beginner_option;
       if (ramping) {
         var to;
-        if (essential[originalId] && minSets[originalId] != null) to = Math.min(row.sets, minSets[originalId]);
+        if (isEssential(original)) to = Math.min(row.sets, essentialFloor(original));
         else to = row.sets > 2 ? row.sets - 1 : row.sets;
         if (to !== row.sets) {
           changes.push({ type: 'ramp', name: row.name, from: row.sets, to: to });
@@ -272,7 +282,11 @@
           slot.fallback.exercise && ok(slot.fallback.exercise.exercise_id)) opt = slot.fallback.exercise;
       if (opt) {
         changes.push({ type: 'swap', from: r.ex.name, to: opt.name, sets: r.ex.sets });
-        r.ex = Object.assign({}, clone(opt), { sets: r.ex.sets });
+        // The replacement keeps the built sets and any experience effort note,
+        // so the experience prescription never depends on equipment.
+        var keep = { sets: r.ex.sets };
+        if (r.ex.effort_note != null) keep.effort_note = r.ex.effort_note;
+        r.ex = Object.assign({}, clone(opt), keep);
         return;
       }
       r.pending = slot && slot.fallback ? slot.fallback : { type: 'none' };

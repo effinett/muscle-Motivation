@@ -116,6 +116,14 @@ test('beginner ramp ends after 2 × training-days completed workouts', () => {
   assert.deepStrictEqual(r.changes.map((c) => c.type), ['beginner_option']);
 });
 
+test('beginner ramp: an essential with no explicit minSets keeps the default floor of 3, by id or by name', () => {
+  const ex = [row('Goblet Squat', 4), row('Dumbbell Row', 3), row('Bicep Curl', 3)];
+  const byId = PV.applyExperience(ex, { experience: 'beginner', completedInProgram: 0, trainingDays: 3, plan: { essential: [id('Goblet Squat'), id('Dumbbell Row')] } });
+  assert.deepStrictEqual(byId.exercises.map((e) => e.sets), [3, 3, 2]);
+  const byName = PV.applyExperience(ex, { experience: 'beginner', completedInProgram: 0, trainingDays: 3, plan: { essential: ['Goblet Squat', 'Dumbbell Row'], minSets: { 'Goblet Squat': 2 } } });
+  assert.deepStrictEqual(byName.exercises.map((e) => e.sets), [2, 3, 2]);
+});
+
 test('intermediate and advanced: no beginner option, no ramp, their own effort note', () => {
   for (const exp of ['intermediate', 'advanced']) {
     const r = PV.applyExperience(session(), { experience: exp, completedInProgram: 0, trainingDays: 3, plan });
@@ -188,6 +196,18 @@ test('the same workout differs by what the person owns, and every result is poss
   assert.deepStrictEqual(out.D, ['Dumbbell Press 4', 'Chest-Supported Dumbbell Row 4', 'Dumbbell Shoulder Press 3', 'Chin-Up 3', 'Band Pull-Apart 3', 'Bicep Curl 3', 'Overhead Tricep Extension 3']);
   assert.notDeepStrictEqual(out.A, out.B);
   assert.notDeepStrictEqual(out.C, out.D);
+});
+
+test('an equipment swap keeps the experience effort note, including a fallback option', () => {
+  const built = [row('Bench Press', 4), row('Lat Pulldown', 3)];
+  const slots = {
+    [id('Bench Press')]: { options: [row('Dumbbell Press', 0)] },
+    [id('Lat Pulldown')]: { options: [], fallback: { type: 'option', exercise: row('Chin-Up', 0, 5, 10) } }
+  };
+  const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: CONFIG.D, slots, experience: 'intermediate' });
+  assert.deepStrictEqual(r.exercises.map((e) => [e.name, e.effort_note]), [
+    ['Dumbbell Press', 'Stop 1–2 reps short of failure.'], ['Chin-Up', 'Stop 1–2 reps short of failure.']
+  ]);
 });
 
 test('move_sets is capped at +2 sets per target and follows a target that was itself swapped', () => {
