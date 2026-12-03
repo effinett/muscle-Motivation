@@ -95,8 +95,8 @@ function energyAgrees(p) {
 }
 
 // Basic sanity for EVERY panel, whatever its source. Same nullable inputs as
-// energyAgrees (null = not reported). Deliberately loose: on 793 real USDA
-// Foundation/SR/FNDDS records it rejects none; it exists to stop physically
+// energyAgrees (null = not reported). Deliberately loose: on 3,731 real USDA
+// Foundation/SR/FNDDS records it rejects none that report energy; it exists to stop physically
 // impossible panels (negative values, >100 g of a nutrient per 100 g, energy
 // beyond pure fat, kJ entered as kcal) and energy with nothing to explain it.
 function panelSane(p) {

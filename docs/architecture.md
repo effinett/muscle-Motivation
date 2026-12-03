@@ -79,7 +79,8 @@ The pure candidate-reranking intelligence behind every food search — extracted
   - *Basic sanity (every source, `panelSane`):* no negative values; no nutrient above 100 g per
     100 g; protein + carbs + fat + alcohol ≤ 105 g; energy ≤ 920 kcal per 100 g (pure fat); energy
     > 0 needs at least one reported macro. Label sources get one serving's label rounding as
-    slack (0.5 g per macro, 5 kcal). Rejects 0 of 793 real USDA-computed records.
+    slack (0.5 g per macro, 5 kcal). Of 3,731 real USDA-computed records in the audit it rejected
+    none that reported energy (the only generic rejections were records with no energy value).
   - *USDA-computed panels (Foundation, SR Legacy, FNDDS, `computedEnergyPlausible`):* energy must
     fall in a loose band built from USDA's own extreme food-specific factors (protein 2.44–4.27,
     carbs 0–4.2, fat 8.37–9.02, alcohol 6.93–7.07 kcal/g) ± max(25 %, 30 kcal). Catches kJ stored
@@ -91,7 +92,12 @@ The pure candidate-reranking intelligence behind every food search — extracted
     = 13.5 kcal × 100 / serving g). A 0 kcal panel whose low estimate exceeds max(10 kcal, that
     rounding) is a missing value. Liquids (ml servings) with ≤ 1 g protein and fat may carry
     unlisted alcohol worth up to 230 kcal/100 ml (US alcohol labels omit alcohol grams).
-  - *Why these numbers (2026-12-03 audit of 3,560 real USDA foods across 18 searches):* the band
+  - *Why these numbers (2026-12-03 audit of 5,600 real USDA foods across 28 searches — meat,
+    fish, eggs, dairy, grains, fruit, vegetables, nuts, oils, alcohol, coffee, condiments,
+    sweeteners, sugar-free and protein products):* 56 rejected (1.0 %), every one correct (no
+    energy value, a missing material macro, a physically impossible panel, or a label whose
+    energy and macros disagree by > 25 %), 0 legitimate foods rejected, and no accepted label
+    off its own macros by more than 30 kcal per serving. The band
     tolerance was set by sweeping 10–40 %: below 20 % real beers, wines, juices and sausages are
     rejected; 20–40 % is a plateau; 25 % symmetric adds no false rejections and is the tightest
     setting on that plateau. The per-serving rounding term can never hide more than 13.5 kcal
