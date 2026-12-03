@@ -1,6 +1,7 @@
 # Adaptive goal Programs — architecture and pilot plan (4.3.9H)
 
-**Status (2026-12-02):** direction and pilot **approved by the owner**; nothing built. This is the
+**Status (2026-12-03):** direction and pilot **approved by the owner** (2026-12-02); owner decisions
+D1–D7 of 2026-12-03 incorporated below; nothing built. This is the
 engineering plan for review. Roadmap authority: `docs/ROADMAP.md` §4.3.9-L, item 4.3.9H. The owner's
 proposal (with the gym baseline tab) is the "Proposal: Fewer, Adaptive Programs" doc.
 
@@ -16,6 +17,14 @@ Program, turning the flag on for real users, and merging any PR.
 
 All 9 existing Programs stay intact throughout the pilot.
 
+**Owner decisions, 2026-12-03 (D1–D7):** D1 equipment is individual ownership with a reference kit (§3.3)
+· D2 the 80% gym-volume figure is an automated review trigger, not a programming minimum (§7) · D3
+beginner programming applies to the home variant only in the pilot, but the experience logic is
+equipment-independent (§3.7) · D4 continuous personalization is an architectural requirement, recorded
+but not authorized (§3.8) · D5 the six catalog additions need a full review package before approval
+(§6) · D6 validation scope, a normal paying member and flag-off rollback (§7) · D7 the repeated-rotation
+issues are tracked in the roadmap (`docs/ROADMAP.md` §10.15).
+
 ---
 
 ## 1. Binding requirements
@@ -27,12 +36,16 @@ All 9 existing Programs stay intact throughout the pilot.
 | R3 | Each supported day count (2–6) keeps its own split; no single rotation cycled at every frequency | Test: home schedule = gym schedule for 2–6 days, each day count distinct |
 | R4 | Preserve workout length, progression, Plateau, scheduling and optional cardio | Full suite unchanged; locked gym baseline byte-identical |
 | R5 | Equipment compatibility enforced per exercise | Test across every inventory: no built session contains an unsupported exercise |
-| R6 | When a movement can't be covered, restructure the workout; never force an unsuitable substitution | Weekly sets per muscle within the agreed range of baseline, or the cell fails |
+| R6 | When a movement can't be covered, restructure the workout; never force an unsuitable substitution | Restructuring rules (§3.5) plus the §7 evaluation; every review trigger carries a written explanation |
 | R7 | Bodyweight-only stays genuinely equipment-free | The reviewed equipment-free allowlist stays the only source; existing tests extended to setups |
 | R8 | Review the missing movements and propose catalog additions (equipment, instructions, progression) | §6; owner approval before any catalog row |
 | R9 | Glute Builder keeps its specialised programming | Pilot touches no Glute Builder data; test |
 | R10 | No disruption to customers, purchases, enrollments, history or progression data | Migrations insert only; test that every existing Muscle Gain Routine and length plan is unchanged |
-| R11 | Muscle Gain full gym is the quality baseline | Locked fixture of the 20 day-count × length cells (§7) |
+| R11 | Muscle Gain full gym is the quality baseline: a comparison point, not a quota (D2) | Locked fixture of the 20 day-count × length cells (§5); deviations explained, never padded |
+| R12 | Equipment is what the person owns, item by item, not a fixed category (D1) | The 4 test configurations (§3.3) produce different, valid sessions |
+| R13 | Experience logic is equipment-independent and reusable for gym, home and bodyweight; in the pilot, beginner rules apply to the home variant only (D3) | Engine tests run the rules on gym, home and bodyweight sessions; gym baseline unchanged |
+| R14 | Continuous personalization: equipment, experience, frequency and length can change without a new purchase, a restart or lost history (D4). **Recorded, not authorized** | §3.8; built only with owner approval |
+| R15 | Turning the flag off restores today's experience with no data loss (D6) | §7 rollback test |
 
 ## 2. Facts this plan rests on (verified 2026-12-02)
 
@@ -43,8 +56,10 @@ All 9 existing Programs stay intact throughout the pilot.
   and `legs` are byte-identical to `push_a`, `pull_a`, `legs_a` and appear in no schedule (legacy keys).
   All 16 have a `length_plan`.
 - **Not every Program has per-frequency splits:** `advanced_muscle` and `advanced_home_strength` use the
-  same Upper/Lower A/B rotation at 2–6 days; `home_strength` cycles Full Body A/B/C with conditioning.
-  Under R3 these need real per-frequency splits before they become a level or setup.
+  same Upper/Lower A/B rotation at 2–6 days; `home_strength` uses the same Full Body A/B/C at every day
+  count and only adds conditioning at 4–6. `home_fat_loss` (planned) and `bodyweight_fat_loss` (draft)
+  show the same issue. Under R3 each needs real per-frequency splits before it becomes a level or setup;
+  tracked as `docs/ROADMAP.md` §10.15.
 - **Length:** `workout-duration.js` builds a session from its Routine and its `length_plan`; plans
   reference `exercise_id`s (essential, minSets, trim, add). The gym baseline fits all 20 day-count ×
   length cells today.
@@ -93,18 +108,55 @@ therefore sees ordinary Routines, and `workout-duration.js`, `progression.js` an
 (R4). The full-gym setup of Muscle Gain is today's Routines exactly; the slot spec for it is derived
 from them and a test proves the generated gym output equals the live fixture byte for byte (R11).
 
-### 3.3 Equipment model (R5, R7)
+### 3.3 Equipment model (R5, R7, R12)
 
-- **Vocabulary:** `dumbbells`, `adjustable_bench`, `flat_bench` (implied by `adjustable_bench`),
-  `resistance_bands`, `door_anchor`, `pull_up_bar`, `kettlebell`, `sliders`, `step`, `cardio_machine`.
-  `full_gym` means everything.
-- **Per-exercise requirements:** a reviewed table `exercise_id → any-of [all-of [equipment]]` (Dumbbell
-  Press → `[['dumbbells','flat_bench']]`). For the pilot it lives in code, like the equipment-free list,
-  so it needs no schema change. **Fail closed:** an exercise absent from the table is not available to a
-  non-gym setup.
-- **Equipment-free** stays the reviewed allowlist. The rule extends from "this Program is equipment-free"
-  to "this Program, or this setup, is equipment-free". `bodyweight_foundations` and `bodyweight_fat_loss`
-  behave exactly as today. Sliders, door anchors, steps and bars never join the allowlist.
+**Ownership, not category.** The person's equipment is the list of items they own. `gym_access` stays as
+today (it routes onboarding and recommendations); the item list decides exercises. Two people who both
+"train at home" get different sessions if they own different things.
+
+**Item vocabulary:** `dumbbells`, `adjustable_bench`, `flat_bench` (implied by `adjustable_bench`),
+`resistance_bands`, `door_anchor`, `pull_up_bar`, `sliders` (a towel on a smooth floor counts), `step`
+(a stair or sturdy box), `kettlebell`, `cardio_machine`. `full_gym` means everything.
+
+**Reference kit (what the 13 home workouts are written for):**
+
+| Item | Status | Why |
+|---|---|---|
+| Dumbbells (adjustable, or at least 3 pairs; adjustable to about 50 lb per hand recommended) | **Required** for the home setup | Main loading tool for every slot |
+| Adjustable bench (flat + incline) | Optional, in the reference kit | Pressing, incline work, chest-supported rows, split squats, pullovers |
+| Resistance bands with handles + door anchor | Optional, in the reference kit | Vertical pull, leg extension |
+| Sliders, or a towel on a smooth floor | Optional, in the reference kit | Leg curl |
+| Pull-up bar | Optional extra | Pull-Up / Chin-Up (roadmap 4.3.9X.3) |
+| Step or stair | Optional extra | Full-range calf raises |
+
+Without dumbbells the home setup does not apply; until a bodyweight setup exists, that person keeps
+today's experience.
+
+**The four test configurations:**
+
+| | A. Dumbbells only | B. + adjustable bench | C. Reference kit | D. Fully equipped home |
+|---|---|---|---|---|
+| Owns | dumbbells | dumbbells, adjustable bench | dumbbells, adjustable bench, bands + door anchor, sliders | C + pull-up bar + step |
+| Flat press | Push-Up (fallback; see §6 open question on Dumbbell Floor Press) | Dumbbell Press | Dumbbell Press | Dumbbell Press |
+| Incline press | Decline Push-Up | Incline Dumbbell Press | Incline Dumbbell Press | Incline Dumbbell Press |
+| Vertical pull | sets moved to Dumbbell Row | sets moved to Dumbbell Row | Band Lat Pulldown* | Chin-Up / Pull-Up (Band Lat Pulldown for beginners*) |
+| Leg curl | sets moved to Dumbbell RDL | sets moved to Dumbbell RDL | Slider Leg Curl* | Slider Leg Curl* |
+| Leg extension | sets moved to Goblet Squat | sets moved to Goblet Squat | Band Leg Extension* | Band Leg Extension* |
+| Split squat | Walking Lunge | Bulgarian Split Squat | Bulgarian Split Squat | Bulgarian Split Squat |
+| Supported row | Dumbbell Row | Chest-Supported Dumbbell Row | Chest-Supported Dumbbell Row | Chest-Supported Dumbbell Row |
+| Lat isolation | sets moved to Dumbbell Row | Dumbbell Pullover* | Dumbbell Pullover* | Dumbbell Pullover* |
+| Calves | Single-Leg Dumbbell Calf Raise* on flat floor | same | same | on a step, full range |
+
+\* proposed catalog addition (§6), not yet approved; until approved those slots use the fallback.
+
+**Per-exercise requirements:** a reviewed table `exercise_id → any-of [all-of [items]]` (Dumbbell Press →
+`[['dumbbells','flat_bench']]`; Dumbbell Row → `[['dumbbells']]`). For the pilot it lives in code, like
+the equipment-free list, so it needs no schema change. **Fail closed:** an exercise absent from the table
+is not available to a non-gym setup.
+
+**Equipment-free** stays the reviewed allowlist. The rule extends from "this Program is equipment-free"
+to "this Program, or this setup, is equipment-free". `bodyweight_foundations` and `bodyweight_fat_loss`
+behave exactly as today. Sliders, door anchors, steps and bars never join the allowlist.
 
 ### 3.4 Runtime pipeline (flag on only)
 
@@ -132,12 +184,12 @@ A fallback is one of:
 - `move_sets`: add the missing slot's sets to a named exercise in the same session that trains the same
   target muscle, capped at +2 sets on that exercise. Example: no door anchor or bar → the vertical-pull
   sets go to Dumbbell Row.
-- `option`: a different movement that trains the same muscle well enough to count (Heels-elevated
-  Goblet Squat for knee extension).
-- `drop`: allowed only if the weekly check (§7) still passes for that cell.
+- `option`: a different movement that trains the same muscle well enough to count.
+- `drop`: allowed only when the §7 evaluation, with a written reason, shows the week is still sound.
 
-A fallback never puts in an exercise for a different target muscle just to fill a slot. Weekly sets per
-muscle are the arbiter: a cell that drops below the agreed range fails the matrix.
+A fallback never puts in an exercise for a different target muscle just to fill a slot, and never adds
+volume or a weaker exercise just to satisfy a number (D2). The §7 evaluation decides whether a deviation
+from the gym baseline needs your review.
 
 ### 3.6 Storage (phase 5, needs approval)
 
@@ -175,12 +227,30 @@ Until phase 5, the pilot reads variants from a checked-in fixture behind the fla
 | Effort note | Stop 2–3 reps short of failure | 1–2 reps short | 0–1 reps short on the last set |
 | Exercise choice | Beginner option where a slot names one | Standard option | Harder options |
 
-"Weeks 1–2" is counted in completed workouts, not by date, so `adapt` stays clock-free. The ramp and the
-effort notes are new programming rules: in the pilot they apply to the home setup only, so the gym
-baseline stays fixed. Rep ranges are chosen by the agent for progression (owner preference); the owner
+"Weeks 1–2" is counted in completed workouts, not by date, so `adapt` stays clock-free.
+
+**Equipment-independent (R13, D3).** The experience rules read only the experience level, completed
+workouts in the Program, training days and the session itself. They never read the equipment list or
+the setup, so the same rules can later serve gym, home and bodyweight. Where they apply is a separate
+policy setting; in the pilot it is the home setup only, so the gym baseline stays fixed. Extending it to
+gym or bodyweight needs owner approval. Rep ranges are chosen by the agent for progression (owner preference); the owner
 approves the workouts.
 
-### 3.8 What does not change
+### 3.8 Continuous personalization (R14) — recorded, not authorized
+
+Architectural requirements for the long-term design (D4). The pilot must not block them; building them
+needs separate owner approval.
+
+| # | Requirement | Builds on |
+|---|---|---|
+| CP1 | Changing equipment re-resolves the next session from the new list; no new purchase, no restart, history kept | Setup derived from the equipment list (§3.6), not stored per enrollment |
+| CP2 | Changing experience switches the level and its rules at the next session; position in the Program is mapped, not reset | Same remap idea as training days |
+| CP3 | Changing training frequency keeps the person's place | Exists: `pgRemapAllSchedules` keeps the current session key when the new schedule contains it |
+| CP4 | A different length for one day never changes the saved default | Exists: a Train length choice applies to one session and never writes `profiles.workout_minutes`; a today-only setup switch follows the same rule |
+| CP5 | Progression carries over only for the **same exercise** (same `exercise_id`) across setups and levels. It is never transferred between different exercises: a Goblet Squat never inherits a Barbell Back Squat load | Progression and Plateau already key on `exercise_id` |
+| CP6 | Access follows the goal Program, so a setup or level change never needs another purchase | Pilot stays inside Muscle Gain, so no entitlement change |
+
+### 3.9 What does not change
 
 `schedules.js`, `workout-duration.js`, `progression.js` and Plateau rules, `bodyweight-progression.js`,
 `personalization-core.js` ranking, entitlement, Stripe, Glute Builder content and splits, every existing
@@ -193,8 +263,7 @@ legacy `push`/`pull`/`legs` keys stay gym-only), each with its own length plan a
 the equipment model; restructuring; the experience rules; Swap and the picker respecting equipment in a
 home session; an equipment checklist in Profile; a code-level flag with a test-account allowlist.
 
-**Home kit written for:** adjustable dumbbells, adjustable bench, resistance bands with a door anchor.
-Pull-up bar optional (Pull-Up / Chin-Up, consistent with roadmap 4.3.9X.3).
+**Equipment:** written for the reference kit and validated on the four configurations in §3.3.
 
 **Out:** bodyweight setup, Advanced level, Fat Loss, Glute Builder, recommendation changes, pricing, the
 Store, publishing, retiring or merging any Program.
@@ -233,17 +302,25 @@ their add lists run out; that is approved behaviour and the home version is held
 
 ## 6. Catalog additions (proposed; owner approval required)
 
-| Exercise | Fills | Needs | Progression path | Fallback when missing |
-|---|---|---|---|---|
-| Band Lat Pulldown | Vertical pull (5 sessions) | bands + door anchor (high) | heavier band → kneel farther back → 3 s lowering → Pull-Up / Chin-Up once a bar is declared | Pull-up bar: Pull-Up / Chin-Up; neither: `move_sets` to Dumbbell Row |
-| Slider Leg Curl | Leg curl (5 sessions) | sliders, or a towel on a smooth floor | eccentric only, both legs → full, both → eccentric only, one leg → full, one leg | `move_sets` to Dumbbell RDL / Single-Leg RDL |
-| Band Leg Extension | Leg extension (3 sessions) | bands + door anchor (low) + bench or chair | heavier band → 1 s pause at the top → 3 s lowering → more reps | `option`: Heels-elevated Goblet Squat |
-| Single-Leg Dumbbell Calf Raise | Calves | dumbbell + step | both legs → one leg → one leg + dumbbell → 2 s pause at the bottom | both legs on flat floor |
-| Dumbbell Pullover | Lat isolation | one dumbbell + flat bench | heavier → slower lowering → longer pause at the stretch | `move_sets` to Dumbbell Row |
-| Brisk Walk | Optional cardio | none (outdoors or any treadmill) | longer → hill route | March in Place (existing) |
+The full review package (exact names, aliases, equipment, classification, primary and secondary muscles,
+instructions, tips, alternatives, progression) is in the proposal's **Catalog review** tab. Summary:
 
-Each needs full metadata (movement pattern, primary and secondary muscles, tracking type, instructions,
-tips) and a launch demo (gate G7) before it can appear in a published Program. None is equipment-free.
+| Exercise | Fills | Equipment tag · requires | Pattern · primary (secondary) | Fallback when not owned |
+|---|---|---|---|---|
+| Band Lat Pulldown | Vertical pull (5 sessions) | Band · bands + door anchor (high) | vertical_pull · Lats (Biceps) | Pull-up bar: Chin-Up / Pull-Up; else `move_sets` to Dumbbell Row |
+| Slider Leg Curl | Leg curl (5 sessions) | Bodyweight · sliders or towel | isolation · Hamstrings (Glutes) | `move_sets` to Dumbbell RDL |
+| Band Leg Extension | Leg extension (3 sessions) | Band · bands + door anchor (low) | isolation · Quads | `move_sets` to the session's squat exercise |
+| Single-Leg Dumbbell Calf Raise | Calves | Dumbbell · dumbbells (step optional) | isolation · Calves | none needed |
+| Dumbbell Pullover | Lat isolation | Dumbbell · dumbbells + flat bench | isolation · Lats (Chest) | `move_sets` to Dumbbell Row |
+| Brisk Walk | Optional cardio | Bodyweight · nothing | gait · Legs (Calves) | March in Place (existing) |
+
+None joins the equipment-free allowlist. Each needs a launch demo (gate G7) before it can appear in a
+published Program.
+
+**Open questions for the owner:** (1) Configuration A has no bench, so flat pressing falls back to
+Push-Up; a seventh addition, Dumbbell Floor Press, would keep a loaded press. (2) Slider Leg Curl's
+catalog equipment tag: `Bodyweight` (its load) puts it under the picker's Bodyweight equipment filter even
+though it needs sliders; the equipment-free allowlist is unaffected.
 
 ## 7. Review matrix and validation
 
@@ -255,17 +332,39 @@ Muscle, unchanged.
 = 52 built versions; experience rules give up to 104 versions. All are generated from the 13 written
 workouts.
 
-**Automated checks** (a new strict benchmark run by `npm run verify`), for every cell and for 4 equipment
-lists (full home kit; no door anchor; no bench; home kit + pull-up bar), 160 runs:
+**Hard checks** (any failure blocks; run for all 40 Foundation cells × the 4 configurations of §3.3 =
+160 runs, beginner and intermediate inside the 40):
 
-1. Every session fits its target length within the existing tolerance.
-2. Weekly sets per muscle are at least 80% (rounded down) of the gym baseline, and every muscle the
-   baseline trains that week is still trained.
-3. Every exercise is supported by the equipment list (R5); no equipment-free violation (R7).
-4. Home schedule equals the gym schedule for each day count (R3).
-5. Gym output is byte-identical to the locked baseline (R4, R11).
-6. After phase 5: an entitled non-author account can load every home variant Routine, and an unentitled
-   account loads none (RLS).
+1. Every exercise is supported by the configuration's equipment (R5); no equipment-free violation (R7).
+2. Each day count uses its own split, equal to the gym schedule (R3).
+3. Every session fits its target length within the existing `workout-duration.js` tolerance.
+4. Gym output is byte-identical to the locked baseline (R4, R11).
+5. Progression and Plateau: home exercises behave as gym ones; nothing is transferred between different
+   exercises (CP5).
+
+**Evaluation and review triggers** (D2; a trigger asks for review and a written explanation, it never
+fails the build and never adds volume automatically). Per cell and muscle, compared with the gym baseline:
+
+| Measure | How it is counted | Review trigger |
+|---|---|---|
+| Direct volume | Working sets on the exercise's primary muscle | — (reported) |
+| Indirect volume | Working sets on secondary muscles, counted at 0.5 | — (reported) |
+| Effective weekly volume | Direct + 0.5 × indirect | Below 80% of the gym cell |
+| Movement coverage | Movement patterns trained that week | A pattern the gym cell trains is missing |
+| Exercise difficulty | Beginner / intermediate / advanced mix, and load ceiling for home | Shown for the owner's judgement |
+| Recovery | Most direct sets for one muscle in one session; the same muscle trained hard in back-to-back scheduled sessions | Worse than the gym cell |
+| Duration | Minutes against the target | Outside tolerance is a hard fail (above) |
+
+Every trigger appears in the review report with its explanation, written when the workout is authored
+(for example: "calves 0 sets at 2 days / 30 min — the gym version is also 0").
+
+**Permissions and regressions:** after phase 5, a **normal paying member** (an entitled account that is
+not the Routine author) loads every home variant, an unentitled account loads none, and the owner account
+is never the only test account. The full test suite and strict benchmarks stay green.
+
+**Flag-off rollback (R15):** turning the flag off brings back today's Train and workout experience on the
+next load. Home workouts already logged stay in history with their exercises and progression; an
+in-progress home workout resumes as saved; enrollment position is unchanged; nothing is deleted.
 
 **Owner review on device:** one beginner and one intermediate week at 2 days/45 min, 3/60, 4/30, 5/45 and
 6/90. Together these cover all 13 workouts and all 4 lengths.
@@ -281,12 +380,12 @@ verify` green · Codex finds nothing blocking.
 |---|---|---|---|
 | 0 Direction | Roadmap 4.3.9H, this plan, Codex architecture review | none | owner merges |
 | 1 Baseline lock | Fixture + strict test that fails if gym output changes | none | owner merges |
-| 2 Shared engine | `program-variants.js` + `program-variants.test.js`: vocabulary, requirement table, `adapt`, fallbacks, experience rules, weekly matrix check | none | owner merges |
+| 2 Shared engine | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
 | 3 Catalog additions | Migration for the 6 exercises, review copy + dry run first | inserts 6 `exercises` rows | owner approves applying |
 | 4 Home workouts | 13 slot specs, generated Routines and length plans, 160-run report, side-by-side review | none | owner approves the 13 workouts |
 | 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
 | 6 Wiring | Train / workout load variants, today-only setup switch, Profile equipment checklist, Swap and picker gate; flag off except test account | none | owner merges (deploys) |
-| 7 Validation | Matrix green, device review weeks, one full workout per day count, production parity check | read-only | owner signs off |
+| 7 Validation | 160-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, flag-off rollback, production parity check | read-only | owner signs off |
 
 Then: owner decides whether to enable for real home users. Bodyweight setup, Advanced level, Fat Loss,
 and any merge or retirement of standalone Programs are separate decisions.
@@ -298,7 +397,8 @@ and any merge or retirement of standalone Programs are separate decisions.
 2. Is applying `adapt` **after** `workout-duration.build` sound, given length plans reference exercise
    ids, and is the re-estimate / `fits:false` rule sufficient?
 3. Is a code-level requirement table (fail closed) adequate for the pilot, before a catalog column?
-4. Is the 80% weekly-sets floor per muscle the right automated quality bar, and is "primary muscle only"
-   counting acceptable?
+4. Is the evaluation in §7 (effective volume with secondary muscles at 0.5, coverage, recovery,
+   difficulty, duration; 80% as a review trigger) a sound way to compare home with the gym baseline?
+6. Does anything in the pilot design block the continuous-personalization requirements (§3.8)?
 5. Any reader of `program_routines`, `workouts` or `progression.js` that the variant path could break,
    including setting `template_id` on variant Program launches?

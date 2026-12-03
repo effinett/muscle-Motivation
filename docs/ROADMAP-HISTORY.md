@@ -2078,3 +2078,15 @@ review matrix and phases: `docs/adaptive-programs-plan.md`. Recorded in `docs/RO
 **Planning record only.** Nothing was built. No production schema or data, catalog, Stripe, publishing or
 retirement change was made, and each needs its own approval. All 9 existing Programs stay intact during
 the pilot. No phase was renumbered or reordered.
+
+## 2026-12-03 — 4.3.9H owner decisions D1–D7 (planning record)
+
+**Owner decisions (2026-12-03):** equipment is individual ownership with a reference kit and four test
+configurations (D1); the 80% gym-volume figure is a review trigger, not a minimum (D2); beginner rules
+apply to the home variant only during the pilot, with equipment-independent experience logic (D3);
+continuous personalization is recorded as an architectural requirement, not authorized (D4); the six
+catalog additions need a full review package before approval (D5); validation scope, a normal paying
+member test and a flag-off rollback (D6); the repeated-rotation issues are tracked as `docs/ROADMAP.md`
+§10.15 (D7). Detail: `docs/adaptive-programs-plan.md`.
+
+**Planning record only.** No production code, schema, permission, catalog, Program or Stripe change.

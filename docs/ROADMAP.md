@@ -945,8 +945,24 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Unchanged by this entry:** all 9 existing Programs stay intact during the pilot. The six-Program
     coverage catalog approval, its prices, and 4.3.9C/4.3.9D stand as recorded; whether to pause new
     standalone Programs during the pilot is an open owner decision. No phase is renumbered or reordered.
-  - **Recorded dependency:** `advanced_muscle`, `advanced_home_strength` and `home_strength` repeat one
-    rotation at every day count; they need per-frequency splits before becoming a level or setup.
+  - **Owner decisions, 2026-12-03 (D1–D7, detail in the plan):** D1 equipment is individual ownership,
+    item by item, with a reference kit (dumbbells required; adjustable bench, bands with door anchor and
+    sliders in the kit; pull-up bar and step optional) and four test configurations · D2 the 80% gym-volume
+    figure is an automated review trigger, not a programming minimum; evaluation covers direct and indirect
+    volume, effective weekly volume, difficulty, movement coverage, recovery and duration, and deviations
+    are explained, never padded · D3 beginner programming applies to the home variant only during the
+    pilot, but the experience logic is equipment-independent and reusable for gym, home and bodyweight ·
+    D4 continuous personalization (equipment, experience, frequency and length can change without a new
+    purchase, a restart or lost history; progression carries over only for the same exercise, never
+    between different exercises; a one-day length change never alters profile defaults) is an
+    architectural requirement, **recorded, not authorized** · D5 the six catalog additions need a full
+    review package (names, equipment, classification, muscles, instructions, alternatives, progression)
+    before approval; bodyweight-only stays genuinely equipment-free · D6 validation covers all 40 weekly
+    combinations × 4 equipment configurations, with a normal paying member account and a flag-off
+    rollback with no data loss · D7 the repeated-rotation issues are tracked as §10.15.
+  - **Required before those Programs become adaptive levels or setups (§10.15):** `advanced_muscle`,
+    `advanced_home_strength` and `home_strength` (and `home_fat_loss` and `bodyweight_fat_loss`, which
+    show the same issue) must each get a distinct split per supported day count.
 
 **Binding constraints.**
 
@@ -2030,6 +2046,25 @@ redundant "Your Personalized Plan" divider on step 5.
 
 **No header implementation is authorized.** Not scheduled, not implemented, not a phase — recorded so the
 observation is not lost.
+
+## 10.15 Programs that repeat one rotation at every day count — **OPEN, required before 4.3.9H adoption**
+
+Found 2026-12-02 while planning 4.3.9H, confirmed in `schedules.js`:
+
+| Program | Current schedule for 2–6 days |
+|---|---|
+| `advanced_muscle` | The same Upper A, Lower A, Upper B, Lower B rotation at every day count |
+| `advanced_home_strength` (hidden draft) | The same Upper A, Lower A, Upper B, Lower B rotation at every day count |
+| `home_strength` | The same Full Body A, B, C at every day count; 4–6 days only add conditioning sessions |
+
+Also observed, same issue: `home_fat_loss` (planned, schedule only) repeats Upper A, Lower A, Upper B,
+Lower B at every day count; `bodyweight_fat_loss` (hidden draft) uses one identical schedule for 4, 5 and
+6 days.
+
+4.3.9H requires each supported day count to keep its own split (owner decision 2026-12-02). **Each of
+these Programs must get a distinct, reviewed split per supported day count before it becomes an adaptive
+level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
+any change to an existing Program needs its own owner approval.
 
 # 11. PROTECTED FUTURE COMMITMENTS
 
