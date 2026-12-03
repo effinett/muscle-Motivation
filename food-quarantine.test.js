@@ -1,0 +1,158 @@
+// food-quarantine.js — known-inaccurate external foods, and the reuse paths
+// that must refuse to re-log them (favorites, recents, Your foods, quick-add
+// chips, saved meals, Copy Yesterday) while history stays untouched.
+// Also pins the verified replacement for the quarantined mayonnaise
+// (USDA SR Legacy 171009, fetched 2026-12-03): per-100 g panel and portions.
+// Run via `npm test` (node --test). No network, no database.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const nq = require('./food-quarantine.js');
+
+/* ── minimal browser globals (same harness as nutrition-own-foods.test.js) ── */
+const els = {};
+function el(id) {
+  if (!els[id]) els[id] = { id, value: '', innerHTML: '', textContent: '', style: {}, title: '',
+    classList: { add() {}, remove() {}, toggle() {} }, focus() {}, setAttribute() {}, appendChild() {}, options: [] };
+  return els[id];
+}
+global.window = global;
+global.document = { getElementById: el, addEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
+global.fetch = async () => { throw new Error('no network in these tests'); };
+global.supabaseClient = {
+  auth: { getSession: async () => ({ data: { session: { access_token: 't', user: { id: 'u1' } } } }) },
+  from: () => { throw new Error('DB must not be touched'); },
+};
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+  vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
+});
+
+const BAD_MAYO = 2758986;
+const GOOD_MAYO = 171009;
+
+/* ── the list itself ─────────────────────────────────────────────────── */
+test('every quarantine entry is well-formed', () => {
+  assert.ok(nq.NQ_ENTRIES.length >= 1);
+  nq.NQ_ENTRIES.forEach((e) => {
+    assert.match(e.key, /^(usda:\d+|gtin:\d+)$/);
+    assert.ok(e.name && e.reason, 'name and reason are required');
+    assert.match(e.since, /^\d{4}-\d{2}-\d{2}$/);
+    if (e.replacement) assert.match(e.replacement, /^(usda:\d+|gtin:\d+)$/);
+    assert.ok(!nq.nqIsQuarantined(e.replacement || 'none'), 'a replacement is never itself quarantined');
+  });
+});
+
+test('nqKey recognises every food shape the API and the app use', () => {
+  const k = 'usda:' + BAD_MAYO;
+  assert.strictEqual(nq.nqKey({ fdcId: BAD_MAYO }), k);                       // raw USDA / trimmed pool
+  assert.strictEqual(nq.nqKey({ usda_fdc_id: String(BAD_MAYO) }), k);         // food_logs, foods, saved-meal items
+  assert.strictEqual(nq.nqKey({ fdc_id: BAD_MAYO }), k);                      // user_food_favorites
+  assert.strictEqual(nq.nqKey({ food_key: k }), k);                           // merged own-food rows
+  assert.strictEqual(nq.nqKey({ raw_food: { fdcId: BAD_MAYO } }), k);         // snapshot with payload only
+  assert.strictEqual(nq.nqKey({ gtin_upc: '0012345' }), 'gtin:12345');        // barcode identity
+  assert.strictEqual(nq.nqKey({ name: 'My Shake' }), null);                   // manual food: never quarantined
+  assert.ok(nq.nqIsQuarantined({ usda_fdc_id: BAD_MAYO }));
+  assert.ok(!nq.nqIsQuarantined({ usda_fdc_id: GOOD_MAYO }));
+});
+
+/* ── server entry points ─────────────────────────────────────────────── */
+test('search pools and barcode refuse a quarantined id even with a complete panel', () => {
+  const { usablePanel } = require('./api/usda-search.js')._internals;
+  const panel = [[1008, 680], [1003, 0.96], [1005, 0.57], [1004, 74.85]].map(([nutrientId, value]) => ({ nutrientId, value }));
+  assert.strictEqual(usablePanel({ fdcId: BAD_MAYO, dataType: 'Foundation', foodNutrients: panel }), false);
+  assert.strictEqual(usablePanel({ fdcId: GOOD_MAYO, dataType: 'SR Legacy', foodNutrients: panel }), true);
+});
+
+/* ── reuse paths ─────────────────────────────────────────────────────── */
+test('favorites + recents (Your foods, chips, one-tap, Quick Log suggestions) drop it', () => {
+  const favs = [{ food_name: 'Mayonnaise, Regular', fdc_id: BAD_MAYO, calories: 0 },
+    { food_name: 'Oats', fdc_id: 1, calories: 150 }];
+  const recents = [{ name: 'Mayonnaise, Regular', usda_fdc_id: String(BAD_MAYO), calories: 0, food_key: 'usda:' + BAD_MAYO },
+    { name: 'Egg', usda_fdc_id: '2', calories: 70 }];
+  const merged = nuMergeOwnFoods(favs, recents);
+  assert.deepStrictEqual(merged.map((r) => r.name), ['Oats', 'Egg']);
+});
+
+test('quick-add chips (foods table) drop it', async () => {
+  const rows = [{ id: 'a', name: 'Mayonnaise, Regular', usda_fdc_id: String(BAD_MAYO), default_calories: 0 },
+    { id: 'b', name: 'Rice', usda_fdc_id: '3', default_calories: 200 },
+    { id: 'c', name: 'My Shake', usda_fdc_id: null, default_calories: 250 }];
+  const q = { select() { return q; }, eq() { return q; }, order() { return q; }, limit: async () => ({ data: rows, error: null }) };
+  const prev = global.supabaseClient.from;
+  global.supabaseClient.from = () => q;
+  try {
+    const out = await nuFetchRecentFoods('u1', 10);
+    assert.deepStrictEqual(out.map((r) => r.id), ['b', 'c']);
+  } finally { global.supabaseClient.from = prev; }
+});
+
+test('saved meals / Copy Yesterday log the rest, skip it, and say which', async () => {
+  const saved = [];
+  global.nuSaveLog = async (uid, entry) => { saved.push(entry); return { data: { id: 'x' }, error: null }; };
+  const report = {};
+  const n = await nuLogSavedMeal({ items: [
+    { name: 'Mayonnaise, Regular', usda_fdc_id: BAD_MAYO, calories: 0, protein: 1.3, carbs: 0, fat: 0, servings: 2 },
+    { name: 'Turkey sandwich', usda_fdc_id: null, calories: 350, protein: 25, carbs: 30, fat: 12, servings: 1 },
+  ] }, 'lunch', '2026-12-03', report);
+  assert.strictEqual(n, 1, 'only the valid food is logged');
+  assert.deepStrictEqual(saved.map((e) => e.name), ['Turkey sandwich']);
+  assert.deepStrictEqual(report.skipped, ['Mayonnaise, Regular']);
+  assert.match(nuSkippedNote(report), /Mayonnaise, Regular .*log it again from search/);
+  assert.strictEqual(nuSkippedNote({ skipped: [] }), '');
+});
+
+test('history is never rewritten: the log view only tags the row', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'nutrition.html'), 'utf8');
+  assert.match(html, /<script src="food-quarantine\.js"><\/script>\s*\n?\s*<script src="food-telemetry\.js">/, 'loaded before nutrition.js');
+  assert.match(html, /if \(nuQuarantined\(l\)\) sub\.push\('<span class="ai-est-badge"[^>]*>Data issue<\/span>'\)/);
+  const nutrition = fs.readFileSync(path.join(__dirname, 'nutrition.js'), 'utf8');
+  assert.ok(!/from\('food_logs'\)\s*\.update\([^)]*quarantin/i.test(nutrition), 'no code path rewrites a log for quarantine');
+});
+
+/* ── verified replacement: USDA SR Legacy 171009, conversions ────────── */
+// Exactly as fetched from api.nal.usda.gov/fdc/v1/food/171009 on 2026-12-03.
+const MAYO_171009 = {
+  fdcId: GOOD_MAYO, description: 'Salad dressing, mayonnaise, regular', dataType: 'SR Legacy', brand: '',
+  servingSize: null, servingSizeUnit: '', householdServing: '', group: 'generic',
+  nutrients: { kcal: 680, protein: 0.96, carbs: 0.57, fat: 74.85, fiber: 0, sugar: 0.57 },
+};
+const MAYO_PORTIONS_RAW = [
+  { sequenceNumber: 1, amount: 1, gramWeight: 13.8, modifier: 'tbsp', measureUnit: { name: 'undetermined' } },
+  { sequenceNumber: 2, amount: 1, gramWeight: 220, modifier: 'cup', measureUnit: { name: 'undetermined' } },
+  { sequenceNumber: 3, amount: 1, gramWeight: 10, modifier: 'packet', measureUnit: { name: 'undetermined' } },
+];
+
+test('replacement mayonnaise passes every validation rule', () => {
+  const { panelSane, computedEnergyPlausible } = require('./api/_panel.js');
+  const p = Object.assign({}, MAYO_171009.nutrients, { alcohol: 0 });
+  assert.ok(panelSane(p) && computedEnergyPlausible(p));
+});
+
+test('replacement mayonnaise: tablespoon, cup, packet and gram conversions', () => {
+  const { trimPortions } = require('./api/usda-food.js')._internals;
+  const portions = trimPortions({ dataType: 'SR Legacy', foodPortions: MAYO_PORTIONS_RAW });
+  assert.deepStrictEqual(portions.map((p) => [p.label, p.gramWeight]), [['1 tbsp', 13.8], ['1 cup', 220], ['1 packet', 10]]);
+
+  const f = nuNormalizeUsdaFood(MAYO_171009);
+  const opts = nuBuildServingOptions(f, portions);
+  const by = (label) => opts.find((o) => o.label === label);
+  // 1 tbsp = 13.8 g → 680 × 0.138 = 93.8 kcal, 10.3 g fat
+  assert.deepStrictEqual(by('1 tbsp (14 g)').perUnit, nuScalePer100(MAYO_171009.nutrients, 13.8));
+  assert.strictEqual(by('1 tbsp (14 g)').grams, 13.8);
+  assert.strictEqual(Math.round(by('1 tbsp (14 g)').perUnit.calories), 94);
+  assert.strictEqual(by('1 tbsp (14 g)').perUnit.fat, 10.3);
+  // 2 tbsp = 27.6 g ≈ 188 kcal (quantity multiplies the per-unit values)
+  assert.strictEqual(Math.round(nuScaleMacros(by('1 tbsp (14 g)').perUnit, 2).calories), 188);
+  // cup 220 g = 1,496 kcal; packet 10 g = 68 kcal; 100 g = 680; 30 g custom = 204
+  assert.strictEqual(Math.round(by('1 cup (220 g)').perUnit.calories), 1496);
+  assert.strictEqual(Math.round(by('1 packet (10 g)').perUnit.calories), 68);
+  assert.strictEqual(Math.round(by('100 g').perUnit.calories), 680);
+  assert.strictEqual(Math.round(nuScalePer100(MAYO_171009.nutrients, 30).calories), 204);
+  // the default serving a search/Your-foods pick opens on is the tablespoon, not 100 g
+  assert.strictEqual(nuDefaultServingKey(f, opts, portions), opts[0].key);
+  assert.strictEqual(opts[0].label, '1 tbsp (14 g)');
+});

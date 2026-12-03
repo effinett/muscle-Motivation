@@ -76,3 +76,65 @@ test('USDA pool: completeness for every dataType, label check for Branded only',
   assert.strictEqual(pool[0].nutrients.fat, 1);
   assert.strictEqual(usablePanel(usda(9, 'SR Legacy', [[1008, 0], [1003, 0], [1005, 0], [1004, 0]])), true); // water
 });
+
+/* ── basic sanity (every source) and USDA-computed band ─────────────────── */
+const { panelSane, computedEnergyPlausible } = require('./api/_panel.js');
+
+test('panelSane rejects physically impossible panels (real Branded records)', () => {
+  // Wildflower maple whiskey caramel (2511300): 331 g fat per 100 g
+  assert.strictEqual(panelSane({ kcal: 538, protein: 0, carbs: 88.5, fat: 331, servingGrams: 26 }), false);
+  // Brooklyn "dairy-free secret sauce" (2150100): 1,700 kcal and 200 g fat per 100 g — passes energyAgrees alone
+  assert.ok(energyAgrees({ kcal: 1700, protein: 0, carbs: 0, fat: 200, servingGrams: 5 }), 'consistency alone cannot catch it');
+  assert.strictEqual(panelSane({ kcal: 1700, protein: 0, carbs: 0, fat: 200, servingGrams: 5 }), false);
+  // Red wine vinegar (1836589): 2,000 kcal per 100 ml
+  assert.strictEqual(panelSane({ kcal: 2000, protein: 0, carbs: 0, fat: 0, servingGrams: 30 }), false);
+  assert.strictEqual(panelSane({ kcal: 100, protein: -1, carbs: 20, fat: 1 }), false, 'negative value');
+  assert.strictEqual(panelSane({ kcal: null, protein: 1.25 }), false, 'missing energy is not 0');
+  assert.strictEqual(panelSane({ kcal: 150, protein: null, carbs: null, fat: null }), false, 'energy with no macro reported');
+});
+
+test('panelSane keeps real foods, including label rounding on small servings', () => {
+  assert.ok(panelSane({ kcal: 884, protein: 0, carbs: 0, fat: 100 }));                         // olive oil
+  assert.ok(panelSane({ kcal: 0, protein: 0, carbs: 0, fat: 0 }));                             // water
+  assert.ok(panelSane({ kcal: 0, protein: 0, carbs: 100, fat: 0, servingGrams: 1 }));          // sweetener packet
+  assert.ok(panelSane({ kcal: 231, protein: 0, carbs: 0, fat: 0, alcohol: 33.4 }));            // vodka
+  // World Class apple buns (2554355): macros sum 105.4 g on a 55 g serving — label rounding, kept
+  assert.ok(panelSane({ kcal: 545, protein: 9.09, carbs: 67.3, fat: 29.1, servingGrams: 55 }));
+});
+
+test('computedEnergyPlausible: trusts USDA factors, catches gross errors', () => {
+  assert.ok(computedEnergyPlausible({ kcal: 0, protein: 0, carbs: 100, fat: 0 }));             // FNDDS stevia
+  assert.ok(computedEnergyPlausible({ kcal: 268, protein: 0, carbs: 94.8, fat: 0.4 }));        // FNDDS sugar-free gum
+  assert.ok(computedEnergyPlausible({ kcal: 158, protein: 18, carbs: 4.05, fat: 17.6 }));      // SR chicken spread
+  assert.ok(computedEnergyPlausible({ kcal: 680, protein: 0.96, carbs: 0.57, fat: 74.85 }));   // SR mayonnaise
+  assert.strictEqual(computedEnergyPlausible({ kcal: 690, protein: 31, carbs: 0, fat: 3.6 }), false);  // kJ stored as kcal
+  assert.strictEqual(computedEnergyPlausible({ kcal: 0, protein: 0.96, carbs: 0.57, fat: 74.85 }), false);
+});
+
+test('unlisted alcohol: liquids with ~0 protein/fat only', () => {
+  // Real Branded cooking wines: energy with no listed alcohol, 30 ml servings
+  assert.ok(energyAgrees({ kcal: 67, protein: 0, carbs: 0, fat: 0, servingGrams: 30, liquid: true }));
+  assert.ok(energyAgrees({ kcal: 100, protein: 0, carbs: 10, fat: 0, servingGrams: 30, liquid: true }));
+  // …the same panel on a solid is a missing-macro record (Banana Twin Pops)
+  assert.strictEqual(energyAgrees({ kcal: 69, protein: 0, carbs: 0, fat: 0, servingGrams: 159 }), false);
+  // …and never beyond 40 % ABV worth of energy
+  assert.strictEqual(energyAgrees({ kcal: 400, protein: 0, carbs: 0, fat: 0, servingGrams: 30, liquid: true }), false);
+  // …and never when the liquid has real protein or fat (a shake with understated macros)
+  assert.strictEqual(energyAgrees({ kcal: 300, protein: 10, carbs: 10, fat: 2, servingGrams: 330, liquid: true }), false);
+});
+
+test('allowances are bounded per serving (worst cases)', () => {
+  const { LABEL_ROUNDING_KCAL_PER_SERVING } = require('./api/_panel.js');
+  // Rounding term: never more than one label's rounding (13.5 kcal) on the serving it was printed for.
+  assert.strictEqual(LABEL_ROUNDING_KCAL_PER_SERVING, 13.5);
+  // Small, dense serving: 15 g of a 600 kcal/100 g spread labelled "0 kcal" → hidden 90 kcal → rejected.
+  assert.strictEqual(energyAgrees({ kcal: 0, protein: 20, carbs: 20, fat: 50, servingGrams: 15 }), false);
+  // Low-calorie, large serving: 240 g broth stated at 60 kcal/100 g with macros worth 10 → rejected.
+  assert.strictEqual(energyAgrees({ kcal: 60, protein: 1, carbs: 1.5, fat: 0, servingGrams: 240 }), false);
+  // Macros make 330 kcal: a label up to 25 % over (412) is accepted, beyond is not.
+  assert.ok(energyAgrees({ kcal: 400, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }));
+  assert.strictEqual(energyAgrees({ kcal: 430, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }), false);
+  // …and up to 25 % under (247) is accepted, beyond is not.
+  assert.ok(energyAgrees({ kcal: 255, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }));
+  assert.strictEqual(energyAgrees({ kcal: 240, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }), false);
+});

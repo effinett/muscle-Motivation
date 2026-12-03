@@ -63,42 +63,79 @@ The pure candidate-reranking intelligence behind every food search — extracted
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
 - **Nutrition data validation — PERMANENT REQUIREMENT (`Live`, 2026-12-03).** No externally
-  sourced nutrition panel reaches a member unless it passes the shared rule in `api/_panel.js`.
+  sourced nutrition panel reaches a member unless it passes the shared rules in `api/_panel.js`.
   This binds every current and future external food data provider (USDA, Open Food Facts, any
   future database, restaurant API, barcode or photo source): a new provider is not done until
-  its panels go through this gate at the server boundary, before ranking, caching or display.
-  - *Completeness (every source):* an energy value must be REPORTED. A missing value is never
-    read as 0 (USDA Foundation 2758986 "Mayonnaise, Regular" and the 2026 Foundation oils list
-    fat but no energy). Carbs fall back to "by summation" (1050) and fat to NLEA (1085) when
-    the primary nutrient is absent, so those are not misread as 0 either.
-  - *Agreement (label-derived panels — USDA Branded, Open Food Facts, future label sources):*
-    `energyAgrees` — energy within the Atwater band `low…high` (4/4/9, alcohol 7; fiber and
-    sugar alcohols may count 0) ± max(25 % of the larger value, 30 kcal/100 g, label rounding
-    for one serving = 13.5 kcal × 100 / serving g). A 0 kcal panel whose low estimate exceeds
-    max(10 kcal, that rounding) is a missing value. Rationale, constants and the real-data
-    audit behind them are in the `api/_panel.js` header.
-  - *USDA-computed panels (Foundation, SR Legacy, FNDDS)* need completeness only: USDA derives
-    their energy with food-specific factors and fiber/polyol/alcohol adjustments the panel does
-    not expose (stevia 0 kcal with 100 g carbs; sugar-free gum 268 kcal for 95 g carbs).
+  its panels go through these gates at the server boundary, before ranking, caching or display.
+  - *Zero ≠ missing (every source):* validation reads nutrients as `null` when the source does
+    not report them (`pickReported`, `offNumber`). Energy must be REPORTED; a missing value is
+    never read as 0 (USDA Foundation 2758986 "Mayonnaise, Regular" and the 2026 Foundation oils
+    list no energy). A missing protein/carb/fat counts as 0 in the energy checks, so it is
+    tolerated only when the reported values already explain the energy — never when it is
+    material. Carbs fall back to "by summation" (1050) and fat to NLEA (1085) before either is
+    treated as missing. After validation the trimmed payload carries numbers (0 for an
+    unreported, immaterial macro or for unreported fiber/sugar). Manual entry refuses a blank
+    calorie field ("Enter calories"); blank manual macros save as 0 by the member's choice.
+  - *Basic sanity (every source, `panelSane`):* no negative values; no nutrient above 100 g per
+    100 g; protein + carbs + fat + alcohol ≤ 105 g; energy ≤ 920 kcal per 100 g (pure fat); energy
+    > 0 needs at least one reported macro. Label sources get one serving's label rounding as
+    slack (0.5 g per macro, 5 kcal). Rejects 0 of 793 real USDA-computed records.
+  - *USDA-computed panels (Foundation, SR Legacy, FNDDS, `computedEnergyPlausible`):* energy must
+    fall in a loose band built from USDA's own extreme food-specific factors (protein 2.44–4.27,
+    carbs 0–4.2, fat 8.37–9.02, alcohol 6.93–7.07 kcal/g) ± max(25 %, 30 kcal). Catches kJ stored
+    as kcal and gross errors; never second-guesses stevia (0 kcal, 100 g carbs) or sugar-free
+    gum (268 kcal, 95 g carbs).
+  - *Label-derived panels (USDA Branded, Open Food Facts, future label sources, `energyAgrees`):*
+    energy within the Atwater band `low…high` (4/4/9, alcohol 7; fiber and sugar alcohols may
+    count 0) ± max(25 % of that end's estimate, 30 kcal/100 g, label rounding for one serving
+    = 13.5 kcal × 100 / serving g). A 0 kcal panel whose low estimate exceeds max(10 kcal, that
+    rounding) is a missing value. Liquids (ml servings) with ≤ 1 g protein and fat may carry
+    unlisted alcohol worth up to 230 kcal/100 ml (US alcohol labels omit alcohol grams).
+  - *Why these numbers (2026-12-03 audit of 3,560 real USDA foods across 18 searches):* the band
+    tolerance was set by sweeping 10–40 %: below 20 % real beers, wines, juices and sausages are
+    rejected; 20–40 % is a plateau; 25 % symmetric adds no false rejections and is the tightest
+    setting on that plateau. The per-serving rounding term can never hide more than 13.5 kcal
+    on the serving the label was printed for (a "0 kcal" 15 g spread worth 90 kcal is still
+    rejected; a "0 kcal" 1 g sweetener packet is kept). The 30 kcal floor applies per 100 g and
+    is the remaining risk on very large low-calorie servings (≈ 72 kcal on a 240 g serving).
+    Agreement checks prove internal consistency only: a label wrong on energy AND macros in the
+    same proportion cannot be detected by any panel rule.
   - *Where it runs:* `trimPool` → `usablePanel` on every USDA search pool (before ranking and
     before the response cache); `/api/usda-barcode` (a failing USDA label counts as no match,
-    so the Open Food Facts fallback may answer); `offToFood` for Open Food Facts.
+    so the Open Food Facts fallback may answer); `offToFood` for Open Food Facts. Every one also
+    refuses foods on the known-inaccurate list (below).
   - *Caches cannot bypass it:* the durable response cache key embeds a fingerprint of
-    `usda-search.js` and `_panel.js` (or the deploy commit), the warm pool cache holds
-    post-validation pools and dies with the deployment, search responses are browser-cached
-    60 s, and the barcode request carries `pv=<rule version>` — bump it in `nutrition.js`
-    whenever the rule changes. The service worker never caches `/api`.
-  - *Stored snapshots* (favorites, recents, the `foods` quick-add definitions, saved meals,
-    repeat logging) reuse the panel captured when the food was first logged; they are safe
-    because every external entry point is validated. A rule change does not retro-validate
-    them — audit stored data (food_logs, foods, user_food_favorites, saved_meals) when the
-    rule tightens. Trimmed snapshots cannot distinguish "0" from "missing", so this check
-    belongs at ingestion, not in the client.
+    `usda-search.js`, `_panel.js` and `food-quarantine.js` (or the deploy commit), the warm pool
+    cache holds post-validation pools and dies with the deployment, search responses are
+    browser-cached 60 s, and the barcode request carries `pv=<rule version>` — bump it in
+    `nutrition.js` whenever the rules change. The service worker never caches `/api`.
   - *Manual entries* (source `manual`, typed by the member or coach) are the member's own data
-    and are never blocked by this rule.
-  - Measured on 1,960 real USDA foods (10 queries incl. oils, sweeteners, sugar-free, bread,
-    protein bars): 15 rejected (0.77 %) — 14 with no energy value, 1 label with energy but no
-    carbs — and 0 false rejections. Covered by `panel.test.js`.
+    and are never blocked by these rules.
+  Covered by `panel.test.js`.
+- **Inaccurate saved foods — PERMANENT PROCEDURE (`Live`, 2026-12-03).** When an externally
+  sourced food is found to be materially wrong after members may have saved it:
+  1. *Quarantine it* — add its identity (`usda:<fdcId>` or `gtin:<digits>`) to `NQ_ENTRIES` in
+     `food-quarantine.js` with reason, date and, when a verified equivalent exists, its
+     replacement. PR-reviewed like any code change; the file is part of the search cache
+     fingerprint, so cached results refresh with the deploy.
+  2. *Entry points refuse it* — search pools and barcode (`usablePanel`), even if the upstream
+     record later changes. Remove the entry only after re-verifying the upstream record.
+  3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
+     Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
+     saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the
+     skipped food so the member re-picks it from search).
+  4. *History is never rewritten* — `food_logs` rows keep what was logged and show a "Data
+     issue" tag (`nutrition.html`), so the member or coach can correct the entry deliberately.
+     Correcting a historical row is a separate, explicitly approved data change.
+  5. *Stored definitions* — with owner approval, correct reusable records (the `foods` quick-add
+     row, favorites, saved-meal items) to the verified replacement, guarded so the update
+     applies only while the row still holds the bad values. Audit `food_logs`, `foods`,
+     `user_food_favorites` and `saved_meals` for the identity first.
+  6. *Re-audit stored data when a validation rule tightens* — a rule change protects new
+     entries only; trimmed snapshots cannot tell "0" from "missing", so legacy rows are found
+     by identity and by query, not by re-running the panel rules in the client.
+  First use: USDA 2758986 → replacement SR Legacy 171009 (one `foods` row corrected; the
+  member's log row left for the coach). Covered by `food-quarantine.test.js`.
 - **Extension seam:** `options.signals` — pure `(candidate, features, ctx) → number` passes.
   Phases 4.2.3+ (confidence, correction memory, portion compatibility, meal context,
   preferences) plug in there without touching candidate acquisition or creating a second

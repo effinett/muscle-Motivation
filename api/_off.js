@@ -14,7 +14,7 @@
 
 'use strict';
 
-const { energyAgrees } = require('./_panel.js');
+const { energyAgrees, panelSane } = require('./_panel.js');
 
 const OFF_USER_AGENT ='MuscleMotivation/1.0 (https://musclemotivation.fit)';
 
@@ -56,11 +56,16 @@ function offToFood(product, code) {
   // Energy must roughly agree with the macros — shared rule in _panel.js
   // (label rounding judged per serving when the label gives one).
   const sv = offServing(product);
-  if (!energyAgrees({
+  const panel = {
     kcal, protein, carbs, fat,
-    fiber: offNumber(n['fiber_100g']), polyols: offNumber(n['polyols_100g']),
+    fiber: offNumber(n['fiber_100g']), sugar: offNumber(n['sugars_100g']),
+    polyols: offNumber(n['polyols_100g']),
+    // Open Food Facts records alcohol as % vol; ethanol is 0.789 g/ml.
+    alcohol: offNumber(n['alcohol_100g']) != null ? offNumber(n['alcohol_100g']) * 0.789 : null,
     servingGrams: sv ? sv.servingSize : 0,
-  })) return null;
+    liquid: !!(sv && sv.servingSizeUnit === 'ml'),
+  };
+  if (!panelSane(panel) || !energyAgrees(panel)) return null;
 
   const brand = String(product.brands || '').split(',')[0].replace(/\s+/g, ' ').trim().slice(0, 60);
 

@@ -42,6 +42,12 @@ function nuFmtDateLong(dateStr) {
 // Rounding + macro scaling (nuRound, nuRound1, nuScaleMacros) live in
 // food-core.js — loaded before this file on every page and in the tests.
 
+// Known-inaccurate external foods (food-quarantine.js). Reuse paths never
+// re-log one; history keeps it, tagged. Missing module → nothing quarantined.
+function nuQuarantined(o) {
+  return typeof nqIsQuarantined === 'function' && nqIsQuarantined(o);
+}
+
 var NU_MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 var NU_MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
 
@@ -73,12 +79,12 @@ async function nuFetchRecentFoods(userId, limit) {
   try {
     var res = await supabaseClient
       .from('foods')
-      .select('id, name, default_calories, default_protein, default_carbs, default_fat')
+      .select('id, name, default_calories, default_protein, default_carbs, default_fat, usda_fdc_id')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
       .limit(limit || 12);
     if (res.error) throw res.error;
-    return res.data || [];
+    return (res.data || []).filter(function (f) { return !nuQuarantined(f); });
   } catch (e) {
     console.error('nuFetchRecentFoods error:', e);
     return [];
@@ -661,12 +667,14 @@ function nuFavToItem(f) {
 function nuMergeOwnFoods(favorites, recents) {
   var seen = {}, out = [];
   (favorites || []).forEach(function (f) {
+    if (nuQuarantined(f)) return;            // known-inaccurate: never offered for re-logging
     var it = nuFavToItem(f);
     var key = f.food_key || nuFoodKey({ usda_fdc_id: it.usda_fdc_id, name: it.name });
     if (!key || seen[key]) return;
     seen[key] = true; it.food_key = key; it.own = 'favorite'; out.push(it);
   });
   (recents || []).forEach(function (r) {
+    if (nuQuarantined(r)) return;
     var key = r.food_key || nuFoodKey({ usda_fdc_id: r.usda_fdc_id, name: r.name });
     if (!key || seen[key]) return;
     seen[key] = true;
@@ -2239,13 +2247,18 @@ function nuSavedMealTotals(items) {
 // Log every item of a saved meal into `meal` on `date`. USDA items rebuild the
 // same src shape nuSave passes, so nuSaveLog stamps identity + provenance (and
 // re-attaches raw_source_data) exactly as if each food were picked by hand.
-async function nuLogSavedMeal(savedMeal, meal, date) {
+// `report` (optional) receives { skipped: [names] } — known-inaccurate foods
+// (food-quarantine.js) are never re-logged; the caller tells the member which
+// to pick again. Returns the number of foods actually logged.
+async function nuLogSavedMeal(savedMeal, meal, date, report) {
   var s = await supabaseClient.auth.getSession();
   var uid = s.data.session && s.data.session.user && s.data.session.user.id;
   if (!uid) throw new Error('Not authenticated');
   var items = (savedMeal && savedMeal.items) || [];
+  var skipped = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
+    if (nuQuarantined(it)) { skipped.push(it.name); continue; }
     // Shape shared with nuAiLogItems via the core's nuBuildSaveSrc — saved-meal
     // items carry every canonical field flat, with the raw payload as raw_food.
     var src = null;
@@ -2269,7 +2282,15 @@ async function nuLogSavedMeal(savedMeal, meal, date) {
     });
     if (res.error) throw res.error;
   }
-  return items.length;
+  if (report) report.skipped = skipped;
+  return items.length - skipped.length;
+}
+
+// Toast suffix naming foods a replay skipped ('' when none).
+function nuSkippedNote(report) {
+  var names = (report && report.skipped) || [];
+  if (!names.length) return '';
+  return ' Skipped ' + names.join(', ') + ' — its nutrition data has a known error; log it again from search.';
 }
 
 function nuModalMarkup() {

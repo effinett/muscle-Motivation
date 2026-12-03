@@ -15,7 +15,9 @@
 //          both inside total carbs, yet they carry ~0–2 kcal/g)
 //
 // THE TOLERANCE at each end of the band, in kcal per 100 g — the largest of:
-//   • 25 % of the larger of (stated energy, estimate). Specific Atwater
+//   • 25 % of that end's estimate (symmetric: stated energy may sit 25 % below
+//     `low` or 25 % above `high`; scaling by the estimate, not the stated
+//     value, keeps an overstated label from widening its own band). Specific Atwater
 //     factors differ from the general 4/4/9 by up to ~15 % (grains, legumes,
 //     nuts, some dairy). On 1,843 real USDA foods (2026-12-03 audit) the
 //     kcal / estimate ratio ran p1 0.87 … p99 1.10, and rejections were flat
@@ -33,6 +35,17 @@
 //
 // ZERO RULE. Stated energy 0 while the low estimate exceeds max(10 kcal, the
 // serving rounding) is a missing value, not a zero-calorie food.
+//
+// UNLISTED ALCOHOL. US alcohol labels (beer, wine, cooking wine) state energy
+// but not grams of alcohol, so the energy looks unexplained. For a LIQUID
+// serving (ml) with ~0 protein and fat, energy above the macros is accepted up
+// to what 40 % ABV can supply (≈ 31.6 g × 7 = 221 kcal per 100 ml, rounded to
+// 230). Solids never get this allowance (a 69 kcal popsicle with no macros is
+// a missing-macro record).
+//
+// MISSING MACROS. A protein/carb/fat value that is NOT reported counts as 0 in
+// both rules, so a missing macro is tolerated only when the reported values
+// already account for the stated energy — i.e. only when it cannot be material.
 
 'use strict';
 
@@ -40,13 +53,28 @@ const BAND_TOLERANCE = 0.25;
 const MIN_TOLERANCE_KCAL = 30;
 const LABEL_ROUNDING_KCAL_PER_SERVING = 13.5;
 const ZERO_FLOOR_KCAL = 10;
+const UNLISTED_ALCOHOL_MAX_KCAL = 230;     // per 100 ml, liquids with ~0 protein/fat only
+const LABEL_ROUNDING_G_PER_MACRO = 0.5;    // labels round each macro to the nearest gram
+
+// Basic sanity (every source, USDA-computed and label alike). Physical limits:
+// nothing exceeds 100 g of a nutrient per 100 g, and pure fat is ~900 kcal.
+const MAX_KCAL_PER_100G = 920;             // 9.02 kcal/g × 100 g + margin
+const MAX_MACRO_SUM_PER_100G = 105;        // protein + carbs + fat + alcohol (analytical slack)
+// Loose energy band for USDA-COMPUTED panels, using the extreme food-specific
+// Atwater factors USDA itself uses (protein 2.44–4.27, fat 8.37–9.02,
+// carbs 0–4.2 — non-nutritive sweeteners and polyols are 0, alcohol 6.93–7.07).
+const SPECIFIC_FACTORS = { pLo: 2.44, pHi: 4.27, cHi: 4.2, fLo: 8.37, fHi: 9.02, aLo: 6.93, aHi: 7.07 };
 
 function num(v) {
   return (v == null || v === '' || !isFinite(+v)) ? 0 : +v;
 }
+function reported(v) {
+  return v != null && v !== '' && isFinite(+v);
+}
 
 // p: per-100 g { kcal, protein, carbs, fat, fiber?, polyols?, alcohol?,
-//               servingGrams? } → true when energy is plausible for the macros.
+//               servingGrams?, liquid? } → true when energy is plausible for
+// the macros on a LABEL-derived panel.
 function energyAgrees(p) {
   const kcal    = num(p.kcal);
   const protein = num(p.protein);
@@ -60,11 +88,46 @@ function energyAgrees(p) {
   const serving = num(p.servingGrams);
   const rounding = serving > 0 ? LABEL_ROUNDING_KCAL_PER_SERVING * 100 / serving : 0;
   if (kcal === 0 && low > Math.max(ZERO_FLOOR_KCAL, rounding)) return false;
-  const tol = (e) => Math.max(BAND_TOLERANCE * Math.max(kcal, e), MIN_TOLERANCE_KCAL, rounding);
+  const tol = (e) => Math.max(BAND_TOLERANCE * e, MIN_TOLERANCE_KCAL, rounding);
+  const alcoholRoom = (p.liquid && !(alcohol > 0) && protein <= 1 && fat <= 1) ? UNLISTED_ALCOHOL_MAX_KCAL : 0;
+  return !(kcal < low - tol(low) || kcal > high + tol(high) + alcoholRoom);
+}
+
+// Basic sanity for EVERY panel, whatever its source. Same nullable inputs as
+// energyAgrees (null = not reported). Deliberately loose: on 793 real USDA
+// Foundation/SR/FNDDS records it rejects none; it exists to stop physically
+// impossible panels (negative values, >100 g of a nutrient per 100 g, energy
+// beyond pure fat, kJ entered as kcal) and energy with nothing to explain it.
+function panelSane(p) {
+  if (!reported(p.kcal)) return false;                           // missing ≠ 0
+  const keys = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'polyols', 'alcohol'];
+  if (keys.some((k) => reported(p[k]) && +p[k] < 0)) return false;
+  const serving = num(p.servingGrams);
+  const gSlack = serving > 0 ? LABEL_ROUNDING_G_PER_MACRO * 100 / serving : 0.5;
+  if (['protein', 'carbs', 'fat', 'fiber', 'sugar', 'alcohol'].some((k) => num(p[k]) > 100 + gSlack)) return false;
+  const sum = num(p.protein) + num(p.carbs) + num(p.fat) + num(p.alcohol);
+  if (sum > MAX_MACRO_SUM_PER_100G + 3 * gSlack) return false;
+  const kSlack = serving > 0 ? 5 * 100 / serving : 0;           // "<5 kcal" label rounding
+  if (num(p.kcal) > MAX_KCAL_PER_100G + kSlack) return false;
+  const anyMacro = ['protein', 'carbs', 'fat', 'alcohol'].some((k) => reported(p[k]));
+  if (num(p.kcal) > 0 && !anyMacro) return false;               // energy with nothing behind it
+  return true;
+}
+
+// Loose energy band for USDA-computed panels (Foundation, SR Legacy, FNDDS):
+// catches gross errors (kJ stored as kcal, energy far beyond any possible
+// macro mix) without second-guessing USDA's food-specific factors.
+function computedEnergyPlausible(p) {
+  const f = SPECIFIC_FACTORS;
+  const kcal = num(p.kcal), P = num(p.protein), C = num(p.carbs), F = num(p.fat), A = num(p.alcohol);
+  const low  = f.pLo * P + f.fLo * F + f.aLo * A;
+  const high = f.pHi * P + f.cHi * C + f.fHi * F + f.aHi * A;
+  const tol = (e) => Math.max(BAND_TOLERANCE * e, MIN_TOLERANCE_KCAL);
   return !(kcal < low - tol(low) || kcal > high + tol(high));
 }
 
 module.exports = {
-  energyAgrees,
+  energyAgrees, panelSane, computedEnergyPlausible,
   BAND_TOLERANCE, MIN_TOLERANCE_KCAL, LABEL_ROUNDING_KCAL_PER_SERVING, ZERO_FLOOR_KCAL,
+  UNLISTED_ALCOHOL_MAX_KCAL, MAX_KCAL_PER_100G, MAX_MACRO_SUM_PER_100G, SPECIFIC_FACTORS,
 };

@@ -30,7 +30,8 @@ const ranking = require('../food-ranking.js');
 const memory  = require('../food-memory.js');
 const mealctx = require('../food-meal.js');
 const off     = require('./_off.js');
-const { energyAgrees } = require('./_panel.js');
+const { energyAgrees, panelSane, computedEnergyPlausible } = require('./_panel.js');
+const quarantine = require('../food-quarantine.js');
 
 const SUPABASE_URL      = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -97,31 +98,48 @@ function hasEnergy(f) {
   return nutrients.some(function (n) { return N_ENERGY.indexOf(n.nutrientId) !== -1 && n.value != null; });
 }
 
-// True when a raw USDA food has a usable panel (shared rule, api/_panel.js):
-//   • every dataType must REPORT energy (a missing value is not 0 kcal);
-//   • Branded (label-transcribed) panels must also have energy that agrees
-//     with their macros — catches label errors such as a 0 kcal KIND pint
-//     with 26 g carbs and 13 g fat, or a 53 kcal trail mix whose macros make
-//     ~565. Label rounding is judged per serving, so a "0 kcal, 1 g carbs"
-//     sweetener packet stays.
-//   • Foundation / SR Legacy / FNDDS energy is computed by USDA with
-//     food-specific factors (fiber, sugar alcohols, alcohol) and is trusted.
+// Like pickNutrient, but null when USDA does not REPORT the nutrient — the
+// validation rules must never confuse "not reported" with "0".
+function pickReported(nutrients, ids) {
+  const wanted = Array.isArray(ids) ? ids : [ids];
+  for (const id of wanted) {
+    const hit = nutrients.find((n) => n.nutrientId === id);
+    if (hit && hit.value != null && isFinite(+hit.value)) return +hit.value;
+  }
+  return null;
+}
+
+// True when a raw USDA food has a usable panel (shared rules, api/_panel.js):
+//   • not on the known-inaccurate list (food-quarantine.js);
+//   • every dataType: energy REPORTED (missing ≠ 0) and basic sanity — no
+//     negative values, nothing above 100 g per 100 g, energy ≤ pure fat,
+//     energy that some reported macro can explain (panelSane);
+//   • Foundation / SR Legacy / FNDDS (energy computed by USDA with
+//     food-specific factors): a loose band built from those factors' extremes
+//     (computedEnergyPlausible) — catches kJ-as-kcal, never stevia or gum;
+//   • Branded (label-transcribed): energy must agree with the label's macros
+//     (energyAgrees), with label rounding judged per serving and unlisted
+//     alcohol allowed for liquids — catches a 0 kcal KIND pint with 26 g carbs
+//     and 13 g fat, or a 53 kcal trail mix whose macros make ~565.
 function usablePanel(f) {
-  if (!hasEnergy(f)) return false;
-  if (f.dataType !== 'Branded') return true;
-  const nutrients = Array.isArray(f.foodNutrients) ? f.foodNutrients : [];
+  if (quarantine.nqIsQuarantined({ fdcId: f && f.fdcId })) return false;
+  const nutrients = Array.isArray(f && f.foodNutrients) ? f.foodNutrients : [];
   const unit = String(f.servingSizeUnit || '').toLowerCase();
   const metric = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt';
-  return energyAgrees({
-    kcal:    pickNutrient(nutrients, N_ENERGY),
-    protein: pickNutrient(nutrients, N_PROTEIN),
-    carbs:   pickNutrient(nutrients, N_CARBS),
-    fat:     pickNutrient(nutrients, N_FAT),
-    fiber:   pickNutrient(nutrients, N_FIBER),
-    polyols: pickNutrient(nutrients, N_POLYOLS),
-    alcohol: pickNutrient(nutrients, N_ALCOHOL),
+  const p = {
+    kcal:    pickReported(nutrients, N_ENERGY),
+    protein: pickReported(nutrients, N_PROTEIN),
+    carbs:   pickReported(nutrients, N_CARBS),
+    fat:     pickReported(nutrients, N_FAT),
+    fiber:   pickReported(nutrients, N_FIBER),
+    sugar:   pickReported(nutrients, N_SUGAR),
+    polyols: pickReported(nutrients, N_POLYOLS),
+    alcohol: pickReported(nutrients, N_ALCOHOL),
     servingGrams: metric && +f.servingSize > 0 ? +f.servingSize : 0,
-  });
+    liquid: unit === 'ml' || unit === 'mlt',
+  };
+  if (!panelSane(p)) return false;
+  return f.dataType === 'Branded' ? energyAgrees(p) : computedEnergyPlausible(p);
 }
 
 // Raw USDA foods → trimmed pool, dropping records whose panel is unusable.
@@ -228,6 +246,7 @@ const RANKING_FINGERPRINT = (function () {
     });
     h.update(fs.readFileSync(require.resolve('./_off.js')));
     h.update(fs.readFileSync(require.resolve('./_panel.js')));
+    h.update(fs.readFileSync(require.resolve('../food-quarantine.js')));
     h.update(fs.readFileSync(__filename));
     return h.digest('hex').slice(0, 12);
   } catch (e) {
