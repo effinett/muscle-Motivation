@@ -2079,6 +2079,31 @@ these Programs must get a distinct, reviewed split per supported day count befor
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
 
+## 10.16 Swap suggests exercises that are not genuine replacements — **OPEN, required before the 4.3.9H catalog migration is applied and before 4.3.9H phase 6**
+
+Found 2026-12-03 in the 4.3.9H phase 3 dry run; audited read-only the same day
+(`docs/swap-suitability-audit.md`). Confirmed deficiencies of the 4.3.6I Swap engine
+(`exercise-substitution.js`), all live today:
+
+- **Compound ↔ isolation swaps:** 251 of 1,027 suggestions (24%), in 83 of 160 lists (Barbell Back Squat →
+  Leg Extension, Romanian Deadlift → Leg Curl, Bench Press → Pec Deck). Same muscle is treated as enough.
+- **Catch-all patterns:** `isolation` and `core` count as "Same movement", so 61 Best-match suggestions are
+  different movements (Lateral Raise → Front Raise).
+- **Alphabetical selection:** in 76 of 160 lists the name tie-break, not suitability, decides which
+  candidates are shown.
+- **Not considered:** the person's equipment (only the equipment-free Program filter), experience
+  (14 beginner → advanced suggestions), progression potential, and duration (rest is carried over).
+- **Three separate suitability rule sets:** Swap, `exercise-core.js`'s relationship graph (conservative,
+  unused at runtime) and the 4.3.9H engine's hand-authored slots. Nothing keeps them consistent.
+
+**Owner decisions (2026-12-03):** the same muscle does not make a suitable replacement; Swap must
+distinguish direct replacements from less equivalent alternatives; alphabetical order is only the final
+tie-break between genuinely comparable exercises; no rewrite of Swap. **Exit:** one shared suitability
+rule used by Swap and checked against the engine's slots, with the proposal's validation tests, approved by
+the owner. The proposal (P1–P5) is not yet approved and nothing is authorized by this entry; the 4.3.9H
+catalog migration stays unapplied until this item's fix ships (release order: audit §7). Progression
+potential and duration-aware rest are recorded for later decisions.
+
 # 11. PROTECTED FUTURE COMMITMENTS
 
 These are explicitly retained. They may **move between phases with approval**. They may **not** silently
