@@ -1717,7 +1717,10 @@ async function nuBarcodeLookup(code) {
     var s = await supabaseClient.auth.getSession();
     var token = s.data.session && s.data.session.access_token;
     if (!token) throw new Error('Not authenticated');
-    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code), {
+    // `pv` = nutrition-panel rule version. Barcode answers are browser-cached for
+    // a day; bumping it whenever the shared panel rule (api/_panel.js) changes
+    // means no answer cached under an older rule is ever reused.
+    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code) + '&pv=2', {
       headers: { Authorization: 'Bearer ' + token },
     });
     if (!res.ok) {

@@ -97,13 +97,21 @@ function hasEnergy(f) {
   return nutrients.some(function (n) { return N_ENERGY.indexOf(n.nutrientId) !== -1 && n.value != null; });
 }
 
-// True when a raw USDA food has a usable panel: energy is reported AND it
-// agrees with the macros (shared rule, api/_panel.js — the same one Open Food
-// Facts passes). Catches USDA label errors such as a 0 kcal KIND pint with
-// 26 g carbs and 13 g fat, or a 53 kcal trail mix whose macros make ~565.
+// True when a raw USDA food has a usable panel (shared rule, api/_panel.js):
+//   • every dataType must REPORT energy (a missing value is not 0 kcal);
+//   • Branded (label-transcribed) panels must also have energy that agrees
+//     with their macros — catches label errors such as a 0 kcal KIND pint
+//     with 26 g carbs and 13 g fat, or a 53 kcal trail mix whose macros make
+//     ~565. Label rounding is judged per serving, so a "0 kcal, 1 g carbs"
+//     sweetener packet stays.
+//   • Foundation / SR Legacy / FNDDS energy is computed by USDA with
+//     food-specific factors (fiber, sugar alcohols, alcohol) and is trusted.
 function usablePanel(f) {
   if (!hasEnergy(f)) return false;
+  if (f.dataType !== 'Branded') return true;
   const nutrients = Array.isArray(f.foodNutrients) ? f.foodNutrients : [];
+  const unit = String(f.servingSizeUnit || '').toLowerCase();
+  const metric = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt';
   return energyAgrees({
     kcal:    pickNutrient(nutrients, N_ENERGY),
     protein: pickNutrient(nutrients, N_PROTEIN),
@@ -112,6 +120,7 @@ function usablePanel(f) {
     fiber:   pickNutrient(nutrients, N_FIBER),
     polyols: pickNutrient(nutrients, N_POLYOLS),
     alcohol: pickNutrient(nutrients, N_ALCOHOL),
+    servingGrams: metric && +f.servingSize > 0 ? +f.servingSize : 0,
   });
 }
 

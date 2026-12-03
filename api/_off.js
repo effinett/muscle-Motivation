@@ -53,13 +53,15 @@ function offToFood(product, code) {
   const fat     = offNumber(n['fat_100g']);
   if (kcal === null || protein === null || carbs === null || fat === null) return null;   // incomplete panel
   if (kcal > 900 || protein > 100 || carbs > 100 || fat > 100 || protein + carbs + fat > 105) return null;
-  // Energy must roughly agree with the macros — shared rule in _panel.js.
+  // Energy must roughly agree with the macros — shared rule in _panel.js
+  // (label rounding judged per serving when the label gives one).
+  const sv = offServing(product);
   if (!energyAgrees({
     kcal, protein, carbs, fat,
     fiber: offNumber(n['fiber_100g']), polyols: offNumber(n['polyols_100g']),
+    servingGrams: sv ? sv.servingSize : 0,
   })) return null;
 
-  const sv = offServing(product);
   const brand = String(product.brands || '').split(',')[0].replace(/\s+/g, ' ').trim().slice(0, 60);
 
   return {

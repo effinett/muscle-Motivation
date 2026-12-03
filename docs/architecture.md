@@ -62,14 +62,43 @@ The pure candidate-reranking intelligence behind every food search — extracted
   Every food passes `offToFood`, which accepts energy anywhere between "fiber and sugar alcohols count
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
-- **Panel plausibility gate (`Live`, 2026-12-03).** One shared rule, `energyAgrees` in
-  `api/_panel.js`, decides whether a food's calories match its macros (Atwater 4/4/9 plus 7 for
-  alcohol; fiber and sugar alcohols may count zero; a 0 kcal panel whose macros carry energy is a
-  missing value). Open Food Facts (`offToFood`), USDA search (`trimPool` → `usablePanel`, applied to
-  every pool before ranking) and USDA barcode (a failing match is treated as no USDA match, so Open
-  Food Facts may answer) all use it. USDA records with no energy nutrient at all are dropped. Carbs
-  fall back to "by summation" (1050) and fat to NLEA (1085) when the primary nutrient is absent.
-  Covered by `panel.test.js`.
+- **Nutrition data validation — PERMANENT REQUIREMENT (`Live`, 2026-12-03).** No externally
+  sourced nutrition panel reaches a member unless it passes the shared rule in `api/_panel.js`.
+  This binds every current and future external food data provider (USDA, Open Food Facts, any
+  future database, restaurant API, barcode or photo source): a new provider is not done until
+  its panels go through this gate at the server boundary, before ranking, caching or display.
+  - *Completeness (every source):* an energy value must be REPORTED. A missing value is never
+    read as 0 (USDA Foundation 2758986 "Mayonnaise, Regular" and the 2026 Foundation oils list
+    fat but no energy). Carbs fall back to "by summation" (1050) and fat to NLEA (1085) when
+    the primary nutrient is absent, so those are not misread as 0 either.
+  - *Agreement (label-derived panels — USDA Branded, Open Food Facts, future label sources):*
+    `energyAgrees` — energy within the Atwater band `low…high` (4/4/9, alcohol 7; fiber and
+    sugar alcohols may count 0) ± max(25 % of the larger value, 30 kcal/100 g, label rounding
+    for one serving = 13.5 kcal × 100 / serving g). A 0 kcal panel whose low estimate exceeds
+    max(10 kcal, that rounding) is a missing value. Rationale, constants and the real-data
+    audit behind them are in the `api/_panel.js` header.
+  - *USDA-computed panels (Foundation, SR Legacy, FNDDS)* need completeness only: USDA derives
+    their energy with food-specific factors and fiber/polyol/alcohol adjustments the panel does
+    not expose (stevia 0 kcal with 100 g carbs; sugar-free gum 268 kcal for 95 g carbs).
+  - *Where it runs:* `trimPool` → `usablePanel` on every USDA search pool (before ranking and
+    before the response cache); `/api/usda-barcode` (a failing USDA label counts as no match,
+    so the Open Food Facts fallback may answer); `offToFood` for Open Food Facts.
+  - *Caches cannot bypass it:* the durable response cache key embeds a fingerprint of
+    `usda-search.js` and `_panel.js` (or the deploy commit), the warm pool cache holds
+    post-validation pools and dies with the deployment, search responses are browser-cached
+    60 s, and the barcode request carries `pv=<rule version>` — bump it in `nutrition.js`
+    whenever the rule changes. The service worker never caches `/api`.
+  - *Stored snapshots* (favorites, recents, the `foods` quick-add definitions, saved meals,
+    repeat logging) reuse the panel captured when the food was first logged; they are safe
+    because every external entry point is validated. A rule change does not retro-validate
+    them — audit stored data (food_logs, foods, user_food_favorites, saved_meals) when the
+    rule tightens. Trimmed snapshots cannot distinguish "0" from "missing", so this check
+    belongs at ingestion, not in the client.
+  - *Manual entries* (source `manual`, typed by the member or coach) are the member's own data
+    and are never blocked by this rule.
+  - Measured on 1,960 real USDA foods (10 queries incl. oils, sweeteners, sugar-free, bread,
+    protein bars): 15 rejected (0.77 %) — 14 with no energy value, 1 label with energy but no
+    carbs — and 0 false rejections. Covered by `panel.test.js`.
 - **Extension seam:** `options.signals` — pure `(candidate, features, ctx) → number` passes.
   Phases 4.2.3+ (confidence, correction memory, portion compatibility, meal context,
   preferences) plug in there without touching candidate acquisition or creating a second

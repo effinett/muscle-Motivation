@@ -677,6 +677,11 @@ Small calorie surplus · Progressive overload · High protein · Consistent trai
     provenance is never stamped on it. It never enters search **ranking** (`foods`), and AI Quick Log,
     saved meals and the resolver never receive it. Do not widen this to other surfaces without Effi's
     approval.
+- **Every external nutrition source must pass the shared validation rule (`api/_panel.js`) at
+  the server boundary before ranking, caching or display** — permanent requirement for USDA,
+  Open Food Facts and any future provider (owner decision 2026-12-03). A missing energy value
+  is never treated as 0; label-derived panels must have calories that agree with their macros.
+  Manual entries are never blocked. Details: `docs/architecture.md` "Nutrition data validation".
 - **All entries are confirmed by the user before saving.**
 - **All logged foods contribute to daily cal/protein/carb/fat/micronutrient tracking.**
 - **Food-logging surfaces (`Live` and `Planned`):**
