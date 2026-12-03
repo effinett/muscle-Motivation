@@ -840,3 +840,11 @@ test('trimPool drops USDA records with no energy value, keeps true 0 kcal foods'
   assert.strictEqual(pool[2].nutrients.kcal, 0);
   assert.deepStrictEqual(trimPool(undefined), []);
 });
+
+test('trimFood never shows a negative gram (USDA carbs "by difference")', () => {
+  const { trimFood, usablePanel } = _internals;
+  const bison = { fdcId: 1, description: 'Bison, ground, raw', dataType: 'Foundation',
+    foodNutrients: [{ nutrientId: 2047, value: 164 }, { nutrientId: 1003, value: 19.9 }, { nutrientId: 1005, value: -0.15 }, { nutrientId: 1004, value: 8.88 }] };
+  assert.strictEqual(usablePanel(bison), true);
+  assert.strictEqual(trimFood(bison).nutrients.carbs, 0);
+});

@@ -164,12 +164,14 @@ function trimFood(f) {
     servingSizeUnit: f.servingSizeUnit || '',
     householdServing: f.householdServingFullText || '',
     nutrients: {
-      kcal:    pickNutrient(nutrients, N_ENERGY),
-      protein: pickNutrient(nutrients, N_PROTEIN),
-      carbs:   pickNutrient(nutrients, N_CARBS),
-      fat:     pickNutrient(nutrients, N_FAT),
-      fiber:   pickNutrient(nutrients, N_FIBER),
-      sugar:   pickNutrient(nutrients, N_SUGAR),
+      // Clamped at 0: a carb value "by difference" may be a rounding hair below
+      // 0 (validated in api/_panel.js); a member never sees a negative gram.
+      kcal:    Math.max(0, pickNutrient(nutrients, N_ENERGY)),
+      protein: Math.max(0, pickNutrient(nutrients, N_PROTEIN)),
+      carbs:   Math.max(0, pickNutrient(nutrients, N_CARBS)),
+      fat:     Math.max(0, pickNutrient(nutrients, N_FAT)),
+      fiber:   Math.max(0, pickNutrient(nutrients, N_FIBER)),
+      sugar:   Math.max(0, pickNutrient(nutrients, N_SUGAR)),
     },
   };
 }

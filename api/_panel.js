@@ -55,6 +55,7 @@ const LABEL_ROUNDING_KCAL_PER_SERVING = 13.5;
 const ZERO_FLOOR_KCAL = 10;
 const UNLISTED_ALCOHOL_MAX_KCAL = 230;     // per 100 ml, liquids with ~0 protein/fat only
 const LABEL_ROUNDING_G_PER_MACRO = 0.5;    // labels round each macro to the nearest gram
+const NEGATIVE_ROUNDING_G = 1;            // carbs "by difference" may dip just below 0
 
 // Basic sanity (every source, USDA-computed and label alike). Physical limits:
 // nothing exceeds 100 g of a nutrient per 100 g, and pure fat is ~900 kcal.
@@ -101,7 +102,13 @@ function energyAgrees(p) {
 function panelSane(p) {
   if (!reported(p.kcal)) return false;                           // missing ≠ 0
   const keys = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'polyols', 'alcohol'];
-  if (keys.some((k) => reported(p[k]) && +p[k] < 0)) return false;
+  // USDA computes carbohydrate "by difference" (100 − water − protein − fat −
+  // ash), so analytical rounding can leave it slightly below 0 (Foundation
+  // ground bison −0.15 g, ground lamb −0.25 g). Down to −1 g is rounding and
+  // reads as 0 (trimFood clamps); anything more negative, or negative energy,
+  // is an error.
+  if (reported(p.kcal) && +p.kcal < 0) return false;
+  if (keys.some((k) => k !== 'kcal' && reported(p[k]) && +p[k] < -NEGATIVE_ROUNDING_G)) return false;
   const serving = num(p.servingGrams);
   const gSlack = serving > 0 ? LABEL_ROUNDING_G_PER_MACRO * 100 / serving : 0.5;
   if (['protein', 'carbs', 'fat', 'fiber', 'sugar', 'alcohol'].some((k) => num(p[k]) > 100 + gSlack)) return false;
@@ -129,5 +136,5 @@ function computedEnergyPlausible(p) {
 module.exports = {
   energyAgrees, panelSane, computedEnergyPlausible,
   BAND_TOLERANCE, MIN_TOLERANCE_KCAL, LABEL_ROUNDING_KCAL_PER_SERVING, ZERO_FLOOR_KCAL,
-  UNLISTED_ALCOHOL_MAX_KCAL, MAX_KCAL_PER_100G, MAX_MACRO_SUM_PER_100G, SPECIFIC_FACTORS,
+  UNLISTED_ALCOHOL_MAX_KCAL, NEGATIVE_ROUNDING_G, MAX_KCAL_PER_100G, MAX_MACRO_SUM_PER_100G, SPECIFIC_FACTORS,
 };

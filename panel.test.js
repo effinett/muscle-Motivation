@@ -88,7 +88,8 @@ test('panelSane rejects physically impossible panels (real Branded records)', ()
   assert.strictEqual(panelSane({ kcal: 1700, protein: 0, carbs: 0, fat: 200, servingGrams: 5 }), false);
   // Red wine vinegar (1836589): 2,000 kcal per 100 ml
   assert.strictEqual(panelSane({ kcal: 2000, protein: 0, carbs: 0, fat: 0, servingGrams: 30 }), false);
-  assert.strictEqual(panelSane({ kcal: 100, protein: -1, carbs: 20, fat: 1 }), false, 'negative value');
+  assert.strictEqual(panelSane({ kcal: 100, protein: -2, carbs: 20, fat: 1 }), false, 'materially negative value');
+  assert.strictEqual(panelSane({ kcal: -5, protein: 0, carbs: 0, fat: 0 }), false, 'negative energy');
   assert.strictEqual(panelSane({ kcal: null, protein: 1.25 }), false, 'missing energy is not 0');
   assert.strictEqual(panelSane({ kcal: 150, protein: null, carbs: null, fat: null }), false, 'energy with no macro reported');
 });
@@ -98,6 +99,9 @@ test('panelSane keeps real foods, including label rounding on small servings', (
   assert.ok(panelSane({ kcal: 0, protein: 0, carbs: 0, fat: 0 }));                             // water
   assert.ok(panelSane({ kcal: 0, protein: 0, carbs: 100, fat: 0, servingGrams: 1 }));          // sweetener packet
   assert.ok(panelSane({ kcal: 231, protein: 0, carbs: 0, fat: 0, alcohol: 33.4 }));            // vodka
+  // USDA Foundation ground bison / lamb: carbs "by difference" a rounding hair below 0
+  assert.ok(panelSane({ kcal: 164, protein: 19.9, carbs: -0.15, fat: 8.88 }));
+  assert.ok(panelSane({ kcal: 242, protein: 17.5, carbs: -0.251, fat: 18.6 }));
   // World Class apple buns (2554355): macros sum 105.4 g on a 55 g serving — label rounding, kept
   assert.ok(panelSane({ kcal: 545, protein: 9.09, carbs: 67.3, fat: 29.1, servingGrams: 55 }));
 });
@@ -107,11 +111,14 @@ test('computedEnergyPlausible: trusts USDA factors, catches gross errors', () =>
   assert.ok(computedEnergyPlausible({ kcal: 268, protein: 0, carbs: 94.8, fat: 0.4 }));        // FNDDS sugar-free gum
   assert.ok(computedEnergyPlausible({ kcal: 158, protein: 18, carbs: 4.05, fat: 17.6 }));      // SR chicken spread
   assert.ok(computedEnergyPlausible({ kcal: 680, protein: 0.96, carbs: 0.57, fat: 74.85 }));   // SR mayonnaise
+  assert.ok(computedEnergyPlausible({ kcal: 164, protein: 19.9, carbs: -0.15, fat: 8.88 }));   // Foundation ground bison
   assert.strictEqual(computedEnergyPlausible({ kcal: 690, protein: 31, carbs: 0, fat: 3.6 }), false);  // kJ stored as kcal
   assert.strictEqual(computedEnergyPlausible({ kcal: 0, protein: 0.96, carbs: 0.57, fat: 74.85 }), false);
 });
 
 test('unlisted alcohol: liquids with ~0 protein/fat only', () => {
+  // Real Branded "OATMEAL" (USDA #1 Branded result for "oatmeal"): 1,580 kJ stored as kcal
+  assert.strictEqual(panelSane({ kcal: 1580, protein: null, carbs: 66.7, fat: 6.67, servingGrams: 45 }), false);
   // Real Branded cooking wines: energy with no listed alcohol, 30 ml servings
   assert.ok(energyAgrees({ kcal: 67, protein: 0, carbs: 0, fat: 0, servingGrams: 30, liquid: true }));
   assert.ok(energyAgrees({ kcal: 100, protein: 0, carbs: 10, fat: 0, servingGrams: 30, liquid: true }));
