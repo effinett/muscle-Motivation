@@ -353,14 +353,17 @@
     });
     var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     var W = duration();
-    if (W && ctx.lengthMin) {
-      var sec = W.estimate(finalRows, ctx.lengthMin);
+    // The target comes from ctx, or from the build result itself.
+    var lengthMin = ctx.lengthMin || (built && !Array.isArray(built) && built.lengthMin) || null;
+    if (W && lengthMin) {
+      var sec = W.estimate(finalRows, lengthMin);
       result.estimateMin = Math.round(sec / 60);
       // Same tolerance rule as WorkoutDuration.build: a plan may tighten it.
       var plan = ctx.plan || {};
       var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
         ? Math.max(0, plan.overToleranceSec) : W.OVER_TOLERANCE_SEC;
-      result.fits = sec <= ctx.lengthMin * 60 + overSec;
+      result.lengthMin = lengthMin;
+      result.fits = sec <= lengthMin * 60 + overSec;
     }
     return result;
   }
@@ -457,7 +460,8 @@
     return out;
   }
 
-  // Hard checks for one week of built sessions (any failure blocks).
+  // Hard checks for one week of built sessions (any failure blocks). Each
+  // session must carry `fits: true`; a missing duration check fails.
   // week: { setup, inventory, scheduleKeys, expectedKeys, sessions: [{ key, exercises, fits }] }
   function hardChecks(week) {
     var failures = [];
@@ -466,7 +470,8 @@
       failures.push({ kind: 'split', scheduleKeys: week.scheduleKeys, expectedKeys: week.expectedKeys });
     }
     (week.sessions || []).forEach(function (s) {
-      if (s.fits === false) failures.push({ kind: 'duration', session: s.key });
+      // Fail closed: a session whose duration was never checked does not pass.
+      if (s.fits !== true) failures.push({ kind: 'duration', session: s.key, checked: s.fits === false });
       (s.exercises || []).forEach(function (ex) {
         if (EQUIPMENT_FREE_SETUPS[week.setup]) {
           if (!isEquipmentFree(ex.exercise_id)) failures.push({ kind: 'equipment_free', session: s.key, exercise: ex.name });

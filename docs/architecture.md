@@ -609,8 +609,9 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
   sessions, ≥ 6 direct sets, week treated as repeating). Cardio (`gait`) and `mobility` never count.
   `reviewTriggers(variant, gym)` → volume below 80%, a lost pattern, worse recovery: **review prompts,
-  never failures, never added volume**. `hardChecks(week)` → `split`, `duration`, `equipment`,
-  `equipment_free` failures.
+  never failures, never added volume**. `hardChecks(week)` → `split`, `duration` (fail closed: a session
+  without `fits: true` fails), `equipment`, `equipment_free` failures. `adapt` takes the target length from
+  `ctx.lengthMin` or the build result's own `lengthMin`.
 - **Invariants:** inputs never mutated; gym sessions pass through `adapt` unchanged (locked against the
   baseline for all 20 cells); the equipment-free allowlist is the only source of "needs nothing".
 - Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:

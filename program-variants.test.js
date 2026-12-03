@@ -269,6 +269,16 @@ test('the duration recheck honours a plan that tightens the overrun tolerance, a
   assert.strictEqual(W.build(ex, { overToleranceSec: 0 }, 30).fits, false, 'the case actually exercises the tighter tolerance');
 });
 
+test('passing a whole build result rechecks duration against its own length; an unchecked session fails', () => {
+  const ex = [row('Goblet Squat', 6, 8, 12, 180), row('Dumbbell Row', 6, 8, 12, 180), row('Dumbbell Press', 6, 8, 12, 180)];
+  const built = W.build(ex, {}, 30);
+  const r = PV.adapt(built, { setup: 'home', inventory: CONFIG.D, slots: {} });
+  assert.strictEqual(r.lengthMin, 30);
+  assert.strictEqual(r.fits, false);
+  const unchecked = PV.hardChecks({ setup: 'home', inventory: CONFIG.D, scheduleKeys: [], expectedKeys: [], sessions: [{ key: 's', exercises: [row('Goblet Squat', 3)] }] });
+  assert.deepStrictEqual(unchecked.map((f) => [f.kind, f.checked]), [['duration', false]]);
+});
+
 test('a session pushed past its length by restructuring is flagged, not cut', () => {
   const ex = [row('Goblet Squat', 6, 8, 12, 180), row('Dumbbell Row', 6, 8, 12, 180), row('Dumbbell Press', 6, 8, 12, 180)];
   const r = PV.adapt({ exercises: ex }, { setup: 'home', inventory: CONFIG.D, slots: {}, lengthMin: 30 });
