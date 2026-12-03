@@ -141,7 +141,7 @@
     '4331a223-ad04-4b87-9f36-817ee2b8dea5': [['resistance_bands']], // Band Lateral Raise
     '66255be0-4c5d-4ea1-9b75-02029ab88d4b': [['resistance_bands']], // Band Pull-Apart
     '72f01eeb-6e45-4165-b575-154917a1aa8d': [['resistance_bands']], // Band Squat
-    'eb428a86-18d8-42cc-b7bf-f2808897bf74': [['resistance_bands']], // Band Triceps Extension
+    'eb428a86-18d8-42cc-b7bf-f2808897bf74': [['resistance_bands', 'door_anchor']], // Band Triceps Extension (high-anchored pushdown)
     '00ac1d4d-cb22-46ab-89ac-0fb1618110cc': [['resistance_bands']], // Standing Hip Abduction
     // Other
     '1d49b4cb-7006-4a4b-99ed-390d0f7c2072': [['kettlebell']] // Kettlebell Swing
@@ -287,7 +287,8 @@
         var target = rows.filter(function (t) {
           return !t.pending && (t.from === fb.to || t.ex.exercise_id === fb.to);
         })[0];
-        var cap = fb.max != null ? fb.max : MOVE_SETS_MAX;
+        // An authored max may lower the limit, never raise it (+2 per target).
+        var cap = fb.max != null ? Math.min(Number(fb.max) || 0, MOVE_SETS_MAX) : MOVE_SETS_MAX;
         var key = target ? target.from : null;
         var room = target ? cap - (extra[key] || 0) : 0;
         if (target && room > 0) {

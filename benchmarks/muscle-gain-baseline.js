@@ -6,7 +6,8 @@
  * exercises and set counts `workout-duration.js` produces, plus `fits`.
  *
  * Source: the live Routine snapshot in muscle-gain-duration-fixtures.js and the
- * real schedules.js. The locked copy is muscle-gain-baseline.json; the test
+ * real schedules.js. Every built exercise row is locked whole (sets, rep range,
+ * rest, notes, tracking, optional flags), not only ids and sets. The locked copy is muscle-gain-baseline.json; the test
  * muscle-gain-baseline.test.js fails if gym output ever changes.
  *
  * Regenerate ONLY for an owner-approved change to Muscle Gain:
@@ -39,7 +40,12 @@ function compute() {
         days, length: len, keys,
         sessions: keys.map((key) => {
           const r = W.build(SESSIONS[key], PLANS[key], len);
-          return { key, fits: r.fits, exercises: r.exercises.map((e) => [e.exercise_id, e.sets]) };
+          // The complete built rows: identity, sets, rep range, rest, notes,
+          // tracking and optional-cardio fields, so any prescription change fails.
+          return {
+            key, fits: r.fits, estimateMin: r.estimateMin,
+            liftingMin: r.liftingMin, optionalMin: r.optionalMin, exercises: r.exercises
+          };
         })
       };
     }

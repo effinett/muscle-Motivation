@@ -19,6 +19,14 @@ test('gym output is byte-identical to the locked baseline', () => {
   assert.deepStrictEqual(B.compute(), locked);
 });
 
+test('the lock holds complete prescriptions, not only ids and sets', () => {
+  const ex = locked.cells['4x60'].sessions[0].exercises[0];
+  for (const f of ['name', 'exercise_id', 'sets', 'reps_low', 'reps_high', 'rest_sec']) assert.ok(f in ex, f);
+  const changed = B.compute();
+  changed.cells['4x60'].sessions[0].exercises[0].reps_high += 1;
+  assert.notDeepStrictEqual(changed, locked, 'a rep-range change must fail the lock');
+});
+
 test('every locked cell fits its target length', () => {
   for (const [k, c] of Object.entries(locked.cells)) {
     for (const s of c.sessions) assert.strictEqual(s.fits, true, k + ' ' + s.key);

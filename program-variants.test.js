@@ -76,6 +76,8 @@ test('canPerform fails closed and follows what the person owns', () => {
   assert.strictEqual(PV.canPerform(id('Chin-Up'), CONFIG.C), false);
   assert.strictEqual(PV.canPerform(id('Chin-Up'), CONFIG.D), true);
   assert.strictEqual(PV.canPerform(id('Band Row'), ['resistance_bands']), false, 'needs the door anchor');
+  assert.strictEqual(PV.canPerform(id('Band Triceps Extension'), ['resistance_bands']), false, 'a high-anchored pushdown');
+  assert.strictEqual(PV.canPerform(id('Band Triceps Extension'), ['resistance_bands', 'door_anchor']), true);
 });
 
 test('bodyweight setup is genuinely equipment-free, whatever the person owns (R7)', () => {
@@ -203,6 +205,14 @@ test('move_sets is capped at +2 sets per target and follows a target that was it
   assert.strictEqual(r.changes[3].reason, 'move_sets target unavailable');
 });
 
+test('an authored move_sets max can lower the +2 limit but never raise it', () => {
+  const ex = [row('Dumbbell Row', 4), row('Lat Pulldown', 4)];
+  const big = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row'), max: 10 } } } });
+  assert.deepStrictEqual(big.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 6]]);
+  const small = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row'), max: 1 } } } });
+  assert.deepStrictEqual(small.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 5]]);
+});
+
 test('an exercise with no slot is removed and reported, never forced (fail closed)', () => {
   const ex = [row('Barbell Back Squat', 4), row('Goblet Squat', 3)];
   const before = JSON.stringify(ex);
@@ -234,7 +244,7 @@ const GYM_DIRECT = {
   '6x30': [7, 14, 14, 4, 4, 10, 6, 4, 0, 2], '6x45': [14, 22, 18, 10, 10, 16, 7, 4, 4, 3],
   '6x60': [15, 22, 18, 10, 10, 20, 9, 4, 8, 18], '6x90': [20, 30, 24, 14, 15, 26, 11, 8, 11, 24]
 };
-const weekOf = (cell) => cell.sessions.map((s) => ({ key: s.key, exercises: s.exercises.map(([exercise_id, sets]) => ({ exercise_id, sets })) }));
+const weekOf = (cell) => cell.sessions.map((s) => ({ key: s.key, exercises: s.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: e.sets })) }));
 
 test('the catalog snapshot covers every Muscle Gain exercise, including length-plan additions', () => {
   const ids = new Set();
