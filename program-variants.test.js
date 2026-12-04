@@ -199,7 +199,7 @@ test('the same workout differs by what the person owns, and every result is poss
     assert.deepStrictEqual(fails, [], c.id);
     assert.deepStrictEqual(r.unresolved, [], c.id);
   }
-  assert.deepStrictEqual(out.A, ['Push-Up 4', 'Dumbbell Row 6', 'Dumbbell Shoulder Press 3', 'Rear Delt Fly 3', 'Bicep Curl 3', 'Overhead Tricep Extension 3']);
+  assert.deepStrictEqual(out.A, ['Push-Up 4', 'Dumbbell Row 5', 'Dumbbell Shoulder Press 3', 'Rear Delt Fly 3', 'Bicep Curl 3', 'Overhead Tricep Extension 3']);
   assert.deepStrictEqual(out.D, ['Dumbbell Press 4', 'Chest-Supported Dumbbell Row 4', 'Dumbbell Shoulder Press 3', 'Chin-Up 3', 'Band Pull-Apart 3', 'Bicep Curl 3', 'Overhead Tricep Extension 3']);
   assert.notDeepStrictEqual(out.A, out.B);
   assert.notDeepStrictEqual(out.C, out.D);
@@ -235,7 +235,7 @@ test('a swapped optional cardio block stays optional', () => {
 });
 
 test('move_sets is capped at +2 sets per target and follows a target that was itself swapped', () => {
-  const ex = [row('Bench Press', 4), row('Barbell Row', 4), row('Lat Pulldown', 3), row('Straight-Arm Pulldown', 3)];
+  const ex = [row('Bench Press', 4), row('Barbell Row', 3), row('Lat Pulldown', 3), row('Straight-Arm Pulldown', 3)];
   const slots = {
     [id('Barbell Row')]: { options: [row('Dumbbell Row', 0)] },
     [id('Lat Pulldown')]: { options: [], fallback: { type: 'move_sets', to: id('Barbell Row') } },
@@ -243,18 +243,30 @@ test('move_sets is capped at +2 sets per target and follows a target that was it
     [id('Bench Press')]: { options: [], fallback: { type: 'drop', reason: 'test: no press available' } }
   };
   const r = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots });
-  assert.deepStrictEqual(r.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 6]]);
+  assert.deepStrictEqual(r.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 5]]);
   assert.deepStrictEqual(r.changes.map((c) => c.type), ['swap', 'drop', 'move_sets', 'drop']);
   assert.strictEqual(r.changes[1].reason, 'test: no press available');
-  assert.strictEqual(r.changes[3].reason, 'move_sets target unavailable');
+  assert.strictEqual(r.changes[3].reason, 'set limit reached on Dumbbell Row');
+});
+
+test('moved sets never take an exercise past EXERCISE_SETS_MAX; the slot uses its alternative instead', () => {
+  assert.strictEqual(PV.EXERCISE_SETS_MAX, 5);
+  const ex = [row('Dumbbell Row', 4), row('Lat Pulldown', 3)];
+  const cap = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row') } } } });
+  assert.deepStrictEqual(cap.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 5]]);
+  const alt = PV.adaptForEquipment([row('Dumbbell Row', 5), row('Lat Pulldown', 3)], { inventory: CONFIG.A,
+    slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row'), else: row('Dumbbell Pullover', 0) } } } });
+  const names = alt.exercises.map((e) => e.name);
+  assert.ok(names.includes('Dumbbell Row'));
+  assert.ok(!alt.exercises.some((e) => e.sets > 5));
 });
 
 test('an authored move_sets max can lower the +2 limit but never raise it', () => {
-  const ex = [row('Dumbbell Row', 4), row('Lat Pulldown', 4)];
+  const ex = [row('Dumbbell Row', 3), row('Lat Pulldown', 4)];
   const big = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row'), max: 10 } } } });
-  assert.deepStrictEqual(big.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 6]]);
+  assert.deepStrictEqual(big.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 5]]);
   const small = PV.adaptForEquipment(ex, { inventory: CONFIG.A, slots: { [id('Lat Pulldown')]: { fallback: { type: 'move_sets', to: id('Dumbbell Row'), max: 1 } } } });
-  assert.deepStrictEqual(small.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 5]]);
+  assert.deepStrictEqual(small.exercises.map((e) => [e.name, e.sets]), [['Dumbbell Row', 4]]);
 });
 
 test('an exercise with no slot is removed and reported, never forced (fail closed)', () => {

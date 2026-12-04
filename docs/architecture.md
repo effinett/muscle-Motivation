@@ -619,7 +619,16 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   re-estimates with the plan's own overrun tolerance (as `build` resolves it). Sets the engine moved use
   spare time only: on a non-gym session that runs long they give way first, newest first, each listed
   as `length_moved_sets`. Programmed work is never trimmed: a session that still doesn't fit is flagged
-  `fits: false`.
+  `fits: false`. Moved sets never take an exercise past `EXERCISE_SETS_MAX` (5); past it the slot uses
+  its `else` alternative or is skipped (`set limit reached`). `ctx.taken` lists ids already in the
+  session so an option never duplicates them. A beginner option marked `written_needs_ability` never
+  falls back to the written exercise (a full chin-up); the slot's options and fallback decide.
+- **`adaptSession(routine, plan, ctx)`** (Phase 4 revision 2; the home path): beginner options →
+  equipment over the full Routine and every length-plan addition (an addition that can't be done, or
+  would repeat an exercise, is skipped as `length_add_unavailable`) → moved sets give way first if the
+  Routine is over the length → `WorkoutDuration.build` with the plan's refs mapped to their stand-ins
+  (same trim/add rules, essentials and floors as the gym; changes listed as `length_*`) → the beginner
+  ramp. `ctx.setup === 'gym'` is exactly `adapt(build(...))`, so the gym baseline is untouched.
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
   applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
@@ -638,13 +647,22 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:
   `benchmarks/muscle-gain-baseline.js` + `.json`, test `muscle-gain-baseline.test.js`. Tests:
   `program-variants.test.js`.
+- **Review triggers** also skip a "bigger hard session" when the variant's session has fewer than 6
+  direct sets for the muscle (`HARD_SESSION_SETS`).
+- **Duration estimate:** `WorkoutDuration.estimate(rows, len, model)` and `build` (via
+  `plan.durationModel`) accept `'detailed'`: per rep set `setSetupSec + secPerRep × range midpoint`
+  (8–12 → 45 s, equal to MODEL), `per_side` rows timed per side plus a switch, `setup_sec` once per
+  exercise. Every caller without it gets MODEL exactly (live gym unchanged).
 - **Phase 4 home workouts (DRAFT, not loaded by any page).** Authoring source
   `benchmarks/muscle-gain-home.js` (`HOME_MAP` gym exercise → home slot, `SESSION_OVERRIDES`,
   `generate()` → per session `{ routine, plan, slots }`); matrix `benchmarks/muscle-gain-home-matrix.js`
   (2,560 weekly runs, hard checks + review triggers); review package generator
   `benchmarks/muscle-gain-home-report.js` → `docs/adaptive-programs-phase4-review.md`. Locked by
-  `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, matrix
-  passes, package current, nothing published).
+  `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, beginner
+  options direct/close, matrix passes incl. the independent split, session identity, beginner ability
+  and per-exercise checks, package current, nothing published). The matrix compares volume with the gym
+  week built under the same detailed estimate (`gymDetailed()`); the package also shows the live gym
+  prescription.
 
 ### Other shared modules (`Live`)
 

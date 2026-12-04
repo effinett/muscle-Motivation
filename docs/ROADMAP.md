@@ -992,11 +992,31 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     picker filter by the person's own equipment (`ProgramVariants.canPerform` through Swap's
     `candidateFilter`, plus the picker's equivalent), with the equipment-free restriction kept; the
     feature flag stays off until this is in place and tested.
-  - **Phase 4 (2026-12-04): drafted for owner review, nothing published.** 13 home workouts, the
-    2,560-run matrix (all hard checks pass), the `reviewSlots` gate at zero errors in CI, and the review
-    package `docs/adaptive-programs-phase4-review.md`. Exit: Effi approves the workouts and the
-    package's decisions (moved sets giving way on long sessions, the related replacements, beginner
-    chin-ups without bands, catalog gaps). No production Program, Routine or catalog row is changed.
+  - **Phase 4 (2026-12-04): revision 2 in owner review, nothing published.** 13 home workouts, the
+    2,560-run matrix (all hard checks pass at full volume and with the beginner ramp), the `reviewSlots`
+    gate at zero errors in CI, and the generated review package `docs/adaptive-programs-phase4-review.md`.
+    Owner review 2026-12-04 decisions applied: moved sets give way first (approved); Face Pull → Band
+    Pull-Apart approved; Chin-Up → Dumbbell Row a last-resort restructure; Bench Dip is not the
+    close-grip replacement; beginners are never given chin-ups for owning a bar; at most 5 sets per
+    exercise from moved sets. Home durations use the opt-in detailed estimate (reps, both sides, setup);
+    the live gym estimate and baseline are unchanged. Exit: Effi approves the workouts and the
+    package's §3 decisions. No production Program, Routine or catalog row is changed.
+  - **Catalog proposal 2 (2026-12-04, proposal only):** `docs/adaptive-programs-catalog-proposal-2.md`
+    — Dumbbell Bent-Over Row, Floor Dumbbell Pullover, Dumbbell Hip Thrust, Hamstring Walkout,
+    Band-Assisted Chin-Up, Negative Chin-Up (ability-gated), Close-Grip Push-Up; Lying Dumbbell Leg Curl
+    not recommended (dumbbell-between-feet risk). Each needs owner approval and the Phase 3 release path;
+    approved ones join the 5.1.6-L Gym Visual list.
+  - **Future personalization requirements (recorded 2026-12-04, not scheduled):** maximum available
+    dumbbell weight in profile equipment; progression when no heavier weight exists (reps to a cap,
+    tempo, pauses, unilateral variation, shorter rest, harder family member — never "add weight" that
+    doesn't exist); ability-based exercise selection (ask once, then a progression ladder, e.g. band
+    lat pulldown → band-assisted → negative → full chin-up). Belongs with §10.16b prescription
+    intelligence.
+  - **Outstanding:** the end-to-end mobile workout and Swap test on a dedicated test account
+    (instructions: `docs/test-account-mobile-e2e.md`; its one membership row needs owner approval).
+  - **Recorded, not changed:** the live gym duration estimate ignores rep ranges and both sides of
+    unilateral exercises; switching the gym to the detailed estimate would change live sessions and
+    needs its own approval.
 
 **Binding constraints.**
 

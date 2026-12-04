@@ -14,16 +14,25 @@
  *     gate); related ones are restructures listed for review.
  *   • Fallbacks never add a different target muscle: move_sets onto a lift in the
  *     same session that trains it (+2 sets max), or a written drop reason.
- *   • Sets and rest follow the gym session (so its volume and length plan
- *     carry over). Rep ranges are chosen for progression with dumbbells (about
- *     50 lb per hand at most): heavier barbell ranges move up, so the top of the
- *     range is still reachable and progression.js can ask for more weight.
+ *   • Sets follow the gym session (so its volume and length plan carry over).
+ *     Rep ranges are chosen for progression with moderate dumbbells: heavier
+ *     barbell ranges move up, so the top of the range is still reachable and
+ *     progression.js can ask for more weight. (No dumbbell weight is assumed
+ *     per person yet: maximum available resistance is a recorded future
+ *     personalization requirement, roadmap 4.3.9H.)
+ *   • Rest is never longer than the gym's, and is set for the home exercise
+ *     (restFor): a unilateral exercise works sides in turn, so each side
+ *     already rests while the other works — 60 s between rounds; a bilateral
+ *     dumbbell lift at 8+ reps needs at most 120 s, not a heavy barbell's 180.
+ *   • Durations use WorkoutDuration's detailed estimate (both sides, rep
+ *     range, band setup), not the original per-set constant.
  *   • Progression never transfers between exercises (CP5): a home exercise
  *     starts from its own history.
  */
 
 const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
 const F = require('./muscle-gain-duration-fixtures.js');
+const PV = require('../program-variants.js');
 
 const BY_NAME = new Map(EXERCISE_CATALOG.map((e) => [e.name, e]));
 const BY_ID = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
@@ -58,17 +67,19 @@ const HOME_MAP = {
     options: [x('Dumbbell Press', 8, 12), x('Dumbbell Floor Press', 8, 12), x('Push-Up', 8, 15, PUSH_UP_NOTE)] },
   'Cable Fly': { write: x('Dumbbell Fly', 10, 15), fallback: { move_to: PRESSES } },
   'Pec Deck': { write: x('Dumbbell Fly', 10, 15), fallback: { move_to: PRESSES } },
-  'Close-Grip Bench Press': { write: x('Bench Dip', 10, 15),
-    fallback: { drop: 'No bench: the 90-minute triceps press is skipped; both triceps extensions keep the triceps work.' } },
+  // No home close-grip press in the catalog yet (Close-Grip Push-Up is in the
+  // catalog proposal). Bench Dip is not made the automatic choice (owner
+  // review 2026-12-04: shoulder comfort), so the 90-minute add is skipped.
+  'Close-Grip Bench Press': { skip: 'No close-grip press at home yet (Close-Grip Push-Up is proposed for the catalog); the session\'s two triceps extensions keep the triceps work.' },
   // ── Vertical push / shoulders ──
   'Overhead Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
   'Machine Shoulder Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
   'Cable Lateral Raise': { write: x('Lateral Raise', 12, 20) },
   // ── Pulls ──
   'Lat Pulldown': { write: x('Chin-Up', 5, 10), options: [x('Band Lat Pulldown', 10, 15)],
-    beginner: x('Band Lat Pulldown', 10, 15), fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
+    beginner: x('Band Lat Pulldown', 10, 15), beginnerNeedsAbility: true, fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
   'Neutral-Grip Lat Pulldown': { write: x('Chin-Up', 6, 10), options: [x('Band Lat Pulldown', 10, 15)],
-    beginner: x('Band Lat Pulldown', 10, 15), fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
+    beginner: x('Band Lat Pulldown', 10, 15), beginnerNeedsAbility: true, fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
   'Barbell Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
   'Seated Cable Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
   'Chest-Supported Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
@@ -80,8 +91,12 @@ const HOME_MAP = {
   'Reverse Pec Deck': { write: x('Rear Delt Fly', 12, 20), options: [x('Band Pull-Apart', 15, 20)] },
   // ── Arms ──
   'Barbell Curl': { write: x('Bicep Curl', 8, 12) },
-  'Cable Curl': { write: x('Band Bicep Curl', 12, 15), options: [x('Bicep Curl', 12, 15)], fallback: { move_to: CURLS } },
-  'Incline Dumbbell Curl': { write: x('Incline Dumbbell Curl', 10, 12), options: [x('Bicep Curl', 10, 12)] },
+  // Several curl options so a session without bands or a bench still gets a
+  // second, different curl rather than more sets of the same one.
+  'Cable Curl': { write: x('Band Bicep Curl', 12, 15),
+    options: [x('Bicep Curl', 12, 15), x('Concentration Curl', 10, 15), x('Hammer Curl', 10, 12)], fallback: { move_to: CURLS } },
+  'Incline Dumbbell Curl': { write: x('Incline Dumbbell Curl', 10, 12),
+    options: [x('Bicep Curl', 10, 12), x('Concentration Curl', 10, 15), x('Hammer Curl', 10, 12)] },
   'Tricep Pushdown': { write: x('Band Triceps Extension', 10, 15), options: [x('Triceps Kickback', 10, 15)] },
   'Rope Pushdown': { write: x('Band Triceps Extension', 10, 15), options: [x('Triceps Kickback', 10, 15)] },
   'Overhead Cable Triceps Extension': { write: x('Overhead Tricep Extension', 10, 15) },
@@ -101,7 +116,10 @@ const HOME_MAP = {
     beginner: x('Glute Bridge', 12, 20) },
   // ── Calves ──
   'Standing Calf Raise': { write: x('Standing Dumbbell Calf Raise', 12, 20) },
-  'Seated Calf Raise': { write: x('Single-Leg Dumbbell Calf Raise', 10, 15), beginner: x('Standing Bodyweight Calf Raise', 15, 20) },
+  // Two-leg first: a calf raise each side in turn takes twice as long, and the
+  // calves already train on a step-free floor at full stretch with dumbbells.
+  'Seated Calf Raise': { write: x('Standing Dumbbell Calf Raise', 12, 20, 'Pause for a second at the bottom of each rep.'),
+    options: [x('Single-Leg Dumbbell Calf Raise', 10, 15)] },
   // ── Core ──
   'Hanging Knee Raise': { write: x('Hanging Knee Raise', 10, 15), options: [x('Lying Leg Raise', 10, 15)],
     beginner: x('Lying Leg Raise', 10, 15) },
@@ -128,18 +146,44 @@ const SESSION_OVERRIDES = {
   // Pull B adds a Dumbbell Row; Single-Arm Cable Row already maps to one.
   pull_b: { add: { 'Dumbbell Row': x('Band Row', 10, 15) } },
   // Legs B adds a Leg Press at 90 min; Hack Squat already maps to Goblet Squat.
-  legs_b: { add: { 'Leg Press': x('Dumbbell Squat', 10, 15) } },
-  // Lower A and Legs A add a Seated Calf Raise beside the Standing one: fine,
-  // they map to different calf raises.
+  legs_b: { add: { 'Leg Press': x('Dumbbell Squat', 10, 15), 'Standing Calf Raise': x('Single-Leg Dumbbell Calf Raise', 10, 15) } },
+  // Lower A and Legs A add a Seated Calf Raise beside the Standing one, which
+  // is already a Standing Dumbbell Calf Raise: the add becomes single-leg.
+  lower_a: { add: { 'Seated Calf Raise': x('Single-Leg Dumbbell Calf Raise', 10, 15) } },
+  legs_a: { add: { 'Seated Calf Raise': x('Single-Leg Dumbbell Calf Raise', 10, 15) } },
+  // Lower B and Legs B have the Seated Calf Raise (now a Standing Dumbbell Calf
+  // Raise) and add a Standing one at longer lengths: the add becomes single-leg.
+  lower_b: { add: { 'Standing Calf Raise': x('Single-Leg Dumbbell Calf Raise', 10, 15) } },
 };
+
+// Duration facts for the detailed estimate (WorkoutDuration DETAILED): a
+// unilateral exercise works each side (reps are per side); an exercise that
+// needs a band anchored in a door takes extra setup.
+const ANCHOR_SETUP_SEC = 30;
+function timing(r) {
+  const e = BY_ID.get(r.exercise_id);
+  if (e && e.is_unilateral) r.per_side = true;
+  const req = PV.REQUIREMENTS[r.exercise_id];
+  if (req && req.every((all) => all.includes('door_anchor'))) r.setup_sec = ANCHOR_SETUP_SEC;
+  return r;
+}
+
+const UNILATERAL_REST_SEC = 60;
+const DUMBBELL_REST_MAX_SEC = 120;
+function restFor(e, spec, gymRest) {
+  const rest = Number(gymRest) || 90;
+  if (e.is_unilateral && /time|distance/.test(e.tracking_type) === false) return Math.min(rest, UNILATERAL_REST_SEC);
+  if (spec.reps_low >= 8) return Math.min(rest, DUMBBELL_REST_MAX_SEC);
+  return rest;
+}
 
 function rowFrom(spec, gymRow) {
   const e = BY_NAME.get(spec.name);
   if (!e) throw new Error('not in catalog: ' + spec.name);
   const r = { name: e.name, exercise_id: e.id, sets: gymRow.sets, reps_low: spec.reps_low, reps_high: spec.reps_high,
-    rest_sec: gymRow.rest_sec, notes: spec.notes || gymRow.notes || '' };
+    rest_sec: restFor(e, spec, gymRow.rest_sec), notes: spec.notes || gymRow.notes || '' };
   if (/time|distance/.test(e.tracking_type)) r.tracking = 'time';
-  return r;
+  return timing(r);
 }
 
 // The home row written for a gym row (or the gym row itself when it already
@@ -147,7 +191,11 @@ function rowFrom(spec, gymRow) {
 function homeOf(gymRow, override) {
   const gymName = nameOf(gymRow.exercise_id);
   const spec = override || (HOME_MAP[gymName] && HOME_MAP[gymName].write);
-  if (!spec) return Object.assign({}, gymRow, { name: gymName });
+  if (!spec) {
+    const r = Object.assign({}, gymRow, { name: gymName });
+    r.rest_sec = restFor(BY_ID.get(gymRow.exercise_id), gymRow, gymRow.rest_sec);
+    return timing(r);
+  }
   return rowFrom(spec, gymRow);
 }
 
@@ -160,6 +208,7 @@ function generate() {
     const routineNames = new Set();   // gym names in the written Routine (always present)
     const homeRows = [];
     const slots = {};
+    const sources = [];               // every gym row → its home row, or the reason it is skipped
     // An override row takes the slot of the home exercise it names (so a 90-minute
     // Incline Dumbbell Curl still has its no-bench option).
     const addSlot = (gymId, homeRow, overrideSpec) => {
@@ -171,6 +220,10 @@ function generate() {
       if (m.options) slot.options = m.options.map((o) => rowFrom(o, homeRow));
       if (m.fallback) slot.fallback = m.fallback;     // resolved below, once the session is known
       if (m.beginner) homeRow.beginner_option = rowFrom(m.beginner, homeRow);
+      // The written exercise needs an ability a beginner may not have yet
+      // (a full chin-up): never fall back to it for a beginner; use the slot's
+      // options and fallback instead (owner review 2026-12-04).
+      if (m.beginner && m.beginnerNeedsAbility) homeRow.beginner_option.written_needs_ability = true;
       if (slot.options || slot.fallback) slots[homeRow.exercise_id] = slot;
     };
     gym.forEach((g) => {
@@ -179,21 +232,28 @@ function generate() {
       const h = homeOf(g);
       addSlot(g.exercise_id, h);
       homeRows.push(h);
+      sources.push({ gym: g, home: h, where: 'routine' });
     });
     // Length plan: same structure, ids mapped; added exercises mapped the same way.
     const map = (id) => mapId[id] || id;
-    const hplan = { essential: plan.essential.map(map), minSets: {}, trim: [], add: [] };
+    const hplan = { essential: plan.essential.map(map), minSets: {}, trim: [], add: [], durationModel: 'detailed', skipped: [] };
     Object.keys(plan.minSets || {}).forEach((id) => { hplan.minSets[map(id)] = plan.minSets[id]; });
     (plan.trim || []).forEach((t) => hplan.trim.push(t.cut ? { cut: map(t.cut) } : { sets: map(t.sets), to: t.to }));
     (plan.add || []).forEach((a) => {
       if (a.exercise) {
         const gname = nameOf(a.exercise.exercise_id);
-        gymNames.add(gname);
         const o = ov.add && ov.add[gname];
+        if (!o && HOME_MAP[gname] && HOME_MAP[gname].skip) {
+          hplan.skipped.push({ name: gname, reason: HOME_MAP[gname].skip });
+          sources.push({ gym: a.exercise, home: null, where: 'length plan', skipped: HOME_MAP[gname].skip });
+          return;
+        }
+        gymNames.add(gname);
         const h = homeOf(a.exercise, o);
         if (a.exercise.tracking) h.tracking = a.exercise.tracking;
         addSlot(a.exercise.exercise_id, h, o);
         hplan.add.push({ exercise: h });
+        sources.push({ gym: a.exercise, home: h, where: 'length plan' });
       } else {
         hplan.add.push({ sets: map(a.sets), to: a.to });
       }
@@ -215,9 +275,24 @@ function generate() {
       else if (fb.drop) slots[hid].fallback = { type: 'drop', reason: fb.drop };
       else delete slots[hid].fallback;
     });
-    out[key] = { routine: homeRows, plan: hplan, slots };
+    out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }
   return out;
 }
 
-module.exports = { SESSION_KEYS, HOME_MAP, SESSION_OVERRIDES, generate, idOf, nameOf };
+// The gym sessions with the same duration facts, for a like-for-like
+// comparison under the detailed estimate (the live gym build keeps MODEL).
+function gymDetailed() {
+  const out = {};
+  SESSION_KEYS.forEach((key) => {
+    const plan = F.PLANS[key];
+    out[key] = {
+      routine: F.SESSIONS[key].map((r) => timing(Object.assign({}, r))),
+      plan: Object.assign({}, plan, { durationModel: 'detailed',
+        add: (plan.add || []).map((a) => (a.exercise ? Object.assign({}, a, { exercise: timing(Object.assign({}, a.exercise)) }) : a)) })
+    };
+  });
+  return out;
+}
+
+module.exports = { gymDetailed, SESSION_KEYS, HOME_MAP, SESSION_OVERRIDES, generate, idOf, nameOf };

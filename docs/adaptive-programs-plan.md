@@ -473,7 +473,12 @@ and any merge or retirement of standalone Programs are separate decisions.
   restriction. The flag stays off until this is in place and tested. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
 resistance, intent) are recorded as §10.16b and are not part of this plan's phases until scheduled.
 
-**Phase 4 status (2026-12-04): drafted for owner review, nothing published.** The 13 home workouts are
+**Phase 4 status (2026-12-04, revision 2 after owner review — see the review package §2–§3 and
+`docs/adaptive-programs-catalog-proposal-2.md`): drafted for owner review, nothing published.** Revision 2
+adds `ProgramVariants.adaptSession` (the length plan applied after equipment adaptation), the opt-in
+detailed duration estimate, home rest periods, a 5-set limit for moved sets, the beginner ability rule for
+chin-ups, and independent split, session-identity, ability, per-exercise and absolute-volume checks.
+Revision 1 notes follow. The 13 home workouts are
 authored in `benchmarks/muscle-gain-home.js` (slot specs → generated Routines, length plans and slot
 maps), validated by `benchmarks/muscle-gain-home-matrix.js` (2,560 runs; all hard checks pass at full
 volume and with the beginner ramp) and locked by `muscle-gain-home.test.js`, which also enforces the
