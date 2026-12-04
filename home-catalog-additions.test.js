@@ -17,15 +17,26 @@ const SQL = fs.readFileSync(G.FILE, 'utf8');
 const LIVE = EXERCISE_CATALOG.filter((e) => !H.ROWS.some((r) => r.id === e.id));
 const norm = (x) => EX.normalizeExerciseName(x);
 
-test('the pending migration is exactly what the generator builds from the reviewed rows', () => {
+// Applied to production 2026-12-04 (owner-approved) as version 20261204142333.
+// supabase_migrations.schema_migrations records this exact text: its sha256 was
+// checked after applying and equals the reviewed fingerprint below. The header
+// line still reads "PENDING — not applied" because that is the applied text;
+// changing a byte would break the match with production.
+const APPLIED_SHA256 = '47623d2b5cc0e1a63e9d7c9da95b8749e8cf84f89b81f60cbe122928ed2788d7';
+
+test('the applied migration is exactly what the generator builds from the reviewed rows', () => {
   assert.strictEqual(SQL, G.build());
+  assert.strictEqual(require('node:crypto').createHash('sha256').update(SQL).digest('hex'), APPLIED_SHA256);
   assert.match(SQL, /^-- phase_439h_home_catalog_additions  \(PENDING — not applied/);
 });
 
-test('it lives in supabase/pending, never in supabase/migrations, until the owner applies it', () => {
-  assert.ok(G.FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions.sql'));
+test('it lives in supabase/migrations under its applied version, and nowhere else', () => {
+  assert.ok(G.FILE.endsWith('supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql'));
   const applied = fs.readdirSync('supabase/migrations').filter((f) => /439h_home_catalog/.test(f));
-  assert.deepStrictEqual(applied, []);
+  assert.deepStrictEqual(applied, ['20261204142333_phase_439h_home_catalog_additions.sql']);
+  // Only the (unapplied) recovery script stays in pending/.
+  const pending = fs.readdirSync('supabase/pending').filter((f) => /439h_home_catalog/.test(f));
+  assert.deepStrictEqual(pending, ['phase_439h_home_catalog_additions_recovery.sql']);
 });
 
 test('the migration only inserts into public.exercises: no update, delete, DDL or other table', () => {

@@ -2,7 +2,7 @@
  * preparation and dry-run review 2026-12-03; NOT applied to production).
  *
  * The single source for the ten rows. The pending migration
- * (supabase/pending/phase_439h_home_catalog_additions.sql) is generated from
+ * (supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql, applied 2026-12-04) is generated from
  * this file by benchmarks/build-home-catalog-migration.js, and the tests prove
  * the two match, so the reviewed rows, the SQL and the fixtures cannot drift.
  *

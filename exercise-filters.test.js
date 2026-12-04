@@ -606,11 +606,11 @@ const sqlIds = (name) => {
 };
 const POOL = sqlIds('k_pool');
 const EXCLUDED = sqlIds('k_forbidden');
-// Roadmap 4.3.9H phase 3 (owner-approved 2026-12-03): the pending catalog
-// migration records which additions join the pool and which bodyweight-
-// resistance addition is a reviewed exclusion. Read from the migration itself.
+// Roadmap 4.3.9H phase 3 (applied 2026-12-04): the catalog migration records
+// which additions join the pool and which bodyweight-resistance addition is a
+// reviewed exclusion. Read from the migration itself.
 const MIGRATION_H3 = require('node:fs').readFileSync(require('node:path').join(__dirname,
-  'supabase/pending/phase_439h_home_catalog_additions.sql'), 'utf8');
+  'supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql'), 'utf8');
 const h3Ids = (name) => {
   const m = MIGRATION_H3.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
   assert.ok(m, name + ' is declared in the 4.3.9H migration');
