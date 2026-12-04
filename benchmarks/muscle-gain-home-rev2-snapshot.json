@@ -1,0 +1,1743 @@
+{
+ "volume": {
+  "2": {
+   "gym": {
+    "Chest": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Shoulders": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 7,
+     "effective": 6.5
+    },
+    "Quads": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Hamstrings": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 13,
+     "effective": 6.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 0,
+     "effective": 3
+    }
+   },
+   "D": {
+    "Chest": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Shoulders": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 7,
+     "effective": 6.5
+    },
+    "Quads": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Hamstrings": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 13,
+     "effective": 6.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 0,
+     "effective": 3
+    }
+   },
+   "C": {
+    "Chest": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Shoulders": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 7,
+     "effective": 6.5
+    },
+    "Quads": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Hamstrings": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 13,
+     "effective": 6.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 0,
+     "effective": 3
+    }
+   },
+   "B": {
+    "Chest": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Shoulders": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 7,
+     "effective": 6.5
+    },
+    "Quads": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Hamstrings": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 13,
+     "effective": 6.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 0,
+     "effective": 3
+    }
+   },
+   "A": {
+    "Chest": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Back": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Shoulders": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 7,
+     "effective": 6.5
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Quads": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Hamstrings": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 13,
+     "effective": 6.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 0,
+     "effective": 3
+    }
+   }
+  },
+  "3": {
+   "gym": {
+    "Chest": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Back": {
+     "direct": 13,
+     "indirect": 3,
+     "effective": 14.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 13,
+     "effective": 9.5
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Quads": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 19,
+     "effective": 9.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 3,
+     "effective": 4.5
+    }
+   },
+   "D": {
+    "Chest": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Back": {
+     "direct": 13,
+     "indirect": 3,
+     "effective": 14.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 13,
+     "effective": 9.5
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Quads": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 22,
+     "effective": 11
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 3,
+     "effective": 4.5
+    }
+   },
+   "C": {
+    "Chest": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Back": {
+     "direct": 13,
+     "indirect": 3,
+     "effective": 14.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 13,
+     "effective": 9.5
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Quads": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 22,
+     "effective": 11
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 3,
+     "effective": 4.5
+    }
+   },
+   "B": {
+    "Chest": {
+     "direct": 7,
+     "indirect": 0,
+     "effective": 7
+    },
+    "Back": {
+     "direct": 16,
+     "indirect": 3,
+     "effective": 17.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 3,
+     "indirect": 16,
+     "effective": 11
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 10,
+     "effective": 8
+    },
+    "Quads": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Hamstrings": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 19,
+     "effective": 9.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 3,
+     "effective": 4.5
+    }
+   },
+   "A": {
+    "Chest": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 3,
+     "effective": 11.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 10,
+     "effective": 11
+    },
+    "Triceps": {
+     "direct": 3,
+     "indirect": 13,
+     "effective": 9.5
+    },
+    "Quads": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Hamstrings": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Glutes": {
+     "direct": 0,
+     "indirect": 19,
+     "effective": 9.5
+    },
+    "Calves": {
+     "direct": 0,
+     "indirect": 0,
+     "effective": 0
+    },
+    "Core": {
+     "direct": 3,
+     "indirect": 3,
+     "effective": 4.5
+    }
+   }
+  },
+  "4": {
+   "gym": {
+    "Chest": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Back": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 14,
+     "effective": 13
+    },
+    "Triceps": {
+     "direct": 6,
+     "indirect": 11,
+     "effective": 11.5
+    },
+    "Quads": {
+     "direct": 17,
+     "indirect": 0,
+     "effective": 17
+    },
+    "Hamstrings": {
+     "direct": 13,
+     "indirect": 0,
+     "effective": 13
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 21,
+     "effective": 13.5
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    }
+   },
+   "D": {
+    "Chest": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Back": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 14,
+     "effective": 13
+    },
+    "Triceps": {
+     "direct": 6,
+     "indirect": 11,
+     "effective": 11.5
+    },
+    "Quads": {
+     "direct": 16,
+     "indirect": 0,
+     "effective": 16
+    },
+    "Hamstrings": {
+     "direct": 13,
+     "indirect": 3,
+     "effective": 14.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 27,
+     "effective": 16.5
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 9,
+     "indirect": 3,
+     "effective": 10.5
+    }
+   },
+   "C": {
+    "Chest": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Back": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 14,
+     "effective": 13
+    },
+    "Triceps": {
+     "direct": 6,
+     "indirect": 11,
+     "effective": 11.5
+    },
+    "Quads": {
+     "direct": 16,
+     "indirect": 0,
+     "effective": 16
+    },
+    "Hamstrings": {
+     "direct": 13,
+     "indirect": 3,
+     "effective": 14.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 27,
+     "effective": 16.5
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 9,
+     "indirect": 3,
+     "effective": 10.5
+    }
+   },
+   "B": {
+    "Chest": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Back": {
+     "direct": 9,
+     "indirect": 3,
+     "effective": 10.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 9,
+     "effective": 10.5
+    },
+    "Triceps": {
+     "direct": 6,
+     "indirect": 11,
+     "effective": 11.5
+    },
+    "Quads": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    },
+    "Hamstrings": {
+     "direct": 10,
+     "indirect": 3,
+     "effective": 11.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 25,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 12,
+     "indirect": 3,
+     "effective": 13.5
+    }
+   },
+   "A": {
+    "Chest": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Back": {
+     "direct": 9,
+     "indirect": 3,
+     "effective": 10.5
+    },
+    "Shoulders": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Biceps": {
+     "direct": 6,
+     "indirect": 9,
+     "effective": 10.5
+    },
+    "Triceps": {
+     "direct": 6,
+     "indirect": 11,
+     "effective": 11.5
+    },
+    "Quads": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    },
+    "Hamstrings": {
+     "direct": 10,
+     "indirect": 3,
+     "effective": 11.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 25,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 9,
+     "indirect": 3,
+     "effective": 10.5
+    }
+   }
+  },
+  "5": {
+   "gym": {
+    "Chest": {
+     "direct": 11,
+     "indirect": 0,
+     "effective": 11
+    },
+    "Back": {
+     "direct": 18,
+     "indirect": 3,
+     "effective": 19.5
+    },
+    "Shoulders": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Biceps": {
+     "direct": 8,
+     "indirect": 15,
+     "effective": 15.5
+    },
+    "Triceps": {
+     "direct": 8,
+     "indirect": 11,
+     "effective": 13.5
+    },
+    "Quads": {
+     "direct": 17,
+     "indirect": 0,
+     "effective": 17
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 20,
+     "effective": 13
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    }
+   },
+   "D": {
+    "Chest": {
+     "direct": 11,
+     "indirect": 3,
+     "effective": 12.5
+    },
+    "Back": {
+     "direct": 18,
+     "indirect": 3,
+     "effective": 19.5
+    },
+    "Shoulders": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Biceps": {
+     "direct": 8,
+     "indirect": 15,
+     "effective": 15.5
+    },
+    "Triceps": {
+     "direct": 8,
+     "indirect": 11,
+     "effective": 13.5
+    },
+    "Quads": {
+     "direct": 17,
+     "indirect": 0,
+     "effective": 17
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 3,
+     "effective": 13.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 26,
+     "effective": 16
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 3,
+     "effective": 16.5
+    }
+   },
+   "C": {
+    "Chest": {
+     "direct": 11,
+     "indirect": 3,
+     "effective": 12.5
+    },
+    "Back": {
+     "direct": 18,
+     "indirect": 3,
+     "effective": 19.5
+    },
+    "Shoulders": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Biceps": {
+     "direct": 8,
+     "indirect": 15,
+     "effective": 15.5
+    },
+    "Triceps": {
+     "direct": 8,
+     "indirect": 11,
+     "effective": 13.5
+    },
+    "Quads": {
+     "direct": 17,
+     "indirect": 0,
+     "effective": 17
+    },
+    "Hamstrings": {
+     "direct": 12,
+     "indirect": 3,
+     "effective": 13.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 26,
+     "effective": 16
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 3,
+     "effective": 16.5
+    }
+   },
+   "B": {
+    "Chest": {
+     "direct": 11,
+     "indirect": 3,
+     "effective": 12.5
+    },
+    "Back": {
+     "direct": 16,
+     "indirect": 3,
+     "effective": 17.5
+    },
+    "Shoulders": {
+     "direct": 12,
+     "indirect": 0,
+     "effective": 12
+    },
+    "Biceps": {
+     "direct": 8,
+     "indirect": 13,
+     "effective": 14.5
+    },
+    "Triceps": {
+     "direct": 8,
+     "indirect": 11,
+     "effective": 13.5
+    },
+    "Quads": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    },
+    "Hamstrings": {
+     "direct": 10,
+     "indirect": 3,
+     "effective": 11.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 25,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 3,
+     "effective": 16.5
+    }
+   },
+   "A": {
+    "Chest": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 4,
+     "effective": 12
+    },
+    "Shoulders": {
+     "direct": 13,
+     "indirect": 0,
+     "effective": 13
+    },
+    "Biceps": {
+     "direct": 11,
+     "indirect": 10,
+     "effective": 16
+    },
+    "Triceps": {
+     "direct": 8,
+     "indirect": 12,
+     "effective": 14
+    },
+    "Quads": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    },
+    "Hamstrings": {
+     "direct": 10,
+     "indirect": 3,
+     "effective": 11.5
+    },
+    "Glutes": {
+     "direct": 3,
+     "indirect": 25,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 3,
+     "effective": 16.5
+    }
+   }
+  },
+  "6": {
+   "gym": {
+    "Chest": {
+     "direct": 14,
+     "indirect": 0,
+     "effective": 14
+    },
+    "Back": {
+     "direct": 22,
+     "indirect": 6,
+     "effective": 25
+    },
+    "Shoulders": {
+     "direct": 18,
+     "indirect": 0,
+     "effective": 18
+    },
+    "Biceps": {
+     "direct": 10,
+     "indirect": 19,
+     "effective": 19.5
+    },
+    "Triceps": {
+     "direct": 10,
+     "indirect": 14,
+     "effective": 17
+    },
+    "Quads": {
+     "direct": 20,
+     "indirect": 0,
+     "effective": 20
+    },
+    "Hamstrings": {
+     "direct": 9,
+     "indirect": 0,
+     "effective": 9
+    },
+    "Glutes": {
+     "direct": 4,
+     "indirect": 17,
+     "effective": 12.5
+    },
+    "Calves": {
+     "direct": 6,
+     "indirect": 0,
+     "effective": 6
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 0,
+     "effective": 15
+    }
+   },
+   "D": {
+    "Chest": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Back": {
+     "direct": 22,
+     "indirect": 6,
+     "effective": 25
+    },
+    "Shoulders": {
+     "direct": 18,
+     "indirect": 0,
+     "effective": 18
+    },
+    "Biceps": {
+     "direct": 10,
+     "indirect": 19,
+     "effective": 19.5
+    },
+    "Triceps": {
+     "direct": 10,
+     "indirect": 14,
+     "effective": 17
+    },
+    "Quads": {
+     "direct": 20,
+     "indirect": 0,
+     "effective": 20
+    },
+    "Hamstrings": {
+     "direct": 9,
+     "indirect": 4,
+     "effective": 11
+    },
+    "Glutes": {
+     "direct": 4,
+     "indirect": 23,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 4,
+     "effective": 17
+    }
+   },
+   "C": {
+    "Chest": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Back": {
+     "direct": 22,
+     "indirect": 6,
+     "effective": 25
+    },
+    "Shoulders": {
+     "direct": 18,
+     "indirect": 0,
+     "effective": 18
+    },
+    "Biceps": {
+     "direct": 10,
+     "indirect": 19,
+     "effective": 19.5
+    },
+    "Triceps": {
+     "direct": 10,
+     "indirect": 14,
+     "effective": 17
+    },
+    "Quads": {
+     "direct": 20,
+     "indirect": 0,
+     "effective": 20
+    },
+    "Hamstrings": {
+     "direct": 9,
+     "indirect": 4,
+     "effective": 11
+    },
+    "Glutes": {
+     "direct": 4,
+     "indirect": 23,
+     "effective": 15.5
+    },
+    "Calves": {
+     "direct": 4,
+     "indirect": 0,
+     "effective": 4
+    },
+    "Core": {
+     "direct": 15,
+     "indirect": 4,
+     "effective": 17
+    }
+   },
+   "B": {
+    "Chest": {
+     "direct": 14,
+     "indirect": 3,
+     "effective": 15.5
+    },
+    "Back": {
+     "direct": 19,
+     "indirect": 6,
+     "effective": 22
+    },
+    "Shoulders": {
+     "direct": 18,
+     "indirect": 0,
+     "effective": 18
+    },
+    "Biceps": {
+     "direct": 11,
+     "indirect": 16,
+     "effective": 19
+    },
+    "Triceps": {
+     "direct": 10,
+     "indirect": 14,
+     "effective": 17
+    },
+    "Quads": {
+     "direct": 16,
+     "indirect": 0,
+     "effective": 16
+    },
+    "Hamstrings": {
+     "direct": 5,
+     "indirect": 4,
+     "effective": 7
+    },
+    "Glutes": {
+     "direct": 4,
+     "indirect": 21,
+     "effective": 14.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 18,
+     "indirect": 4,
+     "effective": 20
+    }
+   },
+   "A": {
+    "Chest": {
+     "direct": 10,
+     "indirect": 0,
+     "effective": 10
+    },
+    "Back": {
+     "direct": 10,
+     "indirect": 8,
+     "effective": 14
+    },
+    "Shoulders": {
+     "direct": 20,
+     "indirect": 0,
+     "effective": 20
+    },
+    "Biceps": {
+     "direct": 14,
+     "indirect": 10,
+     "effective": 19
+    },
+    "Triceps": {
+     "direct": 10,
+     "indirect": 16,
+     "effective": 18
+    },
+    "Quads": {
+     "direct": 16,
+     "indirect": 0,
+     "effective": 16
+    },
+    "Hamstrings": {
+     "direct": 5,
+     "indirect": 4,
+     "effective": 7
+    },
+    "Glutes": {
+     "direct": 4,
+     "indirect": 21,
+     "effective": 14.5
+    },
+    "Calves": {
+     "direct": 8,
+     "indirect": 0,
+     "effective": 8
+    },
+    "Core": {
+     "direct": 18,
+     "indirect": 4,
+     "effective": 20
+    }
+   }
+  }
+ },
+ "triggers": {
+  "coverage vertical_pull": {
+   "weeks": 1440,
+   "lowest": null
+  },
+  "volume Back": {
+   "weeks": 916,
+   "lowest": 0.41
+  },
+  "volume Biceps": {
+   "weeks": 252,
+   "lowest": 0.69
+  },
+  "recovery Shoulders session_sets": {
+   "weeks": 136,
+   "lowest": null
+  },
+  "volume Calves": {
+   "weeks": 128,
+   "lowest": 0.5
+  },
+  "volume Hamstrings": {
+   "weeks": 452,
+   "lowest": 0
+  },
+  "coverage isolation": {
+   "weeks": 32,
+   "lowest": null
+  },
+  "recovery Back back_to_back": {
+   "weeks": 62,
+   "lowest": null
+  },
+  "recovery Hamstrings session_sets": {
+   "weeks": 64,
+   "lowest": null
+  },
+  "volume Quads": {
+   "weeks": 224,
+   "lowest": 0.73
+  },
+  "volume Chest": {
+   "weeks": 304,
+   "lowest": 0.57
+  },
+  "recovery Biceps session_sets": {
+   "weeks": 108,
+   "lowest": null
+  },
+  "recovery Chest session_sets": {
+   "weeks": 32,
+   "lowest": null
+  },
+  "excess Core week_direct": {
+   "weeks": 224,
+   "lowest": null
+  },
+  "recovery Quads session_sets": {
+   "weeks": 12,
+   "lowest": null
+  },
+  "excess Quads session_direct": {
+   "weeks": 8,
+   "lowest": null
+  },
+  "excess Quads week_direct": {
+   "weeks": 8,
+   "lowest": null
+  },
+  "volume Shoulders": {
+   "weeks": 12,
+   "lowest": 0.67
+  },
+  "excess Back week_direct": {
+   "weeks": 16,
+   "lowest": null
+  }
+ },
+ "coverageLost": {
+  "vertical_pull": 1440,
+  "isolation": 32
+ },
+ "minutes": {
+  "full_a": {
+   "30": {
+    "D": 28,
+    "C": 28,
+    "B": 28,
+    "A": 29
+   },
+   "45": {
+    "D": 46,
+    "C": 46,
+    "B": 42,
+    "A": 42
+   },
+   "60": {
+    "D": 57,
+    "C": 57,
+    "B": 60,
+    "A": 61
+   },
+   "90": {
+    "D": 86,
+    "C": 87,
+    "B": 84,
+    "A": 83
+   }
+  },
+  "full_b": {
+   "30": {
+    "D": 28,
+    "C": 30,
+    "B": 30,
+    "A": 31
+   },
+   "45": {
+    "D": 47,
+    "C": 46,
+    "B": 47,
+    "A": 45
+   },
+   "60": {
+    "D": 55,
+    "C": 57,
+    "B": 57,
+    "A": 57
+   },
+   "90": {
+    "D": 83,
+    "C": 85,
+    "B": 86,
+    "A": 81
+   }
+  },
+  "full_c": {
+   "30": {
+    "D": 30,
+    "C": 30,
+    "B": 30,
+    "A": 28
+   },
+   "45": {
+    "D": 45,
+    "C": 45,
+    "B": 39,
+    "A": 40
+   },
+   "60": {
+    "D": 52,
+    "C": 52,
+    "B": 54,
+    "A": 54
+   },
+   "90": {
+    "D": 81,
+    "C": 82,
+    "B": 80,
+    "A": 74
+   }
+  },
+  "upper_a": {
+   "30": {
+    "D": 31,
+    "C": 29,
+    "B": 30,
+    "A": 30
+   },
+   "45": {
+    "D": 45,
+    "C": 47,
+    "B": 46,
+    "A": 47
+   },
+   "60": {
+    "D": 59,
+    "C": 61,
+    "B": 62,
+    "A": 56
+   },
+   "90": {
+    "D": 85,
+    "C": 86,
+    "B": 85,
+    "A": 82
+   }
+  },
+  "lower_a": {
+   "30": {
+    "D": 28,
+    "C": 28,
+    "B": 30,
+    "A": 30
+   },
+   "45": {
+    "D": 47,
+    "C": 47,
+    "B": 46,
+    "A": 46
+   },
+   "60": {
+    "D": 60,
+    "C": 60,
+    "B": 57,
+    "A": 57
+   },
+   "90": {
+    "D": 82,
+    "C": 82,
+    "B": 82,
+    "A": 82
+   }
+  },
+  "upper_b": {
+   "30": {
+    "D": 30,
+    "C": 31,
+    "B": 28,
+    "A": 31
+   },
+   "45": {
+    "D": 46,
+    "C": 45,
+    "B": 43,
+    "A": 46
+   },
+   "60": {
+    "D": 57,
+    "C": 58,
+    "B": 53,
+    "A": 56
+   },
+   "90": {
+    "D": 82,
+    "C": 83,
+    "B": 75,
+    "A": 68
+   }
+  },
+  "lower_b": {
+   "30": {
+    "D": 31,
+    "C": 31,
+    "B": 31,
+    "A": 31
+   },
+   "45": {
+    "D": 46,
+    "C": 46,
+    "B": 45,
+    "A": 46
+   },
+   "60": {
+    "D": 62,
+    "C": 62,
+    "B": 61,
+    "A": 61
+   },
+   "90": {
+    "D": 85,
+    "C": 85,
+    "B": 77,
+    "A": 77
+   }
+  },
+  "push_a": {
+   "30": {
+    "D": 32,
+    "C": 32,
+    "B": 31,
+    "A": 31
+   },
+   "45": {
+    "D": 47,
+    "C": 47,
+    "B": 45,
+    "A": 43
+   },
+   "60": {
+    "D": 54,
+    "C": 54,
+    "B": 57,
+    "A": 53
+   },
+   "90": {
+    "D": 89,
+    "C": 89,
+    "B": 91,
+    "A": 86
+   }
+  },
+  "pull_a": {
+   "30": {
+    "D": 31,
+    "C": 29,
+    "B": 31,
+    "A": 28
+   },
+   "45": {
+    "D": 44,
+    "C": 46,
+    "B": 44,
+    "A": 42
+   },
+   "60": {
+    "D": 55,
+    "C": 57,
+    "B": 56,
+    "A": 53
+   },
+   "90": {
+    "D": 91,
+    "C": 91,
+    "B": 82,
+    "A": 70
+   }
+  },
+  "legs_a": {
+   "30": {
+    "D": 31,
+    "C": 31,
+    "B": 31,
+    "A": 31
+   },
+   "45": {
+    "D": 46,
+    "C": 46,
+    "B": 46,
+    "A": 47
+   },
+   "60": {
+    "D": 59,
+    "C": 59,
+    "B": 55,
+    "A": 55
+   },
+   "90": {
+    "D": 88,
+    "C": 88,
+    "B": 80,
+    "A": 80
+   }
+  },
+  "push_b": {
+   "30": {
+    "D": 31,
+    "C": 31,
+    "B": 30,
+    "A": 30
+   },
+   "45": {
+    "D": 46,
+    "C": 46,
+    "B": 44,
+    "A": 42
+   },
+   "60": {
+    "D": 53,
+    "C": 53,
+    "B": 56,
+    "A": 53
+   },
+   "90": {
+    "D": 79,
+    "C": 79,
+    "B": 82,
+    "A": 74
+   }
+  },
+  "pull_b": {
+   "30": {
+    "D": 31,
+    "C": 29,
+    "B": 31,
+    "A": 32
+   },
+   "45": {
+    "D": 47,
+    "C": 46,
+    "B": 41,
+    "A": 45
+   },
+   "60": {
+    "D": 58,
+    "C": 60,
+    "B": 53,
+    "A": 62
+   },
+   "90": {
+    "D": 89,
+    "C": 91,
+    "B": 72,
+    "A": 68
+   }
+  },
+  "legs_b": {
+   "30": {
+    "D": 32,
+    "C": 32,
+    "B": 31,
+    "A": 31
+   },
+   "45": {
+    "D": 46,
+    "C": 46,
+    "B": 46,
+    "A": 46
+   },
+   "60": {
+    "D": 59,
+    "C": 59,
+    "B": 56,
+    "A": 56
+   },
+   "90": {
+    "D": 83,
+    "C": 83,
+    "B": 77,
+    "A": 77
+   }
+  }
+ },
+ "weeksWithTriggers": 1954,
+ "kitWeeks": {
+  "D": 0,
+  "C": 4,
+  "B": 40,
+  "A": 40
+ }
+}

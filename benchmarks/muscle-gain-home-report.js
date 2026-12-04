@@ -21,6 +21,8 @@ const BASE = require('./muscle-gain-baseline.js');
 const { SESSIONS, PLANS } = require('./muscle-gain-duration-fixtures.js');
 
 const FILE = path.join(__dirname, '..', 'docs', 'adaptive-programs-phase4-review.md');
+// Revision 2 on the live 170-row catalog, captured before catalog release 2.
+const BEFORE_FILE = path.join(__dirname, 'muscle-gain-home-rev2-snapshot.json');
 const byId = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
 const nm = (id) => (byId.get(id) || { name: id }).name;
 const META = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id,
@@ -32,7 +34,7 @@ const KITS = [
   { id: 'B', label: 'Dumbbells + bench', items: ['dumbbells', 'adjustable_bench'] },
   { id: 'A', label: 'Dumbbells only', items: ['dumbbells'] }
 ];
-const ITEM_LABEL = { dumbbells: 'dumbbells', adjustable_bench: 'bench', resistance_bands: 'bands',
+const ITEM_LABEL = { dumbbells: 'dumbbells', adjustable_bench: 'bench', resistance_bands: 'bands', loop_band: 'loop band',
   door_anchor: 'door anchor', flat_bench: 'flat bench', pull_up_bar: 'pull-up bar', sliders: 'sliders', step: 'step' };
 
 const reps = (r) => {
@@ -126,25 +128,21 @@ function volumeTable(days, len, base, gymD) {
 
 // Why each review trigger happens (owner-facing). Key: kind group/pattern [measure].
 const EXPLAIN = {
-  'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no bands with a door anchor, or a beginner without bands (a beginner is never given chin-ups just because a bar is there). The pulldown/chin-up sets move to a row in the session (+2, at most 5 sets on one exercise) or become a Dumbbell Row (an approved last-resort restructure, not an equivalent). **Fix:** Assisted and Negative Chin-Up in the catalog proposal give beginners with a bar a real vertical pull; recommending a band + door anchor in equipment setup (Phase 6) covers the rest.',
-  'volume Back': 'Neither a bench (chest-supported row, pullover) nor bands with a door anchor (band rows): Dumbbell Row is the only back exercise the catalog has for dumbbells alone, so a pull day can\'t hold the gym\'s three or four different pulls, and the 5-set limit stops one exercise absorbing them (the old draft put 7 sets on it). Lowest 41% at 6 days × 90 min, dumbbells only; with bands + anchor it stays at 75% or more. **Fix:** Dumbbell Bent-Over Row (proposal, owner-preferred) as a second dumbbell-only row, and Floor Dumbbell Pullover for the straight-arm slot.',
-  'volume Hamstrings': 'No sliders (or towel): the leg curl has no home replacement, and where the session has no Romanian deadlift to take its sets (Full C, Legs B, and short lengths) hamstrings get nothing that day — 0 at 3 days × 30 min. **Fix:** Lying Dumbbell Leg Curl or Hamstring Walkout (proposal; the walkout is the safer recommendation).',
-  'coverage isolation': 'Same cause as the hamstrings trigger at 3 days × 30 min without sliders or a bench: the leg curl was the week\'s only isolation exercise.',
-  'volume Chest': 'No bench at 5–6 days: the fly has nothing to become (a push-up is not a fly), and both push days use the same floor press, so the week reaches 57–79% of the gym\'s chest work. Absolute volume stays at 8+ effective sets a week, which is a reasonable minimum; the 80% figure is not chased with extra sets. **Fix if wanted:** a bench, or a Floor Dumbbell Fly (not in the proposal; can be added).',
-  'volume Biceps': 'At 90 minutes the gym fills spare time with a third curl; at home, without a bench, the incline curl becomes a standing or concentration curl and, past the 5-set limit, nothing more is added. 69% or more of the gym, 19+ effective sets a week. Acceptable: weekly biceps volume stays high in absolute terms.',
-  'volume Quads': 'Dumbbells only, 4–5 days × 90 min: without bands the leg extension moves its sets onto the squat (+2, up to 5), and no further quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.',
-  'volume Calves': 'At 60–90 min a two-leg and a single-leg calf raise compete for the last minutes of a lower day; the single-leg one (each leg in turn) takes twice as long and is the add that doesn\'t fit. 50–77%, at least 3 direct sets a week. Acceptable; a step adds range at no time cost.',
-  'volume Shoulders': 'Intermediate, 4 days × 60 min with a pull-up bar but no bench: the band pull-apart/rear-delt work is trimmed by the length plan. 67%. Acceptable.',
-  'excess Core week_direct': 'At 5–6 days × 90 min the shorter home rests leave room for the plan\'s core adds on every day: 21 direct sets a week against 18 in the gym. Core work is low-fatigue; acceptable. (Excess means above 20 direct sets a week and above the gym.)',
-  'excess Back week_direct': 'Intermediate, 6 days × 45 min with a bench and a bar: 22 direct back sets a week against 21 in the gym, because shorter home rests fit one more set. Within normal limits; acceptable.',
-  'excess Quads session_direct': 'Beginner/intermediate, 6 days × 90 min with no sliders: the leg curl\'s sets can\'t move to a hamstring exercise and the plan adds quad work instead: 15 direct quad sets in one session against 14 in the gym. Borderline; would resolve with a dumbbell hamstring curl.',
-  'excess Quads week_direct': 'Same cell as above: 26 direct quad sets a week against 25. Same fix.',
-  'recovery Shoulders session_sets': 'The home session completes more of the plan in the same time (shorter rests), so a full-body day holds a press plus a fourth lateral-raise set: 7 direct shoulder sets against 6. Within normal per-session volume; acceptable.',
-  'recovery Biceps session_sets': 'Dumbbells only at 60 min: with no row variety left, the plan\'s spare time goes to curls (8 direct sets against 5). Acceptable for a pull day; resolves with Dumbbell Bent-Over Row taking the row add instead.',
-  'recovery Chest session_sets': 'No bench, 5–6 days × 60 min with bands: the band chest press and the floor press together give 8 direct chest sets against 7. Acceptable.',
-  'recovery Hamstrings session_sets': '4 days × 45 min with sliders: the slider curl keeps its sets while the gym trims the machine curl: 6 against 5. Acceptable.',
-  'recovery Quads session_sets': '6 days, no sliders: as the quad excess above (9 against 7 at 45 min, 15 against 14 at 90). Same fix.',
-  'recovery Back back_to_back': '3 days × 60 min with a bench but no bar or bands: the chin-up becomes a Dumbbell Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with Assisted/Negative Chin-Up for beginners and a band recommendation.'
+  'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no band + door anchor; or a beginner with a bar but no loop band (a beginner is never assumed able to do a chin-up, and negatives need an ability on record). The pulldown sets move to a row (+2, at most 5 on one exercise) or become a Dumbbell Bent-Over Row, the approved last-resort restructure. **Fix:** a loop band (Band-Assisted Chin-Up) or a band + door anchor, recommended in equipment setup (Phase 6); recording the chin-up ability later unlocks negatives.',
+  'volume Back': 'Dumbbells only (or with a bench but no bands): with no vertical pull, the pulldown sets move onto the row, and in shorter sessions those moved sets give way to the length first (approved). The Dumbbell Bent-Over Row raises the worst case from 41% to 62% of the gym, but one row slot per session cannot hold the gym\'s two or three pulls. **Fix:** as for vertical pull; adding sets is not the fix.',
+  'volume Quads': 'Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.',
+  'volume Calves': 'A lower or full-body day runs out of minutes before its calf addition (heavy lifts now keep up to 150 s of rest, and a single-leg calf raise works each leg in turn). 50% or more, at least 3 direct sets a week, every week has calf work. Acceptable; a step adds range at no time cost.',
+  'excess Core week_direct': 'At 5–6 days × 90 min the shorter isolation-free sessions leave room for the plan\'s core adds on every day: 21 direct sets a week against 18 in the gym. Core work is low-fatigue; acceptable. (Excess = above 20 direct sets a week and above the gym.)',
+  'volume Biceps': 'Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).',
+  'volume Chest': 'No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.',
+  'volume Shoulders': 'Bands without a bench at 4 days × 60–90 min: the rear-delt work is the plan\'s first trim once the heavier lifts keep their full rest. 67% or more. Acceptable.',
+  'recovery Chest session_sets': 'Beginner, 6 days × 90 min with a bench: the home push day completes one more chest set than the gym (12 against 11) because the band-free session has spare minutes. Within normal per-session volume; acceptable.',
+  'excess Chest session_direct': 'Same session as above: 12 direct chest sets in one session, one above the gym\'s 11 and above the 10-set review line. Borderline; acceptable for a 90-minute push day, or cap the press at 4 sets.',
+  'excess Chest week_direct': 'Same cells: 23 direct chest sets a week against 20 in the gym. Borderline; same note.',
+  'excess Back week_direct': 'Intermediate, 6 days × 45 min with a pull-up bar: 22 direct back sets a week against 21 in the gym, because chin-ups and the two-arm row fit one more set. Within normal limits; acceptable.',
+  'volume Core': 'Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan\'s first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.',
+  'recovery Back back_to_back': '3 days × 60 min with a bench but no bands or loop band: the chin-up becomes a Dumbbell Bent-Over Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with a loop band or band + anchor.',
+  'recovery Biceps session_sets': '6 days × 60 min with bands but no anchor or bench: with no row variety left, spare time goes to curls (6 direct sets against 5). Acceptable for a pull day.'
 };
 
 function triggerKey(x) { return x.kind + ' ' + (x.group || x.pattern) + (x.measure ? ' ' + x.measure : ''); }
@@ -163,21 +161,23 @@ function build() {
   const lines = [];
   const p = (s) => lines.push(s === undefined ? '' : s);
 
-  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 2)');
+  const before = JSON.parse(fs.readFileSync(BEFORE_FILE, 'utf8'));
+  const after = snapshot();
+  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 3)');
   p();
   p('> **Generated** by `node benchmarks/muscle-gain-home-report.js --write` from the draft in');
   p('> `benchmarks/muscle-gain-home.js`. Do not edit by hand; `muscle-gain-home.test.js` fails if this');
   p('> file differs from a fresh run. **Nothing here is published:** no page loads these workouts, no');
   p('> migration writes them, and no production Program is changed (roadmap 4.3.9H, plan §7).');
-  p('> Revision 2 answers the owner review of 2026-12-04; the catalog proposal is');
-  p('> `docs/adaptive-programs-catalog-proposal-2.md`.');
+  p('> Revision 3 uses the proposed 177-exercise catalog (release 2, pending: ');
+  p('> `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog.');
   p();
   p('## 1. Result');
   p();
   p('| Check | Result |');
   p('|---|---|');
   p('| Workouts | 13 (one per scheduled Muscle Gain session; legacy Push/Pull/Legs stay gym-only) |');
-  p('| Matrix | ' + full.runs + ' weekly runs = 2 levels × 5 day counts × 4 lengths × 64 equipment combinations |');
+  p('| Matrix | ' + full.runs.toLocaleString('en-US') + ' weekly runs = 2 levels × 5 day counts × 4 lengths × ' + M.combos().length + ' equipment combinations (the loop band doubles the earlier 2,560) |');
   p('| Hard checks, full volume | ' + full.passed + ' / ' + full.runs + ' pass |');
   p('| Hard checks, beginner first-two-weeks ramp | ' + ramp.passed + ' / ' + ramp.runs + ' pass |');
   p('| Longest session over its length | ' + Math.max.apply(null, full.results.map((r) => r.maxOver)) + ' min (limit ' + (W.OVER_TOLERANCE_SEC / 60) + '), detailed estimate |');
@@ -187,11 +187,15 @@ function build() {
     full.triggers.filter((t) => t.items === KITS[0].items.join('+')).length + ' / 40 |');
   p('| Adapted sessions where moved sets gave way to the length | ' + giveBack + ' of ' + full.sessions.size + ' |');
   p('| Adapted sessions shortened by their own length plan | ' + trimmed + ' of ' + full.sessions.size + ' |');
+  p('| Essentials after substitution | every essential with a possible stand-in is kept at or above its minimum sets in all ' +
+    (full.runs + ramp.runs).toLocaleString('en-US') + ' weeks (hard check); none possible: ' +
+    Object.entries(full.essentialsMissing).map(([k, n]) => k + ' in ' + n + ' sessions').join(', ') + ' (no bar, bands or loop band; its sets move to a row) |');
   p();
   p('**Hard checks** (any failure blocks): every exercise possible with the combination; the generated');
   p('schedule equals the approved split for the day count (written out independently, not read from the');
   p('generator); every exercise belongs to its session\'s workout; every session within its length (+2 min,');
   p('detailed estimate); no unresolved exercise; no exercise twice in a session; no exercise above ' + PV.EXERCISE_SETS_MAX + ' sets;');
+  p('every essential that can be done is kept at or above its minimum sets after substitutions;');
   p('no ability-gated exercise (' + [...M.ABILITY_GATED].join(', ') + ') in a beginner week; no weight or');
   p('progression carried between exercises; every exercise known to the catalog.');
   p();
@@ -200,70 +204,135 @@ function build() {
   p('sets) bigger than the gym\'s or more hard back-to-back days; more than ' + M.SESSION_EXCESS_SETS + ' direct sets for one muscle in');
   p('a session or ' + M.WEEKLY_EXCESS_SETS + ' in a week where the gym has fewer.');
   p();
-  p('## 2. What changed after the owner review (2026-12-04)');
+  p('## 2. Before and after catalog release 2');
   p();
-  p('1. **Moved sets** give way first when a session runs long (approved); programmed sets are kept and any');
-  p('   coverage loss is still reported.');
-  p('2. **Close-Grip Bench Press** is no longer replaced by Bench Dip: the 90-minute add is skipped with a');
-  p('   reason until Close-Grip Push-Up is approved (not in the catalog yet). Face Pull → Band Pull-Apart');
-  p('   (approved) stays; Chin-Up → Dumbbell Row stays a last-resort restructure.');
-  p('3. **Beginners are never given chin-ups** because they own a bar. Without bands, the slot\'s own options');
-  p('   and fallback decide (a row). Assisted and Negative Chin-Up are in the catalog proposal.');
-  p('4. **Consolidation limit:** moved sets never take one exercise past ' + PV.EXERCISE_SETS_MAX + ' sets (the most the gym programs for');
-  p('   one exercise); past it the slot uses its alternative or is skipped and reported. Curl slots now list');
-  p('   several curls, so a session gets a different second curl instead of more sets of the same one.');
-  p('5. **Durations** use a detailed estimate (§3). Home rest is set for the home exercise (never longer than');
-  p('   the gym). The length plan is now applied **after** equipment adaptation, so a slower substitute is');
-  p('   accounted for by the session\'s own priorities instead of running over.');
-  p('6. **Calves:** the Seated Calf Raise slot is a two-leg Standing Dumbbell Calf Raise (single-leg as the');
-  p('   option and as the second calf add), so the calf work fits in shorter sessions.');
-  p('7. **Validation:** independent split check, session identity, beginner ability check, per-exercise set');
-  p('   limit, absolute excess checks, and the beginner-suitability list (§7). The gym baseline lock and the');
-  p('   live gym estimate are unchanged.');
+  p('"Before" is revision 2 on the live 170-row catalog (`benchmarks/muscle-gain-home-rev2-snapshot.json`,');
+  p('captured before any release-2 change). "After" is this revision on the proposed 177-row catalog,');
+  p('with the demand-based rest defaults and tempo timing. The before matrix had no loop band, so');
+  p('trigger counts are compared on the 64 combinations without one (half the after matrix).');
   p();
-  p('## 3. Decisions for Effi');
+  const noLoop = full.triggers.filter((t) => !t.items.split('+').includes('loop_band'));
+  const afterKinds = {};
+  noLoop.forEach((t) => t.triggers.forEach((x) => {
+    const k = triggerKey(x);
+    const c = afterKinds[k] = afterKinds[k] || { weeks: 0, lowest: null };
+    c.weeks++;
+    if (x.share != null) c.lowest = c.lowest == null ? x.share : Math.min(c.lowest, x.share);
+  }));
+  p('**Review triggers** (weeks, lowest share of the gym where it applies), same 64 combinations:');
   p();
-  p('1. **Detailed duration estimate for home sessions** (§4). It counts reps, both sides of unilateral');
-  p('   exercises and band setup; the live gym build keeps the original estimate. Approve for home. Whether');
-  p('   the gym should switch too is a separate live change (it would shorten some gym sessions); not proposed here.');
-  p('2. **Length plan applied after equipment adaptation** (`adaptSession`). Programmed priorities are the');
-  p('   same as the gym build (same trim order; essentials never removed or below their floor; full rest).');
-  p('   The alternative, flagging an over-length session, would break your chosen length.');
-  p('3. **Home rest periods:** 60 s between rounds for unilateral exercises (each side rests while the other');
-  p('   works); at most 120 s for dumbbell lifts at 8+ reps. Never longer than the gym.');
-  p('4. **The ' + PV.EXERCISE_SETS_MAX + '-set limit per exercise** for moved sets.');
-  p('5. **Review triggers** in §8: accept as explained or choose the listed fix. Most resolve with the');
-  p('   catalog proposal (Dumbbell Bent-Over Row, Floor Dumbbell Pullover, a dumbbell hamstring exercise,');
-  p('   Assisted/Negative Chin-Up).');
+  p('| Trigger | Before | After |');
+  p('|---|---|---|');
+  const pct = (v) => (v == null ? '' : ' (' + Math.round(v * 100) + '%)');
+  [...new Set(Object.keys(before.triggers).concat(Object.keys(afterKinds)))].sort().forEach((k) => {
+    const b = before.triggers[k], a = afterKinds[k];
+    p('| ' + k + ' | ' + (b ? b.weeks + pct(b.lowest) : '—') + ' | ' + (a ? a.weeks + pct(a.lowest) : '—') + ' |');
+  });
+  p('| **Weeks with any trigger** | ' + before.weeksWithTriggers + ' | ' + noLoop.length + ' |');
   p();
-  p('## 4. Duration estimate');
+  p('**Movement coverage lost** (weeks where the gym trains a pattern the home week lacks): vertical pull ' +
+    (before.coverageLost.vertical_pull || 0) + ' → ' + noLoop.filter((t) => t.triggers.some((x) => x.pattern === 'vertical_pull')).length +
+    '; isolation ' + (before.coverageLost.isolation || 0) + ' → ' + noLoop.filter((t) => t.triggers.some((x) => x.pattern === 'isolation')).length +
+    '. With a loop band as well, beginners with a bar get the Band-Assisted Chin-Up: ' +
+    full.triggers.filter((t) => t.items.split('+').includes('loop_band') && t.triggers.some((x) => x.pattern === 'vertical_pull')).length +
+    ' of ' + (full.runs / 2) + ' loop-band weeks lose vertical pull (only those with no bar and no band + anchor).');
+  p();
+  p('**Absolute weekly volume, before → after** (effective sets; % of the like-for-like gym week), 60 minutes,');
+  p('intermediate, for the two kits that changed most:');
+  p();
+  ['A', 'B'].forEach((kit) => {
+    p('Kit ' + kit + ' (' + KITS.find((k) => k.id === kit).label + '):');
+    p();
+    p('| Muscle | ' + BASE.DAYS.map((d) => d + ' days').join(' | ') + ' |');
+    p('|---|' + BASE.DAYS.map(() => '---').join('|') + '|');
+    PV.GROUPS.forEach((g) => {
+      p('| ' + g + ' | ' + BASE.DAYS.map((d) => {
+        const one = (snap) => {
+          const v = snap.volume[d][kit][g].effective, ref = snap.volume[d].gym[g].effective;
+          return v + (ref ? ' (' + Math.round(100 * v / ref) + '%)' : '');
+        };
+        const b = one(before), a = one(after);
+        return b === a ? a : b + ' → ' + a;
+      }).join(' | ') + ' |');
+    });
+    p();
+  });
+  p('**Session minutes, before → after** (intermediate, kit D / kit A; one number where unchanged):');
+  p();
+  p('| Session | 30 | 45 | 60 | 90 |');
+  p('|---|---|---|---|---|');
+  H.SESSION_KEYS.forEach((key) => {
+    const cells = BASE.LENGTHS.map((len) => {
+      const b = before.minutes[key][len], a = after.minutes[key][len];
+      const f = (k) => (b[k] === a[k] ? String(a[k]) : b[k] + '→' + a[k]);
+      return f('D') + ' / ' + f('A');
+    });
+    p('| ' + key + ' | ' + cells.join(' | ') + ' |');
+  });
+  p();
+  p('Minutes move both ways: heavy compound lifts now keep up to 150 s of rest and tempo exercises are');
+  p('timed as performed (longer), while the two-arm row and the two-leg hip thrust replace one-sided');
+  p('exercises (shorter). The length plan decides what fits; every session still ends within its length.');
+  p();
+  p('## 3. What changed in revision 3');
+  p();
+  p('1. **Catalog release 2** (pending): Dumbbell Bent-Over Row is the first option for every row slot');
+  p('   without a bench and the last-resort restructure for a vertical pull; Floor Dumbbell Pullover covers');
+  p('   the straight-arm slot without a bench; Dumbbell Hip Thrust is written for the hip thrust (bench),');
+  p('   single-leg bridge without one; Hamstring Walkout covers the leg curl without sliders; Close-Grip');
+  p('   Push-Up is the close-grip press (beginner: Knee Push-Up with narrow hands); Bench Dip is never automatic.');
+  p('2. **Vertical pull by ability, not a fixed ladder.** Written: Chin-Up. A beginner is never assumed able');
+  p('   to do one: the beginner option is the Band-Assisted Chin-Up, which needs a pull-up bar **and a loop');
+  p('   band** (a new equipment item: ordinary bands with handles do not count). Negative Chin-Up is offered');
+  p('   only when the person\'s ability (holding the top for about 5 s, with a safe box or stair) is on record');
+  p('   (`ABILITY_REQUIREMENTS`); nothing records abilities yet, so today it is never chosen automatically.');
+  p('3. **Rest defaults by demand**, not equipment (approved as defaults, the person can always rest longer):');
+  p('   heavy bilateral compounds (≤ 8 reps at the bottom of the range) up to 150 s; lighter compounds up to');
+  p('   120 s; unilateral compounds rest after both sides, 90 s heavy / 60 s otherwise; isolation and core');
+  p('   keep the gym\'s rest; never longer than the gym.');
+  p('4. **Tempo timing:** Negative Chin-Up (about 10 s a rep: a 3–5 s lowering and stepping back up) and');
+  p('   Hamstring Walkout (about 7 s a rep) are timed per rep; a loop band adds 20 s of setup.');
+  p('5. **Matrix:** 128 equipment combinations with the loop band; the vertical-pull check now knows that a');
+  p('   beginner with a bar needs a loop band.');
+  p();
+  p('## 4. Decisions for Effi');
+  p();
+  p('1. **The loop band as a separate equipment item** (needed so the assisted chin-up is never prescribed');
+  p('   with an ordinary band). It would be asked for in equipment setup (Phase 6).');
+  p('2. **Rest defaults** above (§3.3), and that heavier rest makes some sessions trim their last addition (§2).');
+  p('3. **Catalog release 2** itself: the release package (`docs/adaptive-programs-catalog-release-2.md`) is');
+  p('   ready for your approval to apply; nothing is applied.');
+  p('4. **Remaining review flags** in §9: accept as explained, or the listed fix. None is removed by adding sets.');
+  p();
+  p('## 5. Duration estimate');
   p();
   p('The live estimate (`WorkoutDuration.MODEL`) counts warm-up, a fixed 45 s per working set, rest and a');
-  p('75 s changeover. It ignores rep ranges and both sides of unilateral exercises, which is why many home');
-  p('sessions first showed the same minutes as the gym. The detailed estimate (`DETAILED`, opt-in per plan');
-  p('with `durationModel: \'detailed\'`) adds:');
+  p('75 s changeover. It ignores rep ranges and both sides of unilateral exercises. The detailed estimate');
+  p('(`DETAILED`, opt-in per plan with `durationModel: \'detailed\'`, approved for home 2026-12-04) adds:');
   p();
   p('| Factor | Detailed estimate |');
   p('|---|---|');
   p('| Rep range | ' + W.DETAILED.setSetupSec + ' s + ' + W.DETAILED.secPerRep + ' s × the range\'s midpoint per set (8–12 → 45 s, the same as the live estimate) |');
+  p('| Tempo | `sec_per_rep` replaces the ' + W.DETAILED.secPerRep + ' s for slow exercises (Negative Chin-Up 10 s, Hamstring Walkout 7 s) |');
   p('| Both sides | `per_side` rows work each side in turn + ' + W.DETAILED.sideSwitchSec + ' s switch; rest after both sides |');
   p('| Rest | as written, between sets |');
   p('| Transitions | ' + W.MODEL.changeoverSec + ' s changeover per exercise (as live) |');
-  p('| Equipment setup | `setup_sec` per exercise: 30 s for anything anchored in a door |');
+  p('| Equipment setup | `setup_sec` per exercise: 30 s for a door anchor, 20 s for a loop band |');
   p('| Timed sets | the prescribed top time, per side when unilateral |');
   p();
   p('Your length preference is kept: an adapted session must end within ' + (W.OVER_TOLERANCE_SEC / 60) + ' min of the chosen length, and');
   p('a plan with `overToleranceSec: 0` (never longer than chosen) is honoured — tested. Each workout table');
-  p('in §5 shows the gym minutes under both estimates beside the home minutes.');
+  p('in §6 shows the gym minutes under both estimates beside the home minutes. The gym\'s own switch to the');
+  p('detailed estimate is tracked separately (roadmap 4.3.9H) and not proposed here.');
   p();
-  p('## 5. The 13 workouts beside the gym version');
+  p('## 6. The 13 workouts beside the gym version');
   p();
   p('Kits: **D** fully equipped (' + KITS[0].items.map((i) => ITEM_LABEL[i]).join(', ') + '), **C** reference kit (' +
     KITS[1].items.map((i) => ITEM_LABEL[i]).join(', ') + '), **B** dumbbells + bench, **A** dumbbells only.');
   p('Suitability is the gym exercise → home exercise class. Session tables show kits D and A.');
   p();
   H.SESSION_KEYS.forEach((k) => p(workoutSection(k, home, gymD)));
-  p('## 6. Weekly volume');
+  p('## 7. Weekly volume');
   p();
   p('**Set counts are estimated volume, not measured stimulus.** Direct sets count the exercise\'s primary');
   p('muscle; indirect sets its secondary muscles; effective = direct + 0.5 × indirect. They assume every set');
@@ -274,7 +343,7 @@ function build() {
   p('version prescribes today under the live estimate. Intermediate, full volume, 60 minutes:');
   p();
   BASE.DAYS.forEach((d) => p(volumeTable(d, 60, base, gymD)));
-  p('## 7. Beginner suitability');
+  p('## 8. Beginner suitability');
   p();
   p('No beginner week contains an ability-gated exercise. Beginner options are direct or close');
   p('replacements (tested). These intermediate-rated exercises reach beginner weeks; all are load-scalable');
@@ -284,9 +353,9 @@ function build() {
   p('|---|---|');
   Object.entries(full.beginnerIntermediate).forEach(([n, c]) => p('| ' + n + ' | ' + c + ' |'));
   p();
-  p('The first two weeks also use the starting-volume ramp (all 2,560 ramp weeks pass).');
+  p('The first two weeks also use the starting-volume ramp (all ' + ramp.runs.toLocaleString('en-US') + ' ramp weeks pass).');
   p();
-  p('## 8. Review triggers, explained');
+  p('## 9. Review triggers, explained');
   p();
   const kinds = {};
   full.triggers.forEach((t) => t.triggers.forEach((x) => {
@@ -305,9 +374,9 @@ function build() {
   p();
   order.forEach((k) => p('- **' + k + '.** ' + (EXPLAIN[k] || 'UNEXPLAINED — needs review.')));
   p();
-  p('## 9. Equipment combinations');
+  p('## 10. Equipment combinations');
   p();
-  p('All 64 combinations (dumbbells plus any of the six optional items), intermediate and beginner, every');
+  p('All ' + M.combos().length + ' combinations (dumbbells plus any of the seven optional items), intermediate and beginner, every');
   p('day count and length. "Triggers" counts weeks (of 40) with any review trigger.');
   p();
   p('| Combination | Hard checks | Triggers | Lowest volume share |');
@@ -322,7 +391,7 @@ function build() {
     p('| ' + items.map((i) => ITEM_LABEL[i]).join(', ') + ' | ' + runs.filter((r) => r.pass).length + '/' + runs.length + ' | ' + tr.length + ' | ' + low + ' |');
   });
   p();
-  p('## 10. Gym → home replacements');
+  p('## 11. Gym → home replacements');
   p();
   p('| Gym → home | Suitability |');
   p('|---|---|');
@@ -331,9 +400,9 @@ function build() {
   p('Restructures (a related substitute, listed apart): Chin-Up → Dumbbell Row, the last resort when there');
   p('is no bar, no bands and no row in the session.');
   p();
-  p('## 11. Still outstanding before Phase 5');
+  p('## 12. Still outstanding before Phase 5');
   p();
-  p('- Owner decisions in §3 and the catalog proposal.');
+  p('- Owner decisions in §4 and the catalog release 2 package.');
   p('- The end-to-end mobile workout and Swap test on a dedicated test account (instructions:');
   p('  `docs/test-account-mobile-e2e.md`).');
   p('- Personal-equipment filtering is required before Phase 6 exposes adaptive Programs.');
@@ -341,10 +410,51 @@ function build() {
   return lines.join('\n');
 }
 
+// A compact, reproducible summary of the whole matrix, so a later revision can
+// show before/after (catalog release 2). Weekly volume per muscle and kit at 60
+// minutes, every trigger kind, movement coverage, and session minutes.
+function snapshot() {
+  const base = BASE.compute();
+  const gymD = H.gymDetailed();
+  const full = M.run({});
+  const out = { volume: {}, triggers: {}, coverageLost: {}, minutes: {}, weeksWithTriggers: full.triggers.length,
+    kitWeeks: Object.fromEntries(KITS.map((k) => [k.id, full.triggers.filter((t) => t.items === k.items.join('+')).length])) };
+  BASE.DAYS.forEach((d) => {
+    const keys = base.cells[d + 'x60'].keys;
+    const gymEval = PV.evaluateWeek(keys.map((key) => ({ key, exercises: W.build(gymD[key].routine, gymD[key].plan, 60).exercises })), META);
+    out.volume[d] = { gym: Object.fromEntries(PV.GROUPS.map((g) => [g, gymEval.muscles[g]])) };
+    KITS.forEach((k) => {
+      const ev = PV.evaluateWeek(keys.map((key) => ({ key, exercises: adaptRun(key, 60, k.items, 'intermediate').exercises })), META);
+      out.volume[d][k.id] = Object.fromEntries(PV.GROUPS.map((g) => [g, ev.muscles[g]]));
+    });
+  });
+  full.triggers.forEach((t) => t.triggers.forEach((x) => {
+    const k = triggerKey(x);
+    const c = out.triggers[k] = out.triggers[k] || { weeks: 0, lowest: null };
+    c.weeks++;
+    if (x.share != null) c.lowest = c.lowest == null ? x.share : Math.min(c.lowest, x.share);
+    if (x.kind === 'coverage') out.coverageLost[x.pattern] = (out.coverageLost[x.pattern] || 0) + 1;
+  }));
+  Object.values(out.triggers).forEach((c) => { if (c.lowest != null) c.lowest = Math.round(c.lowest * 100) / 100; });
+  H.SESSION_KEYS.forEach((key) => {
+    out.minutes[key] = {};
+    BASE.LENGTHS.forEach((len) => {
+      out.minutes[key][len] = Object.fromEntries(KITS.map((k) => [k.id, adaptRun(key, len, k.items, 'intermediate').estimateMin]));
+    });
+  });
+  return out;
+}
+
 if (require.main === module) {
+  if (process.argv.includes('--snapshot')) {
+    const f = process.argv[process.argv.indexOf('--snapshot') + 1];
+    fs.writeFileSync(f, JSON.stringify(snapshot(), null, 1) + '\n');
+    console.log('wrote', f);
+    return;
+  }
   const doc = build();
   if (process.argv.includes('--write')) { fs.writeFileSync(FILE, doc); console.log('wrote', FILE); }
   else process.stdout.write(doc);
 }
 
-module.exports = { build, FILE, EXPLAIN, triggerKey };
+module.exports = { build, snapshot, FILE, EXPLAIN, triggerKey };

@@ -869,3 +869,12 @@ test('detailed estimate is opt-in: build without durationModel is byte-identical
   assert.strictEqual(plain.estimateSec, W.estimate(rows, 30));
   assert.ok(detailed.estimateSec > plain.estimateSec);
 });
+
+test('detailed estimate: a tempo exercise (sec_per_rep) is timed by its own rep length', () => {
+  const W = require('./workout-duration.js');
+  const neg = { name: 'Negative Chin-Up', exercise_id: 'n', sets: 3, reps_low: 3, reps_high: 6, rest_sec: 120 };
+  const sec = (r) => W.estimate([r], 60, 'detailed') - W.MODEL.warmupSec[60];
+  assert.strictEqual(sec(neg), Math.round(3 * (10 + 3.5 * 4.5) + 2 * 120 + 75));
+  assert.strictEqual(sec(Object.assign({}, neg, { sec_per_rep: 10 })), 3 * (10 + 10 * 4.5) + 2 * 120 + 75);
+  assert.strictEqual(W.estimate([Object.assign({}, neg, { sec_per_rep: 10 })], 60), W.estimate([neg], 60), 'MODEL ignores tempo');
+});

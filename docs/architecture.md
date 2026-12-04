@@ -629,6 +629,12 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   Routine is over the length → `WorkoutDuration.build` with the plan's refs mapped to their stand-ins
   (same trim/add rules, essentials and floors as the gym; changes listed as `length_*`) → the beginner
   ramp. `ctx.setup === 'gym'` is exactly `adapt(build(...))`, so the gym baseline is untouched.
+  Returns `standsFor` (written id → today's stand-in) so callers can check what the length plan kept
+  for each essential.
+- **Abilities (catalog release 2).** `ABILITY_REQUIREMENTS` (exercise id → `{ ability, note }`): such an
+  exercise is chosen only when `ctx.abilities` includes the ability (Negative Chin-Up: `chin_up_top`, hold
+  the top about 5 s with a safe box or stair). Equipment is still checked; nothing records abilities yet.
+  `ITEMS` gains `loop_band` (a pull-up assistance band; ordinary bands never stand in for it).
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
   applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
@@ -652,11 +658,14 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Duration estimate:** `WorkoutDuration.estimate(rows, len, model)` and `build` (via
   `plan.durationModel`) accept `'detailed'`: per rep set `setSetupSec + secPerRep × range midpoint`
   (8–12 → 45 s, equal to MODEL), `per_side` rows timed per side plus a switch, `setup_sec` once per
-  exercise. Every caller without it gets MODEL exactly (live gym unchanged).
+  exercise, and `sec_per_rep` for tempo exercises (it replaces `secPerRep`). Every caller without it
+  gets MODEL exactly (live gym unchanged).
 - **Phase 4 home workouts (DRAFT, not loaded by any page).** Authoring source
   `benchmarks/muscle-gain-home.js` (`HOME_MAP` gym exercise → home slot, `SESSION_OVERRIDES`,
   `generate()` → per session `{ routine, plan, slots }`); matrix `benchmarks/muscle-gain-home-matrix.js`
-  (2,560 weekly runs, hard checks + review triggers); review package generator
+  (5,120 weekly runs over 128 equipment combinations incl. the loop band; hard checks incl. the
+  independent split, session identity, beginner ability, set limit and essentials-at-floor; review
+  triggers + absolute excess); review package generator
   `benchmarks/muscle-gain-home-report.js` → `docs/adaptive-programs-phase4-review.md`. Locked by
   `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, beginner
   options direct/close, matrix passes incl. the independent split, session identity, beginner ability

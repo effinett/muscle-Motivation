@@ -1,11 +1,18 @@
 # Dedicated test account — mobile workout and Swap test
 
-> **Status: instructions only (2026-12-04).** No account has been created and no data written. The one
-> production write it needs (step 2) waits for the owner's explicit approval, like every data write.
-> Purpose: the end-to-end mobile workout and Swap test still outstanding from the Phase 3 catalog
-> release (roadmap 4.3.9H), run on an account that is not a real customer's, with no payment.
+> **Status (2026-12-04): the permanent QA account exists and is verified; its membership row is
+> prepared, NOT inserted.** The owner approved the QA-account approach in principle; the one production
+> write (§2) still waits for explicit approval. Purpose: end-to-end testing now and in future — first,
+> the mobile workout and Swap test outstanding from the Phase 3 catalog release (roadmap 4.3.9H) — on
+> an account that is not a real customer's, with no payment.
 
-## 1. Create the account (Effi, on the phone, about 5 minutes)
+**The QA account** (read-only checks, 2026-12-04): user id `fa869cae-0f9b-4328-acbf-b562f08843fa`
+(the email is held by the owner, not in the repository), created 2026-12-04 16:53 UTC with email and
+password, email confirmed, the only account with that address; profile "MM Test", onboarding complete
+(muscle gain, full gym, 4 days, intermediate); **no purchases, no Stripe customer id, no Programs, no
+workouts**; profile tier `free`.
+
+## 1. Create the account (done 2026-12-04; kept for reference)
 
 1. Use an email address only for testing, that you control and is not your real member login, for
    example a plus-address of your own inbox (`yourname+mmtest@gmail.com`). Use **email and
@@ -26,21 +33,33 @@ trial path today, so a $0 Stripe route would need a code and Stripe change. The 
 is **one manually inserted row**, clearly labelled:
 
 ```sql
--- Owner-approved test membership (no payment). Reversible: delete this one row.
+-- Complimentary membership for the permanent QA account. Owner-approved <date>. No Stripe.
 insert into public.purchases (user_id, product, status, stripe_session_id)
-select id, 'ai_membership', 'active', 'manual-test-account-2026-12'
-from auth.users
-where email = '<test address>'
-returning id, user_id, product, status;
+select u.id, 'ai_membership', 'active', 'qa-comp-membership-fa869cae'
+from auth.users u
+where u.id = 'fa869cae-0f9b-4328-acbf-b562f08843fa'
+  and lower(u.email) = '<the QA address>'
+  and not exists (select 1 from public.purchases p
+                  where p.user_id = u.id and p.product = 'ai_membership')
+on conflict (stripe_session_id) do nothing
+returning id, user_id, product, status, stripe_session_id, created_at;
 ```
 
+- **Duplicate-safe:** it inserts nothing if the account already has any membership row; the
+  `qa-comp-…` marker in `stripe_session_id` (a plain unique index) can never match a real Stripe
+  session (`cs_…`), and `on conflict … do nothing` makes a second run a no-op.
+- **Only this account:** both the user id and the email must match.
+- **No Stripe:** no customer, invoice, subscription or webhook event; `current_period_end` is empty, so
+  the membership does not expire. Profile shows "Active" with no renewal date; "Manage billing" says
+  "No billing account found" (the portal checks for a Stripe customer before calling Stripe); checkout
+  refuses to sell this account a membership (`alreadyOwns`), so it can't be charged by accident.
 - It goes through the same entitlement rule as every member (product + status), so the test sees
-  exactly what a paying member sees. It never touches Stripe, so there's no customer, invoice or
-  webhook event. The billing card on Profile may show no subscription; that is expected.
-- **Approval needed:** a production data write. On "approve the test membership row", Claude runs it
-  once, then reads the row back and confirms the account sees membership content.
-- **Removal:** `delete from public.purchases where stripe_session_id = 'manual-test-account-2026-12';`
-  (also a write, on approval).
+  exactly what a paying member sees.
+- **Before inserting** (re-checked at the time): the exact user id, no existing active membership or
+  real purchase for it.
+- **After inserting:** read the row back and confirm the account gets member access.
+- **Reversible:** `delete from public.purchases where user_id = 'fa869cae-0f9b-4328-acbf-b562f08843fa'
+  and stripe_session_id = 'qa-comp-membership-fa869cae' returning id;` (also a write, on approval).
 
 ## 3. The test (from the installed app)
 
@@ -80,7 +99,9 @@ Tick each item; note anything odd with a screenshot.
 
 ## 4. Afterwards
 
-- The account stays as the designated test account (for the Phase 7 "normal paying member" test it
-  must **not** be the owner account; this one qualifies). Its workouts are test data; analytics funnel
-  events carry no user id, so nothing to clean there.
+- The account is the permanent QA account for current and future end-to-end tests (for the Phase 7
+  "normal paying member" test it must **not** be the owner account; this one qualifies). Its workouts
+  are test data. The onboarding funnel events carry no user id, so they can't be filtered today:
+  **excluding QA-account activity from business and acquisition analytics is a tracked future
+  improvement** (roadmap 4.3.9H notes).
 - Deleting the account or its data later is a write and needs approval.

@@ -64,6 +64,9 @@
    *                comes after both sides
    *   setup        a row may carry `setup_sec`, once per exercise, for setup
    *                beyond the usual changeover (anchoring a band in a door)
+   *   tempo        a row may carry `sec_per_rep` when a rep takes longer than
+   *                the generic 3.5 s (a 3–5 s lowering plus stepping back up for
+   *                a negative chin-up; walking the heels out and back)
    * Rest and changeovers count as in MODEL. */
   var DETAILED = Object.freeze({
     secPerRep: 3.5,
@@ -96,7 +99,8 @@
       return sets * work + (sets - 1) * rest + MODEL.changeoverSec;
     }
     var lo = int(ex.reps_low, 10), hi = int(ex.reps_high, lo);
-    var side = isTimed(ex) ? hi : DETAILED.setSetupSec + DETAILED.secPerRep * (lo + hi) / 2;
+    var perRep = Number(ex.sec_per_rep) > 0 ? Number(ex.sec_per_rep) : DETAILED.secPerRep;
+    var side = isTimed(ex) ? hi : DETAILED.setSetupSec + perRep * (lo + hi) / 2;
     var sides = ex.per_side === true ? 2 : 1;
     var setWork = side * sides + (sides - 1) * DETAILED.sideSwitchSec;
     return Math.round(sets * setWork + (sets - 1) * rest + MODEL.changeoverSec + Math.max(0, int(ex.setup_sec, 0)));

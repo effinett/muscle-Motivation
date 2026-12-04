@@ -1,19 +1,25 @@
 /* Roadmap 4.3.9H phase 4 — the home validation matrix (plan §7). DRAFT.
  *
  * 40 Foundation cells (beginner + intermediate × 2–6 days × 30/45/60/90 min) ×
- * 64 home equipment combinations (dumbbells + any subset of the 6 optional
- * items) = 2,560 weekly runs. Every session goes through the real pipeline:
- * WorkoutDuration.build (home Routine + home length plan) → ProgramVariants.adapt.
+ * 128 home equipment combinations (dumbbells + any subset of the 7 optional
+ * items; the loop band joined with catalog release 2 — 64 and 2,560 before) =
+ * 5,120 weekly runs. Every session goes through the real pipeline:
+ * ProgramVariants.adaptSession (experience → equipment → length plan → ramp).
  *
  * Hard checks (any failure blocks):
  *   1 equipment     — every exercise is possible with the combination (hardChecks)
- *   2 split         — each day count uses the gym schedule (hardChecks)
+ *   2 split         — the generated schedule equals EXPECTED_SPLITS (written out by hand)
  *   3 duration      — every session fits its length (fail closed)
  *   4 gym baseline  — locked separately by muscle-gain-baseline.test.js
  *   5 progression   — the engine never transfers load (no weights in rows)
  *   6 unresolved    — no exercise without a home slot
  *   + duplicates    — a session never lists the same exercise twice
- * Review triggers (never failures): ProgramVariants.reviewTriggers vs the gym cell.
+ *   + identity      — every exercise belongs to its session's workout
+ *   + set limit     — no exercise above PV.EXERCISE_SETS_MAX
+ *   + beginner      — no ABILITY_GATED exercise in a beginner week
+ *   + essentials    — every essential with a stand-in keeps at least its floor
+ * Review triggers (never failures): ProgramVariants.reviewTriggers vs the gym
+ * week built with the same detailed estimate, plus absolute excess checks.
  *
  *   node benchmarks/muscle-gain-home-matrix.js           # summary
  *   node benchmarks/muscle-gain-home-matrix.js --json    # full result
@@ -39,7 +45,8 @@ const EXPECTED_SPLITS = Object.freeze({
 const META = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id,
   { primary: e.primary_muscle, secondary: e.secondary_muscles || [], pattern: e.movement_pattern, difficulty: e.difficulty }]));
 
-const OPTIONAL = ['adjustable_bench', 'resistance_bands', 'door_anchor', 'pull_up_bar', 'sliders', 'step'];
+// loop_band (catalog release 2): the pull-up assistance band — 7 optional items, 128 combinations.
+const OPTIONAL = ['adjustable_bench', 'resistance_bands', 'door_anchor', 'pull_up_bar', 'sliders', 'step', 'loop_band'];
 const EXPERIENCE = ['beginner', 'intermediate'];
 
 // Exercises that need an ability a beginner may not have yet (no way to load
@@ -82,6 +89,7 @@ function run(opts) {
   const allowed = Object.fromEntries(H.SESSION_KEYS.map((k) => [k, allowedIds(home[k])]));
   const BYNAME = new Map(EXERCISE_CATALOG.map((e) => [e.id, e.name]));
   const beginnerIntermediate = {};       // name → weeks (review list)
+  const essentialsMissing = {};          // 'session essential' → sessions where equipment removed it
   const results = [];
   const failures = [];
   const triggers = [];
@@ -110,7 +118,7 @@ function run(opts) {
             const loads = r.exercises.filter((e) => e.weight_lbs != null || e.weight != null);
             if (opts.keep) sessionsSeen.set([key, len, items.join('+'), exp].join('|'), r);
             return { key, exercises: r.exercises, fits: r.fits, estimateMin: r.estimateMin,
-              unresolved: r.unresolved, duplicates: dup, loads: loads.length, changes: r.changes };
+              unresolved: r.unresolved, duplicates: dup, loads: loads.length, changes: r.changes, standsFor: r.standsFor };
           });
           // The split check compares what was generated with the approved
           // schedule, written out independently (not read from the generator).
@@ -121,6 +129,18 @@ function run(opts) {
             if (s.unresolved && s.unresolved.length) hard.push({ kind: 'unresolved', session: s.key, exercises: s.unresolved });
             if (s.duplicates.length) hard.push({ kind: 'duplicate', session: s.key, exercises: s.duplicates });
             if (s.loads) hard.push({ kind: 'load_transferred', session: s.key });
+            // Essentials after substitution (owner review 2026-12-04): every
+            // essential that has a stand-in today is still in the session at
+            // least at its floor; one with no stand-in (equipment made it
+            // impossible) is counted for review, never silently passed.
+            const plan = home[s.key].plan;
+            plan.essential.forEach((eid) => {
+              const now = s.standsFor && s.standsFor[eid];
+              const row = now && s.exercises.find((e) => e.exercise_id === now);
+              if (!row) { essentialsMissing[s.key + ' ' + BYNAME.get(eid)] = (essentialsMissing[s.key + ' ' + BYNAME.get(eid)] || 0) + 1; return; }
+              const floor = (plan.minSets && plan.minSets[eid]) || 3;
+              if (row.sets < floor) hard.push({ kind: 'essential_below_floor', session: s.key, exercise: row.name, sets: row.sets, floor });
+            });
             // Session identity: nothing from another session's workout.
             const foreign = s.exercises.filter((e) => !allowed[s.key].has(e.exercise_id)).map((e) => e.name);
             if (foreign.length) hard.push({ kind: 'foreign_exercise', session: s.key, exercises: foreign });
@@ -174,7 +194,8 @@ function run(opts) {
   }
   return { runs: results.length, passed: results.filter((r) => r.pass).length, failures, triggers, results,
     replacements: Object.fromEntries([...pairs].sort()), sessions: sessionsSeen,
-    beginnerIntermediate: Object.fromEntries(Object.entries(beginnerIntermediate).sort((a, b) => b[1] - a[1])) };
+    beginnerIntermediate: Object.fromEntries(Object.entries(beginnerIntermediate).sort((a, b) => b[1] - a[1])),
+    essentialsMissing: Object.fromEntries(Object.entries(essentialsMissing).sort((a, b) => b[1] - a[1])) };
 }
 
 if (require.main === module) {

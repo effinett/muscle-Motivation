@@ -1,6 +1,6 @@
 /* Roadmap 4.3.9H phase 4 — Muscle Gain home workouts (DRAFT; nothing published).
  * Locks the authored home workouts, the mandatory suitability gate, and the
- * 2,560-run validation matrix (plan §7). */
+ * 5,120-run validation matrix (2,560 before the loop band was added) (plan §7). */
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -45,7 +45,10 @@ test('sets follow the gym session, rest never exceeds it, rep ranges are valid a
       assert.strictEqual(r.sets, g.sets, k + ' ' + r.name + ' sets');
       assert.ok(r.rest_sec <= g.rest_sec, k + ' ' + r.name + ' rest');
       assert.ok(r.reps_low < r.reps_high, k + ' ' + r.name + ': a range, never a fixed target');
-      if (r.per_side) assert.ok(r.rest_sec <= 60, k + ' ' + r.name + ': sides alternate, so each side rests while the other works');
+      // Rest defaults follow the exercise's demands (owner, 2026-12-04): sides
+      // alternate, so a unilateral lift rests after both sides; heavy bilateral
+      // compounds keep up to 150 s.
+      if (r.per_side) assert.ok(r.rest_sec <= (r.reps_low <= 8 ? 90 : 60), k + ' ' + r.name);
     });
     // The length plan keeps its structure (same essentials, floors and steps);
     // an add is skipped only with a written reason.
@@ -77,7 +80,7 @@ test('MANDATORY GATE (§10.16, phase 4): every slot option and fallback passes r
     r.restructures.forEach((x) => restructures.add(x.slot + ' → ' + x.exercise + ' (' + x.via + ')'));
   });
   // Related substitutes are allowed but listed for owner review (plan §7).
-  assert.deepStrictEqual([...restructures].sort(), ['Chin-Up → Dumbbell Row (fallback_else)']);
+  assert.deepStrictEqual([...restructures].sort(), ['Chin-Up → Dumbbell Bent-Over Row (fallback_else)']);
 });
 
 test('every beginner option is a direct or close replacement for the exercise as written', () => {
@@ -120,19 +123,23 @@ test('every gym → home replacement is direct, close or related; related and sk
     });
   });
   assert.deepStrictEqual([...new Set(related)].sort(), ['Face Pull → Band Pull-Apart']);
-  // Bench Dip is never the automatic choice for a close-grip press (shoulder comfort).
-  assert.deepStrictEqual([...new Set(skipped)], ['Close-Grip Bench Press']);
+  // Release 2: nothing is skipped any more — Close-Grip Push-Up is the close-grip
+  // press at home, and Bench Dip is never the automatic choice (shoulder comfort).
+  assert.deepStrictEqual([...new Set(skipped)], []);
+  H.SESSION_KEYS.forEach((k) => HOME[k].sources.forEach(({ home: h }) => assert.ok(!h || h.name !== 'Bench Dip', k)));
 });
 
 let FULL, RAMP;
 const matrix = () => { if (!FULL) { FULL = M.run({ keep: true }); RAMP = M.run({ ramp: true }); } return { full: FULL, ramp: RAMP }; };
 
-test('the matrix: 2,560 weekly runs pass every hard check, at full volume and with the beginner ramp', () => {
+test('the matrix: 5,120 weekly runs pass every hard check, at full volume and with the beginner ramp', () => {
+  // 2 levels × 5 day counts × 4 lengths × 128 equipment combinations: the
+  // original 2,560 doubled by the loop band (catalog release 2).
   const { full, ramp } = matrix();
-  assert.strictEqual(full.runs, 2560);
+  assert.strictEqual(full.runs, 5120);
   assert.deepStrictEqual(full.failures, []);
   assert.deepStrictEqual(ramp.failures, []);
-  assert.strictEqual(full.passed, 2560);
+  assert.strictEqual(full.passed, 5120);
   assert.ok(full.results.every((r) => r.maxOver <= W.OVER_TOLERANCE_SEC / 60), 'no session over its length tolerance');
 });
 
@@ -152,6 +159,14 @@ test('beginner suitability: no ability-gated exercise in any beginner week; the 
   assert.ok(Object.keys(full.beginnerIntermediate).length > 0);
 });
 
+test('essentials after substitution: always at their floor when possible; only the chin-up can be impossible', () => {
+  // essential_below_floor is a hard check inside the matrix (failures are empty
+  // above). An essential with no stand-in at all only happens when the person
+  // has no way to pull overhead, and its sets then move to a row.
+  const { full } = matrix();
+  Object.keys(full.essentialsMissing).forEach((k) => assert.match(k, / Chin-Up$/, k));
+});
+
 test('no exercise carries more than EXERCISE_SETS_MAX sets anywhere in the matrix', () => {
   const { full } = matrix();
   for (const [k, v] of full.sessions) v.exercises.forEach((e) => assert.ok(e.sets <= PV.EXERCISE_SETS_MAX, k + ' ' + e.name + ' ' + e.sets));
@@ -167,8 +182,11 @@ test('review triggers: every kind has a written explanation; vertical pulling is
   full.triggers.filter((t) => t.triggers.some((x) => x.pattern === 'vertical_pull')).forEach((t) => {
     const items = t.items.split('+');
     const band = items.includes('resistance_bands') && items.includes('door_anchor');
-    // A beginner without bands has no vertical pull even with a bar (no chin-ups assumed).
-    assert.ok(!band && (!items.includes('pull_up_bar') || t.exp === 'beginner'), t.exp + ' ' + t.items);
+    // A beginner is never assumed able to do a chin-up: with a bar they need a
+    // loop band for the assisted version (negatives need an ability on record).
+    const bar = items.includes('pull_up_bar');
+    const assisted = bar && items.includes('loop_band');
+    assert.ok(!band && (!bar || (t.exp === 'beginner' && !assisted)), t.exp + ' ' + t.items);
   });
 });
 

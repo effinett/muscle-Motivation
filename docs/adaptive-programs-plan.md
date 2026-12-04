@@ -473,6 +473,12 @@ and any merge or retirement of standalone Programs are separate decisions.
   restriction. The flag stays off until this is in place and tested. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
 resistance, intent) are recorded as §10.16b and are not part of this plan's phases until scheduled.
 
+**Phase 4 status (2026-12-04, revision 3):** on the proposed 177-exercise catalog (catalog release 2,
+`docs/adaptive-programs-catalog-release-2.md`, prepared, not applied): the new rows in the home slots,
+chin-up selection by ability with a loop band for the assisted version, demand-based rest defaults,
+tempo-aware durations, 5,120 matrix runs, the essentials-at-floor check, and before/after in the
+review package §2. Revision 2's programming decisions were approved 2026-12-04.
+
 **Phase 4 status (2026-12-04, revision 2 after owner review — see the review package §2–§3 and
 `docs/adaptive-programs-catalog-proposal-2.md`): drafted for owner review, nothing published.** Revision 2
 adds `ProgramVariants.adaptSession` (the length plan applied after equipment adaptation), the opt-in

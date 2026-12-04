@@ -49,6 +49,9 @@ const x = (name, lo, hi, notes) => ({ name, reps_low: lo, reps_high: hi, notes: 
 
 const PUSH_UP_NOTE = 'When 15 is easy, slow the lowering or raise your feet on a step.';
 const ROWS = ['Barbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Single-Arm Cable Row', 'Dumbbell Row'];
+const ASSISTED_NOTE = 'Use the band that lets you reach the top of the range with control; a lighter band when 10 is easy.';
+const NEGATIVE_NOTE = 'Step up to the top, then lower over 3–5 seconds. Stop the set when a lowering gets shorter than 2 seconds.';
+const WALKOUT_NOTE = 'Keep your hips up the whole time; small, slow steps.';
 const PRESSES = ['Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press'];
 const SQUATS = ['Barbell Back Squat', 'Leg Press', 'Hack Squat'];
 const CURLS = ['Bicep Curl', 'Barbell Curl', 'Hammer Curl', 'Incline Dumbbell Curl'];
@@ -70,23 +73,38 @@ const HOME_MAP = {
   // No home close-grip press in the catalog yet (Close-Grip Push-Up is in the
   // catalog proposal). Bench Dip is not made the automatic choice (owner
   // review 2026-12-04: shoulder comfort), so the 90-minute add is skipped.
-  'Close-Grip Bench Press': { skip: 'No close-grip press at home yet (Close-Grip Push-Up is proposed for the catalog); the session\'s two triceps extensions keep the triceps work.' },
+  // Catalog release 2: Close-Grip Push-Up (close) replaces the skip. Bench Dip is
+  // still never the automatic choice (owner review 2026-12-04: shoulder comfort).
+  'Close-Grip Bench Press': { write: x('Close-Grip Push-Up', 8, 15),
+    beginner: x('Knee Push-Up', 8, 15, 'Keep your hands just inside shoulder width and your elbows close.') },
   // ── Vertical push / shoulders ──
   'Overhead Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
   'Machine Shoulder Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
   'Cable Lateral Raise': { write: x('Lateral Raise', 12, 20) },
   // ── Pulls ──
-  'Lat Pulldown': { write: x('Chin-Up', 5, 10), options: [x('Band Lat Pulldown', 10, 15)],
-    beginner: x('Band Lat Pulldown', 10, 15), beginnerNeedsAbility: true, fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
-  'Neutral-Grip Lat Pulldown': { write: x('Chin-Up', 6, 10), options: [x('Band Lat Pulldown', 10, 15)],
-    beginner: x('Band Lat Pulldown', 10, 15), beginnerNeedsAbility: true, fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
-  'Barbell Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
-  'Seated Cable Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
-  'Chest-Supported Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
-  'Single-Arm Cable Row': { write: x('Dumbbell Row', 10, 12) },
+  // Vertical pull, chosen by ability rather than a fixed ladder (owner review
+  // 2026-12-04). As written: Chin-Up. A beginner is never assumed able to do one:
+  // their option is the Band-Assisted Chin-Up (a loop band over the bar). Without
+  // that, the slot's options decide: a band pulldown, then a Negative Chin-Up only
+  // when the person's ability is on record (PV.ABILITY_REQUIREMENTS), then the
+  // fallback (a row; the last resort is a bilateral Dumbbell Bent-Over Row).
+  'Lat Pulldown': { write: x('Chin-Up', 5, 10),
+    options: [x('Band Lat Pulldown', 10, 15), x('Band-Assisted Chin-Up', 5, 10), x('Negative Chin-Up', 3, 6, NEGATIVE_NOTE)],
+    beginner: x('Band-Assisted Chin-Up', 5, 10, ASSISTED_NOTE), beginnerNeedsAbility: true,
+    fallback: { move_to: ROWS, else: x('Dumbbell Bent-Over Row', 8, 12) } },
+  'Neutral-Grip Lat Pulldown': { write: x('Chin-Up', 6, 10),
+    options: [x('Band Lat Pulldown', 10, 15), x('Band-Assisted Chin-Up', 5, 10), x('Negative Chin-Up', 3, 6, NEGATIVE_NOTE)],
+    beginner: x('Band-Assisted Chin-Up', 5, 10, ASSISTED_NOTE), beginnerNeedsAbility: true,
+    fallback: { move_to: ROWS, else: x('Dumbbell Bent-Over Row', 8, 12) } },
+  // Rows: the two-arm Dumbbell Bent-Over Row before the one-arm row — both arms at
+  // once, so the same sets take half the time, and a different stimulus.
+  'Barbell Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Bent-Over Row', 8, 12), x('Dumbbell Row', 8, 12)] },
+  'Seated Cable Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Bent-Over Row', 8, 12), x('Dumbbell Row', 8, 12)] },
+  'Chest-Supported Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Bent-Over Row', 8, 12), x('Dumbbell Row', 8, 12)] },
+  'Single-Arm Cable Row': { write: x('Dumbbell Row', 10, 12), options: [x('Dumbbell Bent-Over Row', 8, 12)] },
   // Used only by overrides (a 90-minute row the session would otherwise repeat).
-  'Band Row': { write: x('Band Row', 10, 15), options: [x('Dumbbell Row', 8, 12)] },
-  'Straight-Arm Pulldown': { write: x('Dumbbell Pullover', 12, 15), fallback: { move_to: ROWS } },
+  'Band Row': { write: x('Band Row', 10, 15), options: [x('Dumbbell Bent-Over Row', 8, 12), x('Dumbbell Row', 8, 12)] },
+  'Straight-Arm Pulldown': { write: x('Dumbbell Pullover', 12, 15), options: [x('Floor Dumbbell Pullover', 12, 15)], fallback: { move_to: ROWS } },
   'Face Pull': { write: x('Band Pull-Apart', 15, 20), options: [x('Rear Delt Fly', 12, 20)] },
   'Reverse Pec Deck': { write: x('Rear Delt Fly', 12, 20), options: [x('Band Pull-Apart', 15, 20)] },
   // ── Arms ──
@@ -108,11 +126,18 @@ const HOME_MAP = {
   'Leg Extension': { write: x('Band Leg Extension', 12, 20), fallback: { move_to: SQUATS } },
   // ── Hinge / hamstrings / glutes ──
   'Romanian Deadlift': { write: x('Dumbbell Romanian Deadlift', 8, 12) },
-  'Leg Curl': { write: x('Slider Leg Curl', 8, 12), fallback: { move_to: ['Romanian Deadlift'],
-    drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
-  'Seated Leg Curl': { write: x('Slider Leg Curl', 8, 12), fallback: { move_to: ['Romanian Deadlift'],
-    drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
-  'Hip Thrust': { write: x('Single-Leg Glute Bridge', 10, 15, 'Rest a dumbbell on your hip when 15 reps get easy.'),
+  // Release 2: without sliders, the Hamstring Walkout (close, not the same: it
+  // also loads hip extension, so it starts at fewer reps).
+  'Leg Curl': { write: x('Slider Leg Curl', 8, 12), options: [x('Hamstring Walkout', 6, 10, WALKOUT_NOTE)],
+    fallback: { move_to: ['Romanian Deadlift'],
+      drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
+  'Seated Leg Curl': { write: x('Slider Leg Curl', 8, 12), options: [x('Hamstring Walkout', 6, 10, WALKOUT_NOTE)],
+    fallback: { move_to: ['Romanian Deadlift'],
+      drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
+  // Release 2: a two-leg loaded thrust with a bench; the single-leg bridge
+  // without one.
+  'Hip Thrust': { write: x('Dumbbell Hip Thrust', 10, 15),
+    options: [x('Single-Leg Glute Bridge', 10, 15, 'Rest a dumbbell on your hip when 15 reps get easy.')],
     beginner: x('Glute Bridge', 12, 20) },
   // ── Calves ──
   'Standing Calf Raise': { write: x('Standing Dumbbell Calf Raise', 12, 20) },
@@ -160,21 +185,35 @@ const SESSION_OVERRIDES = {
 // unilateral exercise works each side (reps are per side); an exercise that
 // needs a band anchored in a door takes extra setup.
 const ANCHOR_SETUP_SEC = 30;
+const LOOP_BAND_SETUP_SEC = 20;
+// Tempo exercises whose reps take longer than the generic estimate (owner review
+// 2026-12-04): a 3–5 s lowering plus stepping back up; walking the heels out and back.
+const TEMPO_SEC_PER_REP = { 'Negative Chin-Up': 10, 'Hamstring Walkout': 7 };
 function timing(r) {
   const e = BY_ID.get(r.exercise_id);
   if (e && e.is_unilateral) r.per_side = true;
   const req = PV.REQUIREMENTS[r.exercise_id];
   if (req && req.every((all) => all.includes('door_anchor'))) r.setup_sec = ANCHOR_SETUP_SEC;
+  else if (req && req.every((all) => all.includes('loop_band'))) r.setup_sec = LOOP_BAND_SETUP_SEC;
+  if (e && TEMPO_SEC_PER_REP[e.name]) r.sec_per_rep = TEMPO_SEC_PER_REP[e.name];
   return r;
 }
 
-const UNILATERAL_REST_SEC = 60;
-const DUMBBELL_REST_MAX_SEC = 120;
+// Rest DEFAULTS (owner-approved 2026-12-04 as defaults, not physiological limits:
+// the person can always rest longer). Set by what the exercise demands — compound
+// or isolation, the rep range (heavier = lower reps = longer rest), and whether
+// sides alternate — never by equipment alone, and never longer than the gym.
+//   compound, bilateral, ≤ 8 reps at the bottom of the range: up to 150 s
+//   compound, bilateral, 10+ reps: up to 120 s
+//   compound, unilateral: rest after both sides — 90 s at ≤ 8 reps, else 60 s
+//   isolation and core: the gym's rest
+const COMPOUND = new Set(['squat', 'lunge', 'hinge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull']);
 function restFor(e, spec, gymRest) {
   const rest = Number(gymRest) || 90;
-  if (e.is_unilateral && /time|distance/.test(e.tracking_type) === false) return Math.min(rest, UNILATERAL_REST_SEC);
-  if (spec.reps_low >= 8) return Math.min(rest, DUMBBELL_REST_MAX_SEC);
-  return rest;
+  if (!e || /time|distance/.test(e.tracking_type) || !COMPOUND.has(e.movement_pattern)) return rest;
+  const heavy = Number(spec.reps_low) <= 8;
+  if (e.is_unilateral) return Math.min(rest, heavy ? 90 : 60);
+  return Math.min(rest, heavy ? 150 : 120);
 }
 
 function rowFrom(spec, gymRow) {
