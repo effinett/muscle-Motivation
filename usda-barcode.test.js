@@ -163,7 +163,7 @@ test('lookupOpenFoodFacts: hits and real misses are remembered; outages are not'
 test('lookupBarcode: USDA first — Open Food Facts is only asked on a clean USDA miss', async () => {
   offMemo.clear();
   const usdaFood = { fdcId: 777, description: 'PROTEIN BAR', dataType: 'Branded', brandName: 'Acme', gtinUpc: '00123456789012',
-    servingSize: 60, servingSizeUnit: 'g', foodNutrients: [{ nutrientId: 1008, value: 350 }, { nutrientId: 1003, value: 33 }] };
+    servingSize: 60, servingSizeUnit: 'g', foodNutrients: [{ nutrientId: 1008, value: 350 }, { nutrientId: 1003, value: 33 }, { nutrientId: 1005, value: 50 }, { nutrientId: 1004, value: 3 }] };
   const found = world({ usdaFoods: [usdaFood], off: { code: '123456789012', status: 1, product: offProduct() } });
   const a = await withFetch(found.impl, () => lookupBarcode('123456789012'));
   assert.strictEqual(a.body.food.fdcId, 777);
@@ -183,6 +183,17 @@ test('lookupBarcode: USDA first — Open Food Facts is only asked on a clean USD
   assert.deepStrictEqual(c, { status: 200, body: { food: null } }, 'neither source has it → the same answer as before');
 });
 
+test('lookupBarcode: a USDA label whose calories do not add up falls back to Open Food Facts', async () => {
+  offMemo.clear();
+  // Real label-error shape (KIND pint, fdcId 2493032): 0 kcal with 26 g carbs and 13 g fat.
+  const bad = { fdcId: 2493032, description: 'KIND FROZEN PINT', dataType: 'Branded', gtinUpc: '123456789012',
+    foodNutrients: [{ nutrientId: 1008, value: 0 }, { nutrientId: 1003, value: 4.8 }, { nutrientId: 1005, value: 26.4 }, { nutrientId: 1004, value: 12.8 }] };
+  const w = world({ usdaFoods: [bad], off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(w.impl, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.body.food.source, 'off');
+  assert.notStrictEqual(r.body.food.nutrients.kcal, 0);
+});
+
 test('route: an unverified result is cached for an hour, a USDA one for a day', async () => {
   offMemo.clear();
   const mk = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
@@ -192,7 +203,7 @@ test('route: an unverified result is cached for an hour, a USDA one for a day', 
   await withFetch(off.impl, () => route(req, r1));
   assert.strictEqual(r1.code, 200);
   assert.strictEqual(r1.headers['Cache-Control'], 'private, max-age=3600');
-  const usda = world({ usdaFoods: [{ fdcId: 1, description: 'X', dataType: 'Branded', gtinUpc: '123456789012', foodNutrients: [{ nutrientId: 1008, value: 100 }] }] });
+  const usda = world({ usdaFoods: [{ fdcId: 1, description: 'X', dataType: 'Branded', gtinUpc: '123456789012', foodNutrients: [{ nutrientId: 1008, value: 100 }, { nutrientId: 1005, value: 25 }] }] });
   const r2 = mk();
   await withFetch(usda.impl, () => route(req, r2));
   assert.strictEqual(r2.headers['Cache-Control'], 'private, max-age=86400');
