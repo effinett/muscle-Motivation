@@ -1555,6 +1555,13 @@ exercise-metadata seam). Audit and extend; do not recreate.
   animations must permit use inside a paid app, and the licence source is recorded per asset. An exercise
   without a demo keeps today's text-only card. Photos, muscle diagrams, video and full-catalog coverage stay
   in 5.1.6.
+  - **Milestone — one bulk Gym Visual order** *(tracked 2026-12-04, owner)*. Gym Visual is the chosen
+    source (animated demos, male model; a bulk video quote for the library was requested 2026-11-25).
+    Once the adaptive Programs (4.3.9H) and their required catalog additions are final, produce **one
+    consolidated exercise catalog** with **a complete list of matching Gym Visual video IDs**, flagging
+    any exercise without a match, so as much of the required library as possible is bought in a single
+    bulk order. **No order is placed and no money is spent without the owner's approval.** Deliverable:
+    the catalog-to-ID list for review; the purchase is the owner's decision.
 - **5.1.7 — Training analytics** *(filed here, not under body composition)*. Weekly sets · volume by muscle ·
   exercise volume · frequency · workload · longer-term training trends · MEV/MAV/MRV volume-landmark
   concepts where scientifically and practically appropriate. Keyed on canonical exercise identity.
@@ -2079,7 +2086,7 @@ these Programs must get a distinct, reviewed split per supported day count befor
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
 
-## 10.16 Swap suggests exercises that are not genuine replacements — **OPEN, required before the 4.3.9H catalog migration is applied and before 4.3.9H phase 6**
+## 10.16 Swap suggests exercises that are not genuine replacements — **OPEN (fix in review), required before the 4.3.9H catalog migration is applied and before 4.3.9H phase 6**
 
 Found 2026-12-03 in the 4.3.9H phase 3 dry run; audited read-only the same day
 (`docs/swap-suitability-audit.md`). Confirmed deficiencies of the 4.3.6I Swap engine
@@ -2103,6 +2110,34 @@ rule used by Swap and checked against the engine's slots, with the proposal's va
 the owner. The proposal (P1–P5) is not yet approved and nothing is authorized by this entry; the 4.3.9H
 catalog migration stays unapplied until this item's fix ships (release order: audit §7). Progression
 potential and duration-aware rest are recorded for later decisions.
+
+**Approved 2026-12-04:** the shared-suitability direction (built on `exercise-core.js`'s relationship model;
+Swap, the adaptive engine and future AI workout recommendations share it), the four classes, the ranking
+changes and a separate implementation PR. Owner refinements: a shared family alone is not equivalence when
+meaningful differences exist; range of motion never overrides equipment, limitations, experience,
+suitability or programming intent; equipment is a hard filter wherever it is known and equipment-free
+restrictions hold throughout; an empty list is better than an unsuitable replacement, with a clear
+explanation and "Choose another exercise" kept. Reviewed lists: Straight-Arm Pulldown and the pullovers are
+close; Face Pull and the rear-delt flyes are related; Cable Kickback, Front Raise and Upright Row may stay
+empty. **Release order:** the Swap PR is reviewed, approved, merged, deployed and verified on the live
+160-exercise catalog before PR #161 is merged and the catalog migration is applied (owner approval each).
+Implementation: `docs/swap-suitability-audit.md` §8.
+
+### 10.16b Swap prescription intelligence — **OPEN, recorded 2026-12-04, not scheduled**
+
+A swap keeps the original's prescription. Audited 2026-12-04: a Routine swap keeps sets, rep range, rest
+and notes; a live-workout swap keeps the saved rep range and target sets, resets every set's weight to the
+new exercise's own recommendation (from its own history) and clears typed reps, and drops the Program's
+guidance for the old exercise. Weights and progression never transfer between exercises today
+(`workout.html` `applySwap`, ID-first history). Keeping the prescription is not always right (a heavy compound lift's long rest carried onto a
+lighter exercise, a bilateral rep target carried onto a per-side exercise).
+
+**Requirement (owner, 2026-12-04):** future Swap intelligence accounts for appropriate rep ranges, sets and
+rest, bilateral vs unilateral execution, workout duration, exercise-specific progression, resistance type
+and the original programming intent. **Never transfer weights or progression between different
+exercises** (standing rule, already enforced). Documented now; not part of the §10.16 fix, not
+authorized, and to be scheduled only with owner approval (candidates: 4.3.9H phase 6 Swap gate, 4.7.5
+Coach swaps).
 
 # 11. PROTECTED FUTURE COMMITMENTS
 

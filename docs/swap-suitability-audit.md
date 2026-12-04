@@ -1,7 +1,7 @@
 # Swap suitability: audit and proposal (roadmap §10.16)
 
-**Status (2026-12-03):** read-only audit and proposal for owner review. **No code, data or production
-change.** Prompted by the 4.3.9H phase 3 dry run (`docs/adaptive-programs-phase3-dry-run.md` §6, PR
+**Status:** audit and proposal 2026-12-03; **direction approved 2026-12-04**; implementation in review
+(§8). No data or production change. Prompted by the 4.3.9H phase 3 dry run (`docs/adaptive-programs-phase3-dry-run.md` §6, PR
 #161), where the owner judged Band Leg Extension for a squat and Slider Leg Curl for a deadlift not to be
 acceptable swaps. The catalog migration is held until this is addressed.
 
@@ -168,3 +168,51 @@ The Swap fix is code only: no database, no migration, and it works the same on 1
    reach users.
 
 Doing it in this order means no user sees the weaker suggestions, and each step can be undone on its own.
+
+## 8. Decisions and implementation (2026-12-04)
+
+**Approved:** building on `exercise-core.js`'s relationship model, one rule for Swap, the engine and future
+AI recommendations; the four classes; the ranking changes; a separate implementation PR. Owner
+refinements, all implemented:
+
+| Refinement | Implementation |
+|---|---|
+| A shared family alone is not equivalence | Same family is `direct` only with no meaningful difference: target region, laterality, difficulty, range of motion, resistance, rep vs timed tracking, position, grip, and reviewed leverage (Knee Push-Up vs Push-Up, walk vs run) or emphasis (Romanian vs trap-bar deadlift, lateral vs sagittal lunge). Otherwise `close`. 130 direct pairs → 73 |
+| Related is clearly distinguished | Its own "Related exercises" group, a one-line explanation, and "Related · Different movement" on every row |
+| Range of motion never overrides equipment, limitations, experience, suitability or intent | It sorts after class and the metadata score, before the name only |
+| Equipment is a hard filter when known; equipment-free holds | Via `candidateFilter` (tested with `ProgramVariants.canPerform`); the equipment-free restriction is unchanged and tested over the whole catalog |
+| Empty beats inappropriate | No list is padded; the note says nothing qualifies and the sheet keeps "Choose another exercise" |
+| Programming intent | A reviewed training intent: power (Box Jump) and conditioning (Mountain Climber, jacks, high knees, marching) never replace strength work. Found while validating: Box Jump was a related option for lunges, Mountain Climber a close one for Plank |
+
+**The eight lists (and two more the intent rule empties).** Today's catalog unless noted:
+
+| Exercise | Today | Implemented | Reasoning |
+|---|---|---|---|
+| Straight-Arm Pulldown | Cable Pullover (best); Close-Grip, Neutral-Grip and Lat Pulldown, Seated Cable Row (other) | Cable Pullover (close); + Dumbbell Pullover once added | Same joint action (straight-arm shoulder extension) and arm path; body position and load profile differ, so close, not direct |
+| Cable Pullover | Straight-Arm Pulldown (best); the same three pulldowns and Seated Cable Row (other) | Straight-Arm Pulldown (close); + Dumbbell Pullover (direct) once added | As above; Dumbbell Pullover is the same pullover family |
+| Face Pull | Band Pull-Apart, Reverse Pec Deck, Rear Delt Fly (other) | Related: Band Pull-Apart, Reverse Pec Deck, Rear Delt Fly | Same target (rear delts, upper back), but a compound row vs an isolation fly, so related (owner) |
+| Close-Grip Bench Press | Skull Crusher, Overhead Tricep Extension, Dips, Assisted Dip (other) | Related: Dips, Assisted Dip, Bench Dip | Both compound triceps presses at different angles: related, not close. The two isolation extensions are dropped |
+| Leg Extension | Hack Squat, Leg Press, Band Squat, Smith Machine Squat (other) | Empty; Band Leg Extension (close) once added | A knee-extension isolation has no replacement among compound squats |
+| Cable Kickback | Standing and Seated Hip Abduction (best); Machine and Smith Machine Hip Thrust, Single-Leg Glute Bridge, Single-Leg Hip Thrust (other) | Empty | Hip extension isolation; abduction is another action, thrusts are compound |
+| Front Raise | Four lateral raises (best); Dumbbell Shoulder, Arnold, Overhead and Machine Shoulder Press (other) | Empty | Shoulder flexion; a lateral raise is abduction, presses are compound |
+| Upright Row | Overhead, Arnold and Dumbbell Shoulder Press, Front Raise (other) | Empty | A vertical pull; presses are the opposite movement and a front raise is isolation |
+| Box Jump | Five squats incl. Pistol Squat (best); four lunges (other) | Empty | Power work; no other power exercise trains the quads |
+| Mountain Climber | Plank, Side Plank (best) | Empty | Conditioning; the other conditioning drills target a different muscle group |
+
+**Validation.** `exercise-suitability.test.js` (22 tests): the audit regressions; the classification is
+total, symmetric and deterministic over every catalog pair and agrees with the relationship graph; every
+Swap suggestion is direct/close in Best or related in Related; no two-level difficulty jumps; ranking
+order and stability; golden lists; the ten lists above; equipment and equipment-free gates; the engine's
+`reviewSlots`; fail closed. **On the 170-exercise catalog** (this branch merged locally with PR #161):
+every invariant passes; the only differences are the additions joining lists (Leg Extension gains Band
+Leg Extension, Leg Curl gains Slider Leg Curl, Incline Treadmill Walk gains Brisk Walk, Straight-Arm
+Pulldown gains Dumbbell Pullover, Lat Pulldown gains Band Lat Pulldown). Of the additions' 41 new
+suggestions under the new rule, none is "not a replacement" (26 were under the old rule). Squats never
+get Band Leg Extension, deadlifts never get Slider Leg Curl, and Push-Up and Bench Press list Dumbbell
+Press ahead of Dumbbell Floor Press. Those 170-row expectations land in PR #161 when it is rebased.
+
+**Effect on today's catalog:** 142 of 160 exercises keep at least one suggestion; 18 are empty, each for a
+stated reason.
+
+**Prescription intelligence** is recorded as roadmap §10.16b (requirement documented, not scheduled).
+
