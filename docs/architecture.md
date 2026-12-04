@@ -612,6 +612,11 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   never failures, never added volume**. `hardChecks(week)` → `split`, `duration` (fail closed: a session
   without `fits: true` fails), `equipment`, `equipment_free` failures. `adapt` takes the target length from
   `ctx.lengthMin` or the build result's own `lengthMin`.
+- **Slot suitability (roadmap §10.16).** `reviewSlots(slots, catalog)` classifies every option and
+  `option` fallback against the exercise its slot replaces with `exercise-core.js`'s `classifySuitability`
+  — the same rule Swap uses: direct/close → `swaps`, related → `restructures` (a different movement the
+  author accepts explicitly, e.g. Pull-Up → Dumbbell Row without a bar), not a replacement or an unknown id
+  → `errors`. Authored home variants (phase 4) must return no errors.
 - **Invariants:** inputs never mutated; gym sessions pass through `adapt` unchanged (locked against the
   baseline for all 20 cells); the equipment-free allowlist is the only source of "needs nothing".
 - Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:
@@ -666,4 +671,43 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   Covered by `exercise-core.test.js`, `exercise-search.test.js`, and
   the `benchmarks/exercise-cases.jsonl` corpus (incl. `picker`-tagged search cases
   and Phase 4.2.1G collision/negative-boundary cases).
+- **Suitability (roadmap §10.16, 2026-12-04).** `classifySuitability(a, b)` → `{ class, basis,
+  differences }` is the ONE answer to "can B stand in for A?", shared by Swap, the adaptive engine
+  (`reviewSlots`) and future Coach recommendations (4.7.5). Pure, symmetric, total. Classes:
+  `direct` (same curated family, no meaningful difference) · `close` (same curated family with a
+  meaningful difference — target region, laterality, difficulty, range of motion, resistance, rep vs
+  timed tracking, position, grip, reviewed leverage or emphasis; or same compound pattern + force + region;
+  or same core/rotation/mobility pattern + force + region; or a reviewed same-action pair) · `related`
+  (squat ↔ lunge or horizontal ↔ vertical pull in the same region, or a reviewed related pair) ·
+  `not_replacement` (everything else, including compound ↔ isolation and a different reviewed training
+  intent: power or conditioning never replaces strength). Name-derived fallback families never establish
+  sameness. Training intent (`getTrainingIntent`: strength, power, conditioning, mobility): a reviewed
+  entry, else Mobility → mobility, else **cardio / plyometric / gait rows have no default** (never a
+  replacement, and `validateExerciseCatalog` errors `training_intent_unreviewed`), else strength.
+  Reviewed data, all in this file: `REDUCED_RANGE_BY_NAME`, `VARIANT_DETAIL_BY_NAME` (leverage,
+  emphasis, implied grip; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
+  related pair tables keyed by curated family or name. The relationship graph stays descriptive; where the
+  two differ (training intent), `classifySuitability` is the authority. Tests: `exercise-suitability.test.js`.
+
+### Shared Exercise-Substitution Engine — `exercise-substitution.js` (`Live`, Phase 4.3.6I; suitability §10.16)
+
+The Swap sheet in `workout.html` (live workout and Routine draft). `findSubstitutions(ref, catalog, options)`
+→ `{ kind, supported, best, other, note }`; never writes, never changes a prescription.
+
+- **Gates:** same primary muscle group (curated `MUSCLE_GROUP`), same tracking class (reps / time /
+  distance), never two difficulty levels harder (`MAX_DIFFICULTY_STEP` 1), and a suitability class other
+  than `not_replacement`. Shared muscle is necessary, never sufficient.
+- **Lists:** `best` = direct + close ("Best matches"); `other` = related ("Related exercises", with a line
+  saying the movement differs and the workout's focus may change). Order: class (direct first), metadata
+  score (`SUB_WEIGHTS`, unchanged), full range of motion before a reduced-range variant, name, id. Range of
+  motion never outranks suitability, equipment or difficulty; the name is only the final tie-break.
+- **Empty is a correct answer:** nothing unsuitable is added to fill a list; `NOTE.none` explains it and
+  the sheet keeps "Choose another exercise".
+- **Equipment:** a hard filter wherever it is known, through `options.candidateFilter` (equipment-free
+  Programs today; `ProgramVariants.canPerform` once the person's equipment exists, 4.3.9H phase 6).
+- **Fails closed:** without `exercise-core.js` no candidate qualifies.
+- Each candidate carries `suitability`, `basis`, `differences`; `explain(source, cand)` reports them.
+  Prescription handling on a swap is the page's (`applySwap`); weights and progression never transfer
+  (roadmap §10.16b). Tests: `exercise-substitution.test.js`, `exercise-suitability.test.js`,
+  `equipment-free-picks.test.js`.
 
