@@ -277,7 +277,12 @@
       if (rules.beginnerOptions && ex.beginner_option && ex.beginner_option.exercise_id) {
         // slot_id keeps the slot's identity (the exercise as written) so the
         // equipment step still finds this slot's options and fallback.
-        row = Object.assign({}, ex.beginner_option, { sets: ex.sets, slot_id: ex.slot_id || ex.exercise_id });
+        // slot_written keeps the exercise as written, so the equipment step can
+        // go back to it when the beginner option isn't possible with the
+        // person's equipment (experience itself never reads equipment, R13).
+        var written = Object.assign({}, ex);
+        delete written.beginner_option;
+        row = Object.assign({}, ex.beginner_option, { sets: ex.sets, slot_id: ex.slot_id || ex.exercise_id, slot_written: written });
         changes.push({ type: 'beginner_option', from: ex.name, to: row.name });
       }
       delete row.beginner_option;
@@ -297,7 +302,7 @@
 
   // ── Restructuring for equipment (R5, R6) ──────────────────────────────────
   // slots: { <exercise_id as written>: { options: [exercise rows], fallback } }
-  // fallback: { type: 'move_sets', to: <exercise_id>, max?: 2 }
+  // fallback: { type: 'move_sets', to: <exercise_id>, max?: 2, else?: <exercise row>, reason?: '<when neither>' }
   //         | { type: 'option', exercise: <exercise row> }
   //         | { type: 'drop', reason: '<written reason>' }
   // A swapped exercise keeps the built `sets`; everything else comes from the
@@ -315,14 +320,40 @@
     var unresolved = [];
     var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });
 
+    // A session never lists the same exercise twice (Phase 4): an option already
+    // in the session is skipped, and when the only usable choice is one the
+    // session already has, the missing slot's sets move onto it instead
+    // (capped like any move). Kept exercises are claimed first.
+    var used = {};
+    rows.forEach(function (r) { if (ok(r.ex.exercise_id)) used[String(r.ex.exercise_id)] = true; });
+    var fresh = function (o) { return o && ok(o.exercise_id) && !used[String(o.exercise_id)]; };
+
     // Pass 1: keep, swap to an option, or mark for a set move / drop.
     rows.forEach(function (r) {
       if (ok(r.ex.exercise_id)) return;
       var slot = slots[r.from];
-      var opt = slot && (slot.options || []).filter(function (o) { return o && ok(o.exercise_id); })[0];
-      if (!opt && slot && slot.fallback && slot.fallback.type === 'option' &&
-          slot.fallback.exercise && ok(slot.fallback.exercise.exercise_id)) opt = slot.fallback.exercise;
+      // A beginner option the person can't do: the exercise as written comes
+      // first, at the beginner's sets and effort, before any other option.
+      var w = r.ex.slot_written;
+      if (w && fresh(w)) {
+        used[String(w.exercise_id)] = true;
+        changes.push({ type: 'swap', from: r.ex.name, to: w.name, sets: r.ex.sets });
+        var keepW = { sets: r.ex.sets };
+        if (r.ex.effort_note != null) keepW.effort_note = r.ex.effort_note;
+        r.ex = Object.assign({}, clone(w), keepW);
+        return;
+      }
+      var opt = slot && (slot.options || []).filter(fresh)[0];
+      if (!opt && slot && slot.fallback && slot.fallback.type === 'option' && fresh(slot.fallback.exercise)) {
+        opt = slot.fallback.exercise;
+      }
+      if (!opt && slot) {
+        var dup = (slot.options || []).concat(slot.fallback && slot.fallback.type === 'option' ? [slot.fallback.exercise] : [])
+          .filter(function (o) { return o && ok(o.exercise_id) && used[String(o.exercise_id)]; })[0];
+        if (dup) { r.pending = { type: 'move_sets', to: dup.exercise_id }; return; }
+      }
       if (opt) {
+        used[String(opt.exercise_id)] = true;
         changes.push({ type: 'swap', from: r.ex.name, to: opt.name, sets: r.ex.sets });
         // The replacement keeps the built sets and any experience effort note,
         // so the experience prescription never depends on equipment.
@@ -354,8 +385,18 @@
           extra[key] = (extra[key] || 0) + add;
           target.ex = Object.assign({}, target.ex, { sets: target.ex.sets + add });
           changes.push({ type: 'move_sets', from: r.ex.name, to: target.ex.name, sets: add });
+        } else if (!target && fb.else && fresh(fb.else)) {
+          // The lift to move onto isn't in today's session (a shorter length
+          // cut it, or the plan adds it only at longer lengths): use the
+          // authored alternative instead.
+          used[String(fb.else.exercise_id)] = true;
+          var keep2 = { sets: r.ex.sets };
+          if (r.ex.effort_note != null) keep2.effort_note = r.ex.effort_note;
+          changes.push({ type: 'swap', from: r.ex.name, to: fb.else.name, sets: r.ex.sets });
+          r.ex = Object.assign({}, clone(fb.else), keep2);
+          r.pending = null;
         } else {
-          changes.push({ type: 'drop', name: r.ex.name, reason: 'move_sets target unavailable' });
+          changes.push({ type: 'drop', name: r.ex.name, reason: fb.reason || 'move_sets target unavailable' });
         }
       } else if (fb.type === 'drop') {
         changes.push({ type: 'drop', name: r.ex.name, reason: fb.reason || '' });
@@ -380,6 +421,10 @@
   // One session, end to end: experience (when the policy covers this setup),
   // then equipment, then a re-estimate against the target length. Mirrors
   // workout-duration.js: a session that no longer fits is flagged, never cut.
+  // The one exception is sets the engine itself moved (move_sets): they only
+  // use spare time, so when the session runs long they give way first, newest
+  // first, and each is listed (`length_moved_sets`). Programmed work is never
+  // trimmed here. Gym sessions always fit as built, so this never touches them.
   function adapt(built, ctx) {
     ctx = ctx || {};
     var setup = ctx.setup || 'home';
@@ -394,15 +439,35 @@
     changes = changes.concat(q.changes);
     // slot_id is internal bookkeeping; the session handed back carries none.
     var finalRows = q.exercises.map(function (ex) {
-      if (!('slot_id' in ex)) return ex;
+      if (!('slot_id' in ex) && !('slot_written' in ex)) return ex;
       var c = Object.assign({}, ex);
       delete c.slot_id;
+      delete c.slot_written;
       return c;
     });
-    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     var W = duration();
     // The target comes from ctx, or from the build result itself.
     var lengthMin = ctx.lengthMin || (built && !Array.isArray(built) && built.lengthMin) || null;
+    if (W && lengthMin && setup !== 'gym') {
+      var plan0 = ctx.plan || {};
+      var over0 = (plan0.overToleranceSec != null && isFinite(plan0.overToleranceSec))
+        ? Math.max(0, plan0.overToleranceSec) : W.OVER_TOLERANCE_SEC;
+      var limit0 = lengthMin * 60 + over0;
+      var moves = changes.filter(function (c) { return c.type === 'move_sets'; }).reverse();
+      moves.forEach(function (c) {
+        while (c.sets > 0 && W.estimate(finalRows, lengthMin) > limit0) {
+          var i = -1;
+          finalRows.forEach(function (ex, k) { if (ex.name === c.to && i < 0) i = k; });
+          if (i < 0) break;
+          finalRows = finalRows.slice();
+          finalRows[i] = Object.assign({}, finalRows[i], { sets: finalRows[i].sets - 1 });
+          c.sets -= 1;
+          changes.push({ type: 'length_moved_sets', name: c.to, from: c.from, sets: 1 });
+        }
+      });
+      changes = changes.filter(function (c) { return !(c.type === 'move_sets' && c.sets === 0); });
+    }
+    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     if (W && lengthMin) {
       var sec = W.estimate(finalRows, lengthMin);
       result.estimateMin = Math.round(sec / 60);
@@ -531,6 +596,11 @@
       var picks = (slot.options || []).map(function (o) { return { via: 'option', ex: o }; });
       if (slot.fallback && slot.fallback.type === 'option' && slot.fallback.exercise) {
         picks.push({ via: 'fallback', ex: slot.fallback.exercise });
+      }
+      // A move's alternative (used when its target isn't in the session) is a
+      // substitute like any other.
+      if (slot.fallback && slot.fallback.type === 'move_sets' && slot.fallback.else) {
+        picks.push({ via: 'fallback_else', ex: slot.fallback.else });
       }
       picks.forEach(function (p) {
         var cand = p.ex && byId[String(p.ex.exercise_id)];

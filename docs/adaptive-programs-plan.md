@@ -473,6 +473,19 @@ and any merge or retirement of standalone Programs are separate decisions.
   restriction. The flag stays off until this is in place and tested. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
 resistance, intent) are recorded as §10.16b and are not part of this plan's phases until scheduled.
 
+**Phase 4 status (2026-12-04): drafted for owner review, nothing published.** The 13 home workouts are
+authored in `benchmarks/muscle-gain-home.js` (slot specs → generated Routines, length plans and slot
+maps), validated by `benchmarks/muscle-gain-home-matrix.js` (2,560 runs; all hard checks pass at full
+volume and with the beginner ramp) and locked by `muscle-gain-home.test.js`, which also enforces the
+`reviewSlots` zero-error gate. The review package is `docs/adaptive-programs-phase4-review.md`
+(generated; the test fails if it is stale). Engine refinements made for it, all inside `adapt` /
+`adaptForEquipment`: a session never lists an exercise twice (a duplicate option moves its sets instead);
+a `move_sets` fallback can carry an authored alternative (`else`) and skip reason (`reason`) for lengths
+where its target lift is absent, and `reviewSlots` classifies that alternative too; a beginner option the
+person can't do falls back to the exercise as written before any other option; and sets the engine moved
+give way first when a session runs long (programmed work is still never cut, only flagged). Phase 4
+exits when Effi approves the 13 workouts and the decisions in the package's §2.
+
 ## 9. Questions for review
 
 1. Is a separate `program_routine_variants` table the right way to keep the `(program_id, session_key)`

@@ -987,6 +987,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     picker filter by the person's own equipment (`ProgramVariants.canPerform` through Swap's
     `candidateFilter`, plus the picker's equivalent), with the equipment-free restriction kept; the
     feature flag stays off until this is in place and tested.
+  - **Phase 4 (2026-12-04): drafted for owner review, nothing published.** 13 home workouts, the
+    2,560-run matrix (all hard checks pass), the `reviewSlots` gate at zero errors in CI, and the review
+    package `docs/adaptive-programs-phase4-review.md`. Exit: Effi approves the workouts and the
+    package's decisions (moved sets giving way on long sessions, the related replacements, beginner
+    chin-ups without bands, catalog gaps). No production Program, Routine or catalog row is changed.
 
 **Binding constraints.**
 

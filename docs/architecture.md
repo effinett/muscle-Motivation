@@ -607,12 +607,19 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Restructuring.** `adaptForEquipment(exercises, { inventory, slots, setup })`: per written slot, the
   first allowed option (keeps built `sets`, any `effort_note` and the optional-cardio `optional` flag), else
   the fallback: `option`, `move_sets` (onto a kept
-  exercise, +2 sets max per target, follows a target that was itself swapped) or `drop` with its written
-  reason. An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the exercise
-  as written; a beginner option carries an internal `slot_id` so its slot still resolves, and `adapt`
-  strips `slot_id` from what it returns. `adapt(built, ctx)` runs
-  experience (when the policy covers the setup), then equipment, then re-estimates with the plan's own overrun tolerance (as `build` resolves it): a session that no
-  longer fits is flagged `fits: false`, never cut.
+  exercise, +2 sets max per target, follows a target that was itself swapped; when the target is not in
+  the session, its authored `else` alternative, otherwise a drop with its `reason`) or `drop` with its
+  written reason. **A session never lists an exercise twice:** an option already in the session is
+  skipped, and when the only usable choice is one the session has, the slot's sets move onto it (capped
+  like any move). An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the
+  exercise as written; a beginner option carries internal `slot_id` and `slot_written` so its slot still
+  resolves and, when the beginner option needs equipment the person lacks, the exercise as written is
+  tried first (at the beginner's sets and effort). `adapt` strips both from what it returns.
+  `adapt(built, ctx)` runs experience (when the policy covers the setup), then equipment, then
+  re-estimates with the plan's own overrun tolerance (as `build` resolves it). Sets the engine moved use
+  spare time only: on a non-gym session that runs long they give way first, newest first, each listed
+  as `length_moved_sets`. Programmed work is never trimmed: a session that still doesn't fit is flagged
+  `fits: false`.
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
   applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
@@ -621,8 +628,8 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   never failures, never added volume**. `hardChecks(week)` → `split`, `duration` (fail closed: a session
   without `fits: true` fails), `equipment`, `equipment_free` failures. `adapt` takes the target length from
   `ctx.lengthMin` or the build result's own `lengthMin`.
-- **Slot suitability (roadmap §10.16).** `reviewSlots(slots, catalog)` classifies every option and
-  `option` fallback against the exercise its slot replaces with `exercise-core.js`'s `classifySuitability`
+- **Slot suitability (roadmap §10.16).** `reviewSlots(slots, catalog)` classifies every option,
+  `option` fallback and `move_sets` `else` alternative against the exercise its slot replaces with `exercise-core.js`'s `classifySuitability`
   — the same rule Swap uses: direct/close → `swaps`, related → `restructures` (a different movement the
   author accepts explicitly, e.g. Pull-Up → Dumbbell Row without a bar), not a replacement or an unknown id
   → `errors`. Authored home variants (phase 4) must return no errors.
@@ -631,6 +638,13 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:
   `benchmarks/muscle-gain-baseline.js` + `.json`, test `muscle-gain-baseline.test.js`. Tests:
   `program-variants.test.js`.
+- **Phase 4 home workouts (DRAFT, not loaded by any page).** Authoring source
+  `benchmarks/muscle-gain-home.js` (`HOME_MAP` gym exercise → home slot, `SESSION_OVERRIDES`,
+  `generate()` → per session `{ routine, plan, slots }`); matrix `benchmarks/muscle-gain-home-matrix.js`
+  (2,560 weekly runs, hard checks + review triggers); review package generator
+  `benchmarks/muscle-gain-home-report.js` → `docs/adaptive-programs-phase4-review.md`. Locked by
+  `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, matrix
+  passes, package current, nothing published).
 
 ### Other shared modules (`Live`)
 

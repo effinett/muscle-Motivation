@@ -1,0 +1,223 @@
+/* Roadmap 4.3.9H phase 4 — Muscle Gain home workouts (DRAFT for owner review).
+ *
+ * Nothing here is published or loaded by any page. This is the authoring source
+ * (plan §3.2): for every exercise the 13 gym sessions and their length plans can
+ * use, the home slot that replaces it. `generate()` turns it into, per session,
+ * the home Routine (written for the fully equipped home kit), its length plan
+ * and the engine's slot map. Lower kits get there through the engine
+ * (ProgramVariants.adapt): the next ranked option, then the fallback.
+ *
+ * Programming rules (owner decisions; plan §3.5, §3.7, §10.16):
+ *   • The written exercise is the best home choice; options are ranked
+ *     substitutes for less equipment. Every option must be a direct, close or
+ *     related exercise under exercise-core's classifySuitability (reviewSlots
+ *     gate); related ones are restructures listed for review.
+ *   • Fallbacks never add a different target muscle: move_sets onto a lift in the
+ *     same session that trains it (+2 sets max), or a written drop reason.
+ *   • Sets and rest follow the gym session (so its volume and length plan
+ *     carry over). Rep ranges are chosen for progression with dumbbells (about
+ *     50 lb per hand at most): heavier barbell ranges move up, so the top of the
+ *     range is still reachable and progression.js can ask for more weight.
+ *   • Progression never transfers between exercises (CP5): a home exercise
+ *     starts from its own history.
+ */
+
+const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
+const F = require('./muscle-gain-duration-fixtures.js');
+
+const BY_NAME = new Map(EXERCISE_CATALOG.map((e) => [e.name, e]));
+const BY_ID = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
+const idOf = (name) => { const e = BY_NAME.get(name); if (!e) throw new Error('not in catalog: ' + name); return e.id; };
+const nameOf = (id) => { const e = BY_ID.get(id); if (!e) throw new Error('unknown id: ' + id); return e.name; };
+
+// The 13 scheduled sessions (legacy push/pull/legs keys stay gym-only, plan §4).
+const SESSION_KEYS = ['full_a', 'full_b', 'full_c', 'upper_a', 'lower_a', 'upper_b', 'lower_b',
+  'push_a', 'pull_a', 'legs_a', 'push_b', 'pull_b', 'legs_b'];
+
+// x(name, reps_low, reps_high, notes?) — a home exercise and its rep range. Sets
+// and rest come from the gym exercise it replaces.
+const x = (name, lo, hi, notes) => ({ name, reps_low: lo, reps_high: hi, notes: notes || '' });
+
+const PUSH_UP_NOTE = 'When 15 is easy, slow the lowering or raise your feet on a step.';
+const ROWS = ['Barbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Single-Arm Cable Row', 'Dumbbell Row'];
+const PRESSES = ['Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press'];
+const SQUATS = ['Barbell Back Squat', 'Leg Press', 'Hack Squat'];
+const CURLS = ['Bicep Curl', 'Barbell Curl', 'Hammer Curl', 'Incline Dumbbell Curl'];
+
+// HOME_MAP: gym exercise name → home slot. Absent = the gym exercise is already
+// a home exercise and is kept as written (its own slot may still offer options).
+//   write     — the home exercise written into the home Routine (best home choice)
+//   options   — ranked substitutes, tried when the written one isn't possible
+//   beginner  — beginner option (applied by the engine for beginners only)
+//   fallback  — { move_to: [gym names, first present wins], else?: option row }
+//               | { drop: 'written reason' }
+const HOME_MAP = {
+  // ── Horizontal push ──
+  'Bench Press': { write: x('Dumbbell Press', 8, 12), options: [x('Dumbbell Floor Press', 8, 12)] },
+  'Incline Bench Press': { write: x('Incline Dumbbell Press', 8, 12),
+    options: [x('Dumbbell Press', 8, 12), x('Dumbbell Floor Press', 8, 12), x('Push-Up', 8, 15, PUSH_UP_NOTE)] },
+  'Cable Fly': { write: x('Dumbbell Fly', 10, 15), fallback: { move_to: PRESSES } },
+  'Pec Deck': { write: x('Dumbbell Fly', 10, 15), fallback: { move_to: PRESSES } },
+  'Close-Grip Bench Press': { write: x('Bench Dip', 10, 15),
+    fallback: { drop: 'No bench: the 90-minute triceps press is skipped; both triceps extensions keep the triceps work.' } },
+  // ── Vertical push / shoulders ──
+  'Overhead Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
+  'Machine Shoulder Press': { write: x('Dumbbell Shoulder Press', 8, 12) },
+  'Cable Lateral Raise': { write: x('Lateral Raise', 12, 20) },
+  // ── Pulls ──
+  'Lat Pulldown': { write: x('Chin-Up', 5, 10), options: [x('Band Lat Pulldown', 10, 15)],
+    beginner: x('Band Lat Pulldown', 10, 15), fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
+  'Neutral-Grip Lat Pulldown': { write: x('Chin-Up', 6, 10), options: [x('Band Lat Pulldown', 10, 15)],
+    beginner: x('Band Lat Pulldown', 10, 15), fallback: { move_to: ROWS, else: x('Dumbbell Row', 8, 12) } },
+  'Barbell Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
+  'Seated Cable Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
+  'Chest-Supported Row': { write: x('Chest-Supported Dumbbell Row', 8, 12), options: [x('Dumbbell Row', 8, 12)] },
+  'Single-Arm Cable Row': { write: x('Dumbbell Row', 10, 12) },
+  // Used only by overrides (a 90-minute row the session would otherwise repeat).
+  'Band Row': { write: x('Band Row', 10, 15), options: [x('Dumbbell Row', 8, 12)] },
+  'Straight-Arm Pulldown': { write: x('Dumbbell Pullover', 12, 15), fallback: { move_to: ROWS } },
+  'Face Pull': { write: x('Band Pull-Apart', 15, 20), options: [x('Rear Delt Fly', 12, 20)] },
+  'Reverse Pec Deck': { write: x('Rear Delt Fly', 12, 20), options: [x('Band Pull-Apart', 15, 20)] },
+  // ── Arms ──
+  'Barbell Curl': { write: x('Bicep Curl', 8, 12) },
+  'Cable Curl': { write: x('Band Bicep Curl', 12, 15), options: [x('Bicep Curl', 12, 15)], fallback: { move_to: CURLS } },
+  'Incline Dumbbell Curl': { write: x('Incline Dumbbell Curl', 10, 12), options: [x('Bicep Curl', 10, 12)] },
+  'Tricep Pushdown': { write: x('Band Triceps Extension', 10, 15), options: [x('Triceps Kickback', 10, 15)] },
+  'Rope Pushdown': { write: x('Band Triceps Extension', 10, 15), options: [x('Triceps Kickback', 10, 15)] },
+  'Overhead Cable Triceps Extension': { write: x('Overhead Tricep Extension', 10, 15) },
+  // ── Squat / knee ──
+  'Barbell Back Squat': { write: x('Dumbbell Squat', 10, 15), beginner: x('Goblet Squat', 10, 15) },
+  'Leg Press': { write: x('Goblet Squat', 10, 15, 'Heels on a small plate or book if you have one, for more quads.') },
+  'Hack Squat': { write: x('Goblet Squat', 10, 15, 'Heels on a small plate or book if you have one, for more quads.') },
+  'Bulgarian Split Squat': { write: x('Bulgarian Split Squat', 8, 12), options: [x('Walking Lunge', 10, 12)] },
+  'Leg Extension': { write: x('Band Leg Extension', 12, 20), fallback: { move_to: SQUATS } },
+  // ── Hinge / hamstrings / glutes ──
+  'Romanian Deadlift': { write: x('Dumbbell Romanian Deadlift', 8, 12) },
+  'Leg Curl': { write: x('Slider Leg Curl', 8, 12), fallback: { move_to: ['Romanian Deadlift'],
+    drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
+  'Seated Leg Curl': { write: x('Slider Leg Curl', 8, 12), fallback: { move_to: ['Romanian Deadlift'],
+    drop: 'No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session.' } },
+  'Hip Thrust': { write: x('Single-Leg Glute Bridge', 10, 15, 'Rest a dumbbell on your hip when 15 reps get easy.'),
+    beginner: x('Glute Bridge', 12, 20) },
+  // ── Calves ──
+  'Standing Calf Raise': { write: x('Standing Dumbbell Calf Raise', 12, 20) },
+  'Seated Calf Raise': { write: x('Single-Leg Dumbbell Calf Raise', 10, 15), beginner: x('Standing Bodyweight Calf Raise', 15, 20) },
+  // ── Core ──
+  'Hanging Knee Raise': { write: x('Hanging Knee Raise', 10, 15), options: [x('Lying Leg Raise', 10, 15)],
+    beginner: x('Lying Leg Raise', 10, 15) },
+  'Hanging Leg Raise': { write: x('Hanging Knee Raise', 10, 15), options: [x('Lying Leg Raise', 10, 15)],
+    beginner: x('Lying Leg Raise', 10, 15) },
+  'Cable Crunch': { write: x('Crunches', 12, 20) },
+  // ── Optional easy cardio (length plans only) ──
+  'Incline Treadmill Walk': { write: x('Brisk Walk', 600, 900, 'Optional easy cardio: 10–15 min at a pace you can talk at.') },
+  // ── Already home exercises that still need a slot without a bench ──
+  'Incline Dumbbell Press': { write: x('Incline Dumbbell Press', 8, 12),
+    options: [x('Dumbbell Press', 8, 12), x('Dumbbell Floor Press', 8, 12), x('Push-Up', 8, 15, PUSH_UP_NOTE)] }
+};
+
+// Per-session overrides where the default would repeat an exercise the session
+// (or its length plan) already has.
+const SESSION_OVERRIDES = {
+  // Push A adds a Dumbbell Shoulder Press at 90 min; the Overhead Press slot is
+  // already one, so the add becomes an Arnold Press.
+  push_a: { add: { 'Dumbbell Shoulder Press': x('Arnold Press', 8, 12) } },
+  // Pull A adds a Bicep Curl at 90 min; Barbell Curl already maps to one.
+  // Pull A also adds a Seated Cable Row; Barbell Row already maps to the
+  // chest-supported row, so the add becomes a Band Row.
+  pull_a: { add: { 'Bicep Curl': x('Incline Dumbbell Curl', 10, 12), 'Seated Cable Row': x('Band Row', 10, 15) } },
+  // Pull B adds a Dumbbell Row; Single-Arm Cable Row already maps to one.
+  pull_b: { add: { 'Dumbbell Row': x('Band Row', 10, 15) } },
+  // Legs B adds a Leg Press at 90 min; Hack Squat already maps to Goblet Squat.
+  legs_b: { add: { 'Leg Press': x('Dumbbell Squat', 10, 15) } },
+  // Lower A and Legs A add a Seated Calf Raise beside the Standing one: fine,
+  // they map to different calf raises.
+};
+
+function rowFrom(spec, gymRow) {
+  const e = BY_NAME.get(spec.name);
+  if (!e) throw new Error('not in catalog: ' + spec.name);
+  const r = { name: e.name, exercise_id: e.id, sets: gymRow.sets, reps_low: spec.reps_low, reps_high: spec.reps_high,
+    rest_sec: gymRow.rest_sec, notes: spec.notes || gymRow.notes || '' };
+  if (/time|distance/.test(e.tracking_type)) r.tracking = 'time';
+  return r;
+}
+
+// The home row written for a gym row (or the gym row itself when it already
+// works at home and has no map entry).
+function homeOf(gymRow, override) {
+  const gymName = nameOf(gymRow.exercise_id);
+  const spec = override || (HOME_MAP[gymName] && HOME_MAP[gymName].write);
+  if (!spec) return Object.assign({}, gymRow, { name: gymName });
+  return rowFrom(spec, gymRow);
+}
+
+function generate() {
+  const out = {};
+  for (const key of SESSION_KEYS) {
+    const gym = F.SESSIONS[key], plan = F.PLANS[key], ov = SESSION_OVERRIDES[key] || {};
+    const mapId = {};                 // gym exercise_id → home exercise_id (this session)
+    const gymNames = new Set();
+    const routineNames = new Set();   // gym names in the written Routine (always present)
+    const homeRows = [];
+    const slots = {};
+    // An override row takes the slot of the home exercise it names (so a 90-minute
+    // Incline Dumbbell Curl still has its no-bench option).
+    const addSlot = (gymId, homeRow, overrideSpec) => {
+      const gymName = nameOf(gymId);
+      const m = overrideSpec ? HOME_MAP[overrideSpec.name] : HOME_MAP[gymName];
+      mapId[gymId] = homeRow.exercise_id;
+      if (!m) return;
+      const slot = {};
+      if (m.options) slot.options = m.options.map((o) => rowFrom(o, homeRow));
+      if (m.fallback) slot.fallback = m.fallback;     // resolved below, once the session is known
+      if (m.beginner) homeRow.beginner_option = rowFrom(m.beginner, homeRow);
+      if (slot.options || slot.fallback) slots[homeRow.exercise_id] = slot;
+    };
+    gym.forEach((g) => {
+      gymNames.add(nameOf(g.exercise_id));
+      routineNames.add(nameOf(g.exercise_id));
+      const h = homeOf(g);
+      addSlot(g.exercise_id, h);
+      homeRows.push(h);
+    });
+    // Length plan: same structure, ids mapped; added exercises mapped the same way.
+    const map = (id) => mapId[id] || id;
+    const hplan = { essential: plan.essential.map(map), minSets: {}, trim: [], add: [] };
+    Object.keys(plan.minSets || {}).forEach((id) => { hplan.minSets[map(id)] = plan.minSets[id]; });
+    (plan.trim || []).forEach((t) => hplan.trim.push(t.cut ? { cut: map(t.cut) } : { sets: map(t.sets), to: t.to }));
+    (plan.add || []).forEach((a) => {
+      if (a.exercise) {
+        const gname = nameOf(a.exercise.exercise_id);
+        gymNames.add(gname);
+        const o = ov.add && ov.add[gname];
+        const h = homeOf(a.exercise, o);
+        if (a.exercise.tracking) h.tracking = a.exercise.tracking;
+        addSlot(a.exercise.exercise_id, h, o);
+        hplan.add.push({ exercise: h });
+      } else {
+        hplan.add.push({ sets: map(a.sets), to: a.to });
+      }
+    });
+    // Resolve fallbacks against this session: move onto the first named gym lift
+    // in the written Routine (present at every length), else one the length plan
+    // adds; else the written option, else the drop reason. A move keeps the
+    // option and the reason for the lengths where its target isn't there.
+    Object.keys(slots).forEach((hid) => {
+      const fb = slots[hid].fallback;
+      if (!fb) return;
+      const usable = (n) => mapId[idOf(n)] && mapId[idOf(n)] !== hid;
+      const names = fb.move_to || [];
+      const target = names.find((n) => routineNames.has(n) && usable(n)) || names.find((n) => gymNames.has(n) && usable(n));
+      const elseRow = fb.else ? rowFrom(fb.else, { sets: 0, rest_sec: 90 }) : null;
+      if (target) slots[hid].fallback = Object.assign({ type: 'move_sets', to: mapId[idOf(target)] },
+        elseRow ? { else: elseRow } : {}, fb.drop ? { reason: fb.drop } : {});
+      else if (fb.else) slots[hid].fallback = { type: 'option', exercise: rowFrom(fb.else, { sets: 0, rest_sec: 90 }) };
+      else if (fb.drop) slots[hid].fallback = { type: 'drop', reason: fb.drop };
+      else delete slots[hid].fallback;
+    });
+    out[key] = { routine: homeRows, plan: hplan, slots };
+  }
+  return out;
+}
+
+module.exports = { SESSION_KEYS, HOME_MAP, SESSION_OVERRIDES, generate, idOf, nameOf };
