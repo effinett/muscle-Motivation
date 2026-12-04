@@ -293,6 +293,8 @@ for (const [label, workout] of [['another Program', FAT_LOSS], ['a manual workou
     }
     assert.ok(pick(h, 'workout', 'bench').list.includes('Bench Press'));
     assert.notEqual(pick(h, 'workout', 'brand new thing').add, '', '"+ Add" still offered');
+    // Unrestricted Swap still offers an equipment press (since §10.16 Dumbbell Press
+    // ranks above the reduced-range Dumbbell Floor Press, which no longer makes the top 5).
     assert.ok(swapNames(h, 'Push-Up').names.includes('Dumbbell Press'), 'Swap unrestricted');
     vm.runInContext('pickerMode = "workout";', h.s);
     await h.s.selectExercise('Bench Press', byName('Bench Press').id);
@@ -345,7 +347,7 @@ test('a Routine draft and a history review are never restricted, even mid-sessio
   assert.ok(pick(h, 'template', 'bench press').list.includes('Bench Press'));
   assert.ok(pick(h, 'resolve', 'bench press').list.includes('Bench Press'));
   // A Routine-draft Swap is unrestricted too.
-  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Press'));
+  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Press')); // §10.16: full range first
   // A manual pick for a Routine-draft swap is unrestricted.
   const r = pick(h, 'swap', 'bench press', { mode: 'template', exIdx: 0, ref: {} });
   assert.ok(r.list.includes('Bench Press'));

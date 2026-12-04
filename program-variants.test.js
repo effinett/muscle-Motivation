@@ -11,7 +11,14 @@ const fs = require('node:fs');
 const PV = require('./program-variants.js');
 const EF = require('./exercise-filters.js');
 const W = require('./workout-duration.js');
-const { EXERCISES: CATALOG } = require('./benchmarks/program-variants-catalog.js');
+const { EXERCISES: LIVE_CATALOG } = require('./benchmarks/program-variants-catalog.js');
+const ADDITIONS = require('./benchmarks/home-catalog-additions.js');
+// The live snapshot plus the 4.3.9H phase 3 rows pending in production.
+const CATALOG = Object.assign({}, LIVE_CATALOG);
+for (const r of ADDITIONS.ROWS) {
+  CATALOG[r.id] = { id: r.id, name: r.name, equipment: r.equipment, primary: r.primary_muscle,
+    secondary: r.secondary_muscles, pattern: r.movement_pattern, difficulty: r.difficulty };
+}
 const { SESSIONS, PLANS } = require('./benchmarks/muscle-gain-duration-fixtures.js');
 const BASE = JSON.parse(fs.readFileSync(require('./benchmarks/muscle-gain-baseline.js').FILE, 'utf8'));
 
@@ -367,3 +374,63 @@ test('hard checks: wrong split, a session that does not fit, an impossible exerc
   const bw = PV.hardChecks({ setup: 'bodyweight', inventory: CONFIG.D, scheduleKeys: [], expectedKeys: [], sessions: [{ key: 's', fits: true, exercises: [row('Goblet Squat', 3), row('Push-Up', 3)] }] });
   assert.deepStrictEqual(bw.map((f) => [f.kind, f.exercise]), [['equipment_free', 'Goblet Squat']]);
 });
+
+// ── 4.3.9H phase 3 catalog additions ───────────────────────────────────────
+
+const A = ADDITIONS.ID;
+
+test('Band Leg Extension needs bands, the anchor fixed low and a supported seat; a chair counts only here', () => {
+  assert.strictEqual(PV.canPerform(A.BAND_LEG_EXTENSION, ['resistance_bands', 'door_anchor']), false, 'no seat');
+  assert.strictEqual(PV.canPerform(A.BAND_LEG_EXTENSION, ['resistance_bands', 'sturdy_chair']), false, 'no anchor');
+  assert.strictEqual(PV.canPerform(A.BAND_LEG_EXTENSION, ['resistance_bands', 'door_anchor', 'sturdy_chair']), true);
+  assert.strictEqual(PV.canPerform(A.BAND_LEG_EXTENSION, ['resistance_bands', 'door_anchor', 'adjustable_bench']), true);
+  const usesChair = Object.entries(PV.REQUIREMENTS).filter(([, anyOf]) => anyOf.some((all) => all.includes('sturdy_chair'))).map(([exId]) => exId);
+  assert.deepStrictEqual(usesChair, [A.BAND_LEG_EXTENSION], 'a chair never stands in for a bench elsewhere');
+  assert.strictEqual(PV.canPerform(id('Dumbbell Press'), ['dumbbells', 'sturdy_chair']), false);
+  assert.strictEqual(PV.canPerform(id('Bulgarian Split Squat'), ['dumbbells', 'sturdy_chair']), false);
+});
+
+test('Slider Leg Curl uses bodyweight resistance but is never equipment-free', () => {
+  assert.strictEqual(CATALOG[A.SLIDER_LEG_CURL].equipment, 'Bodyweight');
+  assert.ok(!EF.EQUIPMENT_FREE_EXERCISE_IDS.includes(A.SLIDER_LEG_CURL));
+  assert.strictEqual(PV.canPerform(A.SLIDER_LEG_CURL, ['dumbbells']), false);
+  assert.strictEqual(PV.canPerform(A.SLIDER_LEG_CURL, ['dumbbells', 'sliders']), true);
+  assert.strictEqual(PV.allowedInSetup(A.SLIDER_LEG_CURL, 'bodyweight', ['sliders']), false);
+});
+
+test('the bodyweight calf raises and Brisk Walk need nothing and are allowed in the bodyweight setup', () => {
+  for (const exId of ADDITIONS.EQUIPMENT_FREE_IDS) {
+    assert.strictEqual(PV.canPerform(exId, []), true, CATALOG[exId].name);
+    assert.strictEqual(PV.allowedInSetup(exId, 'bodyweight', []), true, CATALOG[exId].name);
+    assert.ok(!(exId in PV.REQUIREMENTS));
+  }
+});
+
+test('every equipment-needing addition has a requirement row; Floor Press needs only dumbbells', () => {
+  const free = new Set(ADDITIONS.EQUIPMENT_FREE_IDS);
+  for (const r of ADDITIONS.ROWS) if (!free.has(r.id)) assert.ok(PV.REQUIREMENTS[r.id], r.name);
+  assert.strictEqual(PV.canPerform(A.DUMBBELL_FLOOR_PRESS, CONFIG.A), true);
+  assert.strictEqual(PV.canPerform(A.DUMBBELL_PULLOVER, CONFIG.A), false, 'needs a bench');
+  assert.strictEqual(PV.canPerform(A.BAND_LAT_PULLDOWN, CONFIG.C), true);
+});
+
+test('a step is an optional range-of-motion note on calf raises, offered only to someone who owns one', () => {
+  const calf = row('Standing Bodyweight Calf Raise', 3, 12, 20, 45);
+  const without = PV.adaptForEquipment([calf], { inventory: CONFIG.A, setup: 'home' }).exercises[0];
+  assert.ok(!('variation_note' in without));
+  const withStep = PV.adaptForEquipment([calf], { inventory: CONFIG.D, setup: 'home' }).exercises[0];
+  assert.match(withStep.variation_note, /stair/);
+  assert.strictEqual(withStep.exercise_id, A.STANDING_BW_CALF_RAISE, 'same exercise, never a swap');
+  const bw = PV.adaptForEquipment([calf], { inventory: ['step'], setup: 'bodyweight' });
+  assert.deepStrictEqual(bw.unresolved, []);
+  const gym = PV.adaptForEquipment([calf], { inventory: 'full_gym', setup: 'gym' }).exercises[0];
+  assert.ok(!('variation_note' in gym), 'gym output stays exactly as built');
+});
+
+test('household alternatives exist only for items where every requiring exercise is safe with them', () => {
+  assert.deepStrictEqual(Object.keys(PV.HOUSEHOLD_ALTERNATIVES).sort(), ['sliders', 'step', 'sturdy_chair']);
+  for (const item of ['flat_bench', 'adjustable_bench', 'door_anchor', 'dumbbells', 'resistance_bands', 'pull_up_bar']) {
+    assert.ok(!(item in PV.HOUSEHOLD_ALTERNATIVES), item);
+  }
+});
+

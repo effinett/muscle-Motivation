@@ -312,7 +312,15 @@
     'wall slide': 'wall-slide', 'kneeling hip flexor stretch': 'hip-flexor-stretch',
     '90 90 hip rotation': 'hip-90-90', 'supine hamstring stretch': 'hamstring-stretch',
     'standing ankle rock': 'ankle-rock', 'supine spinal twist': 'spinal-twist',
-    'diaphragmatic breathing': 'diaphragmatic-breathing'
+    'diaphragmatic breathing': 'diaphragmatic-breathing',
+    // Roadmap 4.3.9H phase 3 home additions (pending catalog migration). Each joins
+    // the family of the movement it performs; Brisk Walk is its own movement.
+    'dumbbell floor press': 'bench-press', 'band lat pulldown': 'pulldown',
+    'dumbbell pullover': 'pullover', 'slider leg curl': 'leg-curl',
+    'band leg extension': 'leg-extension',
+    'standing bodyweight calf raise': 'calf-raise', 'single leg bodyweight calf raise': 'calf-raise',
+    'standing dumbbell calf raise': 'calf-raise', 'single leg dumbbell calf raise': 'calf-raise',
+    'brisk walk': 'walk'
   };
 
   function getExerciseFamily(ex) {
@@ -885,7 +893,8 @@
     'box jump': 'power',
     'mountain climber': 'conditioning', 'jumping jack': 'conditioning', 'step jack': 'conditioning',
     'high knees': 'conditioning', 'march in place': 'conditioning',
-    'incline treadmill walk': 'conditioning', 'treadmill run': 'conditioning'
+    'incline treadmill walk': 'conditioning', 'treadmill run': 'conditioning',
+    'brisk walk': 'conditioning'   // 4.3.9H phase 3 addition (reviewed 2026-12-04)
   };
   var INTENT_REVIEW_CATEGORIES = { cardio: 1, plyometric: 1 };
   function getTrainingIntent(ex) {

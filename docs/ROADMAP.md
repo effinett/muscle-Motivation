@@ -960,9 +960,12 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     before approval; bodyweight-only stays genuinely equipment-free · D6 validation covers all 40 weekly
     combinations × 4 equipment configurations, with a normal paying member account and a flag-off
     rollback with no data loss · D7 the repeated-rotation issues are tracked as §10.15.
-  - **Status (2026-12-03):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
-    (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog) waits for the
-    owner's batch approval; phases 4–7 not started.
+  - **Status (2026-12-04):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
+    (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog): the ten
+    exercises, their equipment requirements, equipment-free classifications and calf progression are
+    owner-approved (2026-12-03); the Swap suitability fix it waited on (§10.16) is merged and live (PR
+    #163, 2026-12-04); the migration is prepared and dry-run (`docs/adaptive-programs-phase3-dry-run.md`)
+    and **not applied** — applying it needs a separate owner approval. Phases 4–7 not started.
   - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
     alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
     needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the
@@ -2094,7 +2097,7 @@ these Programs must get a distinct, reviewed split per supported day count befor
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
 
-## 10.16 Swap suggests exercises that are not genuine replacements — **OPEN (fix in review), required before the 4.3.9H catalog migration is applied and before 4.3.9H phase 6**
+## 10.16 Swap suggests exercises that are not genuine replacements — **RESOLVED 2026-12-04 (PR #163, live); §10.16b stays open**
 
 Found 2026-12-03 in the 4.3.9H phase 3 dry run; audited read-only the same day
 (`docs/swap-suitability-audit.md`). Confirmed deficiencies of the 4.3.6I Swap engine
@@ -2138,6 +2141,12 @@ swap until reviewed, and fail `validateExerciseCatalog` (`training_intent_unrevi
 catalog addition of that kind is classified before it ships; the intent counts are pinned in
 `exercise-suitability.test.js`, so any addition's intent is reviewed. The phase 4 suitability gate and
 the phase 6 personal-equipment requirement are recorded as mandatory in 4.3.9H.
+
+**Resolved 2026-12-04:** PR #163 merged (`df00a74`) and deployed to production; the deployed code was run
+against all 160 live `exercises` rows: validation clean, every Swap list identical to the tested one, 725
+suggestions with none "not a replacement" and none two levels harder, and every suggestion in an
+equipment-free session inside the 38-exercise list. The exit criterion is met. Still open: §10.16b, and
+the phase 4 and phase 6 gates recorded in 4.3.9H, which belong to those phases.
 
 ### 10.16b Swap prescription intelligence — **OPEN, recorded 2026-12-04, not scheduled**
 

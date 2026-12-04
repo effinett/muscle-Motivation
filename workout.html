@@ -2430,8 +2430,10 @@
   /* ── External load (Phase 4.3.9B) ───────────────────────────────────────
      The weight input and weight advice are dropped ONLY inside an
      equipment-free Program session (workoutEquipmentFree(): Bodyweight
-     Foundations, active or optional). `is_bodyweight` means "can be done
-     without equipment", not "never loaded" — gym users load Reverse Lunge and
+     Foundations, active or optional). `is_bodyweight` means the exercise uses
+     bodyweight as its resistance. It does not mean "needs no equipment" (Pull-Up
+     needs a bar; only ExerciseFilters' reviewed equipment-free list means that),
+     and it does not mean "never loaded" — gym users load Reverse Lunge and
      Push-Up — so every other workout keeps its weight input whatever the
      catalog, history or a failed history read says.
 

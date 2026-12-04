@@ -353,6 +353,10 @@
     var hasQuery = normName(query).length > 0;
     var hasFilters = hasActiveFilters(filters);
     var equipmentFree = input.equipmentFree === true;
+    // Inside an equipment-free session the reviewed pool is the whole universe,
+    // so it is always listed in full: a row cap must never hide part of it
+    // (the pool grew past 40 with the 4.3.9H additions).
+    if (equipmentFree && limit < EQUIPMENT_FREE_EXERCISE_IDS.length) limit = EQUIPMENT_FREE_EXERCISE_IDS.length;
     // Customs carry no taxonomy, so they are excluded whenever eligibility is
     // constrained — by a metadata filter or by the equipment-free rule.
     var filtersOn = hasFilters || equipmentFree;
@@ -473,9 +477,13 @@
    * need a bar, bench or box. So an exercise qualifies only when it is BOTH
    * classified bodyweight by getExerciseEquipment AND in the reviewed
    * equipment-free pool: the 38 exercises approved for Phase 4.3.9B CP4d and
-   * guarded by migration 20261003000515 (its k_pool, in the same order). Every
-   * other Bodyweight-classified row is one of that migration's 14 reviewed
-   * exclusions, and a new catalog row is never admitted without review. */
+   * guarded by migration 20261003000515 (its k_pool, in the same order), then
+   * the 3 approved for roadmap 4.3.9H phase 3 (owner, 2026-12-03: Standing and
+   * Single-Leg Bodyweight Calf Raise, Brisk Walk), recorded as k_equipment_free
+   * in migration phase_439h_home_catalog_additions. Every other
+   * Bodyweight-classified row is a reviewed exclusion: CP4d's 14, plus 4.3.9H's
+   * k_bodyweight_not_free (Slider Leg Curl: bodyweight resistance, but it needs
+   * sliders). A new catalog row is never admitted without review. */
   var EQUIPMENT_FREE_EXERCISE_IDS = [
     '784a0508-84c3-42a6-98b1-c00cc780e5cd', 'a1bb3980-ae49-48ce-a0b5-91bffd5daeda',
     'dfb48ed7-a1b9-4dc3-91c2-eabf52c821ac', 'c3d81925-04dc-4caf-b5ef-5b42740028e8',
@@ -495,7 +503,10 @@
     '4b0b5faa-4704-4959-a550-c01de705a540', 'fd10bcf3-a09f-41fe-aca5-7996972d496f',
     '04429fae-c385-47dd-91ec-7e1fe3a4a83c', 'a3ffb069-e0ea-4d01-a038-f9f72b1dd7fe',
     '0d28f8c9-7485-4b0a-9552-b56cf3c556bf', '0b519d3f-6a32-4883-955c-ad9c87f7385f',
-    'c84d3609-cca3-4652-a1ee-b119105aac1a', 'e4015387-bed0-43e2-9129-4ca3c2b67414'
+    'c84d3609-cca3-4652-a1ee-b119105aac1a', 'e4015387-bed0-43e2-9129-4ca3c2b67414',
+    // 4.3.9H phase 3 (owner-approved 2026-12-03)
+    '67b27413-bf52-4b97-948b-6fe80dbfc8db', '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3',
+    '445751b6-cf79-4253-ae21-92fbb71b1d57'
   ];
   var EQUIPMENT_FREE_SET = Object.create(null);
   EQUIPMENT_FREE_EXERCISE_IDS.forEach(function (id) { EQUIPMENT_FREE_SET[id] = true; });

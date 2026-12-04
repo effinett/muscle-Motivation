@@ -19,6 +19,13 @@ const ES = require('./exercise-substitution.js');
 const EF = require('./exercise-filters.js');
 const PV = require('./program-variants.js');
 const { EXERCISE_CATALOG: C } = require('./benchmarks/exercise-fixtures.js');
+// The fixture includes the 4.3.9H phase 3 additions (pending migration). Every
+// Swap expectation is checked on BOTH catalogs: today's production rows (160) and
+// the catalog once the migration is applied (170).
+const ADDED = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id));
+const C160 = C.filter((e) => !ADDED.has(e.id));
+const CATALOGS = [['160', C160], ['170', C]];
+const swapIn = (cat, n, opts) => ES.findSubstitutions({ name: n, exerciseId: byName(n).id }, cat, opts);
 
 const byName = (n) => { const r = C.find((e) => e.name === n); assert.ok(r, 'no fixture row ' + n); return r; };
 const cls = (a, b) => EX.classifySuitability(byName(a), byName(b));
@@ -46,16 +53,20 @@ test('a different training intent is never a replacement (power and conditioning
 });
 
 test('training intent is reviewed for every exercise; cardio and jumps have no default (owner, 2026-12-04)', () => {
-  // Every row resolves to one of the four intents.
-  const count = {};
-  C.forEach((e) => {
-    const i = EX.getTrainingIntent(e);
-    assert.ok(EX.TRAINING_INTENTS.includes(i), e.name + ' has no reviewed intent');
-    count[i] = (count[i] || 0) + 1;
+  // Every row resolves to one of the four intents. Pinned on purpose: a catalog
+  // addition changes these counts, so its intent must be reviewed and recorded here
+  // (and, for cardio or jumps, in INTENT_BY_NAME). 4.3.9H phase 3 adds 9 strength
+  // rows and Brisk Walk (conditioning, reviewed 2026-12-04).
+  const want = { 160: { strength: 143, conditioning: 7, power: 1, mobility: 9 }, 170: { strength: 152, conditioning: 8, power: 1, mobility: 9 } };
+  CATALOGS.forEach(([label, cat]) => {
+    const count = {};
+    cat.forEach((e) => {
+      const i = EX.getTrainingIntent(e);
+      assert.ok(EX.TRAINING_INTENTS.includes(i), e.name + ' has no reviewed intent');
+      count[i] = (count[i] || 0) + 1;
+    });
+    assert.deepStrictEqual(count, want[label], label);
   });
-  // Pinned on purpose: a catalog addition changes these counts, so its intent must be
-  // reviewed and recorded here (and, for cardio or jumps, in INTENT_BY_NAME).
-  assert.deepStrictEqual(count, { strength: 143, conditioning: 7, power: 1, mobility: 9 });
   // Every Cardio or Plyometric row, and every gait pattern, is listed explicitly.
   C.filter((e) => /^(cardio|plyometric)$/i.test(e.category) || e.movement_pattern === 'gait').forEach((e) =>
     assert.ok(EX.INTENT_BY_NAME[EX.normalizeExerciseName(e.name)], e.name + ' must be reviewed in INTENT_BY_NAME'));
@@ -65,19 +76,19 @@ test('training intent is reviewed for every exercise; cardio and jumps have no d
 });
 
 test('an unreviewed cardio or jump exercise fails validation and is never offered as a swap', () => {
-  const walk = { id: 'new-walk', name: 'Brisk Walk', category: 'Cardio', equipment: 'Bodyweight', primary_muscle: 'Legs',
+  const walk = { id: 'new-walk', name: 'Hill Walk', category: 'Cardio', equipment: 'Bodyweight', primary_muscle: 'Legs',
     movement_pattern: 'gait', force_type: 'push', tracking_type: 'time', difficulty: 'beginner', aliases: [] };
   const jump = { id: 'new-jump', name: 'Broad Jump', category: 'Plyometric', equipment: 'Bodyweight', primary_muscle: 'Quads',
     movement_pattern: 'squat', force_type: 'push', tracking_type: 'bodyweight_reps', difficulty: 'intermediate', aliases: [] };
   const v = EX.validateExerciseCatalog(C.concat([walk, jump]));
   assert.strictEqual(v.ok, false);
   assert.deepStrictEqual(v.errors.map((e) => e.code + ':' + e.name),
-    ['training_intent_unreviewed:Brisk Walk', 'training_intent_unreviewed:Broad Jump']);
+    ['training_intent_unreviewed:Hill Walk', 'training_intent_unreviewed:Broad Jump']);
   assert.strictEqual(EX.getTrainingIntent(walk), null);
   assert.strictEqual(EX.classifySuitability(byName('Incline Treadmill Walk'), walk).basis, 'training_intent_unreviewed');
   const cat = C.concat([walk]);
   const r = ES.findSubstitutions({ name: 'Incline Treadmill Walk', exerciseId: byName('Incline Treadmill Walk').id }, cat);
-  assert.ok(!names(r.best.concat(r.other)).includes('Brisk Walk'), 'fails closed until reviewed');
+  assert.ok(!names(r.best.concat(r.other)).includes('Hill Walk'), 'fails closed until reviewed');
 });
 
 test('two different isolation movements are not "the same movement" (audit: 61 Best matches)', () => {
@@ -186,7 +197,7 @@ test('reviewed variant details: a family that uses emphasis lists every member; 
 
 /* ── 3. Swap over the whole catalog ────────────────────────────────────────── */
 
-const ALL = C.map((e) => ({ src: e, r: swap(e.name) }));
+const ALL = [].concat(...CATALOGS.map(([label, cat]) => cat.map((e) => ({ src: e, r: swapIn(cat, e.name), label }))));
 
 test('every suggestion is direct or close in Best matches, related in Related exercises — never anything else', () => {
   let total = 0;
@@ -196,7 +207,7 @@ test('every suggestion is direct or close in Best matches, related in Related ex
     r.best.concat(r.other).forEach((c) =>
       assert.strictEqual(EX.classifySuitability(src, byName(c.name)).class, c.suitability, 'Swap and the shared rule agree'));
   });
-  assert.ok(total > 600, 'suggestions: ' + total);
+  assert.ok(total > 1400, 'suggestions over both catalogs: ' + total);
 });
 
 test('never two difficulty levels harder than the exercise it replaces (audit: 14 such suggestions)', () => {
@@ -218,19 +229,22 @@ test('ranking: suitability, then score, then full range of motion, then name —
       assert.ok(cmp === -1 || ka[cmp] < kb[cmp], src.name + ': ' + a.name + ' before ' + b.name);
     }
   }));
-  ALL.slice(0, 40).forEach(({ src, r }) => assert.deepStrictEqual(swap(src.name), r, src.name));
+  ALL.filter((x) => x.label === '170').slice(0, 40).forEach(({ src, r }) => assert.deepStrictEqual(swap(src.name), r, src.name));
 });
 
 test('ranking stability: within one suitability class the existing metadata order is kept', () => {
   // Scores (SUB_WEIGHTS) are untouched, so two candidates of the same class keep
   // the order the previous engine gave them whenever both are listed.
-  assert.deepStrictEqual(names(swap('Lat Pulldown').best),
+  assert.deepStrictEqual(names(swapIn(C160, 'Lat Pulldown').best),
     ['Close-Grip Lat Pulldown', 'Neutral-Grip Lat Pulldown', 'Wide-Grip Lat Pulldown', 'Single-Arm Lat Pulldown', 'Assisted Pull-Up']);
-  assert.deepStrictEqual(names(swap('Barbell Back Squat').other),
-    ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge']);
+  // 170: the direct Band Lat Pulldown leads; the grip variants keep their order.
+  assert.deepStrictEqual(names(swapIn(C, 'Lat Pulldown').best),
+    ['Band Lat Pulldown', 'Close-Grip Lat Pulldown', 'Neutral-Grip Lat Pulldown', 'Wide-Grip Lat Pulldown', 'Single-Arm Lat Pulldown']);
+  CATALOGS.forEach(([label, cat]) => assert.deepStrictEqual(names(swapIn(cat, 'Barbell Back Squat').other),
+    ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge'], label));
 });
 
-test('golden lists for the audit examples (gym view, today\'s catalog)', () => {
+test('golden lists for the audit examples (gym view, 160 and 170 catalogs)', () => {
   const g = {
     'Barbell Back Squat': [['Front Squat', 'Dumbbell Squat', 'Goblet Squat', 'Band Squat', 'Hack Squat'],
       ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge']],
@@ -244,10 +258,36 @@ test('golden lists for the audit examples (gym view, today\'s catalog)', () => {
       ['Chin-Up', 'Assisted Pull-Up', 'Close-Grip Lat Pulldown', 'Lat Pulldown']],
     'Dead Bug': [['Bird Dog'], []]
   };
-  Object.entries(g).forEach(([n, [best, rel]]) => {
-    const r = swap(n);
-    assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], n);
+  // After the 4.3.9H additions (170): only additions join, as reviewed.
+  const g170 = Object.assign({}, g, {
+    'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl'], []],
+    'Bench Press': [['Decline Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press', 'Dumbbell Press', 'Dumbbell Floor Press'], []],
+    'Barbell Row': [g['Barbell Row'][0], ['Chin-Up', 'Assisted Pull-Up', 'Band Lat Pulldown', 'Close-Grip Lat Pulldown']]
   });
+  [[C160, g, '160'], [C, g170, '170']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
+    const r = swapIn(cat, n);
+    assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], label + ' ' + n);
+  }));
+});
+
+test('170: squats never get Band Leg Extension, hinges never Slider Leg Curl; Dumbbell Press ranks above Floor Press', () => {
+  C.filter((e) => ['squat', 'lunge'].includes(e.movement_pattern)).forEach((e) =>
+    assert.ok(!names(swapIn(C, e.name, { bestLimit: 99, otherLimit: 99 }).best.concat(swapIn(C, e.name, { bestLimit: 99, otherLimit: 99 }).other)).includes('Band Leg Extension'), e.name));
+  C.filter((e) => e.movement_pattern === 'hinge').forEach((e) => {
+    const r = swapIn(C, e.name, { bestLimit: 99, otherLimit: 99 });
+    assert.ok(!names(r.best.concat(r.other)).includes('Slider Leg Curl'), e.name);
+  });
+  ['Push-Up', 'Bench Press'].forEach((n) => {
+    const all = names(swapIn(C, n, { bestLimit: 99 }).best);
+    assert.ok(all.indexOf('Dumbbell Press') < all.indexOf('Dumbbell Floor Press'), n + ': ' + all);
+  });
+  // No bench owned: Floor Press is offered, Dumbbell Press is not (equipment beats range of motion).
+  const inv = PV.normalizeInventory(['dumbbells', 'resistance_bands', 'door_anchor']);
+  const home = names(swapIn(C, 'Push-Up', { candidateFilter: (row) => PV.canPerform(row.id, inv) }).best);
+  assert.ok(home.includes('Dumbbell Floor Press') && !home.includes('Dumbbell Press'), home.join(', '));
+  // None of the additions' suggestions is "not a replacement".
+  C160.forEach((e) => swapIn(C, e.name).best.concat(swapIn(C, e.name).other).filter((c) => ADDED.has(c.id))
+    .forEach((c) => assert.notStrictEqual(c.suitability, 'not_replacement')));
 });
 
 test('the eight reviewed lists (owner, 2026-12-04)', () => {
@@ -261,14 +301,19 @@ test('the eight reviewed lists (owner, 2026-12-04)', () => {
     'Front Raise': [[], []],
     'Upright Row': [[], []]
   };
-  Object.entries(g).forEach(([n, [best, rel]]) => {
-    const r = swap(n);
-    assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], n);
+  const g170 = Object.assign({}, g, {
+    'Straight-Arm Pulldown': [['Cable Pullover', 'Dumbbell Pullover'], []],
+    'Cable Pullover': [['Dumbbell Pullover', 'Straight-Arm Pulldown'], []],
+    'Leg Extension': [['Band Leg Extension'], []]
+  });
+  [[C160, g, '160'], [C, g170, '170']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
+    const r = swapIn(cat, n);
+    assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], label + ' ' + n);
     if (!best.length && !rel.length) {
       assert.strictEqual(r.supported, true, n + ' is a library exercise');
       assert.strictEqual(r.note, ES.NOTE.none);
     }
-  });
+  }));
 });
 
 test('an empty list explains itself and the sheet keeps "Choose another exercise"', () => {

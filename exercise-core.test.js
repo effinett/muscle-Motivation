@@ -287,7 +287,7 @@ test('the production catalog passes validation (no identity errors)', () => {
   const v = EX.validateExerciseCatalog(EXERCISE_CATALOG);
   assert.equal(v.ok, true);
   assert.equal(v.errors.length, 0);
-  assert.equal(v.counts.exercises, 160); // 4.2.1G (57 → 141); 4.3.9B CP3b (→ 144); CP4b (→ 159); Assisted Dip (→ 160)
+  assert.equal(v.counts.exercises, 170); // 4.2.1G (57 → 141); 4.3.9B CP3b (→ 144); CP4b (→ 159); Assisted Dip (→ 160); 4.3.9H phase 3 (→ 170, pending)
   // The expansion introduces no name/equipment or laterality integrity warnings.
   const noisy = v.warnings.filter((w) => w.code === 'equipment_name_mismatch' || w.code === 'laterality_name_mismatch');
   assert.equal(noisy.length, 0);
@@ -487,10 +487,10 @@ test('CP3b: the catalog has no case-insensitive name or alias collision', () => 
   });
 });
 
-test('fixture holds 160 rows and matches its documented checksum', () => {
-  assert.strictEqual(EXERCISE_CATALOG.length, 160);
+test('fixture holds 170 rows (160 live + 10 pending 4.3.9H) and matches its documented checksum', () => {
+  assert.strictEqual(EXERCISE_CATALOG.length, 170);
   const ids = EXERCISE_CATALOG.map((e) => e.id).sort();
-  assert.strictEqual(new Set(ids).size, 160, 'every id must be unique');
+  assert.strictEqual(new Set(ids).size, 170, 'every id must be unique');
   const md5 = require('node:crypto').createHash('md5').update(ids.join(',')).digest('hex');
   const header = require('node:fs')
     .readFileSync(require('node:path').join(__dirname, 'benchmarks', 'exercise-fixtures.js'), 'utf8');
@@ -499,7 +499,7 @@ test('fixture holds 160 rows and matches its documented checksum', () => {
 });
 
 test('CP3b: the 141 pre-existing catalog entries are untouched', () => {
-  const added = new Set(Object.keys(CP3B).concat(Object.keys(CP4B_ROLE), ['eacdfefa-beb3-4bd5-84af-0ac023adf611']));
+  const added = new Set(Object.keys(CP3B).concat(Object.keys(CP4B_ROLE), ['eacdfefa-beb3-4bd5-84af-0ac023adf611'], H3_IDS));
   assert.strictEqual(EXERCISE_CATALOG.filter((e) => !added.has(e.id)).length, 141);
   // A spot-check on identities other phases depend on.
   const bench = EXERCISE_CATALOG.find((e) => e.name === 'Bench Press');
@@ -538,7 +538,10 @@ const contentMd5 = (rows) => require('node:crypto').createHash('md5').update(row
 const isCp4b = (e) => Object.prototype.hasOwnProperty.call(CP4B_ROLE, e.id);
 const CP4B_ROWS = () => EXERCISE_CATALOG.filter(isCp4b);
 // Rows added after CP4b (Assisted Dip, 2026-11-24) sit outside the pre-CP4b snapshot.
-const POST_CP4B_IDS = new Set(['eacdfefa-beb3-4bd5-84af-0ac023adf611']);
+// Rows added after CP4b: Assisted Dip, then the ten 4.3.9H phase 3 additions
+// (pending migration phase_439h_home_catalog_additions).
+const H3_IDS = require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id);
+const POST_CP4B_IDS = new Set(['eacdfefa-beb3-4bd5-84af-0ac023adf611'].concat(H3_IDS));
 const PRE_CP4B_ROWS = () => EXERCISE_CATALOG.filter((e) => !isCp4b(e) && !POST_CP4B_IDS.has(e.id));
 const MOBILITY_FAMILY = {
   'Cat-Cow': 'cat-cow',
@@ -579,7 +582,9 @@ test('CP4b: the 144 pre-CP4b rows are byte-identical to the previous fixture', (
   const idMd5 = require('node:crypto').createHash('md5').update(prior.map((e) => e.id).sort().join(',')).digest('hex');
   assert.strictEqual(idMd5, 'a1314c867b375fad835b246f7536ec68', 'pre-CP4b id set changed');
   assert.strictEqual(contentMd5(prior), '87828a231aaaebe88c42a9fba5f04c3c', 'a pre-CP4b row changed');
-  assert.strictEqual(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 52);
+  // Today's fixture: 52 live Bodyweight rows + 4 pending 4.3.9H (Slider Leg Curl,
+  // two bodyweight calf raises, Brisk Walk).
+  assert.strictEqual(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 56);
 });
 
 test('CP4b: roles partition the additions 2 push / 4 conditioning / 9 mobility', () => {
@@ -662,7 +667,8 @@ test('CP4b: broad terms produce a deterministic chooser, never a guessed auto-pi
     pike: ['Pike Lean', 'Pike Push-Up'],
     twist: ['Russian Twist', 'Supine Spinal Twist'],
     wall: ['Wall Sit', 'Wall Slide', 'Wall Push-Up'],
-    hamstring: ['Leg Curl', 'Supine Hamstring Stretch', 'Lying Leg Curl', 'Seated Leg Curl'],
+    // 4.3.9H phase 3: Slider Leg Curl ("slider hamstring curl") joins the chooser, last.
+    hamstring: ['Leg Curl', 'Supine Hamstring Stretch', 'Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl'],
   };
   Object.keys(expected).forEach((q) => {
     const r = idx.resolve(q);
