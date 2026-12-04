@@ -40,6 +40,11 @@
     if (typeof require === 'function') return require('./workout-duration.js');
     return null;
   }
+  function exerciseCore() {
+    if (root && root.ExerciseIntelligence) return root.ExerciseIntelligence;
+    if (typeof require === 'function') return require('./exercise-core.js');
+    return null;
+  }
 
   // ── Equipment: individual ownership (D1) ──────────────────────────────────
   var ITEMS = ['dumbbells', 'adjustable_bench', 'flat_bench', 'resistance_bands', 'door_anchor',
@@ -463,6 +468,43 @@
   // Hard checks for one week of built sessions (any failure blocks). Each
   // session must carry `fits: true`; a missing duration check fails.
   // week: { setup, inventory, scheduleKeys, expectedKeys, sessions: [{ key, exercises, fits }] }
+  // ── Slot suitability (roadmap §10.16): the engine and Swap share one rule ──
+  // Every option and `option` fallback an author writes for a slot is classified
+  // by exercise-core's classifySuitability against the exercise the slot replaces:
+  //   direct / close  → a swap (fine)
+  //   related         → a restructure: a different movement for the same muscles,
+  //                     reported so the author accepts it explicitly
+  //   not_replacement → an authoring error (a squat slot filled by a leg extension)
+  // An exercise id missing from the catalog is an error too (fail closed).
+  // `catalog` is the exercises rows; `slots` is adaptForEquipment's slots shape.
+  function reviewSlots(slots, catalog) {
+    var EC = exerciseCore();
+    var byId = {};
+    (catalog || []).forEach(function (r) { if (r && r.id != null) byId[String(r.id)] = r; });
+    var out = { swaps: [], restructures: [], errors: [] };
+    Object.keys(slots || {}).forEach(function (slotId) {
+      var slot = slots[slotId] || {};
+      var src = byId[String(slotId)];
+      var picks = (slot.options || []).map(function (o) { return { via: 'option', ex: o }; });
+      if (slot.fallback && slot.fallback.type === 'option' && slot.fallback.exercise) {
+        picks.push({ via: 'fallback', ex: slot.fallback.exercise });
+      }
+      picks.forEach(function (p) {
+        var cand = p.ex && byId[String(p.ex.exercise_id)];
+        if (!src || !cand || !EC || typeof EC.classifySuitability !== 'function') {
+          out.errors.push({ slot: slotId, via: p.via, exercise: p.ex && p.ex.name, reason: 'unknown_exercise' });
+          return;
+        }
+        var c = EC.classifySuitability(src, cand);
+        var entry = { slot: src.name, via: p.via, exercise: cand.name, suitability: c.class, basis: c.basis };
+        if (c.class === 'direct' || c.class === 'close') out.swaps.push(entry);
+        else if (c.class === 'related') out.restructures.push(entry);
+        else out.errors.push(Object.assign(entry, { reason: 'not_a_replacement' }));
+      });
+    });
+    return out;
+  }
+
   function hardChecks(week) {
     var failures = [];
     var inv = asInventory(week.inventory);
@@ -504,6 +546,7 @@
     experienceRulesApply: experienceRulesApply,
     applyExperience: applyExperience,
     adaptForEquipment: adaptForEquipment,
+    reviewSlots: reviewSlots,
     adapt: adapt,
     evaluateWeek: evaluateWeek,
     reviewTriggers: reviewTriggers,
