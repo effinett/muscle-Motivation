@@ -992,6 +992,51 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     picker filter by the person's own equipment (`ProgramVariants.canPerform` through Swap's
     `candidateFilter`, plus the picker's equivalent), with the equipment-free restriction kept; the
     feature flag stays off until this is in place and tested.
+  - **Phase 4 (2026-12-04): revision 3 in owner review, nothing published.** Revision 3 runs on the
+    proposed 177-exercise catalog (release 2 below): 5,120-run matrix (the loop band doubles the 2,560),
+    all hard checks pass at full volume and with the beginner ramp, including the new check that every
+    essential that can be done keeps its minimum sets after substitutions; demand-based rest defaults;
+    tempo-aware durations; before/after volume, coverage, duration and flags in the review package.
+    Revision 2 approvals (2026-12-04): detailed duration estimate for home, the length plan applied
+    after adaptation, the 5-set maximum per exercise, moved sets first, ability-based beginner
+    chin-ups, gym duration model unchanged for now.
+    Revision 2: 13 home workouts, the
+    2,560-run matrix (all hard checks pass at full volume and with the beginner ramp), the `reviewSlots`
+    gate at zero errors in CI, and the generated review package `docs/adaptive-programs-phase4-review.md`.
+    Owner review 2026-12-04 decisions applied: moved sets give way first (approved); Face Pull → Band
+    Pull-Apart approved; Chin-Up → Dumbbell Row a last-resort restructure; Bench Dip is not the
+    close-grip replacement; beginners are never given chin-ups for owning a bar; at most 5 sets per
+    exercise from moved sets. Home durations use the opt-in detailed estimate (reps, both sides, setup);
+    the live gym estimate and baseline are unchanged. Exit: Effi approves the workouts and the
+    package's §3 decisions. No production Program, Routine or catalog row is changed.
+  - **Catalog release 2 (2026-12-04): approved for preparation, PREPARED, NOT APPLIED.**
+    `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
+    Dumbbell Hip Thrust, Hamstring Walkout, Band-Assisted Chin-Up, Negative Chin-Up (ability-gated),
+    Close-Grip Push-Up (170 → 177; equipment-free 41 → 43 with the walkout and close-grip push-up), and
+    the approved alias move of `bent over dumbbell row` to the new bilateral row. Lying Dumbbell Leg
+    Curl is not added. Guarded migration + recovery in `supabase/pending/`, dry run S1–S9, resolver
+    before/after, Swap/suitability/filters/matrix rerun on 177. Applying needs the owner's approval.
+    All seven are on the 5.1.6-L Gym Visual list.
+  - **Future personalization requirements (recorded 2026-12-04, owner-approved, not scheduled):**
+    track the maximum available dumbbell resistance; ability-based exercise selection (ask, then choose
+    assisted, eccentric or unassisted work from demonstrated ability — not a rigid ladder; engine hook
+    `ABILITY_REQUIREMENTS` / `ctx.abilities`); progression when no heavier weight exists, with the
+    method chosen for the exercise, available resistance, effort, recovery and goal (reps to a cap,
+    tempo, pauses, unilateral variation, harder family member) — **shorter rest is never an automatic
+    hypertrophy progression step**; never "add weight" that doesn't exist. Belongs with §10.16b
+    prescription intelligence.
+  - **Rest defaults (owner-approved 2026-12-04 as defaults, not limits):** home rest reflects the
+    exercise's demands (compound or isolation, rep range, unilateral), never equipment alone, and never
+    longer than the gym; the person must always be able to rest longer. The rest timer allowing a longer
+    rest is a Phase 6 acceptance item for adaptive Programs.
+  - **QA account (2026-12-04):** a permanent QA account exists for end-to-end testing; its complimentary
+    membership row awaits approval (`docs/test-account-mobile-e2e.md`). **Future improvement (tracked):**
+    exclude QA-account activity from business and acquisition analytics.
+  - **Outstanding:** the end-to-end mobile workout and Swap test on a dedicated test account
+    (instructions: `docs/test-account-mobile-e2e.md`; its one membership row needs owner approval).
+  - **Tracked separately (owner, 2026-12-04):** the detailed duration upgrade for existing gym Programs.
+    The live gym estimate ignores rep ranges and both sides of unilateral exercises; switching it would
+    change live sessions and needs its own approval. Unchanged for now.
 
 **Binding constraints.**
 
@@ -1578,6 +1623,10 @@ exercise-metadata seam). Audit and extend; do not recreate.
     any exercise without a match, so as much of the required library as possible is bought in a single
     bulk order. **No order is placed and no money is spent without the owner's approval.** Deliverable:
     the catalog-to-ID list for review; the purchase is the owner's decision.
+    Must include (owner, 2026-12-04): the ten release 1 additions and the seven catalog release 2
+    additions (Dumbbell Bent-Over Row, Floor Dumbbell Pullover, Dumbbell Hip Thrust, Hamstring Walkout,
+    Band-Assisted Chin-Up, Negative Chin-Up, Close-Grip Push-Up), whether or not release 2 is applied
+    by the time the list is produced.
 - **5.1.7 — Training analytics** *(filed here, not under body composition)*. Weekly sets · volume by muscle ·
   exercise volume · frequency · workload · longer-term training trends · MEV/MAV/MRV volume-landmark
   concepts where scientifically and practically appropriate. Keyed on canonical exercise identity.
