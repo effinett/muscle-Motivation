@@ -506,7 +506,11 @@
     'c84d3609-cca3-4652-a1ee-b119105aac1a', 'e4015387-bed0-43e2-9129-4ca3c2b67414',
     // 4.3.9H phase 3 (owner-approved 2026-12-03)
     '67b27413-bf52-4b97-948b-6fe80dbfc8db', '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3',
-    '445751b6-cf79-4253-ae21-92fbb71b1d57'
+    '445751b6-cf79-4253-ae21-92fbb71b1d57',
+    // 4.3.9H catalog release 2 (owner-approved 2026-12-04; rows pending in production:
+    // an id not yet in the catalog simply matches nothing): Hamstring Walkout,
+    // Close-Grip Push-Up.
+    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d'
   ];
   var EQUIPMENT_FREE_SET = Object.create(null);
   EQUIPMENT_FREE_EXERCISE_IDS.forEach(function (id) { EQUIPMENT_FREE_SET[id] = true; });

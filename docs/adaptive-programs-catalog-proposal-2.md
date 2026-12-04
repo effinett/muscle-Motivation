@@ -1,9 +1,12 @@
 # Adaptive Programs — catalog proposal 2 (for owner review)
 
-> **Status: PROPOSAL ONLY (2026-12-04).** Nothing here is added to production, to the catalog
-> fixture, or to any migration. Each addition needs the owner's approval and then the same release
-> path as Phase 3 (dry run, fingerprints, preflight, apply, verify). Roadmap 4.3.9H; requested in the
-> owner review of the Phase 4 draft (PR #165).
+> **Status (2026-12-04): the seven recommended additions, the alias move, and Hamstring Walkout and
+> Close-Grip Push-Up as equipment-free are owner-approved for preparation; Lying Dumbbell Leg Curl is
+> not added.** They are prepared as a separate guarded release (`docs/adaptive-programs-catalog-release-2.md`),
+> not applied. Refinements from that review are in the release: a loop band (not any band) for the
+> assisted chin-up, an ability gate and safe access for negatives, a beginner regression for the
+> close-grip push-up, tempo-aware durations, and chin-up selection by ability rather than a fixed
+> ladder. Roadmap 4.3.9H; requested in the owner review of the Phase 4 draft (PR #165).
 
 ## 1. Summary
 
@@ -175,13 +178,16 @@ Recorded for the roadmap (4.3.9H, with §10.16b prescription intelligence). **No
    adjustable range) the person owns. Today nothing assumes a weight per person, but rep ranges were
    chosen for moderate dumbbells.
 2. **Progression when the weight runs out.** `progression.js` asks for more weight when the top of
-   the range is reached. When the person is already at their heaviest dumbbell it should progress by,
-   in order: reps above the range (to a cap, e.g. 20–25), slower lowering (3–4 s), a pause at the hardest
-   point, a unilateral variation (single-leg / single-arm), shorter rest, then a harder exercise in
-   the same family. Never "add weight" that doesn't exist.
+   the range is reached. When the person is already at their heaviest dumbbell the method is **chosen
+   for the exercise, the available resistance, effort, recovery and goal** — not a fixed order (owner,
+   2026-12-04). The candidates: reps above the range (to a cap), slower lowering, a pause at the hardest
+   point, a unilateral variation, or a harder exercise in the same family. **Shorter rest is never an
+   automatic hypertrophy progression step.** Never "add weight" that doesn't exist.
 3. **Ability-based selection.** Exercises like chin-ups, negatives and pistol squats need a
-   demonstrated ability, not just equipment: ask once (e.g. "Can you do one chin-up?"), then
-   progress through the ladder (§3.7).
+   demonstrated ability, not just equipment: ask once (e.g. "Can you do one chin-up?" "Can you hold
+   the top for 5 seconds?"), then choose assisted, eccentric or unassisted work from what the person
+   can do — not a rigid ladder (§3.7). The engine already has the hook (`ABILITY_REQUIREMENTS`,
+   `ctx.abilities`); nothing records abilities yet.
 4. **Stimulus vs. counted sets.** With light weights a set counted as "hard" may not be; the review
    package now says set counts are estimated volume, not stimulus. Effort (reps in reserve) logging
    would close the gap later.

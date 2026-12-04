@@ -169,7 +169,9 @@ test('best matches share the movement pattern; other options do not', () => {
 
 test('a vertical pull keeps pulldowns in best and pushes rows to other', () => {
   const r = findSubstitutions(refFor('Pull-Up'), EXERCISE_CATALOG);
-  assert.ok(names(r.best).includes('Lat Pulldown'), 'pulldown should be a best match');
+  // Release 2's assisted and eccentric chin-ups fill the five best slots ahead of
+  // the gym pulldowns; a pulldown is still a best match.
+  assert.ok(names(r.best).some((n) => /Pulldown/.test(n)), 'a pulldown should be a best match');
   assert.ok(names(r.best).includes('Chin-Up'));
   const otherNames = names(r.other);
   assert.ok(otherNames.some((n) => /Row/i.test(n)), 'rows belong in other options');
@@ -378,6 +380,12 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
 /* ── Phase 4.3.9B CP4b — containment for the fifteen catalog additions ───── */
 
 const H3_NAMES = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.name));
+// Catalog release 2 (pending): earlier snapshots are taken on the live 170.
+const R2 = require('./benchmarks/home-catalog-additions-2.js');
+const H4_NAMES = new Set(R2.ROWS.map((r) => r.name));
+const CAT170 = R2.withoutRelease2(EXERCISE_CATALOG);
+// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
+const RELEASE2_SWAP_CHANGES = 24;
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
   'Cat-Cow', 'Quadruped Thoracic Rotation', 'Wall Slide', 'Kneeling Hip Flexor Stretch', '90/90 Hip Rotation',
   'Supine Hamstring Stretch', 'Standing Ankle Rock', 'Supine Spinal Twist', 'Diaphragmatic Breathing'];
@@ -434,7 +442,7 @@ test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Pu
   const added = new Set(CP4B_NAMES);
   // Rows added after CP4b (Assisted Dip, 2026-11-24; the 4.3.9H phase 3
   // additions) are outside this snapshot.
-  const postCp4b = EXERCISE_CATALOG.filter((e) => e.name !== 'Assisted Dip' && !H3_NAMES.has(e.name));
+  const postCp4b = CAT170.filter((e) => e.name !== 'Assisted Dip' && !H3_NAMES.has(e.name));
   const prior = postCp4b.filter((e) => !added.has(e.name));
   assert.strictEqual(prior.length, 144);
   const changed = [];
@@ -470,12 +478,12 @@ test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Pu
 /* ── Roadmap 4.3.9H phase 3 — containment for the ten home additions ─────── */
 
 test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
-  const before = EXERCISE_CATALOG.filter((e) => !H3_NAMES.has(e.name));
+  const before = CAT170.filter((e) => !H3_NAMES.has(e.name));
   assert.strictEqual(before.length, 160);
   const changed = [];
   before.forEach((e) => {
     const a = swapOf(e.name, before);
-    const b = swapOf(e.name, EXERCISE_CATALOG);
+    const b = swapOf(e.name, CAT170);
     if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
     changed.push(e.name);
     allNames(b).filter((n) => !allNames(a).includes(n))
@@ -490,6 +498,38 @@ test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothin
   // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 37 of 160
   // under the §10.16 suitability rule (61 under the old muscle-only rule).
   assert.strictEqual(changed.length, 37);
+});
+
+/* ── Roadmap 4.3.9H catalog release 2 — containment for the seven additions ── */
+
+test('release 2: the seven additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
+  assert.strictEqual(CAT170.length, 170);
+  const changed = [];
+  CAT170.forEach((e) => {
+    const a = swapOf(e.name, CAT170);
+    const b = swapOf(e.name, EXERCISE_CATALOG);
+    if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
+    changed.push(e.name);
+    allNames(b).filter((n) => !allNames(a).includes(n))
+      .forEach((n) => assert.ok(H4_NAMES.has(n), e.name + ' gained a non-release-2 exercise: ' + n));
+    ['best', 'other'].forEach((tier) => {
+      const kept = names(b[tier]).filter((n) => !H4_NAMES.has(n));
+      assert.deepStrictEqual(kept, names(a[tier]).slice(0, kept.length), e.name + ' ' + tier + ' reordered');
+    });
+    names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
+  });
+  // The reviewed Swap diff (docs/adaptive-programs-catalog-release-2.md §4).
+  assert.strictEqual(changed.length, RELEASE2_SWAP_CHANGES);
+});
+
+test('release 2: no addition is ever offered as "not a replacement"; the moved alias changes no Swap list', () => {
+  CAT170.forEach((e) => swapOf(e.name, EXERCISE_CATALOG).best.concat(swapOf(e.name, EXERCISE_CATALOG).other)
+    .filter((c) => H4_NAMES.has(c.name)).forEach((c) => assert.notStrictEqual(c.suitability, 'not_replacement', e.name + ' → ' + c.name)));
+  // Swap is keyed by id and metadata, never alias text: Dumbbell Row with and
+  // without the alias gives the same list.
+  const withAlias = CAT170.concat(EXERCISE_CATALOG.filter((e) => H4_NAMES.has(e.name)));
+  ['Dumbbell Row', 'Barbell Row', 'Chest-Supported Dumbbell Row'].forEach((n) =>
+    assert.deepStrictEqual(allNames(swapOf(n, withAlias)), allNames(swapOf(n, EXERCISE_CATALOG)), n));
 });
 
 /* ── Phase 4.3.9B — equipment-free candidates (candidateFilter) ────────────

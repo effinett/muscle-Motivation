@@ -224,3 +224,18 @@
 {"id":"h3-db-pullover","input":{"query":"db pullover"},"expect":{"name":"Dumbbell Pullover"},"tags":["home-4.3.9h","abbreviation"]}
 {"id":"h3-walk","input":{"query":"walk"},"expect":{"name":"Brisk Walk"},"tags":["home-4.3.9h","alias"]}
 {"id":"h3-treadmill-walk-still","input":{"query":"treadmill walk"},"expect":{"name":"Incline Treadmill Walk"},"tags":["home-4.3.9h","regression"]}
+{"id":"h4-bent-over-db-row-moved-alias","input":{"query":"bent over dumbbell row"},"expect":{"name":"Dumbbell Bent-Over Row","matchType":"exact_alias","notName":"Dumbbell Row"},"tags":["home-4.3.9h-r2","alias-move"]}
+{"id":"h4-db-bent-over-row-canonical","input":{"query":"dumbbell bent-over row"},"expect":{"name":"Dumbbell Bent-Over Row","matchType":"exact_canonical"},"tags":["home-4.3.9h-r2"]}
+{"id":"h4-two-arm-db-row","input":{"query":"two arm dumbbell row"},"expect":{"name":"Dumbbell Bent-Over Row"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-one-arm-row-stays","input":{"query":"db row"},"expect":{"name":"Dumbbell Row"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-barbell-bent-over-stays","input":{"query":"bent over row"},"expect":{"name":"Barbell Row"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-floor-pullover","input":{"query":"floor pullover"},"expect":{"name":"Floor Dumbbell Pullover"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-db-hip-thrust","input":{"query":"db hip thrust"},"expect":{"name":"Dumbbell Hip Thrust"},"tags":["home-4.3.9h-r2","abbreviation"]}
+{"id":"h4-hip-thrust-stays","input":{"query":"hip thrust"},"expect":{"name":"Hip Thrust"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-walkout","input":{"query":"hamstring walkouts"},"expect":{"name":"Hamstring Walkout"},"tags":["home-4.3.9h-r2","plural"]}
+{"id":"h4-assisted-chin","input":{"query":"assisted chin up"},"expect":{"name":"Band-Assisted Chin-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-assisted-pull-up-stays","input":{"query":"assisted pull up"},"expect":{"name":"Assisted Pull-Up"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-negative-chin","input":{"query":"eccentric chin up"},"expect":{"name":"Negative Chin-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-chin-up-stays","input":{"query":"chin up"},"expect":{"name":"Chin-Up"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-narrow-push-up","input":{"query":"narrow push up"},"expect":{"name":"Close-Grip Push-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-push-up-stays","input":{"query":"push up"},"expect":{"name":"Push-Up"},"tags":["home-4.3.9h-r2","regression"]}

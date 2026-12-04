@@ -50,9 +50,11 @@
   // `door_anchor` is one anchor, fixed high or low on a door as the exercise
   // says. `sturdy_chair` is an exercise-specific household seat: only Band Leg
   // Extension lists it, so owning a chair never stands in for a bench anywhere
-  // else (owner decision 2026-12-03).
+  // else (owner decision 2026-12-03). `loop_band` is a pull-up assistance band (a
+  // closed loop strong enough to take bodyweight); ordinary resistance bands with
+  // handles never stand in for it (owner review 2026-12-04).
   var ITEMS = ['dumbbells', 'adjustable_bench', 'flat_bench', 'resistance_bands', 'door_anchor',
-    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine', 'sturdy_chair'];
+    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine', 'sturdy_chair', 'loop_band'];
   var ITEM_SET = {};
   ITEMS.forEach(function (i) { ITEM_SET[i] = true; });
   // Owning one item means owning another (an adjustable bench lies flat).
@@ -174,8 +176,28 @@
     '39138948-2515-4918-8135-27e4cbfedcf8': [['resistance_bands', 'door_anchor', 'flat_bench'],
                                              ['resistance_bands', 'door_anchor', 'sturdy_chair']],
     '74914ea0-30e3-4852-91a2-194763d810f2': [DB], // Standing Dumbbell Calf Raise
-    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB]  // Single-Leg Dumbbell Calf Raise
+    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB], // Single-Leg Dumbbell Calf Raise
+    // 4.3.9H catalog release 2 (pending migration phase_439h_home_catalog_additions_2).
+    // Hamstring Walkout and Close-Grip Push-Up need nothing: equipment-free allowlist.
+    'a654e83f-dc8a-43d9-a860-2faa0ba9872b': [DB], // Dumbbell Bent-Over Row
+    '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover
+    '5a710af9-c11c-4ab3-91b9-7e12354d8260': [['dumbbells', 'flat_bench']], // Dumbbell Hip Thrust (upper back on a bench)
+    '1cd73169-7ed1-4a13-b07d-b664f2b97201': [['pull_up_bar', 'loop_band']], // Band-Assisted Chin-Up (a loop band, not any band)
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']] // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
   });
+
+  // Exercises that need a demonstrated ability, not just equipment (owner review
+  // 2026-12-04). The engine never chooses one unless ctx.abilities records it;
+  // nothing records abilities yet (a future personalization input), so today
+  // they are offered only when a person picks them. Equipment is still checked.
+  var ABILITY_REQUIREMENTS = freezeDeep({
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': { ability: 'chin_up_top',
+      note: 'Can hold the top of a chin-up (chin over the bar) for about 5 seconds, and has a sturdy box or stair to reach the top safely, never a chair.' }
+  });
+  function hasAbility(exerciseId, abilities) {
+    var gate = ABILITY_REQUIREMENTS[exerciseId];
+    return !gate || (Array.isArray(abilities) && abilities.indexOf(gate.ability) !== -1);
+  }
 
   // Optional range-of-motion variations: when the person owns the item, the
   // exercise carries a note offering it. The exercise itself never requires it.
@@ -325,7 +347,8 @@
     var inv = asInventory(ctx.inventory);
     var slots = ctx.slots || {};
     var setup = ctx.setup || 'home';
-    var ok = function (id) { return allowedInSetup(id, setup, inv); };
+    var abilities = ctx.abilities || [];
+    var ok = function (id) { return allowedInSetup(id, setup, inv) && hasAbility(id, abilities); };
     var changes = [];
     var unresolved = [];
     var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });
@@ -454,7 +477,7 @@
       exercises = e.exercises;
       changes = changes.concat(e.changes);
     }
-    var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup });
+    var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities });
     changes = changes.concat(q.changes);
     // slot_id is internal bookkeeping; the session handed back carries none.
     var finalRows = q.exercises.map(function (ex) {
@@ -526,7 +549,7 @@
     var expCtx = { experience: ctx.experience, plan: plan };     // no ramp yet
     var rows = routine || [];
     if (useExp) { var e1 = applyExperience(rows, expCtx); rows = e1.exercises; changes = changes.concat(e1.changes); }
-    var q = adaptForEquipment(rows, { inventory: ctx.inventory, slots: ctx.slots, setup: setup });
+    var q = adaptForEquipment(rows, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities });
     changes = changes.concat(q.changes);
     var sf = Object.assign({}, q.standsFor);
     var inSession = {};
@@ -538,7 +561,7 @@
       if (!step.exercise) { add.push({ sets: m(step.sets), to: step.to }); return; }
       var r = [step.exercise];
       if (useExp) r = applyExperience(r, expCtx).exercises;
-      var a = adaptForEquipment(r, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, taken: Object.keys(inSession) });
+      var a = adaptForEquipment(r, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities, taken: Object.keys(inSession) });
       var ex = a.exercises[0];
       if (!ex || inSession[String(ex.exercise_id)]) {
         changes.push({ type: 'length_add_unavailable', name: step.exercise.name });
@@ -592,8 +615,12 @@
       return c;
     });
     var sec = W.estimate(out, lengthMin, plan.durationModel);
+    // standsFor: written exercise id → the exercise that stands in for it today
+    // (equipment and beginner swaps, and length-plan additions); a written id
+    // with no entry was dropped or moved. Lets callers check what the length
+    // plan kept for each essential.
     return { exercises: out, changes: changes, unresolved: q.unresolved, lengthMin: lengthMin,
-      estimateMin: Math.round(sec / 60), fits: sec <= limit };
+      estimateMin: Math.round(sec / 60), fits: sec <= limit, standsFor: sf };
   }
 
   // ── Weekly evaluation (D2) ────────────────────────────────────────────────
@@ -764,7 +791,7 @@
     HOUSEHOLD_ALTERNATIVES: HOUSEHOLD_ALTERNATIVES,
     OPTIONAL_VARIATIONS: OPTIONAL_VARIATIONS,
     TEST_CONFIGURATIONS: TEST_CONFIGURATIONS,
-    REQUIREMENTS: REQUIREMENTS,
+    REQUIREMENTS: REQUIREMENTS, ABILITY_REQUIREMENTS: ABILITY_REQUIREMENTS,
     EXPERIENCE_RULES: EXPERIENCE_RULES,
     PILOT_POLICY: PILOT_POLICY,
     MUSCLE_GROUPS: MUSCLE_GROUPS,

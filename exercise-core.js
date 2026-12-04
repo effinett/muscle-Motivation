@@ -317,6 +317,10 @@
     // the family of the movement it performs; Brisk Walk is its own movement.
     'dumbbell floor press': 'bench-press', 'band lat pulldown': 'pulldown',
     'dumbbell pullover': 'pullover', 'slider leg curl': 'leg-curl',
+    // 4.3.9H catalog release 2 (pending).
+    'dumbbell bent over row': 'row', 'floor dumbbell pullover': 'pullover', 'dumbbell hip thrust': 'hip-thrust',
+    'hamstring walkout': 'leg-curl', 'band assisted chin up': 'pull-up', 'negative chin up': 'pull-up',
+    'close grip push up': 'push-up',
     'band leg extension': 'leg-extension',
     'standing bodyweight calf raise': 'calf-raise', 'single leg bodyweight calf raise': 'calf-raise',
     'standing dumbbell calf raise': 'calf-raise', 'single leg dumbbell calf raise': 'calf-raise',
@@ -838,7 +842,7 @@
   // Reviewed: a variant that deliberately shortens the range of motion. Used to
   // mark a meaningful difference and as a late tie-break, never as a reason to
   // override equipment, experience or suitability.
-  var REDUCED_RANGE_BY_NAME = { 'dumbbell floor press': 1 };
+  var REDUCED_RANGE_BY_NAME = { 'dumbbell floor press': 1, 'floor dumbbell pullover': 1 };
 
   // Reviewed differences inside a family that the name and difficulty don't show:
   // grip = a grip the name implies without a grip word (hammer = neutral);
@@ -858,7 +862,17 @@
     'reverse lunge': { emphasis: 'sagittal' }, 'split squat': { emphasis: 'sagittal' },
     'walking lunge': { emphasis: 'sagittal' }, 'bulgarian split squat': { emphasis: 'sagittal' },
     'dumbbell step up': { emphasis: 'sagittal' },
-    'hammer curl': { grip: 'neutral' }
+    'hammer curl': { grip: 'neutral' },
+    // Release 2 (owner review 2026-12-04): the walkout holds a bridge while the
+    // knees straighten, so it also loads hip extension — close to a leg curl,
+    // never direct. Assisted and eccentric chin-ups are easier levels of the
+    // chin-up; the close-grip push-up shifts the push-up to the triceps.
+    'leg curl': { emphasis: 'knee_flexion' }, 'seated leg curl': { emphasis: 'knee_flexion' },
+    'lying leg curl': { emphasis: 'knee_flexion' }, 'slider leg curl': { emphasis: 'knee_flexion' },
+    'hamstring walkout': { emphasis: 'hip_extension' },
+    'chin up': { emphasis: 'full_rep' }, 'pull up': { emphasis: 'full_rep' }, 'assisted pull up': { emphasis: 'full_rep' },
+    'band assisted chin up': { emphasis: 'full_rep', level: 1 }, 'negative chin up': { emphasis: 'eccentric', level: 1 },
+    'close grip push up': { level: 2, grip: 'close' }
   };
 
   // Reviewed pairs across families. A key is a curated family ('family:x') or a
