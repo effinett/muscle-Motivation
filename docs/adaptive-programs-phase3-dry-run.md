@@ -1,10 +1,10 @@
 # Roadmap 4.3.9H phase 3 — catalog additions: dry-run review
 
-**Status (2026-12-04):** the ten exercises, their equipment requirements, the equipment-free
-classifications and the two-leg → single-leg calf progression are **owner-approved**. The migration is
-prepared and dry-run, and **held, not applied**. The Swap findings (§6) were fixed first: the shared
-suitability rule (roadmap §10.16, PR #163) is merged and live, and this report is rerun under it.
-Applying the migration and activating the engine each need a separate go-ahead.
+**Status (2026-12-04): RELEASED.** Applied to production as migration `20261204142333` after every
+owner-approved release gate passed (record: §10). The migration now lives at
+`supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql` (byte-identical; paths below
+are the pre-release ones). The recovery script stays in `supabase/pending/` and is never run
+automatically.
 
 ## 1. What would change
 
@@ -262,3 +262,28 @@ migration `20261201041040`. **FRESH.** It is run again immediately before applyi
    41 equipment-free ids resolving to active rows. Then check search, Swap and an equipment-free session
    against the 170-row expectations.
 6. Follow-up PR: move the file into `supabase/migrations/` under its applied version.
+
+## 10. Release record (2026-12-04)
+
+Owner approval (2026-12-04) authorized merging PR #161 and applying this migration through ten sequential
+gates, stopping on any failure. All passed; none was bypassed.
+
+| Gate | Result |
+|---|---|
+| 1. Reviewed commit, CI, Codex | Head `7b44ed1` (the reviewed commit), up to date with `main`; `verify` green; Codex completed with no findings |
+| 2. Ready and merge | Merged as `a9f6d43` |
+| 3. Deploy and 160-row compatibility | Production deployment READY; served code confirmed (new families, Brisk Walk intent, 41-id list). Deployed code on the live 160 rows: validation clean, 160/160 Swap lists as tested, 725 suggestions with none "not a replacement", equipment-free sessions inside the 38 live equipment-free rows |
+| 4. Fingerprints | Migration `47623d2b…`, recovery `c4b7e5b5…`: both match; `main` tree identical to the reviewed commit |
+| 5. Preflight | FRESH at 14:22:22 UTC: 160 rows, 52 Bodyweight, md5 `ddd0882c…`, none of the ten present, 0 collisions; pre-apply snapshot of the 160 rows, Program tables and user-data counts |
+| 6. Apply | `apply_migration` → version `20261204142333`. The recorded statement's sha256 is `47623d2b…`, the reviewed file exactly |
+| 7. Production result | At 14:23:51 UTC: 170 rows, 56 Bodyweight, md5 `37a03cead5e0d6a2bdb7693f21745ac6`. Original 160 rows byte-identical to the snapshot (`712b1ce0…`). The ten rows match the reviewed values in all 180 compared fields, all active. Programs, Program workouts and routines byte-identical; enrolments (2), workouts (225), workout exercises (1,142), sets (3,358), PRs (329), favorites (21), step-ups (0) and Routines (128) unchanged; 0 dangling exercise ids among logged exercises and 120 ids in Program and Routine data |
+| 8. Deployed behaviour | On the live 170 rows: catalog validation clean; every addition resolves by name and all 24 aliases, and "calf raise", "leg curl", "leg extension", "pulldown", "treadmill walk", "db bench" still resolve to the existing exercises; 170/170 Swap lists as tested, 781 suggestions, none "not a replacement"; 41 equipment-free ids all active, equipment-free sessions never leave the list; the calf path steps Standing → Single-Leg Bodyweight Calf Raise (10–15) after two sessions at the ceiling, and Single-Leg is terminal |
+| 9. Cached / open PWAs | The service worker caches only six icons (never HTML, JS or Supabase data), so a reload always pairs current code with the live catalog. A page opened earlier and never reloaded keeps its old code; checked against the live 170 rows: the #163 code works (no errors; additions offered only where the shared rule allows; Brisk Walk fails closed until its intent arrives; equipment-free sessions unaffected), and pre-#163 code shows the old Swap rule without errors and stays inside the equipment-free list. No incompatible state is possible |
+| 10. Follow-up | This record, the migration moved to `supabase/migrations/`, README, roadmap, plan and history updated |
+
+**Recovery status:** not needed. If an issue appears, the recovery script is safe only while no history,
+PR, favorite, step-up, Routine or Program row references an addition; after that, correct forward.
+
+**Outstanding:** an end-to-end mobile workout and Swap UI test on a designated test account (not a real
+member's account), including the HTTP cache headers on the device.
+

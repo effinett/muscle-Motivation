@@ -11,7 +11,7 @@
 // This is a TEST FIXTURE, not a production data source: the browser/app loads
 // the catalog from Supabase at runtime. Regenerate from the DB if the catalog
 // changes. Checksum = md5 of the sorted id set joined by ',': with the 4.3.9H phase 3
-// additions (170 rows, pending in production) 37a03cead5e0d6a2bdb7693f21745ac6; live
+// additions (170 rows, live in production since 2026-12-04) 37a03cead5e0d6a2bdb7693f21745ac6; live
 // production before them (Assisted Dip, 160 rows) ddd0882c640a4f8711db351db625b051. Prior values: 159 rows (Phase 4.3.9B CP4b)
 // dec5ac379151ad7d0f6463820dc76dc8; 144 rows (Phase 4.3.9B CP3b)
 // a1314c867b375fad835b246f7536ec68; 141 rows (Phase 4.2.1G)
