@@ -45,6 +45,41 @@ test('a different training intent is never a replacement (power and conditioning
   assert.ok(!names(swap('Plank').best).includes('Mountain Climber'));
 });
 
+test('training intent is reviewed for every exercise; cardio and jumps have no default (owner, 2026-12-04)', () => {
+  // Every row resolves to one of the four intents.
+  const count = {};
+  C.forEach((e) => {
+    const i = EX.getTrainingIntent(e);
+    assert.ok(EX.TRAINING_INTENTS.includes(i), e.name + ' has no reviewed intent');
+    count[i] = (count[i] || 0) + 1;
+  });
+  // Pinned on purpose: a catalog addition changes these counts, so its intent must be
+  // reviewed and recorded here (and, for cardio or jumps, in INTENT_BY_NAME).
+  assert.deepStrictEqual(count, { strength: 143, conditioning: 7, power: 1, mobility: 9 });
+  // Every Cardio or Plyometric row, and every gait pattern, is listed explicitly.
+  C.filter((e) => /^(cardio|plyometric)$/i.test(e.category) || e.movement_pattern === 'gait').forEach((e) =>
+    assert.ok(EX.INTENT_BY_NAME[EX.normalizeExerciseName(e.name)], e.name + ' must be reviewed in INTENT_BY_NAME'));
+  Object.values(EX.INTENT_BY_NAME).forEach((v) => assert.ok(EX.TRAINING_INTENTS.includes(v), v));
+  // Mobility drills are derived, not defaulted to strength.
+  assert.strictEqual(EX.getTrainingIntent(byName('Cat-Cow')), 'mobility');
+});
+
+test('an unreviewed cardio or jump exercise fails validation and is never offered as a swap', () => {
+  const walk = { id: 'new-walk', name: 'Brisk Walk', category: 'Cardio', equipment: 'Bodyweight', primary_muscle: 'Legs',
+    movement_pattern: 'gait', force_type: 'push', tracking_type: 'time', difficulty: 'beginner', aliases: [] };
+  const jump = { id: 'new-jump', name: 'Broad Jump', category: 'Plyometric', equipment: 'Bodyweight', primary_muscle: 'Quads',
+    movement_pattern: 'squat', force_type: 'push', tracking_type: 'bodyweight_reps', difficulty: 'intermediate', aliases: [] };
+  const v = EX.validateExerciseCatalog(C.concat([walk, jump]));
+  assert.strictEqual(v.ok, false);
+  assert.deepStrictEqual(v.errors.map((e) => e.code + ':' + e.name),
+    ['training_intent_unreviewed:Brisk Walk', 'training_intent_unreviewed:Broad Jump']);
+  assert.strictEqual(EX.getTrainingIntent(walk), null);
+  assert.strictEqual(EX.classifySuitability(byName('Incline Treadmill Walk'), walk).basis, 'training_intent_unreviewed');
+  const cat = C.concat([walk]);
+  const r = ES.findSubstitutions({ name: 'Incline Treadmill Walk', exerciseId: byName('Incline Treadmill Walk').id }, cat);
+  assert.ok(!names(r.best.concat(r.other)).includes('Brisk Walk'), 'fails closed until reviewed');
+});
+
 test('two different isolation movements are not "the same movement" (audit: 61 Best matches)', () => {
   [['Lateral Raise', 'Front Raise'], ['Cable Kickback', 'Standing Hip Abduction'], ['Cable Kickback', 'Seated Hip Abduction']]
     .forEach(([a, b]) => assert.strictEqual(cls(a, b).class, 'not_replacement', a + ' → ' + b));

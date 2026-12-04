@@ -681,7 +681,10 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   (squat ↔ lunge or horizontal ↔ vertical pull in the same region, or a reviewed related pair) ·
   `not_replacement` (everything else, including compound ↔ isolation and a different reviewed training
   intent: power or conditioning never replaces strength). Name-derived fallback families never establish
-  sameness. Reviewed data, all in this file: `REDUCED_RANGE_BY_NAME`, `VARIANT_DETAIL_BY_NAME` (leverage,
+  sameness. Training intent (`getTrainingIntent`: strength, power, conditioning, mobility): a reviewed
+  entry, else Mobility → mobility, else **cardio / plyometric / gait rows have no default** (never a
+  replacement, and `validateExerciseCatalog` errors `training_intent_unreviewed`), else strength.
+  Reviewed data, all in this file: `REDUCED_RANGE_BY_NAME`, `VARIANT_DETAIL_BY_NAME` (leverage,
   emphasis, implied grip; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
   related pair tables keyed by curated family or name. The relationship graph stays descriptive; where the
   two differ (training intent), `classifySuitability` is the authority. Tests: `exercise-suitability.test.js`.

@@ -976,6 +976,14 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Required before those Programs become adaptive levels or setups (§10.15):** `advanced_muscle`,
     `advanced_home_strength` and `home_strength` (and `home_fat_loss` and `bodyweight_fat_loss`, which
     show the same issue) must each get a distinct split per supported day count.
+  - **Required gates from the shared suitability rule (§10.16, owner 2026-12-04):**
+    **Phase 4** — every authored workout's slot options and fallbacks pass `ProgramVariants.reviewSlots`
+    with **zero errors**, enforced by a CI test over the authored slot data (a mandatory exit criterion,
+    not a review aid); every related option (a restructure) is listed in the phase 4 review package for
+    owner approval. **Phase 6** — before any user can see an adaptive Program, Swap and the exercise
+    picker filter by the person's own equipment (`ProgramVariants.canPerform` through Swap's
+    `candidateFilter`, plus the picker's equivalent), with the equipment-free restriction kept; the
+    feature flag stays off until this is in place and tested.
 
 **Binding constraints.**
 
@@ -2122,6 +2130,14 @@ close; Face Pull and the rear-delt flyes are related; Cable Kickback, Front Rais
 empty. **Release order:** the Swap PR is reviewed, approved, merged, deployed and verified on the live
 160-exercise catalog before PR #161 is merged and the catalog migration is applied (owner approval each).
 Implementation: `docs/swap-suitability-audit.md` §8.
+
+**Confirmed 2026-12-04 (owner checks before merging the fix):** the 18 empty lists are intentional (12 were
+already empty for lack of a same-muscle, same-tracking exercise; 6 are the reviewed decisions). **Training
+intent is validated:** cardio, plyometric and gait exercises have no default intent, are never offered as a
+swap until reviewed, and fail `validateExerciseCatalog` (`training_intent_unreviewed`), so every future
+catalog addition of that kind is classified before it ships; the intent counts are pinned in
+`exercise-suitability.test.js`, so any addition's intent is reviewed. The phase 4 suitability gate and
+the phase 6 personal-equipment requirement are recorded as mandatory in 4.3.9H.
 
 ### 10.16b Swap prescription intelligence — **OPEN, recorded 2026-12-04, not scheduled**
 

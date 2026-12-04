@@ -450,11 +450,14 @@ Then: owner decides whether to enable for real home users. Bodyweight setup, Adv
 and any merge or retirement of standalone Programs are separate decisions.
 
 **Shared exercise suitability (roadmap §10.16, approved 2026-12-04).** The engine and Swap use one rule,
-`exercise-core.js` `classifySuitability`. Phase 4: every authored slot option and fallback must pass
-`ProgramVariants.reviewSlots` with no errors; a related option (a different movement, e.g. a row for a
-pull-up without a bar) is a restructure listed in the review package. Phase 6: Swap's equipment gate is
-`canPerform` with the person's equipment, passed through Swap's `candidateFilter`, alongside the existing
-equipment-free restriction. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
+`exercise-core.js` `classifySuitability`. **Mandatory gates (owner, 2026-12-04):**
+- **Phase 4:** every authored slot option and fallback passes `ProgramVariants.reviewSlots` with zero
+  errors, enforced by a CI test over the authored slot data; phase 4 cannot exit otherwise. A related
+  option (a different movement, e.g. a row for a pull-up without a bar) is a restructure listed in the
+  review package for owner approval.
+- **Phase 6:** before any user sees an adaptive Program, Swap and the picker filter by the person's own
+  equipment (`canPerform` through Swap's `candidateFilter`), alongside the existing equipment-free
+  restriction. The flag stays off until this is in place and tested. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
 resistance, intent) are recorded as §10.16b and are not part of this plan's phases until scheduled.
 
 ## 9. Questions for review

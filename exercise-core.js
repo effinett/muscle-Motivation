@@ -870,16 +870,33 @@
     [['family:face-pull'], ['family:rear-delt-fly']],
     [['name:close grip bench press'], ['family:dip']]
   ];
-  // Reviewed training intent for exercises that are not strength or control work.
-  // Exercises with different intents never stand in for each other, whatever the
-  // muscle or pattern: a box jump is not a split squat, a mountain climber is not
-  // a plank. Unlisted exercises are strength/control work.
+  // Training intent. Exercises with different intents never stand in for each
+  // other, whatever the muscle or pattern: a box jump is not a split squat, a
+  // mountain climber is not a plank. Resolution:
+  //   1. a reviewed entry below;
+  //   2. the Mobility category or pattern → 'mobility';
+  //   3. a Cardio or Plyometric row, or a gait pattern, has NO default: until it is
+  //      reviewed here it is never a replacement for anything (fail closed), and
+  //      validateExerciseCatalog reports `training_intent_unreviewed`, so a new
+  //      cardio or jump exercise cannot reach production unclassified;
+  //   4. everything else is strength or control work.
+  var TRAINING_INTENTS = ['strength', 'power', 'conditioning', 'mobility'];
   var INTENT_BY_NAME = {
     'box jump': 'power',
     'mountain climber': 'conditioning', 'jumping jack': 'conditioning', 'step jack': 'conditioning',
-    'high knees': 'conditioning', 'march in place': 'conditioning'
+    'high knees': 'conditioning', 'march in place': 'conditioning',
+    'incline treadmill walk': 'conditioning', 'treadmill run': 'conditioning'
   };
-  function intentOf(ex) { return INTENT_BY_NAME[normalizeExerciseName(ex.name)] || 'strength'; }
+  var INTENT_REVIEW_CATEGORIES = { cardio: 1, plyometric: 1 };
+  function getTrainingIntent(ex) {
+    if (!ex) return null;
+    var listed = INTENT_BY_NAME[normalizeExerciseName(ex.name)];
+    if (listed) return listed;
+    var cat = String(ex.category || '').toLowerCase().trim();
+    if (cat === 'mobility' || ex.movement_pattern === 'mobility') return 'mobility';
+    if (INTENT_REVIEW_CATEGORIES[cat] || ex.movement_pattern === 'gait') return null;
+    return 'strength';
+  }
 
   var RELATED_PATTERNS = { 'squat|lunge': 1, 'lunge|squat': 1, 'horizontal_pull|vertical_pull': 1, 'vertical_pull|horizontal_pull': 1 };
   var DRILL_PATTERNS = { core: 1, rotation: 1, mobility: 1 };
@@ -926,7 +943,9 @@
 
   function classifySuitability(a, b) {
     if (!a || !b || !a.name || !b.name) return { class: 'not_replacement', basis: 'missing_input', differences: [] };
-    if (intentOf(a) !== intentOf(b)) return { class: 'not_replacement', basis: 'different_training_intent', differences: [] };
+    var ia = getTrainingIntent(a), ib = getTrainingIntent(b);
+    if (!ia || !ib) return { class: 'not_replacement', basis: 'training_intent_unreviewed', differences: [] };
+    if (ia !== ib) return { class: 'not_replacement', basis: 'different_training_intent', differences: [] };
     var fa = curatedFamily(a), fb = curatedFamily(b);
     if (fa && fa === fb) {
       var diffs = meaningfulDifferences(a, b);
@@ -1012,6 +1031,8 @@
         else aliasOwner[an] = id;
         if (canonNames[an] && canonNames[an] !== id) warnings.push({ code: 'alias_shadows_canonical', id: id, alias: a, canonicalId: canonNames[an] });
       });
+      // Swap suitability (roadmap §10.16) needs every cardio / jump row reviewed.
+      if (!getTrainingIntent(ex)) errors.push({ code: 'training_intent_unreviewed', id: id, name: ex.name });
     });
 
     // Optional explicit relationship list: broken targets, self-links, cycles.
@@ -1095,6 +1116,8 @@
     SUITABILITY_CLASSES: SUITABILITY_CLASSES,
     VARIANT_DETAIL_BY_NAME: VARIANT_DETAIL_BY_NAME,
     INTENT_BY_NAME: INTENT_BY_NAME,
+    TRAINING_INTENTS: TRAINING_INTENTS,
+    getTrainingIntent: getTrainingIntent,
     SUITABILITY_CLOSE_GROUPS: CLOSE_GROUPS,
     SUITABILITY_RELATED_GROUPS: RELATED_GROUPS,
     classifySuitability: classifySuitability,
