@@ -1,6 +1,6 @@
 # Roadmap 4.3.9H phase 3 — catalog additions: dry-run review
 
-**Status (2026-12-03):** the ten exercises, their equipment requirements, the equipment-free
+**Status (2026-12-04):** the ten exercises, their equipment requirements, the equipment-free
 classifications and the two-leg → single-leg calf progression are **owner-approved**. The migration is
 prepared and dry-run, and **held, not applied**. The Swap findings (§6) were fixed first: the shared
 suitability rule (roadmap §10.16, PR #163) is merged and live, and this report is rerun under it.
@@ -205,3 +205,60 @@ Local results (same PostgreSQL 16 setup, stub tables for the eight reference col
    equipment-free ids that all resolve to active rows.
 6. Follow-up PR: move the file to `supabase/migrations/<version>_phase_439h_home_catalog_additions.sql` and
    list it in the README's guarded data migrations.
+
+## 9. Final release package (2026-12-04)
+
+Prepared after PR #163 was merged, deployed and verified on the live catalog. **Nothing applied.**
+
+**Fingerprints** (unchanged since the reviewed version; a test fails if either file stops matching the
+generator):
+
+| File | sha256 |
+|---|---|
+| `supabase/pending/phase_439h_home_catalog_additions.sql` | `47623d2b5cc0e1a63e9d7c9da95b8749e8cf84f89b81f60cbe122928ed2788d7` |
+| `supabase/pending/phase_439h_home_catalog_additions_recovery.sql` | `c4b7e5b5f30ab38152ef83b7abd980dd4ce4cb2ead9c69c60e1e706aaa169082` |
+
+**Production preflight** (read-only, rerun 2026-12-04 13:59 UTC): 160 rows · 52 Bodyweight · md5
+`ddd0882c640a4f8711db351db625b051` · 0 of the 10 ids and 0 of the 10 names present · 0 uppercase aliases ·
+34 new tokens, 34 distinct, **0 collisions** · one trigger on `exercises` (BEFORE UPDATE) · latest applied
+migration `20261201041040`. **FRESH.** It is run again immediately before applying.
+
+**Combined validation** (this PR, merged with `main`):
+- Migration on local PostgreSQL 16, final file: FRESH inserts 10 (170 / 56 / `37a03cea…`, existing rows
+  unchanged); REPLAY verified no-op; diverged, alias collision, partial and name clash all abort with
+  nothing written.
+- Recovery, final file: unused → back to the original 160 byte for byte; again → no-op; re-apply works;
+  in use (a logged workout, a Routine, a favorite and a step-up), renamed or drifted → aborts, nothing
+  written.
+- Repository: `npm test` passes with the four `ai-food-parse` tests that need the SDK (green in CI);
+  `eval:nutrition`, `bench:food:strict` pass; `bench:exercise:strict` 226/226. Every Swap
+  invariant, golden list and the ten reviewed lists are tested on both the 160 and 170 catalogs
+  (`exercise-suitability.test.js`); catalog validation passes with every addition's training intent reviewed.
+
+**Deployment compatibility.** Code first, data second:
+- **This PR deployed, migration not yet applied** (the state between steps 2 and 5): verified inert.
+  The equipment-free picker lists the same 38; the three new equipment-free ids, the calf path, the
+  families, Brisk Walk's intent and the engine rows match no row and change nothing.
+- **Migration applied** (step 5 onward): the additions appear in search, the picker and Swap with their
+  families and intent already in place. Equipment-free sessions gain the two bodyweight calf raises and
+  Brisk Walk, and the calf progression becomes available.
+- Data never arrives before the code, so no window shows the additions without their families or
+  reviewed intent.
+
+**Recovery procedure:**
+1. Before anyone has used the additions, run the recovery script with approval. It returns the exact
+   160-row catalog.
+2. Once any addition is referenced (history, PRs, favorites, step-ups, Routines, Program data), roll
+   forward with a reviewed fix instead. Deleting would detach history and delete user data, and
+   deactivating doesn't hide a row because the catalog query ignores `is_active`.
+3. The code needs no rollback: it is inert without the rows.
+
+**Apply-day checklist** (each step needs the owner's go-ahead):
+1. Merge this PR after CI and Codex are clean, then confirm the production deploy.
+2. Confirm both sha256 values above on `main`.
+3. Rerun the preflight; stop on anything but FRESH.
+4. `apply_migration` with the pending file's exact content.
+5. Verify: 170 rows, 56 Bodyweight, md5 `37a03cead5e0d6a2bdb7693f21745ac6`, the ten rows byte-exact, and
+   41 equipment-free ids resolving to active rows. Then check search, Swap and an equipment-free session
+   against the 170-row expectations.
+6. Follow-up PR: move the file into `supabase/migrations/` under its applied version.
