@@ -2,9 +2,9 @@
 
 **Status (2026-12-03):** the ten exercises, their equipment requirements, the equipment-free
 classifications and the two-leg → single-leg calf progression are **owner-approved**. The migration is
-prepared and dry-run, and **held, not applied**: the owner asked for the Swap findings (§6) to be
-addressed first (`docs/swap-suitability-audit.md`, roadmap §10.16). Applying the migration and
-activating the engine each need a separate go-ahead.
+prepared and dry-run, and **held, not applied**. The Swap findings (§6) were fixed first: the shared
+suitability rule (roadmap §10.16, PR #163) is merged and live, and this report is rerun under it.
+Applying the migration and activating the engine each need a separate go-ahead.
 
 ## 1. What would change
 
@@ -103,78 +103,55 @@ the repository state:
 - **Search:** each addition resolves by name and alias; "calf raise", "leg curl", "leg extension",
   "pulldown" and "treadmill walk" still resolve to the existing gym exercises. Typing "hamstring" now also
   lists Slider Leg Curl (last) in the chooser.
-- **Swap** under today's rules (same primary muscle group and tracking, ranked by shared metadata, name as
-  the tie-break): **61 of 160 existing exercises** get a different list (48 before the families fix). The
-  new exercises only join a list or push out the last entry of a tier; nothing is reordered or moves
-  tier (tested). Of the 68 new suggestions, 26 are direct (same family), 9 close (same movement
-  pattern), 7 related (squat ↔ lunge, row ↔ pulldown) and **26 are not replacements** (a compound lift
-  ↔ an isolation exercise). The owner judged these, e.g. Band Leg Extension for a squat and Slider Leg
-  Curl for a deadlift, not acceptable; the same flaw already affects 251 of today's 1,027 suggestions.
-  Audit and proposal: `docs/swap-suitability-audit.md`.
+- **Swap**, under the shared suitability rule now live (§10.16): **37 of 160 existing exercises** get a
+  different list. The new exercises only join a list or push out the last entry of a group; nothing is
+  reordered or changes group (tested). Of the 41 new suggestions, 3 are direct, 28 close and 10
+  related; **none is "not a replacement"** (26 were under the old muscle-only rule, which showed 61
+  changed lists). Squats never get Band Leg Extension, hinges never get Slider Leg Curl, and Dumbbell Press
+  ranks above Dumbbell Floor Press; without a bench, Floor Press is offered instead (all tested on both
+  catalogs in `exercise-suitability.test.js`). Where two suggestions are genuine equals the name still
+  decides, e.g. Band Lat Pulldown takes the last related slot from Lat Pulldown for rows; at home the
+  phase 6 equipment filter makes that choice from what the person owns.
 
-| Existing exercise | Gains (suitability) | Loses |
+| Existing exercise | Gains (suitability class) | Loses |
 |---|---|---|
-| Assisted Pull-Up | Band Lat Pulldown (close) | Neutral-Grip Lat Pulldown |
-| Back Extension | Slider Leg Curl (not a replacement) | — |
-| Band Chest Press | Dumbbell Floor Press (direct) | Decline Bench Press |
+| Assisted Pull-Up | Band Lat Pulldown (close) | Wide-Grip Lat Pulldown |
+| Band Chest Press | Dumbbell Floor Press (close) | Decline Bench Press |
 | Band Row | Band Lat Pulldown (related) | Neutral-Grip Lat Pulldown |
-| Band Squat | Band Leg Extension (not a replacement) | Walking Lunge |
-| Barbell Row | Dumbbell Pullover (not a replacement), Band Lat Pulldown (related) | Close-Grip Lat Pulldown, Lat Pulldown |
-| Bench Press | Dumbbell Floor Press (direct) | Band Chest Press |
-| Cable Fly | Dumbbell Floor Press (not a replacement) | Dumbbell Press |
+| Barbell Row | Band Lat Pulldown (related) | Lat Pulldown |
+| Bench Press | Dumbbell Floor Press (close) | Band Chest Press |
 | Cable Pullover | Dumbbell Pullover (direct) | — |
-| Chest-Supported Dumbbell Row | Dumbbell Pullover (not a replacement), Band Lat Pulldown (related) | Lat Pulldown, Neutral-Grip Lat Pulldown |
+| Chest-Supported Dumbbell Row | Band Lat Pulldown (related) | Neutral-Grip Lat Pulldown |
 | Chest-Supported Row | Band Lat Pulldown (related) | Neutral-Grip Lat Pulldown |
 | Chin-Up | Band Lat Pulldown (close) | Neutral-Grip Lat Pulldown |
-| Close-Grip Lat Pulldown | Band Lat Pulldown (direct) | Assisted Pull-Up |
-| Conventional Deadlift | Slider Leg Curl (not a replacement) | — |
-| Decline Bench Press | Dumbbell Floor Press (direct) | Band Chest Press |
-| Donkey Calf Raise | Standing Dumbbell Calf Raise (direct), Standing Bodyweight Calf Raise (direct) | — |
-| Dumbbell Fly | Dumbbell Floor Press (not a replacement) | Decline Bench Press |
-| Dumbbell Press | Dumbbell Floor Press (direct) | Band Chest Press |
-| Dumbbell Romanian Deadlift | Slider Leg Curl (not a replacement) | — |
-| Dumbbell Row | Dumbbell Pullover (not a replacement) | Close-Grip Lat Pulldown |
-| Forward Lunge | Band Leg Extension (not a replacement) | Dumbbell Squat |
-| Good Morning | Slider Leg Curl (not a replacement) | — |
-| Hack Squat | Band Leg Extension (not a replacement) | Walking Lunge |
-| Incline Bench Press | Dumbbell Floor Press (direct) | Band Chest Press |
-| Incline Dumbbell Press | Dumbbell Floor Press (direct) | Band Chest Press |
-| Incline Push-Up | Dumbbell Floor Press (close) | Dumbbell Press |
+| Close-Grip Lat Pulldown | Band Lat Pulldown (close) | Assisted Pull-Up |
+| Decline Bench Press | Dumbbell Floor Press (close) | Band Chest Press |
+| Donkey Calf Raise | Standing Dumbbell Calf Raise (close), Standing Bodyweight Calf Raise (close) | — |
+| Dumbbell Press | Dumbbell Floor Press (close) | Bench Press |
+| Dumbbell Row | Band Lat Pulldown (related) | Close-Grip Lat Pulldown |
+| Incline Bench Press | Dumbbell Floor Press (close) | Band Chest Press |
+| Incline Dumbbell Press | Dumbbell Floor Press (close) | Band Chest Press |
 | Incline Treadmill Walk | Brisk Walk (close) | — |
-| Inverted Row | Dumbbell Pullover (not a replacement) | Close-Grip Lat Pulldown |
-| Knee Push-Up | Dumbbell Floor Press (close) | Dumbbell Press |
+| Inverted Row | Band Lat Pulldown (related) | Lat Pulldown |
 | Lat Pulldown | Band Lat Pulldown (direct) | Assisted Pull-Up |
-| Lateral Lunge | Band Leg Extension (not a replacement) | Dumbbell Squat |
-| Leg Curl | Slider Leg Curl (direct) | — |
-| Leg Extension | Band Leg Extension (direct) | — |
-| Leg Press | Band Leg Extension (not a replacement) | Walking Lunge |
-| Leg Press Calf Raise | Standing Dumbbell Calf Raise (direct), Standing Bodyweight Calf Raise (direct) | — |
-| Lying Leg Curl | Slider Leg Curl (direct) | — |
-| Machine Chest Press | Dumbbell Floor Press (direct) | Decline Bench Press |
+| Leg Curl | Slider Leg Curl (close) | — |
+| Leg Extension | Band Leg Extension (close) | — |
+| Leg Press Calf Raise | Standing Dumbbell Calf Raise (close), Standing Bodyweight Calf Raise (close) | — |
+| Lying Leg Curl | Slider Leg Curl (close) | — |
+| Machine Chest Press | Dumbbell Floor Press (close) | Decline Bench Press |
 | Machine Row | Band Lat Pulldown (related) | Neutral-Grip Lat Pulldown |
-| Neutral-Grip Lat Pulldown | Band Lat Pulldown (direct) | Assisted Pull-Up |
-| Pec Deck | Dumbbell Floor Press (not a replacement) | Dumbbell Press |
-| Pendlay Row | Dumbbell Pullover (not a replacement) | Close-Grip Lat Pulldown |
+| Neutral-Grip Lat Pulldown | Band Lat Pulldown (close) | Assisted Pull-Up |
+| Pendlay Row | Band Lat Pulldown (related) | Close-Grip Lat Pulldown |
 | Pull-Up | Band Lat Pulldown (close) | Neutral-Grip Lat Pulldown |
-| Push-Up | Dumbbell Floor Press (close) | Dumbbell Press |
-| Reverse Lunge | Band Leg Extension (not a replacement) | Dumbbell Squat |
-| Romanian Deadlift | Slider Leg Curl (not a replacement) | — |
-| Seated Calf Raise | Standing Dumbbell Calf Raise (direct), Standing Bodyweight Calf Raise (direct) | — |
-| Seated Leg Curl | Slider Leg Curl (direct) | — |
-| Single-Arm Lat Pulldown | Band Lat Pulldown (direct) | Assisted Pull-Up |
-| Single-Leg Romanian Deadlift | Slider Leg Curl (not a replacement) | — |
-| Smith Machine Bench Press | Dumbbell Floor Press (direct) | Decline Bench Press |
+| Seated Calf Raise | Standing Dumbbell Calf Raise (close), Standing Bodyweight Calf Raise (close) | — |
+| Seated Leg Curl | Slider Leg Curl (close) | — |
+| Single-Arm Lat Pulldown | Band Lat Pulldown (close) | Assisted Pull-Up |
+| Smith Machine Bench Press | Dumbbell Floor Press (close) | Decline Bench Press |
 | Smith Machine Row | Band Lat Pulldown (related) | Neutral-Grip Lat Pulldown |
-| Smith Machine Squat | Band Leg Extension (not a replacement) | Walking Lunge |
-| Split Squat | Band Leg Extension (not a replacement) | Dumbbell Squat |
-| Standing Calf Raise | Standing Dumbbell Calf Raise (direct), Standing Bodyweight Calf Raise (direct) | — |
-| Stiff-Leg Deadlift | Slider Leg Curl (not a replacement) | — |
+| Standing Calf Raise | Standing Dumbbell Calf Raise (direct), Standing Bodyweight Calf Raise (close) | — |
 | Straight-Arm Pulldown | Dumbbell Pullover (close) | — |
-| Sumo Deadlift | Slider Leg Curl (not a replacement) | — |
-| T-Bar Row | Dumbbell Pullover (not a replacement), Band Lat Pulldown (related) | Close-Grip Lat Pulldown, Lat Pulldown |
-| Trap Bar Deadlift | Slider Leg Curl (not a replacement) | — |
-| Wall Push-Up | Dumbbell Floor Press (close) | Dumbbell Press |
-| Wide-Grip Lat Pulldown | Band Lat Pulldown (direct) | Assisted Pull-Up |
+| T-Bar Row | Band Lat Pulldown (related) | Lat Pulldown |
+| Wide-Grip Lat Pulldown | Band Lat Pulldown (close) | Assisted Pull-Up |
 
 
 ## 7. Migration safety
@@ -189,7 +166,7 @@ the repository state:
 | Equipment-free list = 41 | `EQUIPMENT_FREE_EXERCISE_IDS` has 41 ids; tests pin it to CP4d's 38 and this migration's 3 | `exercise-filters.test.js` |
 | Programs, enrollments, history, progressions unchanged | The migration only inserts into `exercises`. That table has one trigger (BEFORE UPDATE, so it never fires on insert) and five tables reference it (read 2026-12-03); an insert cannot change a referencing row | Read-only catalog query |
 | Recovery | `supabase/pending/phase_439h_home_catalog_additions_recovery.sql` (below) | Recovery scenarios |
-| No incompatible window | Repository code is inert without the rows (checked against today's 160: the equipment-free picker lists the same 38). Rows without the code only lack curated families and equipment-free admission | Release order below |
+| No incompatible window | Repository code is inert without the rows (checked against today's 160: the equipment-free picker lists the same 38, and every Swap expectation is tested on the 160 and 170 catalogs). Rows without the code would lack curated families, the reviewed training intent for Brisk Walk (it would be offered to nobody, failing closed) and equipment-free admission, which is why the code merges first | Release order below |
 
 ### Recovery
 
@@ -219,9 +196,9 @@ Local results (same PostgreSQL 16 setup, stub tables for the eight reference col
 
 ## 8. Release order (each step needs the owner's go-ahead)
 
-1. **Swap suitability fix** (separate PR, `docs/swap-suitability-audit.md`) merged and deployed, so the
-   additions arrive under the improved rules instead of adding 26 cross-stimulus suggestions.
-2. **Merge this PR** (deploys code that is inert until the rows exist).
+1. ~~Swap suitability fix~~ **done**: PR #163 merged (`df00a74`), deployed and verified on the live
+   160-exercise catalog.
+2. **Merge this PR** (deploys code that is inert until the rows exist), then verify the deployment.
 3. Confirm the pending file's sha256 is `47623d2b5cc0e1a63e9d7c9da95b8749e8cf84f89b81f60cbe122928ed2788d7`.
 4. Rerun the read-only preflight (§5); continue only on the exact FRESH state.
 5. `apply_migration`; verify: 170 rows, md5 `37a03cead5e0d6a2bdb7693f21745ac6`, the ten rows byte-exact, and 41

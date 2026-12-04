@@ -960,12 +960,12 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     before approval; bodyweight-only stays genuinely equipment-free · D6 validation covers all 40 weekly
     combinations × 4 equipment configurations, with a normal paying member account and a flag-off
     rollback with no data loss · D7 the repeated-rotation issues are tracked as §10.15.
-  - **Status (2026-12-03):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
+  - **Status (2026-12-04):** phase 0 (direction, PR #156), phase 1 (gym baseline lock) and phase 2
     (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog): the ten
     exercises, their equipment requirements, equipment-free classifications and calf progression are
-    owner-approved (2026-12-03); the migration is prepared and dry-run
-    (`docs/adaptive-programs-phase3-dry-run.md`) and **held, not applied**, until the Swap suitability
-    findings (§10.16) are addressed — applying it needs a separate owner approval. Phases 4–7 not started.
+    owner-approved (2026-12-03); the Swap suitability fix it waited on (§10.16) is merged and live (PR
+    #163, 2026-12-04); the migration is prepared and dry-run (`docs/adaptive-programs-phase3-dry-run.md`)
+    and **not applied** — applying it needs a separate owner approval. Phases 4–7 not started.
   - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
     alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
     needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the
@@ -979,6 +979,14 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Required before those Programs become adaptive levels or setups (§10.15):** `advanced_muscle`,
     `advanced_home_strength` and `home_strength` (and `home_fat_loss` and `bodyweight_fat_loss`, which
     show the same issue) must each get a distinct split per supported day count.
+  - **Required gates from the shared suitability rule (§10.16, owner 2026-12-04):**
+    **Phase 4** — every authored workout's slot options and fallbacks pass `ProgramVariants.reviewSlots`
+    with **zero errors**, enforced by a CI test over the authored slot data (a mandatory exit criterion,
+    not a review aid); every related option (a restructure) is listed in the phase 4 review package for
+    owner approval. **Phase 6** — before any user can see an adaptive Program, Swap and the exercise
+    picker filter by the person's own equipment (`ProgramVariants.canPerform` through Swap's
+    `candidateFilter`, plus the picker's equivalent), with the equipment-free restriction kept; the
+    feature flag stays off until this is in place and tested.
 
 **Binding constraints.**
 
@@ -1558,6 +1566,13 @@ exercise-metadata seam). Audit and extend; do not recreate.
   animations must permit use inside a paid app, and the licence source is recorded per asset. An exercise
   without a demo keeps today's text-only card. Photos, muscle diagrams, video and full-catalog coverage stay
   in 5.1.6.
+  - **Milestone — one bulk Gym Visual order** *(tracked 2026-12-04, owner)*. Gym Visual is the chosen
+    source (animated demos, male model; a bulk video quote for the library was requested 2026-11-25).
+    Once the adaptive Programs (4.3.9H) and their required catalog additions are final, produce **one
+    consolidated exercise catalog** with **a complete list of matching Gym Visual video IDs**, flagging
+    any exercise without a match, so as much of the required library as possible is bought in a single
+    bulk order. **No order is placed and no money is spent without the owner's approval.** Deliverable:
+    the catalog-to-ID list for review; the purchase is the owner's decision.
 - **5.1.7 — Training analytics** *(filed here, not under body composition)*. Weekly sets · volume by muscle ·
   exercise volume · frequency · workload · longer-term training trends · MEV/MAV/MRV volume-landmark
   concepts where scientifically and practically appropriate. Keyed on canonical exercise identity.
@@ -2081,6 +2096,73 @@ Lower B at every day count; `bodyweight_fat_loss` (hidden draft) uses one identi
 these Programs must get a distinct, reviewed split per supported day count before it becomes an adaptive
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
+
+## 10.16 Swap suggests exercises that are not genuine replacements — **RESOLVED 2026-12-04 (PR #163, live); §10.16b stays open**
+
+Found 2026-12-03 in the 4.3.9H phase 3 dry run; audited read-only the same day
+(`docs/swap-suitability-audit.md`). Confirmed deficiencies of the 4.3.6I Swap engine
+(`exercise-substitution.js`), all live today:
+
+- **Compound ↔ isolation swaps:** 251 of 1,027 suggestions (24%), in 83 of 160 lists (Barbell Back Squat →
+  Leg Extension, Romanian Deadlift → Leg Curl, Bench Press → Pec Deck). Same muscle is treated as enough.
+- **Catch-all patterns:** `isolation` and `core` count as "Same movement", so 61 Best-match suggestions are
+  different movements (Lateral Raise → Front Raise).
+- **Alphabetical selection:** in 76 of 160 lists the name tie-break, not suitability, decides which
+  candidates are shown.
+- **Not considered:** the person's equipment (only the equipment-free Program filter), experience
+  (14 beginner → advanced suggestions), progression potential, and duration (rest is carried over).
+- **Three separate suitability rule sets:** Swap, `exercise-core.js`'s relationship graph (conservative,
+  unused at runtime) and the 4.3.9H engine's hand-authored slots. Nothing keeps them consistent.
+
+**Owner decisions (2026-12-03):** the same muscle does not make a suitable replacement; Swap must
+distinguish direct replacements from less equivalent alternatives; alphabetical order is only the final
+tie-break between genuinely comparable exercises; no rewrite of Swap. **Exit:** one shared suitability
+rule used by Swap and checked against the engine's slots, with the proposal's validation tests, approved by
+the owner. The proposal (P1–P5) is not yet approved and nothing is authorized by this entry; the 4.3.9H
+catalog migration stays unapplied until this item's fix ships (release order: audit §7). Progression
+potential and duration-aware rest are recorded for later decisions.
+
+**Approved 2026-12-04:** the shared-suitability direction (built on `exercise-core.js`'s relationship model;
+Swap, the adaptive engine and future AI workout recommendations share it), the four classes, the ranking
+changes and a separate implementation PR. Owner refinements: a shared family alone is not equivalence when
+meaningful differences exist; range of motion never overrides equipment, limitations, experience,
+suitability or programming intent; equipment is a hard filter wherever it is known and equipment-free
+restrictions hold throughout; an empty list is better than an unsuitable replacement, with a clear
+explanation and "Choose another exercise" kept. Reviewed lists: Straight-Arm Pulldown and the pullovers are
+close; Face Pull and the rear-delt flyes are related; Cable Kickback, Front Raise and Upright Row may stay
+empty. **Release order:** the Swap PR is reviewed, approved, merged, deployed and verified on the live
+160-exercise catalog before PR #161 is merged and the catalog migration is applied (owner approval each).
+Implementation: `docs/swap-suitability-audit.md` §8.
+
+**Confirmed 2026-12-04 (owner checks before merging the fix):** the 18 empty lists are intentional (12 were
+already empty for lack of a same-muscle, same-tracking exercise; 6 are the reviewed decisions). **Training
+intent is validated:** cardio, plyometric and gait exercises have no default intent, are never offered as a
+swap until reviewed, and fail `validateExerciseCatalog` (`training_intent_unreviewed`), so every future
+catalog addition of that kind is classified before it ships; the intent counts are pinned in
+`exercise-suitability.test.js`, so any addition's intent is reviewed. The phase 4 suitability gate and
+the phase 6 personal-equipment requirement are recorded as mandatory in 4.3.9H.
+
+**Resolved 2026-12-04:** PR #163 merged (`df00a74`) and deployed to production; the deployed code was run
+against all 160 live `exercises` rows: validation clean, every Swap list identical to the tested one, 725
+suggestions with none "not a replacement" and none two levels harder, and every suggestion in an
+equipment-free session inside the 38-exercise list. The exit criterion is met. Still open: §10.16b, and
+the phase 4 and phase 6 gates recorded in 4.3.9H, which belong to those phases.
+
+### 10.16b Swap prescription intelligence — **OPEN, recorded 2026-12-04, not scheduled**
+
+A swap keeps the original's prescription. Audited 2026-12-04: a Routine swap keeps sets, rep range, rest
+and notes; a live-workout swap keeps the saved rep range and target sets, resets every set's weight to the
+new exercise's own recommendation (from its own history) and clears typed reps, and drops the Program's
+guidance for the old exercise. Weights and progression never transfer between exercises today
+(`workout.html` `applySwap`, ID-first history). Keeping the prescription is not always right (a heavy compound lift's long rest carried onto a
+lighter exercise, a bilateral rep target carried onto a per-side exercise).
+
+**Requirement (owner, 2026-12-04):** future Swap intelligence accounts for appropriate rep ranges, sets and
+rest, bilateral vs unilateral execution, workout duration, exercise-specific progression, resistance type
+and the original programming intent. **Never transfer weights or progression between different
+exercises** (standing rule, already enforced). Documented now; not part of the §10.16 fix, not
+authorized, and to be scheduled only with owner approval (candidates: 4.3.9H phase 6 Swap gate, 4.7.5
+Coach swaps).
 
 # 11. PROTECTED FUTURE COMMITMENTS
 

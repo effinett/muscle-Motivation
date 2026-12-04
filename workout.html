@@ -714,6 +714,9 @@
       letter-spacing: 0.8px; color: var(--red); margin: 0 0 8px;
     }
     .swap-group + .swap-group { margin-top: 18px; }
+    .swap-group-hint {
+      font-size: 12px; line-height: 1.5; color: var(--text-muted); margin: -4px 0 6px;
+    }
     /* A candidate row is one native button: the whole row IS the choice, so
        there is no ambiguity about what a tap does (unlike the picker, which
        carries a second detail action). */
@@ -3232,9 +3235,10 @@
       'Replacing <b>' + esc(result.sourceName || ctx.ref.name || 'this exercise') + '</b>';
 
     var html = '';
-    function group(label, items) {
+    function group(label, items, hint) {
       if (!items.length) return '';
       return '<div class="swap-group"><h3 class="swap-group-label">' + esc(label) + '</h3>' +
+        (hint ? '<p class="swap-group-hint">' + esc(hint) + '</p>' : '') +
         items.map(function (c) {
           return '<button type="button" class="swap-item" data-id="' + esc(c.id) + '"' +
             ' data-name="' + esc(c.name) + '"' +
@@ -3248,7 +3252,10 @@
         }).join('') + '</div>';
     }
     html += group('Best matches', result.best);
-    html += group('Other options', result.other);
+    // Related exercises train similar muscles with a different movement, so they
+    // are kept apart from direct and close replacements (roadmap §10.16).
+    html += group('Related exercises', result.other,
+      'A different movement for similar muscles. It may change the focus of this workout.');
     // The note explains WHY there is nothing to show — custom/legacy sources and
     // genuinely isolated exercises are all honest outcomes, not failures.
     if (result.note) html += '<div class="swap-note">' + esc(result.note) + '</div>';

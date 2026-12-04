@@ -2106,3 +2106,24 @@ Detail: `docs/adaptive-programs-plan.md`.
 
 **Not done:** no catalog migration, permission, Program, Stripe or activation change. The 10-exercise
 catalog batch awaits owner approval.
+
+## 2026-12-04 — Swap suitability (§10.16) resolved; 4.3.9H phase 3 catalog approved
+
+**Completed repository actions:** PR #162 (docs: Swap audit and proposal) merged (`794d836`) and PR #163
+(one shared suitability rule for Swap and the adaptive engine, reviewed training intent with a catalog
+validation gate) merged (`df00a74`), each after the owner's approval and a check of CI `verify`, a clean
+Codex review and the final commit. #163 is deployed and was verified against the live 160-exercise
+catalog (validation clean; every Swap list identical to the tested one; no "not a replacement"
+suggestion; equipment-free sessions stay inside the 38-exercise list). §10.16 is resolved; §10.16b
+(prescription intelligence) is recorded, not scheduled.
+
+**Owner decisions (2026-12-04):** the ten catalog additions, their requirements, equipment-free
+classifications and the two-leg → single-leg calf progression approved; the four suitability classes,
+the ranking changes and the ten reviewed Swap lists approved; empty lists allowed where nothing is a
+genuine replacement; training intent must be reviewed for every catalog addition; `reviewSlots` is a
+mandatory phase 4 gate and personal-equipment filtering is required before phase 6 exposes adaptive
+Programs; the Gym Visual bulk-order milestone is tracked under 5.1.6-L.
+
+**Not done:** the 4.3.9H catalog migration is prepared (PR #161) and not applied; it needs the owner's
+explicit approval. No Program, permission, Stripe or activation change.
+
