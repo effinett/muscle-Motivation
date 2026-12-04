@@ -13,7 +13,7 @@ const EF = require('./exercise-filters.js');
 const W = require('./workout-duration.js');
 const { EXERCISES: LIVE_CATALOG } = require('./benchmarks/program-variants-catalog.js');
 const ADDITIONS = require('./benchmarks/home-catalog-additions.js');
-// The live snapshot plus the 4.3.9H phase 3 rows pending in production.
+// The live snapshot plus the 4.3.9H phase 3 rows (live in production since 2026-12-04).
 const CATALOG = Object.assign({}, LIVE_CATALOG);
 for (const r of ADDITIONS.ROWS) {
   CATALOG[r.id] = { id: r.id, name: r.name, equipment: r.equipment, primary: r.primary_muscle,

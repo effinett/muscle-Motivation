@@ -2127,3 +2127,26 @@ Programs; the Gym Visual bulk-order milestone is tracked under 5.1.6-L.
 **Not done:** the 4.3.9H catalog migration is prepared (PR #161) and not applied; it needs the owner's
 explicit approval. No Program, permission, Stripe or activation change.
 
+## 2026-12-04 — 4.3.9H phase 3 released: ten home catalog exercises
+
+**Completed repository and production actions** (owner-approved 2026-12-04, sequential release gates, none
+bypassed):
+1. PR #161 verified at the reviewed commit `7b44ed1` (CI `verify` green, Codex clean), marked ready and
+   merged (`a9f6d43`); the production deployment was READY and the served code was confirmed.
+2. The deployed code was run against the live 160-row catalog: validation clean, every Swap list identical
+   to the tested one, inert until the rows exist.
+3. Migration and recovery fingerprints matched the reviewed values (`47623d2b…`, `c4b7e5b5…`).
+4. Production preflight FRESH at 2026-12-04 14:22:22 UTC; migration applied as `20261204142333`; the
+   recorded text's sha256 equals `47623d2b…`.
+5. Verified at 14:23:51 UTC: 170 rows, 56 Bodyweight, md5 `37a03cea…`; the original 160 rows
+   byte-identical; the ten rows match the reviewed values field for field; 41 equipment-free ids, all
+   active; Programs, Program workouts and routines byte-identical; enrolment, workout, set, PR, favorite
+   and Routine counts unchanged; no dangling exercise id.
+6. Deployed search, resolution, Swap (170/170 lists as tested), equipment-free filtering and the calf
+   progression verified on live data; older cached code was checked against the 170-row catalog and is
+   safe.
+
+**Outstanding:** an end-to-end mobile workout and Swap UI test on a designated test account. The recovery
+script stays unapplied (owner approval only). No Program, enrolment, permission, Stripe or activation
+change; Phase 4 preparation starts as drafts only.
+

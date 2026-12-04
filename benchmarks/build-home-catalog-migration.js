@@ -16,7 +16,9 @@ const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS } = require('./home-catalog-additions.js');
 const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
 
-const FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_439h_home_catalog_additions.sql');
+// Applied to production 2026-12-04 as version 20261204142333 (owner-approved); the
+// file is the exact applied text, so build() must keep producing it byte for byte.
+const FILE = path.join(__dirname, '..', 'supabase', 'migrations', '20261204142333_phase_439h_home_catalog_additions.sql');
 
 // Production baseline (read 2026-12-03): 160 rows, 52 Bodyweight, none inactive.
 const BEFORE = { total: 160, bodyweight: 52, md5: 'ddd0882c640a4f8711db351db625b051' };

@@ -964,8 +964,13 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     (`program-variants.js`, not loaded by any page) are merged (PR #158). Phase 3 (catalog): the ten
     exercises, their equipment requirements, equipment-free classifications and calf progression are
     owner-approved (2026-12-03); the Swap suitability fix it waited on (§10.16) is merged and live (PR
-    #163, 2026-12-04); the migration is prepared and dry-run (`docs/adaptive-programs-phase3-dry-run.md`)
-    and **not applied** — applying it needs a separate owner approval. Phases 4–7 not started.
+    #163, 2026-12-04). **Phase 3 is released (2026-12-04):** PR #161 merged (`a9f6d43`) and deployed; the
+    migration applied as `20261204142333` (owner-approved) after every release gate passed, and production
+    verified at 170 exercises with the 160 originals, Programs, enrolments, history and progressions
+    unchanged (record: `docs/adaptive-programs-phase3-dry-run.md` §10). **Outstanding:** an end-to-end
+    mobile workout and Swap UI test on a designated test account (never on a real member's account), which
+    also checks the HTTP cache headers on the device. Phase 4 (home workout programming) is in preparation
+    for review: drafts, fixtures and validation tests only, nothing published. Phases 5–7 not started.
   - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
     alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
     needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the

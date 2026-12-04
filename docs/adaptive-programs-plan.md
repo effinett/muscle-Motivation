@@ -335,7 +335,7 @@ Store, publishing, retiring or merging any Program.
 Every cell fits its target length today. Some 90-minute 5- and 6-day sessions end at 68–75 min because
 their add lists run out; that is approved behaviour and the home version is held to the same standard.
 
-## 6. Catalog additions (owner-approved 2026-12-03; prepared, held until the Swap findings are addressed)
+## 6. Catalog additions (owner-approved; released 2026-12-04 as migration `20261204142333`)
 
 The full batch, with aliases, instructions, tips, safety, alternatives and progression for each exercise,
 is in the proposal's **Catalog review** tab. Summary:
@@ -364,13 +364,13 @@ bodyweight path. Load never carries over between them (CP5).
 **Seat rule:** a sturdy chair satisfies only Band Leg Extension's seating requirement; it never stands in
 for a bench anywhere else (`sturdy_chair` appears in no other requirement row).
 
-**Prepared (2026-12-03):** migration `supabase/pending/phase_439h_home_catalog_additions.sql` (generated
+**Released (2026-12-04):** migration `supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql` (generated
 from `benchmarks/home-catalog-additions.js`), dry-run on PostgreSQL 16 and preflighted read-only against
 production; report: `docs/adaptive-programs-phase3-dry-run.md`. Aliases settled by the dry run: Floor
 Press uses `db floor press`, `floor press`; Single-Leg Dumbbell Calf Raise uses `single leg db calf raise`.
 Each addition also joins the curated family of the movement it performs (`exercise-core.js`). A
-guarded recovery script is prepared beside the migration. Applying it needs the owner's separate go-ahead,
-after the Swap suitability fix (roadmap §10.16, `docs/swap-suitability-audit.md`).
+guarded recovery script stays in `supabase/pending/` (owner approval only, never automatic). Applied after
+the Swap suitability fix (roadmap §10.16) with the owner's approval; release record in the dry-run report §10.
 
 **Approving the batch covers:** the 10 rows; adding the 3 equipment-free exercises to the allowlist
 (which also makes them available in Swap and the picker inside Bodyweight Foundations, with no workout
@@ -453,11 +453,11 @@ verify` green · Codex finds nothing blocking.
 | 0 Direction — **done** (PR #156) | Roadmap 4.3.9H, this plan, Codex architecture review | none | owner merges |
 | 1 Baseline lock — **done** (PR #158) | Fixture + strict test that fails if gym output changes | none | owner merges |
 | 2 Shared engine — **done** (PR #158) | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
-| 3 Catalog additions — **approved; prepared, held** (dry run: `docs/adaptive-programs-phase3-dry-run.md`) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
+| 3 Catalog additions — **done** (released 2026-12-04, migration `20261204142333`; record: `docs/adaptive-programs-phase3-dry-run.md` §10) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
 | 4 Home workouts | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 2,560-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
 | 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
 | 6 Wiring | Train / workout load variants, today-only setup switch, Profile equipment checklist, Swap and picker gate; flag off except test account | none | owner merges (deploys) |
-| 7 Validation | 2,560-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, flag-off rollback, production parity check | read-only | owner signs off |
+| 7 Validation | 2,560-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, an end-to-end mobile workout and Swap UI test on a designated test account (outstanding since phase 3; never on a real member's account), flag-off rollback, production parity check | read-only | owner signs off |
 
 Then: owner decides whether to enable for real home users. Bodyweight setup, Advanced level, Fat Loss,
 and any merge or retirement of standalone Programs are separate decisions.
