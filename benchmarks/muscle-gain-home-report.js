@@ -131,14 +131,14 @@ const EXPLAIN = {
   'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no band + door anchor; or a beginner with a bar but no loop band (a beginner is never assumed able to do a chin-up, and negatives need an ability on record). The pulldown sets move to a row (+2, at most 5 on one exercise) or become a Dumbbell Bent-Over Row, the approved last-resort restructure. **Fix:** a loop band (Band-Assisted Chin-Up) or a band + door anchor, recommended in equipment setup (Phase 6); recording the chin-up ability later unlocks negatives.',
   'volume Back': 'Dumbbells only (or with a bench but no bands): with no vertical pull, the pulldown sets move onto the row, and in shorter sessions those moved sets give way to the length first (approved). The Dumbbell Bent-Over Row raises the worst case from 41% to 62% of the gym, but one row slot per session cannot hold the gym\'s two or three pulls. **Fix:** as for vertical pull; adding sets is not the fix.',
   'volume Quads': 'Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.',
-  'volume Calves': 'A lower or full-body day runs out of minutes before its calf addition (heavy lifts now keep up to 150 s of rest, and a single-leg calf raise works each leg in turn). 50% or more, at least 3 direct sets a week, every week has calf work. Acceptable; a step adds range at no time cost.',
-  'excess Core week_direct': 'At 5–6 days × 90 min the shorter isolation-free sessions leave room for the plan\'s core adds on every day: 21 direct sets a week against 18 in the gym. Core work is low-fatigue; acceptable. (Excess = above 20 direct sets a week and above the gym.)',
+  'volume Calves': 'A full-body or lower day reaches the end of its length before the plan\'s calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). 50% or more, at least 3 direct sets a week, every week has calf work. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.',
+  'excess Core week_direct': 'At 5–6 days × 90 min, when the user\'s kit has no stand-in for one of a leg day\'s machine exercises, or a quicker one, the freed minutes reach the plan\'s next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)',
   'volume Biceps': 'Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).',
   'volume Chest': 'No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.',
-  'volume Shoulders': 'Bands without a bench at 4 days × 60–90 min: the rear-delt work is the plan\'s first trim once the heavier lifts keep their full rest. 67% or more. Acceptable.',
-  'recovery Chest session_sets': 'Beginner, 6 days × 90 min with a bench: the home push day completes one more chest set than the gym (12 against 11) because the band-free session has spare minutes. Within normal per-session volume; acceptable.',
-  'excess Chest session_direct': 'Same session as above: 12 direct chest sets in one session, one above the gym\'s 11 and above the 10-set review line. Borderline; acceptable for a 90-minute push day, or cap the press at 4 sets.',
-  'excess Chest week_direct': 'Same cells: 23 direct chest sets a week against 20 in the gym. Borderline; same note.',
+  'volume Shoulders': 'Fixed 2026-12-05 for most cases (156 weeks → 20). The rear-delt exercise is the only direct posterior-shoulder work at home, and Upper A\'s trim used to cut it while curls and triceps extensions still had all their sets. The trim now takes those two arm exercises to 2 sets first; only then is the rear-delt exercise cut. Same exercises, same rest, no added volume, no new flag. Remaining: the full kit with bands at 4 days × 90 min, 12 direct sets a week against 16 (75%). Acceptable.',
+  'recovery Chest session_sets': 'Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym\'s Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Reviewed 2026-12-05 and kept; no sets or rest changed.',
+  'excess Chest session_direct': 'Same session and same cause as above: Knee Push-Up (the beginner\'s close-hand version of the close-grip press) counts as 3 chest sets where the gym\'s close-grip press counts as triceps. The pressing itself matches the gym. Kept.',
+  'excess Chest week_direct': 'Same cells and same cause: 23 direct chest sets a week against 20, the 3-set difference being that one beginner close-hand push-up. Kept.',
   'excess Back week_direct': 'Intermediate, 6 days × 45 min with a pull-up bar: 22 direct back sets a week against 21 in the gym, because chin-ups and the two-arm row fit one more set. Within normal limits; acceptable.',
   'volume Core': 'Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan\'s first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.',
   'recovery Back back_to_back': '3 days × 60 min with a bench but no bands or loop band: the chin-up becomes a Dumbbell Bent-Over Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with a loop band or band + anchor.',
@@ -294,15 +294,23 @@ function build() {
   p('   Hamstring Walkout (about 7 s a rep) are timed per rep; a loop band adds 20 s of setup.');
   p('5. **Matrix:** 128 equipment combinations with the loop band; the vertical-pull check now knows that a');
   p('   beginner with a bar needs a loop band.');
+  p('6. **Rear delts before arm sets** (flag review, 2026-12-05): Upper A\'s trim now takes the curl and the');
+  p('   triceps extension to 2 sets before it cuts the rear-delt exercise. Shoulder flags 156 weeks → 20; no');
+  p('   added volume, no rest change, no new flag. The calf, chest and core flags were reviewed and kept (§9).');
   p();
-  p('## 4. Decisions for Effi');
+  p('## 4. Decisions');
   p();
-  p('1. **The loop band as a separate equipment item** (needed so the assisted chin-up is never prescribed');
-  p('   with an ordinary band). It would be asked for in equipment setup (Phase 6).');
-  p('2. **Rest defaults** above (§3.3), and that heavier rest makes some sessions trim their last addition (§2).');
-  p('3. **Catalog release 2** itself: the release package (`docs/adaptive-programs-catalog-release-2.md`) is');
-  p('   ready for your approval to apply; nothing is applied.');
-  p('4. **Remaining review flags** in §9: accept as explained, or the listed fix. None is removed by adding sets.');
+  p('**Approved 2026-12-05:** the loop band as a separate equipment item (asked for in equipment setup,');
+  p('Phase 6); demand-based rest defaults (§3.3; defaults, never limits); exercise-specific tempo estimates;');
+  p('at most five sets on one exercise; essential movements and their minimum sets preserved; and the');
+  p('remaining back and vertical-pull limitations where the kit allows nothing better (§9).');
+  p();
+  p('**Recorded for later:** choosing the vertical pull by ability must apply to every experience level, not');
+  p('only beginners. Today an intermediate gets the written Chin-Up; once equipment setup records abilities');
+  p('(Phase 6), the same `ABILITY_REQUIREMENTS` check decides for everyone.');
+  p();
+  p('**Still open:** applying catalog release 2 (`docs/adaptive-programs-catalog-release-2.md`), which needs');
+  p('your approval; nothing is applied.');
   p();
   p('## 5. Duration estimate');
   p();
@@ -402,7 +410,8 @@ function build() {
   p();
   p('## 12. Still outstanding before Phase 5');
   p();
-  p('- Owner decisions in §4 and the catalog release 2 package.');
+  p('- Approval to apply catalog release 2 (package ready).');
+  p('- Ability-based vertical pull for every experience level (with equipment setup, Phase 6).');
   p('- The end-to-end mobile workout and Swap test on a dedicated test account (instructions:');
   p('  `docs/test-account-mobile-e2e.md`).');
   p('- Personal-equipment filtering is required before Phase 6 exposes adaptive Programs.');

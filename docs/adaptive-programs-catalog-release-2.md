@@ -1,6 +1,6 @@
 # Adaptive Programs — catalog release 2: release package (for owner approval)
 
-> **Status: PREPARED, NOT APPLIED (2026-12-04).** The seven additions approved for preparation in the
+> **Status: PREPARED AND TESTED ON AN EXACT REPLICA, NOT APPLIED (2026-12-05).** The seven additions approved for preparation in the
 > owner review of 2026-12-04 (catalog proposal 2) plus the one approved alias move, prepared as a
 > separate guarded release following the Phase 3 process (`docs/adaptive-programs-phase3-dry-run.md`).
 > Applying it needs the owner's explicit approval. Nothing here changes a Program, Routine, user record
@@ -62,26 +62,44 @@ columns, the same list as release 1), and verifies the 170-row id md5, every oth
 Dumbbell Row's other columns unchanged. Once any addition is used (a logged set, a PR, a favorite, a
 template or a Program), recovery refuses: roll forward instead.
 
-## 4. Dry run (local PostgreSQL 16, 2026-12-04)
+## 4. Dry run on an exact replica (local PostgreSQL, 2026-12-05)
 
-Replica: release 1's 160-row baseline + the applied release 1 migration = the production 170 rows with
-identical ids, names, aliases and classification (per-column fingerprints equal production for every
-column except `instructions`, `tips` and `is_assisted`, which the local seed does not carry — not
-touched by this release). Plus the `updated_at` trigger and the eight reference columns. Script:
-`benchmarks/dry-run-catalog-release-2.sh`.
+**The replica is exact.** A local database holding the 170 production exercise rows and nothing else
+from production (no customer data): every column of every row equals production, including
+`instructions`, `tips`, `is_assisted`, `created_at` and `updated_at`, read from production with
+read-only queries and checked row by row. The referencing tables are empty local stand-ins with the
+same foreign keys. Session time zone UTC, as in production. Checked against production on 2026-12-05:
+
+| Fingerprint | Production | Replica |
+|---|---|---|
+| Rows / Bodyweight | 170 / 56 | 170 / 56 |
+| Sorted-id md5 | `37a03cead5e0d6a2bdb7693f21745ac6` | same |
+| **Full-row fingerprint** (the migration's guard) | `4720d0db7d3fdce8213286612a8a5bec` | **same** |
+| Columns, types, nullability, defaults | `e5b3c8f5…` | same |
+| Constraints | `f3fe5a0d…` | same |
+| Indexes | `e405d5f6…` | same |
+| `updated_at` trigger | `1d1992db…` | same |
+| Foreign keys pointing at `exercises` | `ee5231f9…` | same |
+
+Production runs PostgreSQL 17.6 and the replica 16; the fingerprint text (`row_to_json`) is the same on
+both, which the equal fingerprints confirm.
+
+**Every scenario runs the unmodified files** (sha256 as in §2, printed by the script), except S7, which
+says why. Script: `benchmarks/dry-run-catalog-release-2.sh`.
 
 | # | Scenario | Result |
 |---|---|---|
-| S1 | The exact pending file on the replica | **Aborted** before writing: full-row fingerprint differs from production's — the guard works |
-| S2 | FRESH (fingerprint constant set to the replica), then again | Inserted 7, moved the alias: 177 rows, 59 Bodyweight, md5 `5b195d9c…`; every other row unchanged. Second run: **REPLAY**, no write |
-| S3 | Recovery, then again | Back to 170, md5 `37a03cea…`, alias on Dumbbell Row, content equal to the replica; second run: no-op |
-| S3b | Re-apply after a recovery | **Aborted**: Dumbbell Row's `updated_at` moved, so a new reviewed read is required (by design) |
-| S4 | One of the seven already present | **Aborted** (PARTIAL) |
-| S5 | Dumbbell Row's aliases changed since the read | **Aborted** (fingerprint) |
-| S6 | An unrelated row edited since the read | **Aborted** (fingerprint) |
-| S7 | An existing row already uses a proposed alias | **Aborted** (collision) |
+| S1 | FRESH on the exact replica, then the same file again | Inserted 7, moved the alias: 177 rows, 59 Bodyweight, md5 `5b195d9c…`. Every other row byte-identical before and after; Dumbbell Row identical apart from its aliases and `updated_at`. Second run: **REPLAY**, no write |
+| S2 | Recovery, then recovery again | Back to 170, md5 `37a03cea…`, alias on Dumbbell Row; every column except `updated_at` equal to the replica. Second run: no write |
+| S2b | Re-apply after a recovery | **Aborted**: Dumbbell Row's `updated_at` moved, so a new reviewed read would be needed (by design) |
+| S3 | One of the seven already present | **Aborted** (PARTIAL), nothing written |
+| S4 | Dumbbell Row's aliases changed since the read | **Aborted** (fingerprint), nothing written |
+| S5 | An unrelated row edited since the read | **Aborted** (fingerprint), nothing written |
+| S6 | Session time zone not UTC | **Aborted** (fingerprint), nothing written — fails closed |
+| S7 | An existing row already uses a proposed alias | **Aborted** (collision). Any edit to an existing row already stops the file at the fingerprint check, so to reach the collision check behind it this one run uses a copy with only the fingerprint constant re-pointed |
 | S8 | Recovery while an addition is logged in a workout | **Refused** ("in use; roll forward") |
 | S9 | Recovery when the alias was moved by hand but nothing inserted | **Refused** (unexpected state) |
+| S10 | Recovery on the untouched 170 replica | No write ("already at the 170-row state") |
 
 ## 5. Resolver before and after the alias move
 
@@ -131,7 +149,8 @@ legacy rows are never re-guessed, so it stays as it is.
 
 ## 7. Release steps (each needs the owner's go-ahead)
 
-1. Confirm both fingerprints (§2) and that this PR's final commit, CI and Codex review are clean.
+1. Confirm both fingerprints (§2) and that this PR's final commit, CI and Codex review are clean
+   (§9 records them as of this package).
 2. Merge the PR and confirm the deployment (the app works on 170 and 177).
 3. **Preflight** (read-only, immediately before): total 170, Bodyweight 56, id md5 `37a03cea…`, full-row
    fingerprint `4720d0db…`, Dumbbell Row aliases as listed, none of the seven ids or names present.
@@ -154,3 +173,18 @@ All seven join the one consolidated catalog-to-video list for the bulk order, fl
 not exist: Floor Dumbbell Pullover (may only exist as the bench version), Hamstring Walkout,
 Band-Assisted Chin-Up, Negative Chin-Up (could reuse the chin-up demo with a slow-lowering note).
 No order and no spending without approval.
+
+## 9. Deployment compatibility
+
+- **The app works on 170 and on 177.** Pages read the catalog live from the database; no page, script
+  or API counts rows or lists catalog ids except `exercise-filters.js`, whose two new equipment-free ids
+  match nothing until the rows exist. So the code can be merged and deployed before or after the
+  migration, and the migration can be applied without a new deploy.
+- **No cached copy can go stale.** The service worker caches six icon files only (`sw-policy.js`
+  allowlist): no HTML, JavaScript, CSS, API response or catalog data.
+- **Nothing new reaches people.** Adaptive Programs stay disabled and the Phase 4 home workouts stay
+  unpublished; the loop band and ability checks live in the engine, which no page loads yet. After the
+  release, the only visible changes are the seven names in search and the picker, the alias, and the 24
+  Swap lists in §6.
+- **CI, Codex review and file fingerprints** are confirmed on the PR for its final commit before the
+  approval request.

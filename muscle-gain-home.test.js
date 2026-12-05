@@ -190,6 +190,25 @@ test('review triggers: every kind has a written explanation; vertical pulling is
   });
 });
 
+test('trim: a rear-delt exercise is cut only after curls and triceps extensions are down to their reduced sets', () => {
+  const name = (id) => (byId.get(id) ? byId.get(id).name : id);
+  const REAR = /Pull-Apart|Rear Delt|Face Pull/, ARM = /Curl|Tricep/;
+  let checked = 0;
+  for (const key of H.SESSION_KEYS) {
+    const trim = HOME[key].plan.trim;
+    const rd = trim.findIndex((t) => t.cut && REAR.test(name(t.cut)));
+    if (rd < 0) continue;
+    checked++;
+    trim.forEach((t, i) => {
+      if (i > rd && t.sets != null) assert.ok(!ARM.test(name(t.sets)), key + ': ' + name(t.sets) + ' is reduced after the rear-delt cut');
+    });
+  }
+  assert.ok(checked >= 4, 'sessions with a rear-delt cut: ' + checked);
+  // The reorder moves steps, never adds or drops one.
+  const gymTrim = PLANS.upper_a.trim.length;
+  assert.strictEqual(HOME.upper_a.plan.trim.length, gymTrim);
+});
+
 test('engine: a session never lists an exercise twice; a duplicate option moves its sets instead', () => {
   const row = (n, sets) => ({ name: n, exercise_id: H.idOf(n), sets, reps_low: 8, reps_high: 12, rest_sec: 90, notes: '' });
   const ex = [row('Dumbbell Press', 4), row('Incline Dumbbell Press', 3)];

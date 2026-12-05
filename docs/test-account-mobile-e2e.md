@@ -1,8 +1,12 @@
 # Dedicated test account — mobile workout and Swap test
 
-> **Status (2026-12-04): the permanent QA account exists and is verified; its membership row is
-> prepared, NOT inserted.** The owner approved the QA-account approach in principle; the one production
-> write (§2) still waits for explicit approval. Purpose: end-to-end testing now and in future — first,
+> **Status (2026-12-05): membership row INSERTED with the owner's explicit approval.** Re-verified
+> first (same user id, the only account with that email, "MM Test", no purchases, no Stripe customer,
+> marker unused); then the duplicate-safe insert in §2 ran once: purchases row
+> `16da4364-39f4-4586-bd66-3cf27d20d0c1` (`ai_membership`, active, marker
+> `qa-comp-membership-fa869cae`, 2026-12-05 22:40 UTC). Verified: under the account's own token it
+> sees only that row, and `resolveProgramAccess` grants all seven membership Programs. No Stripe
+> transaction. Purpose: end-to-end testing now and in future — first,
 > the mobile workout and Swap test outstanding from the Phase 3 catalog release (roadmap 4.3.9H) — on
 > an account that is not a real customer's, with no payment.
 

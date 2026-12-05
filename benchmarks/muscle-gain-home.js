@@ -278,6 +278,24 @@ function generate() {
     const hplan = { essential: plan.essential.map(map), minSets: {}, trim: [], add: [], durationModel: 'detailed', skipped: [] };
     Object.keys(plan.minSets || {}).forEach((id) => { hplan.minSets[map(id)] = plan.minSets[id]; });
     (plan.trim || []).forEach((t) => hplan.trim.push(t.cut ? { cut: map(t.cut) } : { sets: map(t.sets), to: t.to }));
+    // Rear delts before arm sets (owner review 2026-12-05). At home the
+    // rear-delt exercise is the only direct posterior-shoulder work, and with
+    // heavy lifts keeping their full rest the trim reached it while curls and
+    // triceps extensions still had all their sets. So the trim now takes those
+    // arm exercises down to their reduced set counts first; only then is the
+    // rear-delt exercise cut. Same exercises, same rest, never more volume.
+    const REAR_DELT = /Pull-Apart|Rear Delt|Face Pull/;
+    const ARM = /Curl|Tricep/;
+    const nm = (id) => (BY_ID.has(id) ? nameOf(id) : id);
+    const rd = hplan.trim.findIndex((t) => t.cut && REAR_DELT.test(nm(t.cut)));
+    if (rd >= 0) {
+      const later = hplan.trim.filter((t, i) => i > rd && t.sets != null && ARM.test(nm(t.sets)));
+      if (later.length) {
+        const rest = hplan.trim.filter((t) => !later.includes(t));
+        rest.splice(rest.findIndex((t) => t.cut && REAR_DELT.test(nm(t.cut))), 0, ...later);
+        hplan.trim = rest;
+      }
+    }
     (plan.add || []).forEach((a) => {
       if (a.exercise) {
         const gname = nameOf(a.exercise.exercise_id);
