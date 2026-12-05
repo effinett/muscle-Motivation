@@ -546,10 +546,10 @@ test('CP4b: mobility exercises stay reachable via Mobility, Bodyweight, All and 
     assert.equal(EF.getExerciseEquipment(ex(n)), 'bodyweight');
   });
   assert.equal(all.length, EXERCISE_CATALOG.length + CUSTOMS.length);
-  assert.equal(EXERCISE_CATALOG.length, 177); // 170 live + 7 pending release 2
+  assert.equal(EXERCISE_CATALOG.length, 177); // 170 + 7 from release 2 (live since 2026-12-05)
 });
 
-test('CP4b: Bodyweight returns all 59 Bodyweight exercises (56 live + 3 pending release 2)', () => {
+test('CP4b: Bodyweight returns all 59 Bodyweight exercises (56 + 3 from release 2)', () => {
   const r = disc('', { equipment: ['bodyweight'] }, { limit: 500 });
   assert.equal(r.rows.length, 59);
   assert.equal(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 59);
@@ -618,10 +618,10 @@ const h3Ids = (name) => {
 };
 const H3_FREE = h3Ids('k_equipment_free');
 const H3_NOT_FREE = h3Ids('k_bodyweight_not_free');
-// Catalog release 2 (pending, owner-approved for preparation 2026-12-04): read the
+// Catalog release 2 (applied 2026-12-05 as 20261205231336): read the
 // same two lists from the pending migration.
 const MIGRATION_H4 = require('node:fs').readFileSync(require('node:path').join(__dirname,
-  'supabase/pending/phase_439h_home_catalog_additions_2.sql'), 'utf8');
+  'supabase/migrations/20261205231336_phase_439h_home_catalog_additions_2.sql'), 'utf8');
 const h4Ids = (name) => {
   const m = MIGRATION_H4.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
   assert.ok(m, name + ' is declared in the release 2 migration');

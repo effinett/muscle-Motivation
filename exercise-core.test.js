@@ -487,7 +487,7 @@ test('CP3b: the catalog has no case-insensitive name or alias collision', () => 
   });
 });
 
-test('fixture holds 177 rows (170 live + 7 pending release 2) and matches its documented checksum', () => {
+test('fixture holds 177 rows (170 + 7 from release 2, live since 2026-12-05) and matches its documented checksum', () => {
   assert.strictEqual(EXERCISE_CATALOG.length, 177);
   const ids = EXERCISE_CATALOG.map((e) => e.id).sort();
   assert.strictEqual(new Set(ids).size, 177, 'every id must be unique');
@@ -541,7 +541,7 @@ const CP4B_ROWS = () => EXERCISE_CATALOG.filter(isCp4b);
 // Rows added after CP4b: Assisted Dip, then the ten 4.3.9H phase 3 additions
 // (pending migration phase_439h_home_catalog_additions).
 const H3_IDS = require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id);
-// Catalog release 2 (pending): seven rows and the 'bent over dumbbell row' alias move.
+// Catalog release 2 (live since 2026-12-05): seven rows and the 'bent over dumbbell row' alias move.
 const R2 = require('./benchmarks/home-catalog-additions-2.js');
 const H4_IDS = R2.ROWS.map((r) => r.id);
 const POST_CP4B_IDS = new Set(['eacdfefa-beb3-4bd5-84af-0ac023adf611'].concat(H3_IDS, H4_IDS));

@@ -4,7 +4,7 @@
 > `benchmarks/muscle-gain-home.js`. Do not edit by hand; `muscle-gain-home.test.js` fails if this
 > file differs from a fresh run. **Nothing here is published:** no page loads these workouts, no
 > migration writes them, and no production Program is changed (roadmap 4.3.9H, plan §7).
-> Revision 3 uses the proposed 177-exercise catalog (release 2, pending: 
+> Revision 3 uses the 177-exercise catalog (release 2, live since 2026-12-05: 
 > `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog.
 
 ## 1. Result
@@ -129,7 +129,7 @@ exercises (shorter). The length plan decides what fits; every session still ends
 
 ## 3. What changed in revision 3
 
-1. **Catalog release 2** (pending): Dumbbell Bent-Over Row is the first option for every row slot
+1. **Catalog release 2** (live since 2026-12-05): Dumbbell Bent-Over Row is the first option for every row slot
    without a bench and the last-resort restructure for a vertical pull; Floor Dumbbell Pullover covers
    the straight-arm slot without a bench; Dumbbell Hip Thrust is written for the hip thrust (bench),
    single-leg bridge without one; Hamstring Walkout covers the leg curl without sliders; Close-Grip
@@ -162,8 +162,10 @@ remaining back and vertical-pull limitations where the kit allows nothing better
 only beginners. Today an intermediate gets the written Chin-Up; once equipment setup records abilities
 (Phase 6), the same `ABILITY_REQUIREMENTS` check decides for everyone.
 
-**Still open:** applying catalog release 2 (`docs/adaptive-programs-catalog-release-2.md`), which needs
-your approval; nothing is applied.
+**Approved 2026-12-05 (flag review):** the rear-delt priority in Upper A's trim, and the calf, chest
+and core trade-offs as explained in §9, for the pilot. No exercise or set is added just to fill time.
+
+**Released 2026-12-05:** catalog release 2 (`docs/adaptive-programs-catalog-release-2.md` §10).
 
 ## 5. Duration estimate
 
@@ -690,7 +692,7 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 - **excess Back week_direct.** Intermediate, 6 days × 45 min with a pull-up bar: 22 direct back sets a week against 21 in the gym, because chin-ups and the two-arm row fit one more set. Within normal limits; acceptable.
 - **excess Chest session_direct.** Same session and same cause as above: Knee Push-Up (the beginner's close-hand version of the close-grip press) counts as 3 chest sets where the gym's close-grip press counts as triceps. The pressing itself matches the gym. Kept.
 - **excess Chest week_direct.** Same cells and same cause: 23 direct chest sets a week against 20, the 3-set difference being that one beginner close-hand push-up. Kept.
-- **recovery Chest session_sets.** Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym's Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Reviewed 2026-12-05 and kept; no sets or rest changed.
+- **recovery Chest session_sets.** Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym's Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Verified 2026-12-05: in all 64 flagged weeks, counting that push-up as triceps gives 20 chest and 15 triceps sets a week and an 11-set top session, exactly the gym's numbers; no flag remains. Kept; no sets or rest changed. (Limitation recorded: the catalog gives each exercise one primary muscle, so a hand-position cue changes the work but not the count.)
 - **volume Core.** Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan's first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.
 - **recovery Back back_to_back.** 3 days × 60 min with a bench but no bands or loop band: the chin-up becomes a Dumbbell Bent-Over Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with a loop band or band + anchor.
 - **recovery Biceps session_sets.** 6 days × 60 min with bands but no anchor or bench: with no row variety left, spare time goes to curls (6 direct sets against 5). Acceptable for a pull day.
@@ -884,7 +886,6 @@ is no bar, no bands and no row in the session.
 
 ## 12. Still outstanding before Phase 5
 
-- Approval to apply catalog release 2 (package ready).
 - Ability-based vertical pull for every experience level (with equipment setup, Phase 6).
 - The end-to-end mobile workout and Swap test on a dedicated test account (instructions:
   `docs/test-account-mobile-e2e.md`).

@@ -1,5 +1,5 @@
 // Exercise-intelligence benchmark/test fixture (Phase 4.2.1E; expanded 4.2.1G,
-// 4.3.9B CP3b, 4.3.9B CP4b, Assisted Dip 2026-11-24, 4.3.9H phase 3, 4.3.9H release 2 pending).
+// 4.3.9B CP3b, 4.3.9B CP4b, Assisted Dip 2026-11-24, 4.3.9H phase 3, 4.3.9H release 2 2026-12-05).
 //
 // A deterministic snapshot of the live `public.exercises` catalog (160 rows) plus the ten
 // 4.3.9H phase 3 rows awaiting the owner's go-ahead to apply,
@@ -10,12 +10,13 @@
 //
 // This is a TEST FIXTURE, not a production data source: the browser/app loads
 // the catalog from Supabase at runtime. Regenerate from the DB if the catalog
-// changes. Release 2 (pending, 2026-12-04): seven more rows and one alias move ('bent over
-// dumbbell row' from Dumbbell Row to Dumbbell Bent-Over Row) — 177 rows; the live
-// 170-row state is this fixture minus those seven, with the alias back on Dumbbell Row.
+// changes. Release 2 (live since 2026-12-05, version 20261205231336): seven more rows and
+// one alias move ('bent over dumbbell row' from Dumbbell Row to Dumbbell Bent-Over Row) —
+// 177 rows, matching production field for field; the 170-row state before it is this
+// fixture minus those seven, with the alias back on Dumbbell Row.
 // Checksum = md5 of the sorted id set joined by ',': with release 2 (177 rows)
-// 5b195d9cc61eb986463bacab928227c8; with the 4.3.9H phase 3
-// additions (170 rows, live in production since 2026-12-04) 37a03cead5e0d6a2bdb7693f21745ac6; live
+// 5b195d9cc61eb986463bacab928227c8 (live since 2026-12-05); with the 4.3.9H phase 3
+// additions (170 rows, production 2026-12-04 to 2026-12-05) 37a03cead5e0d6a2bdb7693f21745ac6; live
 // production before them (Assisted Dip, 160 rows) ddd0882c640a4f8711db351db625b051. Prior values: 159 rows (Phase 4.3.9B CP4b)
 // dec5ac379151ad7d0f6463820dc76dc8; 144 rows (Phase 4.3.9B CP3b)
 // a1314c867b375fad835b246f7536ec68; 141 rows (Phase 4.2.1G)
@@ -206,8 +207,8 @@ const EXERCISE_CATALOG = [
   { id: '74914ea0-30e3-4852-91a2-194763d810f2', name: 'Standing Dumbbell Calf Raise', category: 'Calves', equipment: 'Dumbbell', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['dumbbell calf raise', 'db calf raise'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
   { id: '58a46efc-d166-47be-8b9e-2b26211e2e59', name: 'Single-Leg Dumbbell Calf Raise', category: 'Calves', equipment: 'Dumbbell', primary_muscle: 'Calves', secondary_muscles: [], aliases: ['single leg db calf raise', 'one leg dumbbell calf raise'], movement_pattern: 'isolation', force_type: 'push', difficulty: 'intermediate', is_bodyweight: false, is_unilateral: true, tracking_type: 'weight_reps', default_unit: 'lb' },
   { id: '445751b6-cf79-4253-ae21-92fbb71b1d57', name: 'Brisk Walk', category: 'Cardio', equipment: 'Bodyweight', primary_muscle: 'Legs', secondary_muscles: ['Calves'], aliases: ['walk', 'outdoor walk', 'power walk'], movement_pattern: 'gait', force_type: 'push', difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, tracking_type: 'time', default_unit: 'sec' },
-  // Roadmap 4.3.9H catalog release 2 (pending migration phase_439h_home_catalog_additions_2;
-  // generated from benchmarks/home-catalog-additions-2.js; not yet in production).
+  // Roadmap 4.3.9H catalog release 2 (migration 20261205231336, live since 2026-12-05;
+  // generated from benchmarks/home-catalog-additions-2.js).
   { id: 'a654e83f-dc8a-43d9-a860-2faa0ba9872b', name: 'Dumbbell Bent-Over Row', category: 'Horizontal Pull', equipment: 'Dumbbell', primary_muscle: 'Back', secondary_muscles: ['Biceps'], aliases: ['bent over dumbbell row', 'two arm dumbbell row', 'db bent over row'], movement_pattern: 'horizontal_pull', force_type: 'pull', difficulty: 'intermediate', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
   { id: '76be692e-a88b-45c2-aaae-7f3d8e27d3ca', name: 'Floor Dumbbell Pullover', category: 'Vertical Pull', equipment: 'Dumbbell', primary_muscle: 'Lats', secondary_muscles: ['Chest'], aliases: ['floor pullover', 'db floor pullover'], movement_pattern: 'isolation', force_type: 'pull', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },
   { id: '5a710af9-c11c-4ab3-91b9-7e12354d8260', name: 'Dumbbell Hip Thrust', category: 'Hinge', equipment: 'Dumbbell', primary_muscle: 'Glutes', secondary_muscles: ['Hamstrings'], aliases: ['db hip thrust', 'dumbbell glute thrust'], movement_pattern: 'hinge', force_type: 'push', difficulty: 'beginner', is_bodyweight: false, is_unilateral: false, tracking_type: 'weight_reps', default_unit: 'lb' },

@@ -22,7 +22,7 @@ const { EXERCISE_CATALOG: C } = require('./benchmarks/exercise-fixtures.js');
 // The fixture includes the 4.3.9H phase 3 additions (pending migration). Every
 // Swap expectation is checked on BOTH catalogs: today's production rows (160) and
 // the catalog once the migration is applied (170).
-// Catalog release 2 (pending) adds seven more and moves one alias: 177. Every
+// Catalog release 2 (live since 2026-12-05) adds seven more and moves one alias: 177. Every
 // expectation is also checked on the live 170 and the earlier 160.
 const ADDED = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id));
 const C170 = require('./benchmarks/home-catalog-additions-2.js').withoutRelease2(C);

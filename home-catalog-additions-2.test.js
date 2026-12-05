@@ -1,5 +1,5 @@
 /* Roadmap 4.3.9H catalog release 2 — the seven additions and the one alias move
- * (pending; not applied). Proves the reviewed rows, the pending migration and its
+ * (applied 2026-12-05 as version 20261205231336). Proves the reviewed rows, the migration and its
  * recovery, the fixture, the equipment-free list and the engine all agree, that
  * the rows follow the catalog's classification rules, and how exercise
  * resolution behaves before and after the alias move. */
@@ -21,20 +21,28 @@ const LIVE = R.withoutRelease2(EXERCISE_CATALOG);
 const norm = (x) => EX.normalizeExerciseName(x);
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
-// The reviewed fingerprints of the two pending files (docs/adaptive-programs-catalog-release-2.md).
-// A change to either file must update these here AND in the release package.
+// The reviewed fingerprints of the two files (docs/adaptive-programs-catalog-release-2.md).
+// The migration was applied to production 2026-12-05 (owner-approved) as version
+// 20261205231336; supabase_migrations.schema_migrations records this exact text (its
+// sha256 was checked after applying and equals MIGRATION_SHA256). The header line still
+// reads "PENDING — not applied" because that is the applied text; changing a byte would
+// break the match with production. The recovery script stays unapplied in pending/.
 const MIGRATION_SHA256 = '15a31caaced5d5fc9671526a96de76b8bb860b04b520c7919e495b218fe12c42';
 const RECOVERY_SHA256 = '1921453292d83c1a56cc314bb415d131d5307b396833fbe94c19f41f63befe72';
 
-test('both pending files are exactly what the generator builds, and match the reviewed fingerprints', () => {
+test('both files are exactly what the generator builds, and match the reviewed fingerprints', () => {
   assert.strictEqual(SQL, G.build());
   assert.strictEqual(REC, G.buildRecovery());
   assert.strictEqual(sha(SQL), MIGRATION_SHA256);
   assert.strictEqual(sha(REC), RECOVERY_SHA256);
-  assert.ok(G.FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions_2.sql'));
+  assert.ok(G.FILE.endsWith('supabase/migrations/20261205231336_phase_439h_home_catalog_additions_2.sql'));
   assert.ok(G.RECOVERY_FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions_2_recovery.sql'));
-  // Not applied: nothing for release 2 sits in supabase/migrations.
-  assert.deepStrictEqual(fs.readdirSync('supabase/migrations').filter((f) => /additions_2/.test(f)), []);
+  // Applied: the migration sits in supabase/migrations under its version; only the
+  // (unapplied) recovery stays in pending/.
+  assert.deepStrictEqual(fs.readdirSync('supabase/migrations').filter((f) => /additions_2/.test(f)),
+    ['20261205231336_phase_439h_home_catalog_additions_2.sql']);
+  assert.deepStrictEqual(fs.readdirSync('supabase/pending').filter((f) => /additions_2/.test(f)),
+    ['phase_439h_home_catalog_additions_2_recovery.sql']);
 });
 
 test('the migration inserts the seven and updates only the one alias list; no delete, DDL or other table', () => {

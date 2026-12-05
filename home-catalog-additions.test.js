@@ -11,7 +11,7 @@ const G = require('./benchmarks/build-home-catalog-migration.js');
 const EF = require('./exercise-filters.js');
 const EX = require('./exercise-core.js');
 const PV = require('./program-variants.js');
-// Release 1 is checked against the 170-row catalog without the pending release 2.
+// Release 1 is checked against the 170-row catalog without release 2.
 const R2 = require('./benchmarks/home-catalog-additions-2.js');
 const EXERCISE_CATALOG = R2.withoutRelease2(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG);
 
@@ -34,7 +34,8 @@ test('the applied migration is exactly what the generator builds from the review
 
 test('it lives in supabase/migrations under its applied version, and nowhere else', () => {
   assert.ok(G.FILE.endsWith('supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql'));
-  const applied = fs.readdirSync('supabase/migrations').filter((f) => /439h_home_catalog/.test(f));
+  // Release 2 is a separate migration (..._additions_2), checked in its own test file.
+  const applied = fs.readdirSync('supabase/migrations').filter((f) => /439h_home_catalog_additions\.sql$/.test(f));
   assert.deepStrictEqual(applied, ['20261204142333_phase_439h_home_catalog_additions.sql']);
   // Only the (unapplied) recovery script stays in pending/.
   // (Release 2's pending files are phase_439h_home_catalog_additions_2*.)

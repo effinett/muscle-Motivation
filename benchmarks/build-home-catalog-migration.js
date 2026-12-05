@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS } = require('./home-catalog-additions.js');
-// The fixture also carries catalog release 2 (pending); release 1 is built
+// The fixture also carries catalog release 2 (applied 2026-12-05); release 1 is built
 // against the catalog without it.
 const EXERCISE_CATALOG = require('./home-catalog-additions-2.js').withoutRelease2(require('./exercise-fixtures.js').EXERCISE_CATALOG);
 
