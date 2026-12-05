@@ -11,7 +11,9 @@ const G = require('./benchmarks/build-home-catalog-migration.js');
 const EF = require('./exercise-filters.js');
 const EX = require('./exercise-core.js');
 const PV = require('./program-variants.js');
-const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+// Release 1 is checked against the 170-row catalog without the pending release 2.
+const R2 = require('./benchmarks/home-catalog-additions-2.js');
+const EXERCISE_CATALOG = R2.withoutRelease2(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG);
 
 const SQL = fs.readFileSync(G.FILE, 'utf8');
 const LIVE = EXERCISE_CATALOG.filter((e) => !H.ROWS.some((r) => r.id === e.id));
@@ -35,7 +37,8 @@ test('it lives in supabase/migrations under its applied version, and nowhere els
   const applied = fs.readdirSync('supabase/migrations').filter((f) => /439h_home_catalog/.test(f));
   assert.deepStrictEqual(applied, ['20261204142333_phase_439h_home_catalog_additions.sql']);
   // Only the (unapplied) recovery script stays in pending/.
-  const pending = fs.readdirSync('supabase/pending').filter((f) => /439h_home_catalog/.test(f));
+  // (Release 2's pending files are phase_439h_home_catalog_additions_2*.)
+  const pending = fs.readdirSync('supabase/pending').filter((f) => /439h_home_catalog_additions(_recovery)?\.sql$/.test(f));
   assert.deepStrictEqual(pending, ['phase_439h_home_catalog_additions_recovery.sql']);
 });
 
@@ -86,7 +89,8 @@ test('classification: the Bodyweight tag means bodyweight resistance and always 
 test('equipment-free: the 3 approved additions join the list; bodyweight resistance alone never does', () => {
   const bw = H.ROWS.filter((r) => r.equipment === 'Bodyweight').map((r) => r.id).sort();
   assert.deepStrictEqual(H.EQUIPMENT_FREE_IDS.concat(H.BODYWEIGHT_NOT_FREE_IDS).sort(), bw, 'the lists partition the Bodyweight additions');
-  assert.deepStrictEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS.slice(-3), H.EQUIPMENT_FREE_IDS);
+  const at = EF.EQUIPMENT_FREE_EXERCISE_IDS.indexOf(H.EQUIPMENT_FREE_IDS[0]);
+  assert.deepStrictEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS.slice(at, at + 3), H.EQUIPMENT_FREE_IDS);
   H.BODYWEIGHT_NOT_FREE_IDS.forEach((id) => assert.ok(!EF.EQUIPMENT_FREE_EXERCISE_IDS.includes(id)));
   H.ROWS.filter((r) => r.equipment !== 'Bodyweight').forEach((r) => assert.ok(!EF.EQUIPMENT_FREE_EXERCISE_IDS.includes(r.id), r.name));
   const names = H.EQUIPMENT_FREE_IDS.map((id) => H.ROWS.find((r) => r.id === id).name);

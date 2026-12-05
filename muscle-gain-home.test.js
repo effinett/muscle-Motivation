@@ -1,0 +1,272 @@
+/* Roadmap 4.3.9H phase 4 — Muscle Gain home workouts (DRAFT; nothing published).
+ * Locks the authored home workouts, the mandatory suitability gate, and the
+ * 5,120-run validation matrix (2,560 before the loop band was added) (plan §7). */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const PV = require('./program-variants.js');
+const EX = require('./exercise-core.js');
+const W = require('./workout-duration.js');
+const H = require('./benchmarks/muscle-gain-home.js');
+const M = require('./benchmarks/muscle-gain-home-matrix.js');
+const { SESSIONS, PLANS } = require('./benchmarks/muscle-gain-duration-fixtures.js');
+const { EXERCISE_CATALOG: C } = require('./benchmarks/exercise-fixtures.js');
+
+const HOME = H.generate();
+const byId = new Map(C.map((e) => [e.id, e]));
+const KIT_D = PV.normalizeInventory(['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step']);
+
+test('13 home workouts, one per scheduled session key; legacy push/pull/legs stay gym-only', () => {
+  assert.deepStrictEqual(Object.keys(HOME), H.SESSION_KEYS);
+  assert.strictEqual(H.SESSION_KEYS.length, 13);
+  ['push', 'pull', 'legs'].forEach((k) => assert.ok(!HOME[k]));
+  assert.deepStrictEqual(H.generate(), HOME, 'generation is deterministic');
+});
+
+test('every written home exercise is in the catalog and possible with a fully equipped home kit', () => {
+  H.SESSION_KEYS.forEach((k) => {
+    const rows = HOME[k].routine.concat(HOME[k].plan.add.filter((a) => a.exercise).map((a) => a.exercise));
+    rows.forEach((r) => {
+      assert.ok(byId.has(r.exercise_id), k + ' ' + r.name);
+      assert.strictEqual(byId.get(r.exercise_id).name, r.name);
+      assert.ok(PV.canPerform(r.exercise_id, KIT_D), k + ': ' + r.name + ' needs more than the home kit');
+    });
+    const ids = rows.map((r) => r.exercise_id);
+    assert.strictEqual(new Set(ids).size, ids.length, k + ' repeats an exercise (routine + length plan)');
+  });
+});
+
+test('sets follow the gym session, rest never exceeds it, rep ranges are valid and progressable', () => {
+  H.SESSION_KEYS.forEach((k) => {
+    HOME[k].routine.forEach((r, i) => {
+      const g = SESSIONS[k][i];
+      assert.strictEqual(r.sets, g.sets, k + ' ' + r.name + ' sets');
+      assert.ok(r.rest_sec <= g.rest_sec, k + ' ' + r.name + ' rest');
+      assert.ok(r.reps_low < r.reps_high, k + ' ' + r.name + ': a range, never a fixed target');
+      // Rest defaults follow the exercise's demands (owner, 2026-12-04): sides
+      // alternate, so a unilateral lift rests after both sides; heavy bilateral
+      // compounds keep up to 150 s.
+      if (r.per_side) assert.ok(r.rest_sec <= (r.reps_low <= 8 ? 90 : 60), k + ' ' + r.name);
+    });
+    // The length plan keeps its structure (same essentials, floors and steps);
+    // an add is skipped only with a written reason.
+    const p = HOME[k].plan, gp = PLANS[k];
+    assert.strictEqual(p.essential.length, gp.essential.length);
+    assert.strictEqual(p.trim.length, gp.trim.length);
+    assert.strictEqual(p.add.length + p.skipped.length, gp.add.length);
+    p.skipped.forEach((x) => assert.ok(x.reason.length > 20, k + ' ' + x.name));
+    assert.strictEqual(p.durationModel, 'detailed');
+  });
+});
+
+test('duration facts: unilateral rows are timed per side, anchored band rows carry setup time', () => {
+  H.SESSION_KEYS.forEach((k) => {
+    HOME[k].routine.concat(HOME[k].plan.add.map((a) => a.exercise).filter(Boolean)).forEach((r) => {
+      assert.strictEqual(r.per_side === true, !!byId.get(r.exercise_id).is_unilateral, k + ' ' + r.name);
+      const req = PV.REQUIREMENTS[r.exercise_id];
+      const anchored = !!req && req.every((all) => all.includes('door_anchor'));
+      assert.strictEqual(r.setup_sec === 30, anchored, k + ' ' + r.name);
+    });
+  });
+});
+
+test('MANDATORY GATE (§10.16, phase 4): every slot option and fallback passes reviewSlots with zero errors', () => {
+  const restructures = new Set();
+  H.SESSION_KEYS.forEach((k) => {
+    const r = PV.reviewSlots(HOME[k].slots, C);
+    assert.deepStrictEqual(r.errors, [], k);
+    r.restructures.forEach((x) => restructures.add(x.slot + ' → ' + x.exercise + ' (' + x.via + ')'));
+  });
+  // Related substitutes are allowed but listed for owner review (plan §7).
+  assert.deepStrictEqual([...restructures].sort(), ['Chin-Up → Dumbbell Bent-Over Row (fallback_else)']);
+});
+
+test('every beginner option is a direct or close replacement for the exercise as written', () => {
+  H.SESSION_KEYS.forEach((k) => {
+    HOME[k].routine.concat(HOME[k].plan.add.filter((a) => a.exercise).map((a) => a.exercise)).forEach((r) => {
+      if (!r.beginner_option) return;
+      const c = EX.classifySuitability(byId.get(r.exercise_id), byId.get(r.beginner_option.exercise_id));
+      assert.ok(['direct', 'close'].includes(c.class), k + ': ' + r.name + ' → ' + r.beginner_option.name + ' is ' + c.class);
+    });
+  });
+});
+
+test('engine: a beginner option the person cannot do falls back to the exercise as written — unless it needs ability', () => {
+  const row = (n, sets) => ({ name: n, exercise_id: H.idOf(n), sets, reps_low: 8, reps_high: 12, rest_sec: 60, notes: '' });
+  // A load-scalable exercise: the written one is fine for a beginner.
+  const sq = Object.assign(row('Dumbbell Squat', 3), { beginner_option: row('Goblet Squat', 3) });
+  const r1 = PV.adapt({ exercises: [sq] }, { setup: 'home', inventory: ['dumbbells'], slots: {}, experience: 'beginner', completedInProgram: 99, trainingDays: 3 });
+  assert.deepStrictEqual(r1.exercises.map((e) => e.name), ['Goblet Squat']);
+  // A chin-up needs an ability a beginner may not have: owning a bar is not enough.
+  const chin = HOME.full_b.routine.find((r) => r.name === 'Chin-Up');
+  assert.strictEqual(chin.beginner_option.written_needs_ability, true);
+  const r2 = PV.adapt({ exercises: [chin] }, { setup: 'home', inventory: ['dumbbells', 'pull_up_bar'], slots: HOME.full_b.slots,
+    experience: 'beginner', completedInProgram: 99, trainingDays: 3 });
+  assert.ok(!r2.exercises.some((e) => e.name === 'Chin-Up'), 'a beginner is never given chin-ups');
+  r2.exercises.forEach((e) => assert.ok(!('slot_written' in e) && !('slot_id' in e) && !('written_needs_ability' in e), 'engine bookkeeping never leaks'));
+  // An intermediate with a bar does get them.
+  const r3 = PV.adapt({ exercises: [chin] }, { setup: 'home', inventory: ['dumbbells', 'pull_up_bar'], slots: HOME.full_b.slots, experience: 'intermediate' });
+  assert.deepStrictEqual(r3.exercises.map((e) => e.name), ['Chin-Up']);
+});
+
+test('every gym → home replacement is direct, close or related; related and skipped ones are listed for review', () => {
+  const related = [], skipped = [];
+  H.SESSION_KEYS.forEach((k) => {
+    HOME[k].sources.forEach(({ gym: g, home: h, skipped: why }) => {
+      if (why) { skipped.push(byId.get(g.exercise_id).name); return; }
+      if (g.exercise_id === h.exercise_id) return;
+      const c = EX.classifySuitability(byId.get(g.exercise_id), byId.get(h.exercise_id));
+      assert.ok(['direct', 'close', 'related'].includes(c.class), k + ': ' + h.name + ' for ' + byId.get(g.exercise_id).name);
+      if (c.class === 'related') related.push(byId.get(g.exercise_id).name + ' → ' + h.name);
+    });
+  });
+  assert.deepStrictEqual([...new Set(related)].sort(), ['Face Pull → Band Pull-Apart']);
+  // Release 2: nothing is skipped any more — Close-Grip Push-Up is the close-grip
+  // press at home, and Bench Dip is never the automatic choice (shoulder comfort).
+  assert.deepStrictEqual([...new Set(skipped)], []);
+  H.SESSION_KEYS.forEach((k) => HOME[k].sources.forEach(({ home: h }) => assert.ok(!h || h.name !== 'Bench Dip', k)));
+});
+
+let FULL, RAMP;
+const matrix = () => { if (!FULL) { FULL = M.run({ keep: true }); RAMP = M.run({ ramp: true }); } return { full: FULL, ramp: RAMP }; };
+
+test('the matrix: 5,120 weekly runs pass every hard check, at full volume and with the beginner ramp', () => {
+  // 2 levels × 5 day counts × 4 lengths × 128 equipment combinations: the
+  // original 2,560 doubled by the loop band (catalog release 2).
+  const { full, ramp } = matrix();
+  assert.strictEqual(full.runs, 5120);
+  assert.deepStrictEqual(full.failures, []);
+  assert.deepStrictEqual(ramp.failures, []);
+  assert.strictEqual(full.passed, 5120);
+  assert.ok(full.results.every((r) => r.maxOver <= W.OVER_TOLERANCE_SEC / 60), 'no session over its length tolerance');
+});
+
+test('the split check is independent: a wrong schedule fails it', () => {
+  assert.deepStrictEqual(M.EXPECTED_SPLITS[4], ['upper_a', 'lower_a', 'upper_b', 'lower_b']);
+  const sessions = [{ key: 'upper_a', exercises: [], fits: true }, { key: 'upper_b', exercises: [], fits: true }];
+  const f = PV.hardChecks({ setup: 'home', inventory: ['dumbbells'], scheduleKeys: ['upper_a', 'upper_b'], expectedKeys: M.EXPECTED_SPLITS[2], sessions });
+  assert.ok(f.some((x) => x.kind === 'split'));
+});
+
+test('beginner suitability: no ability-gated exercise in any beginner week; the intermediate ones are listed', () => {
+  const { full } = matrix();
+  for (const [k, v] of full.sessions) {
+    if (!k.endsWith('|beginner')) continue;
+    v.exercises.forEach((e) => assert.ok(!M.ABILITY_GATED.has(e.name), k + ' ' + e.name));
+  }
+  assert.ok(Object.keys(full.beginnerIntermediate).length > 0);
+});
+
+test('essentials after substitution: always at their floor when possible; only the chin-up can be impossible', () => {
+  // essential_below_floor is a hard check inside the matrix (failures are empty
+  // above). An essential with no stand-in at all only happens when the person
+  // has no way to pull overhead, and its sets then move to a row.
+  const { full } = matrix();
+  Object.keys(full.essentialsMissing).forEach((k) => assert.match(k, / Chin-Up$/, k));
+});
+
+test('no exercise carries more than EXERCISE_SETS_MAX sets anywhere in the matrix', () => {
+  const { full } = matrix();
+  for (const [k, v] of full.sessions) v.exercises.forEach((e) => assert.ok(e.sets <= PV.EXERCISE_SETS_MAX, k + ' ' + e.name + ' ' + e.sets));
+});
+
+test('review triggers: every kind has a written explanation; vertical pulling is lost only without a way to pull overhead', () => {
+  const { full } = matrix();
+  const R = require('./benchmarks/muscle-gain-home-report.js');
+  full.triggers.forEach((t) => t.triggers.forEach((x) => {
+    const key = x.kind + ' ' + (x.group || x.pattern) + (x.measure ? ' ' + x.measure : '');
+    assert.ok(R.EXPLAIN[key], 'unexplained trigger: ' + key);
+  }));
+  full.triggers.filter((t) => t.triggers.some((x) => x.pattern === 'vertical_pull')).forEach((t) => {
+    const items = t.items.split('+');
+    const band = items.includes('resistance_bands') && items.includes('door_anchor');
+    // A beginner is never assumed able to do a chin-up: with a bar they need a
+    // loop band for the assisted version (negatives need an ability on record).
+    const bar = items.includes('pull_up_bar');
+    const assisted = bar && items.includes('loop_band');
+    assert.ok(!band && (!bar || (t.exp === 'beginner' && !assisted)), t.exp + ' ' + t.items);
+  });
+});
+
+test('trim: a rear-delt exercise is cut only after curls and triceps extensions are down to their reduced sets', () => {
+  const name = (id) => (byId.get(id) ? byId.get(id).name : id);
+  const REAR = /Pull-Apart|Rear Delt|Face Pull/, ARM = /Curl|Tricep/;
+  let checked = 0;
+  for (const key of H.SESSION_KEYS) {
+    const trim = HOME[key].plan.trim;
+    const rd = trim.findIndex((t) => t.cut && REAR.test(name(t.cut)));
+    if (rd < 0) continue;
+    checked++;
+    trim.forEach((t, i) => {
+      if (i > rd && t.sets != null) assert.ok(!ARM.test(name(t.sets)), key + ': ' + name(t.sets) + ' is reduced after the rear-delt cut');
+    });
+  }
+  assert.ok(checked >= 4, 'sessions with a rear-delt cut: ' + checked);
+  // The reorder moves steps, never adds or drops one.
+  const gymTrim = PLANS.upper_a.trim.length;
+  assert.strictEqual(HOME.upper_a.plan.trim.length, gymTrim);
+});
+
+test('engine: a session never lists an exercise twice; a duplicate option moves its sets instead', () => {
+  const row = (n, sets) => ({ name: n, exercise_id: H.idOf(n), sets, reps_low: 8, reps_high: 12, rest_sec: 90, notes: '' });
+  const ex = [row('Dumbbell Press', 4), row('Incline Dumbbell Press', 3)];
+  const slots = {
+    [H.idOf('Dumbbell Press')]: { options: [row('Dumbbell Floor Press', 0)] },
+    [H.idOf('Incline Dumbbell Press')]: { options: [row('Dumbbell Floor Press', 0)] }
+  };
+  const r = PV.adaptForEquipment(ex, { inventory: ['dumbbells'], slots });
+  assert.deepStrictEqual(r.exercises.map((e) => e.name + ' ' + e.sets), ['Dumbbell Floor Press 5']);
+  assert.ok(r.changes.some((c) => c.type === 'move_sets' && c.sets === 1), 'capped at EXERCISE_SETS_MAX');
+});
+
+test('engine: move_sets uses its authored alternative when the target lift is not in today\'s session', () => {
+  const row = (n, sets) => ({ name: n, exercise_id: H.idOf(n), sets, reps_low: 8, reps_high: 12, rest_sec: 90, notes: '' });
+  const slots = { [H.idOf('Chin-Up')]: { options: [], fallback: { type: 'move_sets', to: H.idOf('Chest-Supported Dumbbell Row'), else: row('Dumbbell Row', 0) } } };
+  const r = PV.adaptForEquipment([row('Dumbbell Shoulder Press', 3), row('Chin-Up', 3)], { inventory: ['dumbbells'], slots });
+  assert.deepStrictEqual(r.exercises.map((e) => e.name + ' ' + e.sets), ['Dumbbell Shoulder Press 3', 'Dumbbell Row 3']);
+});
+
+test('engine: adaptSession applies the length plan to what the person will do; moved sets give way first', () => {
+  const k = 'lower_a';
+  for (const len of [30, 45, 60, 90]) {
+    const r = PV.adaptSession(HOME[k].routine, HOME[k].plan, { setup: 'home', inventory: ['dumbbells'], slots: HOME[k].slots,
+      experience: 'intermediate', completedInProgram: 99, trainingDays: 4, lengthMin: len });
+    assert.strictEqual(r.fits, true, String(len));
+    // Essentials keep at least their floor.
+    HOME[k].plan.essential.forEach((id) => {
+      const e = r.exercises.find((x) => x.exercise_id === id);
+      if (e) assert.ok(e.sets >= (HOME[k].plan.minSets[id] || 3), len + ' ' + e.name);
+    });
+    // A moved set is given back before any programmed set is trimmed.
+    const firstTrim = r.changes.findIndex((c) => /^length_(cut|sets)$/.test(c.type));
+    const lastGiveBack = r.changes.map((c) => c.type).lastIndexOf('length_moved_sets');
+    if (firstTrim >= 0 && lastGiveBack >= 0) assert.ok(lastGiveBack < firstTrim, String(len));
+  }
+  // The strict length preference (a plan with no overrun allowed) is honoured.
+  const strict = Object.assign({}, HOME[k].plan, { overToleranceSec: 0 });
+  const r0 = PV.adaptSession(HOME[k].routine, strict, { setup: 'home', inventory: ['dumbbells'], slots: HOME[k].slots,
+    experience: 'intermediate', completedInProgram: 99, trainingDays: 4, lengthMin: 45 });
+  assert.ok(W.estimate(r0.exercises, 45, 'detailed') <= 45 * 60 && r0.fits === true);
+  // A gym session is exactly build → adapt (the locked baseline path).
+  const g = PV.adaptSession(SESSIONS[k], PLANS[k], { setup: 'gym', inventory: 'full_gym', lengthMin: 60 });
+  assert.deepStrictEqual(g.exercises, W.build(SESSIONS[k], PLANS[k], 60).exercises);
+});
+
+test('nothing is published: no page, worker, API or migration references the home workouts', () => {
+  const root = __dirname;
+  const files = fs.readdirSync(root).filter((f) => /\.(html|js)$/.test(f) && !/\.test\.js$/.test(f));
+  files.concat(fs.readdirSync(path.join(root, 'api')).map((f) => 'api/' + f)).forEach((f) => {
+    const s = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(!/muscle-gain-home/.test(s), f + ' must not load the draft home workouts');
+  });
+  const mig = fs.readdirSync(path.join(root, 'supabase', 'migrations')).filter((f) => /home_workout|phase_439h_home_routine/.test(f));
+  assert.deepStrictEqual(mig, []);
+});
+
+test('the owner review package is current (regenerate with: node benchmarks/muscle-gain-home-report.js --write)', () => {
+  const R = require('./benchmarks/muscle-gain-home-report.js');
+  assert.strictEqual(fs.readFileSync(R.FILE, 'utf8'), R.build());
+  assert.ok(!/UNEXPLAINED/.test(R.build()), 'every review trigger has a written explanation');
+});

@@ -50,9 +50,11 @@
   // `door_anchor` is one anchor, fixed high or low on a door as the exercise
   // says. `sturdy_chair` is an exercise-specific household seat: only Band Leg
   // Extension lists it, so owning a chair never stands in for a bench anywhere
-  // else (owner decision 2026-12-03).
+  // else (owner decision 2026-12-03). `loop_band` is a pull-up assistance band (a
+  // closed loop strong enough to take bodyweight); ordinary resistance bands with
+  // handles never stand in for it (owner review 2026-12-04).
   var ITEMS = ['dumbbells', 'adjustable_bench', 'flat_bench', 'resistance_bands', 'door_anchor',
-    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine', 'sturdy_chair'];
+    'pull_up_bar', 'sliders', 'step', 'kettlebell', 'cardio_machine', 'sturdy_chair', 'loop_band'];
   var ITEM_SET = {};
   ITEMS.forEach(function (i) { ITEM_SET[i] = true; });
   // Owning one item means owning another (an adjustable bench lies flat).
@@ -174,8 +176,28 @@
     '39138948-2515-4918-8135-27e4cbfedcf8': [['resistance_bands', 'door_anchor', 'flat_bench'],
                                              ['resistance_bands', 'door_anchor', 'sturdy_chair']],
     '74914ea0-30e3-4852-91a2-194763d810f2': [DB], // Standing Dumbbell Calf Raise
-    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB]  // Single-Leg Dumbbell Calf Raise
+    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB], // Single-Leg Dumbbell Calf Raise
+    // 4.3.9H catalog release 2 (pending migration phase_439h_home_catalog_additions_2).
+    // Hamstring Walkout and Close-Grip Push-Up need nothing: equipment-free allowlist.
+    'a654e83f-dc8a-43d9-a860-2faa0ba9872b': [DB], // Dumbbell Bent-Over Row
+    '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover
+    '5a710af9-c11c-4ab3-91b9-7e12354d8260': [['dumbbells', 'flat_bench']], // Dumbbell Hip Thrust (upper back on a bench)
+    '1cd73169-7ed1-4a13-b07d-b664f2b97201': [['pull_up_bar', 'loop_band']], // Band-Assisted Chin-Up (a loop band, not any band)
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']] // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
   });
+
+  // Exercises that need a demonstrated ability, not just equipment (owner review
+  // 2026-12-04). The engine never chooses one unless ctx.abilities records it;
+  // nothing records abilities yet (a future personalization input), so today
+  // they are offered only when a person picks them. Equipment is still checked.
+  var ABILITY_REQUIREMENTS = freezeDeep({
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': { ability: 'chin_up_top',
+      note: 'Can hold the top of a chin-up (chin over the bar) for about 5 seconds, and has a sturdy box or stair to reach the top safely, never a chair.' }
+  });
+  function hasAbility(exerciseId, abilities) {
+    var gate = ABILITY_REQUIREMENTS[exerciseId];
+    return !gate || (Array.isArray(abilities) && abilities.indexOf(gate.ability) !== -1);
+  }
 
   // Optional range-of-motion variations: when the person owns the item, the
   // exercise carries a note offering it. The exercise itself never requires it.
@@ -277,7 +299,17 @@
       if (rules.beginnerOptions && ex.beginner_option && ex.beginner_option.exercise_id) {
         // slot_id keeps the slot's identity (the exercise as written) so the
         // equipment step still finds this slot's options and fallback.
+        // slot_written keeps the exercise as written, so the equipment step can
+        // go back to it when the beginner option isn't possible with the
+        // person's equipment (experience itself never reads equipment, R13).
+        var written = Object.assign({}, ex);
+        delete written.beginner_option;
         row = Object.assign({}, ex.beginner_option, { sets: ex.sets, slot_id: ex.slot_id || ex.exercise_id });
+        // Unless the written exercise needs an ability a beginner may not have
+        // yet (written_needs_ability: a full chin-up), in which case the slot's
+        // own options and fallback decide.
+        if (ex.beginner_option.written_needs_ability !== true) row.slot_written = written;
+        delete row.written_needs_ability;
         changes.push({ type: 'beginner_option', from: ex.name, to: row.name });
       }
       delete row.beginner_option;
@@ -297,32 +329,67 @@
 
   // ── Restructuring for equipment (R5, R6) ──────────────────────────────────
   // slots: { <exercise_id as written>: { options: [exercise rows], fallback } }
-  // fallback: { type: 'move_sets', to: <exercise_id>, max?: 2 }
+  // fallback: { type: 'move_sets', to: <exercise_id>, max?: 2, else?: <exercise row>, reason?: '<when neither>' }
   //         | { type: 'option', exercise: <exercise row> }
   //         | { type: 'drop', reason: '<written reason>' }
   // A swapped exercise keeps the built `sets`; everything else comes from the
   // option row. Never substitutes an exercise for a different target muscle:
   // the author writes options and fallbacks, this only applies them.
   var MOVE_SETS_MAX = 2;
+  // Moved sets never take an exercise past this many sets in one session (the
+  // most any gym Muscle Gain session programs for one exercise). Past it the
+  // slot uses its authored alternative or is skipped and reported: piling
+  // volume onto one exercise is not a substitute for variety (owner, 2026-12-04).
+  var EXERCISE_SETS_MAX = 5;
 
   function adaptForEquipment(exercises, ctx) {
     ctx = ctx || {};
     var inv = asInventory(ctx.inventory);
     var slots = ctx.slots || {};
     var setup = ctx.setup || 'home';
-    var ok = function (id) { return allowedInSetup(id, setup, inv); };
+    var abilities = ctx.abilities || [];
+    var ok = function (id) { return allowedInSetup(id, setup, inv) && hasAbility(id, abilities); };
     var changes = [];
     var unresolved = [];
     var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });
+
+    // A session never lists the same exercise twice (Phase 4): an option already
+    // in the session is skipped, and when the only usable choice is one the
+    // session already has, the missing slot's sets move onto it instead
+    // (capped like any move). Kept exercises are claimed first.
+    var used = {};
+    // ctx.taken: exercise ids already in the session from elsewhere (adaptSession
+    // adapting a length-plan addition), so an option never duplicates them.
+    (ctx.taken || []).forEach(function (t) { used[String(t)] = true; });
+    rows.forEach(function (r) { if (ok(r.ex.exercise_id)) used[String(r.ex.exercise_id)] = true; });
+    var fresh = function (o) { return o && ok(o.exercise_id) && !used[String(o.exercise_id)]; };
 
     // Pass 1: keep, swap to an option, or mark for a set move / drop.
     rows.forEach(function (r) {
       if (ok(r.ex.exercise_id)) return;
       var slot = slots[r.from];
-      var opt = slot && (slot.options || []).filter(function (o) { return o && ok(o.exercise_id); })[0];
-      if (!opt && slot && slot.fallback && slot.fallback.type === 'option' &&
-          slot.fallback.exercise && ok(slot.fallback.exercise.exercise_id)) opt = slot.fallback.exercise;
+      // A beginner option the person can't do: the exercise as written comes
+      // first, at the beginner's sets and effort, before any other option.
+      var w = r.ex.slot_written;
+      if (w && fresh(w)) {
+        used[String(w.exercise_id)] = true;
+        changes.push({ type: 'swap', from: r.ex.name, to: w.name, sets: r.ex.sets });
+        var keepW = { sets: r.ex.sets };
+        if (r.ex.effort_note != null) keepW.effort_note = r.ex.effort_note;
+        r.ex = Object.assign({}, clone(w), keepW);
+        return;
+      }
+      var opt = slot && (slot.options || []).filter(fresh)[0];
+      if (!opt && slot && slot.fallback && slot.fallback.type === 'option' && fresh(slot.fallback.exercise)) {
+        opt = slot.fallback.exercise;
+      }
+      if (!opt && slot) {
+        var dup = (slot.options || []).concat(slot.fallback && slot.fallback.type === 'option' ? [slot.fallback.exercise] : [])
+          .filter(function (o) { return o && ok(o.exercise_id) && used[String(o.exercise_id)]; })[0];
+        if (dup) { r.pending = { type: 'move_sets', to: dup.exercise_id }; return; }
+      }
       if (opt) {
+        used[String(opt.exercise_id)] = true;
         changes.push({ type: 'swap', from: r.ex.name, to: opt.name, sets: r.ex.sets });
         // The replacement keeps the built sets and any experience effort note,
         // so the experience prescription never depends on equipment.
@@ -348,14 +415,25 @@
         // An authored max may lower the limit, never raise it (+2 per target).
         var cap = fb.max != null ? Math.min(Number(fb.max) || 0, MOVE_SETS_MAX) : MOVE_SETS_MAX;
         var key = target ? target.from : null;
-        var room = target ? cap - (extra[key] || 0) : 0;
+        var room = target ? Math.min(cap - (extra[key] || 0), EXERCISE_SETS_MAX - (Number(target.ex.sets) || 0)) : 0;
         if (target && room > 0) {
           var add = Math.min(room, Number(r.ex.sets) || 0);
           extra[key] = (extra[key] || 0) + add;
           target.ex = Object.assign({}, target.ex, { sets: target.ex.sets + add });
           changes.push({ type: 'move_sets', from: r.ex.name, to: target.ex.name, sets: add });
+        } else if (fb.else && fresh(fb.else)) {
+          // The lift to move onto isn't in today's session (a shorter length
+          // cut it, or the plan adds it only at longer lengths), or it is
+          // already at its set limit: use the authored alternative instead.
+          used[String(fb.else.exercise_id)] = true;
+          var keep2 = { sets: r.ex.sets };
+          if (r.ex.effort_note != null) keep2.effort_note = r.ex.effort_note;
+          changes.push({ type: 'swap', from: r.ex.name, to: fb.else.name, sets: r.ex.sets });
+          r.ex = Object.assign({}, clone(fb.else), keep2);
+          r.pending = null;
         } else {
-          changes.push({ type: 'drop', name: r.ex.name, reason: 'move_sets target unavailable' });
+          changes.push({ type: 'drop', name: r.ex.name, reason: target ? 'set limit reached on ' + target.ex.name
+            : (fb.reason || 'move_sets target unavailable') });
         }
       } else if (fb.type === 'drop') {
         changes.push({ type: 'drop', name: r.ex.name, reason: fb.reason || '' });
@@ -374,12 +452,21 @@
         return (v && owns(inv, v.item)) ? Object.assign({}, ex, { variation_note: v.note }) : ex;
       });
     }
-    return { exercises: out, changes: changes, unresolved: unresolved };
+    // Which exercise now stands in for each exercise as written, so adapt can
+    // apply the session's own length plan to what the person will really do.
+    var standsFor = {};
+    rows.forEach(function (r) { if (!r.pending && r.from != null) standsFor[r.from] = r.ex.exercise_id; });
+    return { exercises: out, changes: changes, unresolved: unresolved, standsFor: standsFor };
   }
 
   // One session, end to end: experience (when the policy covers this setup),
   // then equipment, then a re-estimate against the target length. Mirrors
   // workout-duration.js: a session that no longer fits is flagged, never cut.
+  // The one exception is sets the engine itself moved (move_sets): they only
+  // use spare time, so when the session runs long they give way first, newest
+  // first (`length_moved_sets`, owner-approved 2026-12-04). Gym sessions always
+  // fit as built, so this never touches them. Home sessions use adaptSession,
+  // which applies the length plan to the adapted exercises instead.
   function adapt(built, ctx) {
     ctx = ctx || {};
     var setup = ctx.setup || 'home';
@@ -390,21 +477,41 @@
       exercises = e.exercises;
       changes = changes.concat(e.changes);
     }
-    var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup });
+    var q = adaptForEquipment(exercises, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities });
     changes = changes.concat(q.changes);
     // slot_id is internal bookkeeping; the session handed back carries none.
     var finalRows = q.exercises.map(function (ex) {
-      if (!('slot_id' in ex)) return ex;
+      if (!('slot_id' in ex) && !('slot_written' in ex)) return ex;
       var c = Object.assign({}, ex);
       delete c.slot_id;
+      delete c.slot_written;
       return c;
     });
-    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     var W = duration();
     // The target comes from ctx, or from the build result itself.
     var lengthMin = ctx.lengthMin || (built && !Array.isArray(built) && built.lengthMin) || null;
+    if (W && lengthMin && setup !== 'gym') {
+      var plan0 = ctx.plan || {};
+      var over0 = (plan0.overToleranceSec != null && isFinite(plan0.overToleranceSec))
+        ? Math.max(0, plan0.overToleranceSec) : W.OVER_TOLERANCE_SEC;
+      var limit0 = lengthMin * 60 + over0;
+      var moves = changes.filter(function (c) { return c.type === 'move_sets'; }).reverse();
+      moves.forEach(function (c) {
+        while (c.sets > 0 && W.estimate(finalRows, lengthMin, plan0.durationModel) > limit0) {
+          var i = -1;
+          finalRows.forEach(function (ex, k) { if (ex.name === c.to && i < 0) i = k; });
+          if (i < 0) break;
+          finalRows = finalRows.slice();
+          finalRows[i] = Object.assign({}, finalRows[i], { sets: finalRows[i].sets - 1 });
+          c.sets -= 1;
+          changes.push({ type: 'length_moved_sets', name: c.to, from: c.from, sets: 1 });
+        }
+      });
+      changes = changes.filter(function (c) { return !(c.type === 'move_sets' && c.sets === 0); });
+    }
+    var result = { exercises: finalRows, changes: changes, unresolved: q.unresolved };
     if (W && lengthMin) {
-      var sec = W.estimate(finalRows, lengthMin);
+      var sec = W.estimate(finalRows, lengthMin, (ctx.plan || {}).durationModel);
       result.estimateMin = Math.round(sec / 60);
       // Same tolerance rule as WorkoutDuration.build: a plan may tighten it.
       var plan = ctx.plan || {};
@@ -414,6 +521,106 @@
       result.fits = sec <= lengthMin * 60 + overSec;
     }
     return result;
+  }
+
+  // One session from its written Routine (roadmap 4.3.9H phase 4): the length
+  // plan is applied to the exercises the person will actually do, so a
+  // substitute that takes longer (unilateral work, longer rest) or a slot that
+  // can't be filled is accounted for by the session's own priorities rather
+  // than cut afterwards. Order:
+  //   1. beginner options (experience never reads equipment, R13)
+  //   2. equipment: options and fallbacks over the full Routine, and over every
+  //      exercise the length plan can add (an add that can't be done is skipped)
+  //   3. moved sets give way first if the Routine is over the length
+  //      (owner-approved 2026-12-04), newest first
+  //   4. WorkoutDuration.build with the plan's refs mapped to their stand-ins:
+  //      the same trim/add rules, essentials and floors as the gym build
+  //   5. the beginner starting-volume ramp and effort note on the built session
+  // A gym session is exactly build → adapt, unchanged (baseline lock).
+  function adaptSession(routine, plan, ctx) {
+    ctx = ctx || {};
+    var setup = ctx.setup || 'home';
+    var W = duration();
+    var lengthMin = ctx.lengthMin;
+    plan = plan || {};
+    if (setup === 'gym' || !W) return adapt(W ? W.build(routine, plan, lengthMin) : routine, ctx);
+    var changes = [];
+    var useExp = experienceRulesApply(setup, ctx.policy);
+    var expCtx = { experience: ctx.experience, plan: plan };     // no ramp yet
+    var rows = routine || [];
+    if (useExp) { var e1 = applyExperience(rows, expCtx); rows = e1.exercises; changes = changes.concat(e1.changes); }
+    var q = adaptForEquipment(rows, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities });
+    changes = changes.concat(q.changes);
+    var sf = Object.assign({}, q.standsFor);
+    var inSession = {};
+    q.exercises.forEach(function (ex) { inSession[String(ex.exercise_id)] = true; });
+    var m = function (ref) { return sf[ref] != null ? sf[ref] : ref; };
+    // Plan additions, each adapted on its own.
+    var add = [];
+    (plan.add || []).forEach(function (step) {
+      if (!step.exercise) { add.push({ sets: m(step.sets), to: step.to }); return; }
+      var r = [step.exercise];
+      if (useExp) r = applyExperience(r, expCtx).exercises;
+      var a = adaptForEquipment(r, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities, taken: Object.keys(inSession) });
+      var ex = a.exercises[0];
+      if (!ex || inSession[String(ex.exercise_id)]) {
+        changes.push({ type: 'length_add_unavailable', name: step.exercise.name });
+        return;
+      }
+      inSession[String(ex.exercise_id)] = true;
+      if (ex.exercise_id !== step.exercise.exercise_id) {
+        changes.push({ type: 'swap', from: step.exercise.name, to: ex.name, sets: ex.sets, length_add: true });
+        sf[step.exercise.exercise_id] = ex.exercise_id;
+      }
+      add.push(Object.assign({}, step, { exercise: ex }));
+    });
+    var p2 = Object.assign({}, plan, {
+      essential: (plan.essential || []).map(m),
+      minSets: Object.keys(plan.minSets || {}).reduce(function (o, k) { o[m(k)] = plan.minSets[k]; return o; }, {}),
+      trim: (plan.trim || []).map(function (t) { return t.cut != null ? { cut: m(t.cut) } : { sets: m(t.sets), to: t.to }; }),
+      add: add
+    });
+    var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
+      ? Math.max(0, plan.overToleranceSec) : W.OVER_TOLERANCE_SEC;
+    var limit = lengthMin * 60 + overSec;
+    var full = q.exercises;
+    changes.filter(function (c) { return c.type === 'move_sets'; }).reverse().forEach(function (c) {
+      while (c.sets > 0 && W.estimate(full, lengthMin, plan.durationModel) > limit) {
+        var i = -1;
+        full.forEach(function (ex, k) { if (ex.name === c.to && i < 0) i = k; });
+        if (i < 0) break;
+        full = full.slice();
+        full[i] = Object.assign({}, full[i], { sets: full[i].sets - 1 });
+        c.sets -= 1;
+        changes.push({ type: 'length_moved_sets', name: c.to, from: c.from, sets: 1 });
+      }
+    });
+    changes = changes.filter(function (c) { return !(c.type === 'move_sets' && c.sets === 0); });
+    var built = W.build(full, p2, lengthMin);
+    built.changes.forEach(function (c) {
+      var t = { removed: 'length_cut', sets_reduced: 'length_sets', added: 'length_added', sets_added: 'length_sets_added' }[c.action];
+      changes.push(Object.assign({ type: t }, c));
+    });
+    var out = built.exercises;
+    if (useExp) {
+      var e2 = applyExperience(out, { experience: ctx.experience, plan: p2,
+        completedInProgram: ctx.completedInProgram, trainingDays: ctx.trainingDays });
+      out = e2.exercises;
+      changes = changes.concat(e2.changes.filter(function (c) { return c.type === 'ramp'; }));
+    }
+    out = out.map(function (ex) {
+      var c = Object.assign({}, ex);
+      delete c.slot_id;
+      delete c.slot_written;
+      return c;
+    });
+    var sec = W.estimate(out, lengthMin, plan.durationModel);
+    // standsFor: written exercise id → the exercise that stands in for it today
+    // (equipment and beginner swaps, and length-plan additions); a written id
+    // with no entry was dropped or moved. Lets callers check what the length
+    // plan kept for each essential.
+    return { exercises: out, changes: changes, unresolved: q.unresolved, lengthMin: lengthMin,
+      estimateMin: Math.round(sec / 60), fits: sec <= limit, standsFor: sf };
   }
 
   // ── Weekly evaluation (D2) ────────────────────────────────────────────────
@@ -498,7 +705,11 @@
       if (gym.patterns[p] > 0 && !variant.patterns[p]) out.push({ kind: 'coverage', pattern: p });
     });
     GROUPS.forEach(function (g) {
-      if (variant.recovery.maxSessionDirect[g] > gym.recovery.maxSessionDirect[g]) {
+      // More sets in one session than the gym asks only matters for recovery
+      // once it is a hard session for that muscle (owner review 2026-12-04:
+      // 2 triceps sets where the gym had none is not a recovery concern).
+      if (variant.recovery.maxSessionDirect[g] > gym.recovery.maxSessionDirect[g] &&
+          variant.recovery.maxSessionDirect[g] >= HARD_SESSION_SETS) {
         out.push({ kind: 'recovery', group: g, measure: 'session_sets', variant: variant.recovery.maxSessionDirect[g], gym: gym.recovery.maxSessionDirect[g] });
       }
       if (variant.recovery.backToBack[g] > gym.recovery.backToBack[g]) {
@@ -531,6 +742,11 @@
       var picks = (slot.options || []).map(function (o) { return { via: 'option', ex: o }; });
       if (slot.fallback && slot.fallback.type === 'option' && slot.fallback.exercise) {
         picks.push({ via: 'fallback', ex: slot.fallback.exercise });
+      }
+      // A move's alternative (used when its target isn't in the session) is a
+      // substitute like any other.
+      if (slot.fallback && slot.fallback.type === 'move_sets' && slot.fallback.else) {
+        picks.push({ via: 'fallback_else', ex: slot.fallback.else });
       }
       picks.forEach(function (p) {
         var cand = p.ex && byId[String(p.ex.exercise_id)];
@@ -575,7 +791,7 @@
     HOUSEHOLD_ALTERNATIVES: HOUSEHOLD_ALTERNATIVES,
     OPTIONAL_VARIATIONS: OPTIONAL_VARIATIONS,
     TEST_CONFIGURATIONS: TEST_CONFIGURATIONS,
-    REQUIREMENTS: REQUIREMENTS,
+    REQUIREMENTS: REQUIREMENTS, ABILITY_REQUIREMENTS: ABILITY_REQUIREMENTS,
     EXPERIENCE_RULES: EXPERIENCE_RULES,
     PILOT_POLICY: PILOT_POLICY,
     MUSCLE_GROUPS: MUSCLE_GROUPS,
@@ -583,7 +799,7 @@
     INDIRECT_WEIGHT: INDIRECT_WEIGHT,
     HARD_SESSION_SETS: HARD_SESSION_SETS,
     REVIEW_RATIO: REVIEW_RATIO,
-    MOVE_SETS_MAX: MOVE_SETS_MAX,
+    MOVE_SETS_MAX: MOVE_SETS_MAX, EXERCISE_SETS_MAX: EXERCISE_SETS_MAX,
     normalizeInventory: normalizeInventory,
     hasHomeMinimum: hasHomeMinimum,
     canPerform: canPerform,
@@ -592,7 +808,7 @@
     applyExperience: applyExperience,
     adaptForEquipment: adaptForEquipment,
     reviewSlots: reviewSlots,
-    adapt: adapt,
+    adapt: adapt, adaptSession: adaptSession,
     evaluateWeek: evaluateWeek,
     reviewTriggers: reviewTriggers,
     hardChecks: hardChecks

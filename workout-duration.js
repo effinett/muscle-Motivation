@@ -37,7 +37,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
   var LENGTHS = Object.freeze([30, 45, 60, 90]);
   var DEFAULT_LENGTH = 60;
 
@@ -54,6 +54,26 @@
     changeoverSec: 75
   });
 
+  /* The detailed model (roadmap 4.3.9H phase 4) — opt-in per plan with
+   * `durationModel: 'detailed'`; every plan without it keeps MODEL exactly,
+   * so live gym sessions are unchanged. It adds what MODEL leaves out:
+   *   rep range    a rep set lasts setSetupSec + secPerRep × the range's
+   *                midpoint (8–12 → 45 s, the same as MODEL)
+   *   both sides   a row marked `per_side: true` (unilateral, reps per side)
+   *                works each side in turn, with a side switch between; rest
+   *                comes after both sides
+   *   setup        a row may carry `setup_sec`, once per exercise, for setup
+   *                beyond the usual changeover (anchoring a band in a door)
+   *   tempo        a row may carry `sec_per_rep` when a rep takes longer than
+   *                the generic 3.5 s (a 3–5 s lowering plus stepping back up for
+   *                a negative chin-up; walking the heels out and back)
+   * Rest and changeovers count as in MODEL. */
+  var DETAILED = Object.freeze({
+    secPerRep: 3.5,
+    setSetupSec: 10,
+    sideSwitchSec: 10
+  });
+
   // Tolerances: a session may run slightly over a short target, and "around
   // 90" means within a band under the target.
   var OVER_TOLERANCE_SEC = 120;   // never more than 2 min over
@@ -68,19 +88,30 @@
 
   function isTimed(ex) { return ex && ex.tracking === 'time'; }
 
-  function exerciseSec(ex) {
+  function isDetailed(model) { return model === 'detailed'; }
+
+  function exerciseSec(ex, model) {
     var sets = int(ex.sets, 0);
     if (sets <= 0) return 0;
-    var work = isTimed(ex) ? int(ex.reps_high, MODEL.setWorkSec) : MODEL.setWorkSec;
     var rest = int(ex.rest_sec, 90);
-    return sets * work + (sets - 1) * rest + MODEL.changeoverSec;
+    if (!isDetailed(model)) {
+      var work = isTimed(ex) ? int(ex.reps_high, MODEL.setWorkSec) : MODEL.setWorkSec;
+      return sets * work + (sets - 1) * rest + MODEL.changeoverSec;
+    }
+    var lo = int(ex.reps_low, 10), hi = int(ex.reps_high, lo);
+    var perRep = Number(ex.sec_per_rep) > 0 ? Number(ex.sec_per_rep) : DETAILED.secPerRep;
+    var side = isTimed(ex) ? hi : DETAILED.setSetupSec + perRep * (lo + hi) / 2;
+    var sides = ex.per_side === true ? 2 : 1;
+    var setWork = side * sides + (sides - 1) * DETAILED.sideSwitchSec;
+    return Math.round(sets * setWork + (sets - 1) * rest + MODEL.changeoverSec + Math.max(0, int(ex.setup_sec, 0)));
   }
 
-  /* Seconds for a session at a given length's warm-up (default 60). */
-  function estimate(exercises, lengthMin) {
+  /* Seconds for a session at a given length's warm-up (default 60). `model`
+   * is 'detailed' for the detailed model; anything else is MODEL. */
+  function estimate(exercises, lengthMin, model) {
     var warm = MODEL.warmupSec[isLength(lengthMin) ? lengthMin : DEFAULT_LENGTH];
     var total = warm;
-    (exercises || []).forEach(function (ex) { total += exerciseSec(ex); });
+    (exercises || []).forEach(function (ex) { total += exerciseSec(ex, model); });
     return total;
   }
 
@@ -106,6 +137,7 @@
    *   minSets:   { ref: n, … }       floor for essentials (default 3)
    *   trim: [ {cut: ref} | {sets: ref, to: n}, … ]   in the order to apply
    *   add:  [ {exercise: {...}} | {sets: ref, to: n}, … ] in the order to apply
+   *   durationModel: 'detailed'      optional; see DETAILED
    * } */
   function build(exercises, plan, lengthMin) {
     if (!isLength(lengthMin)) throw new Error('length must be one of ' + LENGTHS.join(', '));
@@ -128,7 +160,8 @@
       if (f == null) f = minSets[ex.name];
       return isEssential(ex) ? int(f, 3) : 1;
     }
-    function now() { return estimate(out, lengthMin); }
+    var model = plan.durationModel;
+    function now() { return estimate(out, lengthMin, model); }
 
     if (now() > targetSec + overSec) {
       (plan.trim || []).forEach(function (step) {
@@ -190,7 +223,7 @@
     var sec = now();
     var optionalSec = 0;
     // The block's own time; the changeover into it stays with the lifting.
-    out.forEach(function (e) { if (e.optional === true) optionalSec += exerciseSec(e) - MODEL.changeoverSec; });
+    out.forEach(function (e) { if (e.optional === true) optionalSec += exerciseSec(e, model) - MODEL.changeoverSec; });
     return {
       lengthMin: lengthMin,
       exercises: out,
@@ -248,7 +281,7 @@
   }
 
   var api = {
-    VERSION: VERSION, LENGTHS: LENGTHS, DEFAULT_LENGTH: DEFAULT_LENGTH, MODEL: MODEL,
+    VERSION: VERSION, LENGTHS: LENGTHS, DEFAULT_LENGTH: DEFAULT_LENGTH, MODEL: MODEL, DETAILED: DETAILED,
     OVER_TOLERANCE_SEC: OVER_TOLERANCE_SEC, UNDER_TOLERANCE_SEC: UNDER_TOLERANCE_SEC,
     isLength: isLength, estimate: estimate, build: build,
     lengthForSession: lengthForSession, evaluateWeek: evaluateWeek
