@@ -45,7 +45,9 @@ licensing approach, or provide a tested safe fallback. Never put Supabase respon
 tokens or user-specific HTML into Cache Storage. Cache policy changes, bundled dependencies and any
 deployment changes require their existing approvals. Install a complete version atomically; if it
 fails, retain the last usable version. Exercise update-now, later, multiple tabs, rollback and missing
-asset cases without deleting a version still needed by an active client.
+  asset cases without deleting a version still needed by an active client. A shell rollback is separate
+  from local-data rollback: require compatible snapshot/outbox schema versions and a migration strategy
+  that cannot strand or corrupt pending work when an older shell opens.
 
 **Local state.** Use one transactional, versioned IndexedDB store for a minimal active-workout snapshot
 and an ordered outbox, keyed by account and stable workout ID. A set operation commits the mutation and
@@ -89,6 +91,8 @@ optimization, not a requirement or guarantee.
   agree the signed-out/shared-device behavior and retention policy with Effi.
 - Prototype the transactional store and idempotent sync protocol in isolation, including a response
   lost after server commit, duplicate retries, two tabs/devices, conflict, sign-out, quota and eviction.
+  Exercise session expiry on offline reopen, an older pending set edit arriving after completion, and
+  an in-flight online request racing the outbox; neither ordering may silently overwrite newer data.
 - Test online start → offline set edit/add/delete → force close → offline reopen → offline finish →
   reconnect, including rest expiry and one-time PR/progression effects. Verify the server state and
   local unsent queue, not just UI appearance. Cover interruption at every write boundary.
