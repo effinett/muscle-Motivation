@@ -824,11 +824,14 @@ possible, not a slideshow.
 - **4.3.8A — Welcome.** Brief premium introduction.
 - **4.3.8B — Home walkthrough.** Today's Plan · weekly progress · nutrition · Coach Insight · Progress.
 - **4.3.8C — Train walkthrough.** Today's workout · workouts · Programs · Continue Program.
+  *Dependency (2026-12-05):* if the Training Experience Redesign (§10.17) lands before launch, this
+  step is written against the redesigned Train, not today's.
 - **4.3.8D — Nutrition walkthrough.** Food logging · calorie/protein targets · Quick Log.
 - **4.3.8E — Progress walkthrough.** Weight · trends · history.
 - **4.3.8F — Tour controls.** Skip · Next · Back · persistent completion · replay from Help/settings.
   Never force the tour on returning users.
-- **4.3.8G — Contextual education framework.** Introduce advanced features when encountered rather than
+- **4.3.8G — Contextual education framework.** *(Also the candidate home for the first-time Program
+  introduction, QA-04 in §10.17.)* Introduce advanced features when encountered rather than
   overloading first run.
 - **4.3.8H — Funnel instrumentation.** Tour started · skipped · completed · major step viewed.
 - **4.3.8I — Your plan, explained** *(owner requirement, recorded 2026-11-16)*. Extend the 4.3.7E value
@@ -1020,6 +1023,14 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     or sets added merely to fill unused time; the gym baseline stays locked. The chest flag was verified as
     a counting effect (all 64 flagged weeks match the gym exactly when the beginner close-hand push-up is
     counted as triceps). **Exit still open:** Effi signs off the 13 workouts.
+  - **Mobile QA on the QA account (owner, 2026-12-05): IN PROGRESS, not complete.** Verified so far, with
+    no defect: membership and Program access, Muscle Gain activation, all four length previews, Swap to
+    Dumbbell Press keeping sets and reps, rest timer, completion and history, the weekly counter, Program
+    advance, one-session length, exercise history, progression after a set increase, separate histories.
+    Findings QA-01–QA-05 are recorded in §10.16c and §10.17; checklist in `docs/test-account-mobile-e2e.md`.
+  - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
+    setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
+    they are built once.
   - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
     gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
@@ -1589,6 +1600,8 @@ unstable session identity would produce exactly the second workout system this p
 - **4.9.4 — User accent color.** Muscle Motivation red remains the default.
 - **4.9.5 — User preference framework.** Reusable settings architecture for future display/behavior
   preferences. This is **UI personalization** — distinct from the AI preference *learning* in 5.5.10.
+- **4.9.6 — Usage-aware Train (exploratory, QA-05 in §10.17).** Give frequently used actions more
+  prominence without making navigation unpredictable; investigate only, recorded 2026-12-05.
 
 ---
 
@@ -2239,6 +2252,63 @@ exercises** (standing rule, already enforced). Documented now; not part of the �
 authorized, and to be scheduled only with owner approval (candidates: 4.3.9H phase 6 Swap gate, 4.7.5
 Coach swaps).
 
+### 10.16c Swap ranking puts same-equipment angle variants above the same movement — **CONFIRMED, recorded 2026-12-05 (QA-02), proposed placement pending owner review**
+
+**Type: confirmed defect** (ranking quality; every suggestion is still a genuine replacement, so §10.16's
+safety guarantee holds). Found in mobile QA on the QA account: swapping flat Bench Press lists Decline
+Bench Press and Incline Bench Press before the flat Dumbbell Press. Reproduced in code on the live
+177-exercise catalog: Bench Press → Decline Bench Press, Incline Bench Press, Incline Dumbbell Press,
+Dumbbell Press, Dumbbell Floor Press; Romanian Deadlift → Stiff-Leg, Trap Bar, Conventional and Sumo
+Deadlift before Dumbbell Romanian Deadlift.
+
+**Cause.** Within the "close" tier, `exercise-substitution.js` orders by a metadata score in which
+`sameEquipment` (10) is the only strong signal after the family; nothing scores "same movement variant"
+(bench angle, hinge style, stance). The bench-press family in `exercise-core.js` records no angle in
+`VARIANT_DETAIL_BY_NAME`, so flat vs incline vs decline is invisible to ranking.
+
+**Direction (to be approved before building).** Record the meaningful variant details for the families
+where they change the movement (bench angle first; hinge style; squat stance), and add a "same variant"
+signal that outranks equipment within a tier, keeping equipment as the next signal. Shared intelligence:
+the same order serves Swap today, the adaptive engine's slot review and option order (4.3.9H), and Coach
+swaps (4.7.5). Benchmarks and the Swap golden lists change in the same PR; §10.16's eligibility rules do not
+change.
+
+**Proposed placement:** a small standalone fix **after the 4.3.9H phase 4 sign-off and before 4.3.9H
+phase 6**, because phase 6 puts Swap behind the person's equipment and should inherit the corrected order
+rather than be re-validated twice. It does not depend on adaptive Programs, so nothing built here is
+rebuilt later. Relates to §10.16b (prescription intelligence), which stays separate.
+
+## 10.17 Training Experience Redesign — **RECORDED 2026-12-05 (owner), placement pending owner review; nothing authorized**
+
+From the owner's mobile QA on the QA account (2026-12-05). These are product directions to investigate,
+not final requirements. **Binding constraints (owner):** audit the current Home, Train, Programs, workout
+history, custom Routines and Quick Session architecture first; consider free users, individual Program
+purchasers and members; deliver one cohesive UX proposal for owner review, not isolated fixes; preserve
+all existing educational content; do not start the redesign or interrupt the adaptive Programs work.
+
+| ID | Finding | Type | Main dependency / rework risk |
+|---|---|---|---|
+| QA-01 | Choose the workout length from Home, kept in sync with Train | UX improvement | 4.3.9H phase 6 adds a today-only home/gym setup switch to the same "today's session" controls; building a Home length control first means rebuilding it for the setup switch. The one-session rule stays (a choice applies to today; the saved default changes only on purpose) — QA confirmed the next workout correctly returned to 60 min |
+| QA-02 | Swap ranking: keep the original movement first | **Confirmed defect** | None on adaptive Programs → §10.16c |
+| QA-03 | Choose another Program workout without scrolling a long Program page | UX improvement | Today the session list sits in the Program page's fourth section ("Your Schedule"). The list of sessions comes from `schedules.js` and will not change with adaptive Programs; what each session loads will (phase 6) |
+| QA-04 | Workout-first Program pages: recommended workout, length, the person's split and other workouts first; education moved into guide cards or sections; a short, skippable first-time Program introduction (purchase or membership) | UX improvement + exploratory (intro) | High rework risk now: the five Program pages are bespoke static pages, and sections such as Muscle Gain's "Home / Dumbbell Swaps" become obsolete once Programs adapt to equipment (4.3.9H phase 6). The introduction overlaps 4.3.8G (contextual education) and must not duplicate the 4.3.8 tour |
+| QA-05 | Personalized Train: by entitlement, preferences and actual use. With a Program: recommended workout and length stay primary; other Program workouts, create a workout, saved workouts and Quick Session stay close. Without Program access: no irrelevant Program recommendations; custom, saved or Quick Session first. Explore giving frequent actions more prominence without unpredictable navigation | Exploratory | Entitlement already exists (4.3.6L). Whether a free user sees Programs as an upgrade path is a free/paid boundary question for the owner (4.5.4). Usage-based prominence needs usage signals and belongs with 4.9.5 (preference framework); navigation must stay predictable (4.3.4 app shell) |
+
+**Proposed sequence (for owner review):**
+1. **Now:** recorded only (this entry). QA-02 handled separately as §10.16c.
+2. **TX-1, audit and proposal** (documents only): after the 4.3.9H phase 4 sign-off, alongside phase 5
+   (storage, no visible change), so the proposal and the phase 6 wiring design are made together — one
+   "today's session" control for length and setup (QA-01), one session chooser (QA-03), and a Program page
+   structure that already assumes adaptive sessions (QA-04).
+3. **TX-2, implementation** of the approved proposal: together with or immediately after 4.3.9H phase 6,
+   never before it.
+4. **TX-3, exploratory personalization** (QA-05 usage-based prominence): with 4.9 Personalization.
+
+**Open decisions for the owner:** whether adaptive Programs (and so TX-2) land before or after the paid
+launch; if before, TX-2 must land before 4.3.8's copy lock, because 4.3.8B/C walk through Home and Train
+and would otherwise be rebuilt; and how a user without Program access should see Programs (hidden, or as an
+upgrade path).
+
 # 11. PROTECTED FUTURE COMMITMENTS
 
 These are explicitly retained. They may **move between phases with approval**. They may **not** silently
@@ -2338,6 +2408,9 @@ owner are annotated inline below; the decision record is `docs/ROADMAP-HISTORY.m
 - computer vision
 - multimodal Coach
 - future native-mobile consideration
+- Training Experience Redesign findings QA-01 to QA-05 *(recorded 2026-12-05 from owner mobile QA; §10.17;
+  placement pending owner review)*
+- Swap ranking that keeps the original movement first *(§10.16c, QA-02)*
 
 ---
 

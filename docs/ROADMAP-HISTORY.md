@@ -2173,3 +2173,11 @@ calf, chest and core trade-offs accepted for the pilot.
 on the QA account (in progress). The recovery script stays unapplied. Adaptive Programs stay disabled and
 the home workouts unpublished; no Program, enrolment, permission, Stripe or spending change.
 
+## 2026-12-05 — Mobile QA findings and the Training Experience Redesign recorded (planning record)
+
+From the owner's mobile QA on the QA account (in progress, not complete): QA-02 Swap ranking recorded as a
+confirmed defect (§10.16c, reproduced in code); QA-01, QA-03, QA-04 and QA-05 recorded as the Training
+Experience Redesign (§10.17), classified as UX improvements and exploratory ideas, with proposed
+placements awaiting the owner's review; added to the protected commitments; cross-referenced from 4.3.8C,
+4.3.8G, 4.3.9H phase 6 and 4.9.6. Nothing implemented or authorized; no phase reordered or renumbered.
+

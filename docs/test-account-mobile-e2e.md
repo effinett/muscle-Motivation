@@ -69,17 +69,30 @@ returning id, user_id, product, status, stripe_session_id, created_at;
 
 Tick each item; note anything odd with a screenshot.
 
+> **Progress (owner, 2026-12-05): IN PROGRESS — not complete.** Verified on the QA account so far:
+> membership activation and Program access; Muscle Gain activation; all four duration previews, with
+> exercises and sets changing appropriately; Bench Press Swap recommendations and a successful swap to
+> Dumbbell Press, keeping sets and rep range; the rest timer stays visible while scrolling; workout
+> completion and history (all 10 sets with weights and reps saved); the Home weekly workout counter
+> updated; the Program advanced from Upper A to Lower A; the next workout went back to the usual
+> 60 minutes (by design: a Train length applies to one session); previous exercise history retrieved;
+> progression kept the previous weight when the prescribed sets increased; Bench Press and Dumbbell
+> Press histories stayed separate. No defect found in these; four UX findings and one Swap ranking issue
+> recorded as QA-01…QA-05 (roadmap §10.16c and §10.17).
+
 **Workout**
-- [ ] Train → Muscle Gain → start the Program; today's session loads with exercises, sets and reps.
-- [ ] Change today's length (30 / 45 / 60 / 90): the session changes, and a different length
+- [x] Train → Muscle Gain → start the Program; today's session loads with exercises, sets and reps.
+- [x] Change today's length (30 / 45 / 60 / 90): the session changes, and a different length
       applies to today only.
-- [ ] Log at least three exercises: weight, reps, a set marked done; rest timer runs.
-- [ ] Finish the workout: the completion screen, then History shows it with the right exercises.
-- [ ] Next session of the same exercise: the progression suggestion appears and makes sense.
+- [x] Log at least three exercises: weight, reps, a set marked done; rest timer runs.
+- [x] Finish the workout: the completion screen, then History shows it with the right exercises.
+- [x] Home's weekly workout counter updates, and the Program moves to the next session (Upper A → Lower A).
+- [x] Next session of the same exercise: the progression suggestion appears and makes sense.
 
 **Swap** (open an exercise → Swap exercise)
-- [ ] Bench Press: "Best matches" lists close pressing alternatives, including Dumbbell Press and
-      the new Dumbbell Floor Press.
+- [~] Bench Press: "Best matches" lists close pressing alternatives, including Dumbbell Press and
+      the new Dumbbell Floor Press. *Swap to Dumbbell Press worked; flat Dumbbell Press ranks below the
+      barbell incline and decline presses (QA-02, roadmap §10.16c).*
 - [ ] Lat Pulldown: Band Lat Pulldown is a best match; rows are listed apart under "Related
       exercises" with the "different movement" hint.
 - [ ] Standing Calf Raise: Standing Dumbbell Calf Raise and Standing Bodyweight Calf Raise appear
@@ -89,17 +102,23 @@ Tick each item; note anything odd with a screenshot.
       "Related exercises".
 - [ ] Add Front Raise with the exercise picker, then Swap it: the "nothing in the library is a genuine
       replacement" note and no list.
-- [ ] After a swap, the replacement starts without the old exercise's weight (no weight carried over).
+- [x] After a swap, the replacement starts without the old exercise's weight (no weight carried over);
+      sets and rep range are kept, and the two exercises' histories stay separate.
 - [ ] Exercise picker search finds each of the 10 Phase 3 additions by name: Band Lat Pulldown, Band
       Leg Extension, Brisk Walk, Dumbbell Floor Press, Dumbbell Pullover, Single-Leg Bodyweight Calf
       Raise, Single-Leg Dumbbell Calf Raise, Slider Leg Curl, Standing Bodyweight Calf Raise, Standing
       Dumbbell Calf Raise.
+- [ ] Catalog release 2 (live 2026-12-05): picker search finds Dumbbell Bent-Over Row, Floor Dumbbell
+      Pullover, Dumbbell Hip Thrust, Hamstring Walkout, Band-Assisted Chin-Up, Negative Chin-Up and
+      Close-Grip Push-Up; searching "bent over dumbbell row" picks Dumbbell Bent-Over Row; Swap on
+      Close-Grip Bench Press offers Close-Grip Push-Up.
 
 **PWA / cache**
 - [ ] Close the app fully, reopen: still signed in; today's session unchanged.
 - [ ] Airplane mode briefly: the app shows its offline state and doesn't show stale data as new.
-- [ ] Claude checks the HTTP cache headers of the deployed pages and scripts at the same time
-      (read-only) and reports them with the results.
+- [~] Claude checks the HTTP cache headers of the deployed pages and scripts at the same time
+      (read-only) and reports them with the results. *Scripts checked 2026-12-05 (`program-variants.js`:
+      `public, max-age=0, must-revalidate`); pages still to check alongside the device test.*
 
 ## 4. Afterwards
 
