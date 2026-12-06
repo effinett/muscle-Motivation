@@ -3363,6 +3363,9 @@
       // Previous-performance and history belong to the OLD identity — drop them
       // and reload ID-first (Phase 4.2.1J) for the new one.
       ex.last_perf = null; ex.last_weight = null; ex.last_reps = null; ex.history = [];
+      // A programmed weight or reps value belongs to the exercise as written, so it
+      // never carries onto a different exercise either (weights never transfer).
+      ex.programmed_weight = null; ex.programmed_reps = null;
       await Promise.all([loadLastPerf(ex), loadExerciseHistory(ex)]);
 
       // §14/§17 — the set COUNT is the prescription and is preserved, but the
@@ -3378,10 +3381,36 @@
       }));
 
       renderExercises();
-      showToast('Swapped to ' + name + ' — target sets kept, weights reset.');
+      showToast(swapConfirmationText(name, hasOwnHistory(ex), seed, ex.last_weight));
     } finally {
       endAction(lockKey);
     }
+  }
+
+  // Did the replacement's OWN history load (by its identity, never the old one's)?
+  function hasOwnHistory(ex) {
+    return !!ex && ((Array.isArray(ex.history) && ex.history.length > 0) || ex.last_perf != null);
+  }
+
+  // The swap confirmation says what actually happened (roadmap §10.16c, QA-02).
+  // Every number here comes from the replacement's OWN history, loaded by its
+  // identity; weights are never carried between exercises.
+  //   own last weight repeated      → "using your last <X> weight (60 lb)"
+  //   progression moved the weight  → "set to 65 lb from your <X> progression"
+  //   own history, no weight        → "using your <X> history" (bodyweight, timed)
+  //   no history                    → "no history for it yet, so it starts fresh"
+  function swapConfirmationText(name, ownHistory, seedWeight, lastWeight) {
+    var lead = 'Swapped to ' + name + ' — sets kept';
+    var seed = seedWeight != null && isFinite(Number(seedWeight)) ? Number(seedWeight) : null;
+    var last = lastWeight != null && isFinite(Number(lastWeight)) ? Number(lastWeight) : null;
+    if (ownHistory && seed != null && last != null && seed === last) {
+      return lead + ', using your last ' + name + ' weight (' + seed + ' lb).';
+    }
+    if (ownHistory && seed != null) {
+      return lead + ', set to ' + seed + ' lb from your ' + name + ' progression.';
+    }
+    if (ownHistory) return lead + ', using your ' + name + ' history.';
+    return lead + '. No history for it yet, so it starts fresh.';
   }
 
   // Entry point: a Routine/template editor row.
