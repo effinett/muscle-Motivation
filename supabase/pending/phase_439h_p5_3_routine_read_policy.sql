@@ -33,10 +33,60 @@ DECLARE
      JOIN programs g ON ((g.id = pr.program_id)))
      JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
   WHERE ((v.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))))';
-  v_expr text; v_roles text; v_cmd text;
+  v_expr text; v_roles text; v_cmd text; v_set text; v_cols text; v_n int; v_priv text;
 BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
     RAISE EXCEPTION 'p5_3 aborted: program_routine_variants does not exist (apply p5_1 first).';
+  END IF;
+
+  -- p5_3: verify the variant table, its single policy, its grants and the helper.
+  SELECT string_agg(column_name || ':' || udt_name || ':' || is_nullable || ':' || coalesce(column_default, ''), '|' ORDER BY ordinal_position)
+    INTO v_cols FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'program_routine_variants';
+  IF v_cols IS DISTINCT FROM 'id:uuid:NO:gen_random_uuid()|program_routine_id:uuid:NO:|setup:text:NO:|routine_id:uuid:NO:|length_plan:jsonb:YES:|slot_spec:jsonb:NO:''{}''::jsonb|created_at:timestamptz:NO:now()|updated_at:timestamptz:NO:now()' THEN
+    RAISE EXCEPTION 'p5_3 aborted: program_routine_variants columns differ: %', v_cols;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routine_variants'::regclass AND relrowsecurity AND NOT relforcerowsecurity) THEN
+    RAISE EXCEPTION 'p5_3 aborted: RLS is not enabled (or is forced) on program_routine_variants.';
+  END IF;
+  SELECT count(*) INTO v_n FROM pg_policy WHERE polrelid = 'public.program_routine_variants'::regclass;
+  IF v_n <> 1 OR NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.program_routine_variants'::regclass
+        AND polname = 'program_routine_variants_read_entitled' AND polcmd = 'r' AND polpermissive
+        AND polroles::regrole[]::text = '{authenticated}'
+        AND pg_get_expr(polqual, polrelid) = '(mm_private.platform_routine_published(routine_id) AND (EXISTS ( SELECT 1
+   FROM ((program_routines pr
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((pr.id = program_routine_variants.program_routine_id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text)))))))') THEN
+    RAISE EXCEPTION 'p5_3 aborted: program_routine_variants must have exactly the reviewed read policy (% policies).', v_n;
+  END IF;
+  SELECT coalesce(string_agg(grantee || ':' || privilege_type, ',' ORDER BY grantee, privilege_type), '') INTO v_priv
+    FROM information_schema.role_table_grants
+   WHERE table_schema = 'public' AND table_name = 'program_routine_variants' AND grantee IN ('anon', 'authenticated');
+  IF v_priv <> 'authenticated:SELECT' THEN
+    RAISE EXCEPTION 'p5_3 aborted: program_routine_variants grants are "%", expected authenticated:SELECT only.', v_priv;
+  END IF;
+  IF to_regprocedure('mm_private.platform_routine_published(uuid)') IS NULL
+     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('mm_private.platform_routine_published(uuid)'))
+     OR has_function_privilege('anon', 'mm_private.platform_routine_published(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'mm_private.platform_routine_published(uuid)', 'EXECUTE')
+     OR has_schema_privilege('anon', 'mm_private', 'USAGE') THEN
+    RAISE EXCEPTION 'p5_3 aborted: mm_private.platform_routine_published is missing, not definer, or exposed to anon.';
+  END IF;
+
+  -- p5_3: RLS on, and the exact policy sets, on workout_templates and program_routines.
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.workout_templates'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routines'::regclass AND relrowsecurity) THEN
+    RAISE EXCEPTION 'p5_3 aborted: RLS is not enabled on workout_templates or program_routines.';
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass;
+  IF v_set IS DISTINCT FROM 'workout_templates_delete:d:true:{authenticated},workout_templates_insert:a:true:{authenticated},workout_templates_select:r:true:{authenticated},workout_templates_update:w:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 aborted: workout_templates policies differ from the reviewed set: %', v_set;
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.program_routines'::regclass;
+  IF v_set IS DISTINCT FROM 'program_routines_read_entitled:r:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 aborted: program_routines policies differ from the reviewed set: %', v_set;
   END IF;
   SELECT pg_get_expr(polqual, polrelid), polroles::regrole[]::text, polcmd::text
     INTO v_expr, v_roles, v_cmd
@@ -78,6 +128,22 @@ BEGIN
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
   IF v_expr IS DISTINCT FROM k_after THEN
     RAISE EXCEPTION 'p5_3 aborted: the new policy differs from the reviewed post-migration text: %', v_expr;
+  END IF;
+
+  -- p5_3 post-check: RLS on, and the exact policy sets, on workout_templates and program_routines.
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.workout_templates'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routines'::regclass AND relrowsecurity) THEN
+    RAISE EXCEPTION 'p5_3 post-check aborted: RLS is not enabled on workout_templates or program_routines.';
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass;
+  IF v_set IS DISTINCT FROM 'workout_templates_delete:d:true:{authenticated},workout_templates_insert:a:true:{authenticated},workout_templates_select:r:true:{authenticated},workout_templates_update:w:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 post-check aborted: workout_templates policies differ from the reviewed set: %', v_set;
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.program_routines'::regclass;
+  IF v_set IS DISTINCT FROM 'program_routines_read_entitled:r:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 post-check aborted: program_routines policies differ from the reviewed set: %', v_set;
   END IF;
   RAISE NOTICE 'p5_3 FRESH: workout_templates_select now also reads through program_routine_variants.';
 END

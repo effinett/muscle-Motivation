@@ -21,8 +21,27 @@ DECLARE
      JOIN programs g ON ((g.id = pr.program_id)))
      JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
   WHERE ((v.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))))';
-  v_expr text;
+  v_expr text; v_set text;
 BEGIN
+  IF to_regclass('public.workout_templates') IS NULL OR to_regclass('public.program_routines') IS NULL THEN
+    RAISE EXCEPTION 'p5_3 recovery refused: workout_templates or program_routines is missing.';
+  END IF;
+
+  -- p5_3 recovery: RLS on, and the exact policy sets, on workout_templates and program_routines.
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.workout_templates'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routines'::regclass AND relrowsecurity) THEN
+    RAISE EXCEPTION 'p5_3 recovery aborted: RLS is not enabled on workout_templates or program_routines.';
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass;
+  IF v_set IS DISTINCT FROM 'workout_templates_delete:d:true:{authenticated},workout_templates_insert:a:true:{authenticated},workout_templates_select:r:true:{authenticated},workout_templates_update:w:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 recovery aborted: workout_templates policies differ from the reviewed set: %', v_set;
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.program_routines'::regclass;
+  IF v_set IS DISTINCT FROM 'program_routines_read_entitled:r:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 recovery aborted: program_routines policies differ from the reviewed set: %', v_set;
+  END IF;
   SELECT pg_get_expr(polqual, polrelid) INTO v_expr
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
   IF v_expr = k_before THEN RAISE NOTICE 'p5_3 recovery: policy already original. No change.'; RETURN; END IF;
@@ -44,6 +63,22 @@ BEGIN
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
   IF v_expr IS DISTINCT FROM k_before THEN
     RAISE EXCEPTION 'p5_3 recovery aborted: restored text differs: %', v_expr;
+  END IF;
+
+  -- p5_3 recovery post-check: RLS on, and the exact policy sets, on workout_templates and program_routines.
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.workout_templates'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routines'::regclass AND relrowsecurity) THEN
+    RAISE EXCEPTION 'p5_3 recovery post-check aborted: RLS is not enabled on workout_templates or program_routines.';
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass;
+  IF v_set IS DISTINCT FROM 'workout_templates_delete:d:true:{authenticated},workout_templates_insert:a:true:{authenticated},workout_templates_select:r:true:{authenticated},workout_templates_update:w:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 recovery post-check aborted: workout_templates policies differ from the reviewed set: %', v_set;
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.program_routines'::regclass;
+  IF v_set IS DISTINCT FROM 'program_routines_read_entitled:r:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_3 recovery post-check aborted: program_routines policies differ from the reviewed set: %', v_set;
   END IF;
   RAISE NOTICE 'p5_3 recovery: policy restored.';
 END

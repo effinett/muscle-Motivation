@@ -4,23 +4,32 @@
 -- Roadmap 4.3.9H phase 5 (storage), plan §3.6. Adds one nullable column; no existing row changes (every value starts NULL).
 -- Owner approval is required for this file on its own (2026-12-06: prepare, do not apply).
 --
--- The person's equipment as individual items (program-variants.js ITEMS, e.g.
--- dumbbells, adjustable_bench, loop_band; 'full_gym' for a gym). NULL keeps
--- today's behaviour (derived from gym_access). Written by the person through the
--- existing own-row profile policies. Nothing reads it until phase 6, behind a flag.
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS equipment text[];
-COMMENT ON COLUMN public.profiles.equipment IS
-  'Owned equipment items (roadmap 4.3.9H). NULL = derive from gym_access, as before.';
-
+-- NULL vs empty array (owner review 2026-12-06):
+--   NULL  = the person has not set equipment: phase 6 keeps today's behaviour and
+--           derives the setup from profiles.gym_access.
+--   '{}'  = the person has said they own no equipment: the equipment-free setup.
+-- The column has no default, so every existing profile stays NULL (unchanged
+-- behaviour); nothing reads it until phase 6, behind a flag. Written by the person
+-- through the existing own-row profile policies. One DO statement.
 DO $mig$
-DECLARE v_type text; v_set int;
+DECLARE v_type text; v_null text; v_def text; v_set int;
 BEGIN
-  SELECT udt_name INTO v_type FROM information_schema.columns
+  IF to_regclass('public.profiles') IS NULL THEN RAISE EXCEPTION 'p5_2 aborted: public.profiles is missing.'; END IF;
+  SELECT udt_name, is_nullable, column_default INTO v_type, v_null, v_def FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'equipment';
-  IF v_type IS DISTINCT FROM '_text' THEN
-    RAISE EXCEPTION 'p5_2 aborted: profiles.equipment type %, expected text[].', v_type;
+  IF v_type IS NULL THEN
+    ALTER TABLE public.profiles ADD COLUMN equipment text[];
+    RAISE NOTICE 'p5_2 FRESH: profiles.equipment added.';
+  ELSE
+    RAISE NOTICE 'p5_2 REPLAY: profiles.equipment exists; verifying, no change.';
+  END IF;
+  COMMENT ON COLUMN public.profiles.equipment IS 'Owned equipment items (roadmap 4.3.9H; program-variants.js ITEMS, or full_gym). NULL = not set: keep deriving from gym_access, exactly as before. An empty array {} = the person has said they own no equipment (equipment-free). NULL and {} are different answers and must never be treated as the same.';
+  SELECT udt_name, is_nullable, column_default INTO v_type, v_null, v_def FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'equipment';
+  IF v_type IS DISTINCT FROM '_text' OR v_null <> 'YES' OR v_def IS NOT NULL THEN
+    RAISE EXCEPTION 'p5_2 aborted: profiles.equipment is %/% default %, expected nullable text[] with no default.', v_type, v_null, v_def;
   END IF;
   SELECT count(*) INTO v_set FROM public.profiles WHERE equipment IS NOT NULL;
-  RAISE NOTICE 'p5_2: profiles.equipment ready (% profiles with a value).', v_set;
+  RAISE NOTICE 'p5_2: verified (% profiles with a value).', v_set;
 END
 $mig$;

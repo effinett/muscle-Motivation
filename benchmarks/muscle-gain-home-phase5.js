@@ -84,8 +84,15 @@ const SELECT_POLICY_VARIANT_PATH_SQL = `(is_platform = true AND visibility = 'pu
              AND (p.product = g.slug
                   OR (p.product = 'ai_membership' AND g.included_with_membership AND g.status = 'published'))))`;
 
+// program_routine_variants_read_entitled as PostgreSQL stores it (pg_get_expr), captured
+// from the generated p5_1 on the isolated test database 2026-12-06. The Routine must be
+// PUBLISHED (owner review 2026-12-06: the mapping alone never exposes unpublished
+// content) and the member entitled exactly as for program_routines.
+const VARIANT_POLICY = "(mm_private.platform_routine_published(routine_id) AND (EXISTS ( SELECT 1\n   FROM ((program_routines pr\n     JOIN programs g ON ((g.id = pr.program_id)))\n     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY['active'::text, 'past_due'::text])))))\n  WHERE ((pr.id = program_routine_variants.program_routine_id) AND ((p.product = g.slug) OR ((p.product = 'ai_membership'::text) AND g.included_with_membership AND (g.status = 'published'::text)))))))";
+
 module.exports = {
   PROGRAM_SLUG, PROGRAM_ID, OWNER_ID, PROGRAM_ROUTINE_IDS, SESSION_NAMES,
   stableId, routineId, variantId,
-  SELECT_POLICY_BEFORE, SELECT_POLICY_AFTER, SELECT_POLICY_ORIGINAL_SQL, SELECT_POLICY_VARIANT_PATH_SQL
+  SELECT_POLICY_BEFORE, SELECT_POLICY_AFTER, SELECT_POLICY_ORIGINAL_SQL, SELECT_POLICY_VARIANT_PATH_SQL,
+  VARIANT_POLICY
 };

@@ -68,7 +68,8 @@ test('p5_4 inserts private platform Routines only, and never updates or deletes'
   const m4 = built['phase_439h_p5_4_muscle_gain_home_variants.sql'];
   assert.match(m4, /SELECT routine_id, k_owner, name, exercises, 'muscle', true, 'private'/);
   // 'published' may appear only inside the pinned policy text it checks, never as a value written.
-  const withoutPolicy = m4.split(S.SELECT_POLICY_AFTER.replace(/'/g, "''")).join('');
+  const withoutPolicy = [S.SELECT_POLICY_AFTER, S.VARIANT_POLICY]
+    .reduce((t, p) => t.split(p.replace(/'/g, "''")).join(''), m4);
   assert.doesNotMatch(withoutPolicy, /'published'/);
   assert.doesNotMatch(m4, /\bUPDATE\s+public\./i);
   assert.doesNotMatch(m4, /\bDELETE\s+FROM\b/i);
@@ -77,20 +78,62 @@ test('p5_4 inserts private platform Routines only, and never updates or deletes'
   assert.match(m4, /apply p5_3 first/);
 });
 
-test('p5_1 creates a new table only: entitled read, no anon access, no client writes', () => {
+test('p5_1 creates a new table only: published-and-entitled read, no anon access, no client writes', () => {
   const m1 = built['phase_439h_p5_1_program_routine_variants.sql'];
-  assert.match(m1, /CREATE TABLE IF NOT EXISTS public\.program_routine_variants/);
+  assert.match(m1, /CREATE TABLE public\.program_routine_variants/);
   assert.match(m1, /FOR SELECT TO authenticated/);
-  assert.match(m1, /REVOKE ALL ON public\.program_routine_variants FROM anon;/);
-  assert.match(m1, /REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public\.program_routine_variants FROM authenticated;/);
+  // Owner review 2026-12-06: the mapping (slot_spec, length_plan) is readable only once its
+  // Routine is published, so entitled access alone never exposes unpublished content.
+  assert.match(S.VARIANT_POLICY, /^\(mm_private\.platform_routine_published\(routine_id\) AND /);
+  assert.match(m1, /SECURITY DEFINER SET search_path = public, pg_temp/);
+  assert.match(m1, /w\.is_platform AND w\.visibility = 'published'/);
+  assert.match(m1, /REVOKE ALL ON FUNCTION mm_private\.platform_routine_published\(uuid\) FROM PUBLIC, anon;/);
+  assert.match(m1, /REVOKE ALL ON TABLE public\.program_routine_variants FROM anon, authenticated;/);
+  assert.match(m1, /GRANT SELECT ON TABLE public\.program_routine_variants TO authenticated;/);
+  assert.match(m1, /IF v_priv <> 'authenticated:SELECT' THEN/);
   assert.doesNotMatch(m1, /ALTER TABLE public\.(?!program_routine_variants)/);
 });
 
-test('p5_2 adds one nullable column and nothing else', () => {
+test('p5_2 adds one nullable column, and NULL and the empty array stay different answers', () => {
   const m2 = built['phase_439h_p5_2_profiles_equipment.sql'];
-  assert.match(m2, /ALTER TABLE public\.profiles ADD COLUMN IF NOT EXISTS equipment text\[\];/);
-  const ddl = m2.split('\n').filter((l) => /^(ALTER|CREATE|DROP|UPDATE|INSERT|DELETE)\b/.test(l));
-  assert.deepStrictEqual(ddl, ['ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS equipment text[];']);
+  assert.match(m2, /ALTER TABLE public\.profiles ADD COLUMN equipment text\[\];/);
+  assert.doesNotMatch(m2, /\bDEFAULT\b(?! is| IS)/, 'no default: every existing profile stays NULL');
+  assert.doesNotMatch(m2, /\bUPDATE\s+public\./i);
+  assert.match(m2, /NULL = not set: keep deriving from gym_access/);
+  assert.match(m2, /An empty array \{\} = the person has said they own no equipment/);
+  // The recovery treats an empty "no equipment" answer as data that must not be lost.
+  assert.match(built['phase_439h_p5_2_profiles_equipment_recovery.sql'], /WHERE equipment IS NOT NULL/);
+});
+
+test('every migration and recovery is one DO statement with its dependency checks', () => {
+  for (const [f, sql] of Object.entries(built)) {
+    const body = sql.split('\n').filter((l) => l.trim() && !l.startsWith('--')).join('\n');
+    assert.match(body, /^DO \$(mig|rec)\$/, f + ' starts with one DO block');
+    assert.match(body, /\$(mig|rec)\$;$/, f + ' ends with that block');
+    assert.strictEqual((body.match(/^DO \$/gm) || []).length, 1, f + ' has exactly one statement');
+  }
+  assert.match(built['phase_439h_p5_1_program_routine_variants.sql'], /public\.set_updated_at\(\) is missing/);
+  assert.match(built['phase_439h_p5_1_program_routine_variants.sql'], /a required table/);
+  assert.match(built['phase_439h_p5_2_profiles_equipment.sql'], /public\.profiles is missing/);
+  assert.match(built['phase_439h_p5_4_muscle_gain_home_variants.sql'], /programs or exercises is missing/);
+  assert.match(built['phase_439h_p5_4_muscle_gain_home_variants_recovery.sql'], /workout_templates or workouts is missing/);
+  assert.match(built['phase_439h_p5_3_routine_read_policy_recovery.sql'], /workout_templates or program_routines is missing/);
+});
+
+test('p5_3, its recovery and p5_4 pin the exact policy sets, mode, roles and grants', () => {
+  const sets = /workout_templates_delete:d:true:\{authenticated\},workout_templates_insert:a:true:\{authenticated\},workout_templates_select:r:true:\{authenticated\},workout_templates_update:w:true:\{authenticated\}/;
+  for (const f of ['phase_439h_p5_3_routine_read_policy.sql', 'phase_439h_p5_3_routine_read_policy_recovery.sql',
+    'phase_439h_p5_4_muscle_gain_home_variants.sql']) {
+    assert.match(built[f], sets, f);
+    assert.match(built[f], /program_routines_read_entitled:r:true:\{authenticated\}/, f);
+    assert.match(built[f], /relrowsecurity/, f);
+  }
+  for (const f of ['phase_439h_p5_1_program_routine_variants.sql', 'phase_439h_p5_3_routine_read_policy.sql',
+    'phase_439h_p5_4_muscle_gain_home_variants.sql']) {
+    assert.match(built[f], /must have exactly the reviewed read policy/, f);
+    assert.match(built[f], /expected authenticated:SELECT only/, f);
+    assert.match(built[f], /exposed to anon/, f);
+  }
 });
 
 test('p5_3 keeps today\'s read path and adds one with identical conditions', () => {
@@ -123,7 +166,7 @@ test('p5_3 keeps today\'s read path and adds one with identical conditions', () 
 test('recoveries refuse unsafe states instead of forcing them', () => {
   assert.match(built['phase_439h_p5_1_program_routine_variants_recovery.sql'], /recover p5_4 first/);
   assert.match(built['phase_439h_p5_1_program_routine_variants_recovery.sql'], /recover p5_3 first/);
-  assert.match(built['phase_439h_p5_2_profiles_equipment_recovery.sql'], /profiles have saved equipment/);
+  assert.match(built['phase_439h_p5_2_profiles_equipment_recovery.sql'], /profiles have saved equipment \(including empty/);
   assert.match(built['phase_439h_p5_4_muscle_gain_home_variants_recovery.sql'], /no longer private/);
   assert.match(built['phase_439h_p5_4_muscle_gain_home_variants_recovery.sql'], /workouts were started from a home Routine/);
 });

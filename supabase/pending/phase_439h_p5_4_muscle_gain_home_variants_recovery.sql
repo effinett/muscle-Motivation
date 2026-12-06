@@ -11,6 +11,16 @@ DECLARE
   k_variants CONSTANT uuid[] := ARRAY['27735e47-8de9-5526-8a80-e063ec6e31e3','2f60e460-1449-5616-8674-43616ecfa49a','ad8046a6-eb86-5d87-8860-6ecc533d0be6','976a81c0-ae6b-530b-878d-8bf60e0ed981','c473549b-a04c-5082-8087-490f381abd58','58315e09-d0c6-53ca-8974-90d753f18279','4e07d0eb-5592-5156-87ac-a918385c0f41','54a948fd-6e50-52a0-8a0c-2261652a6ed6','c31dd30d-b76d-56dc-8b11-d92f51036a69','7fd2635f-ce3f-5388-8444-3e9878cd961d','1c71b5e2-d5b0-5089-88c9-91ea4c3216b0','1fe3e8f6-868b-53a5-8550-d3db16232515','539a8ef9-604d-5b9e-8ef9-e28790ed7d87']::uuid[];
   v_wt int; v_var int; v_pub int; v_used int;
 BEGIN
+  IF to_regclass('public.workout_templates') IS NULL OR to_regclass('public.workouts') IS NULL THEN
+    RAISE EXCEPTION 'p5_4 recovery refused: workout_templates or workouts is missing.';
+  END IF;
+  IF to_regclass('public.program_routine_variants') IS NULL THEN
+    SELECT count(*) INTO v_wt FROM public.workout_templates WHERE id = ANY (k_routines);
+    IF v_wt <> 0 THEN
+      RAISE EXCEPTION 'p5_4 recovery refused: the variant table is gone but % home Routines remain; review by hand.', v_wt;
+    END IF;
+    RAISE NOTICE 'p5_4 recovery: nothing to remove. No change.'; RETURN;
+  END IF;
   SELECT count(*) INTO v_wt FROM public.workout_templates WHERE id = ANY (k_routines);
   SELECT count(*) INTO v_var FROM public.program_routine_variants WHERE id = ANY (k_variants);
   IF v_wt = 0 AND v_var = 0 THEN RAISE NOTICE 'p5_4 recovery: nothing to remove. No change.'; RETURN; END IF;

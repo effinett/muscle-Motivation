@@ -3,22 +3,30 @@
 -- and the reviewed Phase 4 draft benchmarks/muscle-gain-home.js)
 -- Roadmap 4.3.9H phase 5 (storage), plan §3.6. RECOVERY for p5_1. Never run automatically; owner approval only.
 -- Owner approval is required for this file on its own (2026-12-06: prepare, do not apply).
--- Drops the table only while it is empty (run p5_4's recovery first).
+-- Drops the table and the helper only while the table is empty and no policy
+-- reads it (run p5_4's and p5_3's recoveries first). One DO statement.
 DO $rec$
-DECLARE v_rows int;
+DECLARE v_rows int; v_other int;
 BEGIN
-  IF to_regclass('public.program_routine_variants') IS NULL THEN
-    RAISE NOTICE 'p5_1 recovery: table already absent. No change.'; RETURN;
+  IF to_regclass('public.program_routine_variants') IS NULL
+     AND to_regprocedure('mm_private.platform_routine_published(uuid)') IS NULL THEN
+    RAISE NOTICE 'p5_1 recovery: already absent. No change.'; RETURN;
   END IF;
-  SELECT count(*) INTO v_rows FROM public.program_routine_variants;
-  IF v_rows <> 0 THEN
-    RAISE EXCEPTION 'p5_1 recovery refused: % variant rows exist (recover p5_4 first).', v_rows;
+  IF to_regclass('public.program_routine_variants') IS NOT NULL THEN
+    SELECT count(*) INTO v_rows FROM public.program_routine_variants;
+    IF v_rows <> 0 THEN
+      RAISE EXCEPTION 'p5_1 recovery refused: % variant rows exist (recover p5_4 first).', v_rows;
+    END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass
               AND pg_get_expr(polqual, polrelid) LIKE '%program_routine_variants%') THEN
     RAISE EXCEPTION 'p5_1 recovery refused: workout_templates_select still reads the table (recover p5_3 first).';
   END IF;
-  DROP TABLE public.program_routine_variants;
-  RAISE NOTICE 'p5_1 recovery: table dropped.';
+  DROP TABLE IF EXISTS public.program_routine_variants;
+  DROP FUNCTION IF EXISTS mm_private.platform_routine_published(uuid);
+  SELECT count(*) INTO v_other FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mm_private';
+  SELECT v_other + count(*) INTO v_other FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mm_private';
+  IF v_other = 0 THEN DROP SCHEMA IF EXISTS mm_private; END IF;
+  RAISE NOTICE 'p5_1 recovery: table and helper dropped.';
 END
 $rec$;

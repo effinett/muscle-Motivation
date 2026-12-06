@@ -3,7 +3,8 @@
 -- and the reviewed Phase 4 draft benchmarks/muscle-gain-home.js)
 -- Roadmap 4.3.9H phase 5 (storage), plan §3.6. RECOVERY for p5_2. Never run automatically; owner approval only.
 -- Owner approval is required for this file on its own (2026-12-06: prepare, do not apply).
--- Drops the column only while no profile has a value (no data is lost).
+-- Drops the column only while no profile has a value, NULL or empty array
+-- alike being checked (no answer is lost). One DO statement.
 DO $rec$
 DECLARE v_set int;
 BEGIN
@@ -13,7 +14,7 @@ BEGIN
   END IF;
   SELECT count(*) INTO v_set FROM public.profiles WHERE equipment IS NOT NULL;
   IF v_set <> 0 THEN
-    RAISE EXCEPTION 'p5_2 recovery refused: % profiles have saved equipment.', v_set;
+    RAISE EXCEPTION 'p5_2 recovery refused: % profiles have saved equipment (including empty "no equipment" answers).', v_set;
   END IF;
   ALTER TABLE public.profiles DROP COLUMN equipment;
   RAISE NOTICE 'p5_2 recovery: column dropped.';

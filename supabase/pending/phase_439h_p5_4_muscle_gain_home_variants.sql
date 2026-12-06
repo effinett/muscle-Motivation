@@ -24,10 +24,63 @@ DECLARE
   k_ex_ids   CONSTANT uuid[] := ARRAY['0b519d3f-6a32-4883-955c-ad9c87f7385f','0d28f8c9-7485-4b0a-9552-b56cf3c556bf','1815fccc-48d2-41f2-966a-8e67f8ee9fd6','19b2ab5c-b3ad-444c-8d44-a42b3700765a','1afc0077-569c-4120-aee3-18d821056a15','1b45741b-4326-4158-ac56-ede5744d3e54','1b4b6bf8-83df-4c8e-836a-48f1fea82d8d','1cd73169-7ed1-4a13-b07d-b664f2b97201','2b6979a0-e50b-47ae-92db-a4c0b81d5c1d','2c6c689e-c443-4a2f-afc7-05aae25ff549','3180d0e0-3cd1-4bed-b699-cf8cb9a4a2ac','39138948-2515-4918-8135-27e4cbfedcf8','445751b6-cf79-4253-ae21-92fbb71b1d57','58a46efc-d166-47be-8b9e-2b26211e2e59','5a710af9-c11c-4ab3-91b9-7e12354d8260','5df17fbb-fe7e-4a33-bc4b-a8be97e3d9e5','5f9b8812-feca-4bbd-92ab-2df3a752ef39','6107df4c-5295-4268-9dc5-46e922ca9db9','62d76b3c-e7ee-4cfe-871d-f302d0b6bf72','66255be0-4c5d-4ea1-9b75-02029ab88d4b','6debc9ed-70d0-4bc2-ae12-819d7c1a90de','7033cf0a-6ce8-4008-a698-b6e10fc497f2','72f1d568-5da2-4351-8bac-9656c99f3557','74914ea0-30e3-4852-91a2-194763d810f2','76be692e-a88b-45c2-aaae-7f3d8e27d3ca','78e38f1f-b560-40e7-ac1d-770e56b2f96e','820e77e6-ea59-4767-987f-618f6f7cfc01','889e224a-c534-48b4-a5f8-55d8bada6af3','9c8998ab-9713-43f4-940b-5f8feec39d3c','9daedcaa-e007-488f-8a4d-17957361b10e','a1bb3980-ae49-48ce-a0b5-91bffd5daeda','a3694127-7d5e-47e7-a3ed-2107972f94ee','a3882f86-1868-4143-8a8b-494880366993','a654e83f-dc8a-43d9-a860-2faa0ba9872b','b2993bba-0903-45e1-8754-f0cca728f47d','b3f2adba-39c3-44f2-bf28-899aabc2308d','c06a8a91-151b-428d-9144-9e9730ca4652','c12c6fa0-e0cd-442f-8115-6ce0b8983ec2','c320bf46-9f16-4483-bd2f-9ae9e88b7ad5','ced48a22-86f4-445c-a0c7-1e490791dbb4','d215f1b8-3c36-45d9-9767-0517b5f29232','d2812c92-d4c6-420c-b2d9-d2c5757871c9','d327531a-34fa-4ffa-a019-5bd03db30c57','d37f2707-82db-4e79-ae7f-e313bd805780','d4b9f7e6-06f3-4caf-aaee-977061ee9258','da2d9535-6e82-4790-84c9-8e1a0d549718','dfb48ed7-a1b9-4dc3-91c2-eabf52c821ac','eb428a86-18d8-42cc-b7bf-f2808897bf74','ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88','f19396bd-a73c-442e-a705-9439c6d5b575','ff15ede3-a361-415a-8e20-6a7244bad0b3']::uuid[];
   v_n int; v_exact int; v_wt int; v_var int; v_owner int; v_ex int;
   v_gym_before text; v_gym_after text; v_all_pr_before text; v_all_pr_after text;
-  v_other_wt_before text; v_other_wt_after text;
+  v_other_wt_before text; v_other_wt_after text; v_set text; v_cols text; v_priv text;
 BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
     RAISE EXCEPTION 'p5_4 aborted: program_routine_variants does not exist (apply p5_1 first).';
+  END IF;
+  IF to_regclass('public.programs') IS NULL OR to_regclass('public.exercises') IS NULL THEN
+    RAISE EXCEPTION 'p5_4 aborted: programs or exercises is missing.';
+  END IF;
+
+  -- p5_4: verify the variant table, its single policy, its grants and the helper.
+  SELECT string_agg(column_name || ':' || udt_name || ':' || is_nullable || ':' || coalesce(column_default, ''), '|' ORDER BY ordinal_position)
+    INTO v_cols FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'program_routine_variants';
+  IF v_cols IS DISTINCT FROM 'id:uuid:NO:gen_random_uuid()|program_routine_id:uuid:NO:|setup:text:NO:|routine_id:uuid:NO:|length_plan:jsonb:YES:|slot_spec:jsonb:NO:''{}''::jsonb|created_at:timestamptz:NO:now()|updated_at:timestamptz:NO:now()' THEN
+    RAISE EXCEPTION 'p5_4 aborted: program_routine_variants columns differ: %', v_cols;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routine_variants'::regclass AND relrowsecurity AND NOT relforcerowsecurity) THEN
+    RAISE EXCEPTION 'p5_4 aborted: RLS is not enabled (or is forced) on program_routine_variants.';
+  END IF;
+  SELECT count(*) INTO v_n FROM pg_policy WHERE polrelid = 'public.program_routine_variants'::regclass;
+  IF v_n <> 1 OR NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.program_routine_variants'::regclass
+        AND polname = 'program_routine_variants_read_entitled' AND polcmd = 'r' AND polpermissive
+        AND polroles::regrole[]::text = '{authenticated}'
+        AND pg_get_expr(polqual, polrelid) = '(mm_private.platform_routine_published(routine_id) AND (EXISTS ( SELECT 1
+   FROM ((program_routines pr
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((pr.id = program_routine_variants.program_routine_id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text)))))))') THEN
+    RAISE EXCEPTION 'p5_4 aborted: program_routine_variants must have exactly the reviewed read policy (% policies).', v_n;
+  END IF;
+  SELECT coalesce(string_agg(grantee || ':' || privilege_type, ',' ORDER BY grantee, privilege_type), '') INTO v_priv
+    FROM information_schema.role_table_grants
+   WHERE table_schema = 'public' AND table_name = 'program_routine_variants' AND grantee IN ('anon', 'authenticated');
+  IF v_priv <> 'authenticated:SELECT' THEN
+    RAISE EXCEPTION 'p5_4 aborted: program_routine_variants grants are "%", expected authenticated:SELECT only.', v_priv;
+  END IF;
+  IF to_regprocedure('mm_private.platform_routine_published(uuid)') IS NULL
+     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('mm_private.platform_routine_published(uuid)'))
+     OR has_function_privilege('anon', 'mm_private.platform_routine_published(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'mm_private.platform_routine_published(uuid)', 'EXECUTE')
+     OR has_schema_privilege('anon', 'mm_private', 'USAGE') THEN
+    RAISE EXCEPTION 'p5_4 aborted: mm_private.platform_routine_published is missing, not definer, or exposed to anon.';
+  END IF;
+
+  -- p5_4: RLS on, and the exact policy sets, on workout_templates and program_routines.
+  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.workout_templates'::regclass AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = 'public.program_routines'::regclass AND relrowsecurity) THEN
+    RAISE EXCEPTION 'p5_4 aborted: RLS is not enabled on workout_templates or program_routines.';
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass;
+  IF v_set IS DISTINCT FROM 'workout_templates_delete:d:true:{authenticated},workout_templates_insert:a:true:{authenticated},workout_templates_select:r:true:{authenticated},workout_templates_update:w:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_4 aborted: workout_templates policies differ from the reviewed set: %', v_set;
+  END IF;
+  SELECT string_agg(polname || ':' || polcmd::text || ':' || polpermissive::text || ':' || polroles::regrole[]::text, ',' ORDER BY polname)
+    INTO v_set FROM pg_policy WHERE polrelid = 'public.program_routines'::regclass;
+  IF v_set IS DISTINCT FROM 'program_routines_read_entitled:r:true:{authenticated}' THEN
+    RAISE EXCEPTION 'p5_4 aborted: program_routines policies differ from the reviewed set: %', v_set;
   END IF;
   -- The Routine read policy must be EXACTLY the reviewed post-p5_3 text, so the
   -- private Routines below can never be exposed by a drifted policy.

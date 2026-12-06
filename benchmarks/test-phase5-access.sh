@@ -18,10 +18,10 @@ expect() { [ "$2" = "$3" ] && pass "$1 ($2)" || fail "$1: got '$2', expected '$3
 as() { $P -d $DB -c "begin; set local role $1; select set_config('request.jwt.claims','{\"sub\":\"$2\",\"role\":\"$1\"}',true) is null; $3; rollback;" | tail -1; }
 run() { $P -d $DB -f "$PEND/$1" 2>&1 | grep -E "NOTICE|ERROR" | sed 's/^psql:[^:]*:[0-9]*: //' | head -3; }
 # A refusal must be an ERROR naming the reason, and must leave the database unchanged.
-STATE="select md5(coalesce((select string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\") from workout_templates w),'') || coalesce((select string_agg(pg_get_expr(polqual, polrelid), '|' order by polname) from pg_policy where polrelid = 'public.workout_templates'::regclass),'') || coalesce((select string_agg(table_name||column_name, ',' order by table_name, column_name) from information_schema.columns where table_schema='public'),''))"
+STATE="select md5(coalesce((select string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\") from workout_templates w),'') || coalesce((select string_agg(polrelid::regclass::text||polname||polcmd::text||polpermissive::text||polroles::regrole[]::text||coalesce(pg_get_expr(polqual, polrelid),''), '|' order by 1) from pg_policy),'') || coalesce((select string_agg(table_name||column_name||udt_name, ',' order by table_name, column_name) from information_schema.columns where table_schema='public'),'') || coalesce((select string_agg(table_name||grantee||privilege_type, ',' order by 1) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated')),'') || coalesce((select string_agg(relname||relrowsecurity::text, ',' order by relname) from pg_class where relnamespace='public'::regnamespace and relkind='r'),'') || coalesce(to_regprocedure('mm_private.platform_routine_published(uuid)')::text,'-') || coalesce(to_regnamespace('mm_private')::text,'-') || coalesce((select string_agg(row_to_json(pf)::text, ',' order by id) from profiles pf),''))"
 refuse() {
   local before after out; before=$($P -d $DB -c "$STATE"); out=$(run "$2"); after=$($P -d $DB -c "$STATE")
-  if echo "$out" | grep -q "ERROR" && echo "$out" | grep -qF "$3" && [ "$before" = "$after" ]; then pass "$1 refused, nothing changed"
+  if [ ${#before} = 32 ] && echo "$out" | grep -q "ERROR" && echo "$out" | grep -qF "$3" && [ "$before" = "$after" ]; then pass "$1 refused, nothing changed"
   else fail "$1: expected an ERROR containing '$3' and no change; got: $out"; fi
 }
 
@@ -79,8 +79,12 @@ expect "other-Program buyer sees no gym Routine" "$(as authenticated $OTHER "$NG
 expect "free user sees no gym Routine" "$(as authenticated $FREE "$NGYM")" 0
 expect "lapsed member sees no gym Routine" "$(as authenticated $LAPSED "$NGYM")" 0
 expect "anon sees no gym Routine" "$(as anon 00000000-0000-0000-0000-000000000000 "$NGYM")" 0
-expect "member reads variant rows" "$(as authenticated $MEMBER "$NVAR")" 13
-expect "buyer reads variant rows" "$(as authenticated $BUYER "$NVAR")" 13
+# Owner review 2026-12-06: entitled access to the mapping must not publish unpublished content.
+expect "member reads no variant row while the Routines are private" "$(as authenticated $MEMBER "$NVAR")" 0
+expect "buyer reads no variant row while the Routines are private" "$(as authenticated $BUYER "$NVAR")" 0
+expect "member reads no slot_spec/length_plan while private" "$(as authenticated $MEMBER "select count(*) from program_routine_variants where slot_spec <> '{}'::jsonb or length_plan is not null")" 0
+expect "author reads no variant row either (no own-row path on variants)" "$(as authenticated $AUTHOR "$NVAR")" 0
+expect "anon cannot call the published helper" "$(as anon 00000000-0000-0000-0000-000000000000 "select mm_private.platform_routine_published(gen_random_uuid())" 2>&1 | grep -c denied)" 1
 for who in OTHER FREE LAPSED; do expect "$who reads no variant row" "$(as authenticated ${!who} "$NVAR")" 0; done
 expect "anon reads no variant row" "$(as anon 00000000-0000-0000-0000-000000000000 "$NVAR" 2>&1 | grep -c denied)" 1
 expect "member cannot write variant rows" "$(as authenticated $MEMBER "delete from program_routine_variants" 2>&1 | grep -c denied)" 1
@@ -92,6 +96,10 @@ expect "buyer sees 13 home Routines via the variant path" "$(as authenticated $B
 for who in OTHER FREE LAPSED; do expect "$who still sees no home Routine" "$(as authenticated ${!who} "$NHOME")" 0; done
 expect "anon still sees no home Routine" "$(as anon 00000000-0000-0000-0000-000000000000 "$NHOME")" 0
 expect "member still sees 16 gym Routines" "$(as authenticated $MEMBER "$NGYM")" 16
+expect "member reads 13 variant rows once published" "$(as authenticated $MEMBER "$NVAR")" 13
+expect "buyer reads 13 variant rows once published" "$(as authenticated $BUYER "$NVAR")" 13
+expect "member reads the slot specs once published" "$(as authenticated $MEMBER "select count(*) from program_routine_variants where slot_spec <> '{}'::jsonb")" 13
+for who in OTHER FREE LAPSED; do expect "$who still reads no variant row" "$(as authenticated ${!who} "$NVAR")" 0; done
 refuse "p5_4 recovery while published" phase_439h_p5_4_muscle_gain_home_variants_recovery.sql "no longer private"
 $P -d $DB -c "update workout_templates w set visibility='private' where $HOME" >/dev/null
 
@@ -124,4 +132,58 @@ echo "== negative: diverged policy"
 $P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using (auth.uid() = user_id)" >/dev/null
 refuse "p5_3 on a changed policy" phase_439h_p5_3_routine_read_policy.sql "differs from the reviewed text"
+
+echo "== negative: neighbouring policies, roles, mode and grants (owner review 2026-12-06)"
+ORIG=$(node -e "process.stdout.write(require('$REPO/benchmarks/muscle-gain-home-phase5.js').SELECT_POLICY_ORIGINAL_SQL)")
+$P -d $DB -c "alter policy workout_templates_select on workout_templates using ($ORIG)" >/dev/null
+P53=phase_439h_p5_3_routine_read_policy.sql
+$P -d $DB -c "create policy wt_extra on workout_templates for select to authenticated using (true)" >/dev/null
+refuse "p5_3 with an extra permissive Routine policy" $P53 "workout_templates policies differ from the reviewed set"
+$P -d $DB -c "drop policy wt_extra on workout_templates; create policy wt_extra on workout_templates as restrictive for select to authenticated using (true)" >/dev/null
+refuse "p5_3 with an extra restrictive Routine policy" $P53 "workout_templates policies differ from the reviewed set"
+$P -d $DB -c "drop policy wt_extra on workout_templates; alter policy workout_templates_select on workout_templates to authenticated, anon" >/dev/null
+refuse "p5_3 with the read policy re-targeted to anon" $P53 "workout_templates policies differ from the reviewed set"
+$P -d $DB -c "alter policy workout_templates_select on workout_templates to authenticated; create policy pr_extra on program_routines for select to anon using (true)" >/dev/null
+refuse "p5_3 with an extra program_routines policy" $P53 "program_routines policies differ from the reviewed set"
+$P -d $DB -c "drop policy pr_extra on program_routines; alter table workout_templates disable row level security" >/dev/null
+refuse "p5_3 with RLS off on workout_templates" $P53 "RLS is not enabled"
+$P -d $DB -c "alter table workout_templates enable row level security; grant insert on program_routine_variants to authenticated" >/dev/null
+refuse "p5_3 with a write grant on the variant table" $P53 "expected authenticated:SELECT only"
+refuse "p5_1 replay with a write grant on the variant table" phase_439h_p5_1_program_routine_variants.sql "expected authenticated:SELECT only"
+$P -d $DB -c "revoke insert on program_routine_variants from authenticated; grant select on program_routine_variants to anon" >/dev/null
+refuse "p5_3 with anon read on the variant table" $P53 "expected authenticated:SELECT only"
+$P -d $DB -c "revoke select on program_routine_variants from anon; grant execute on function mm_private.platform_routine_published(uuid) to anon" >/dev/null
+refuse "p5_3 with the helper executable by anon" $P53 "exposed to anon"
+$P -d $DB -c "revoke execute on function mm_private.platform_routine_published(uuid) from anon; create policy v_extra on program_routine_variants for select to authenticated using (true)" >/dev/null
+refuse "p5_3 with an extra variant policy" $P53 "exactly the reviewed read policy"
+refuse "p5_4 with an extra variant policy" phase_439h_p5_4_muscle_gain_home_variants.sql "exactly the reviewed read policy"
+$P -d $DB -c "drop policy v_extra on program_routine_variants" >/dev/null
+o=$(run $P53); echo "$o" | grep -q "p5_3 FRESH" && pass "p5_3 applies once every guard holds" || fail "p5_3 after restoring the guards: $o"
+$P -d $DB -f "$PEND/phase_439h_p5_3_routine_read_policy_recovery.sql" >/dev/null 2>&1
+
+echo "== transactional: a failure part-way leaves nothing behind"
+$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
+expect "variant table and helper removed by recovery" "$($P -d $DB -c "select to_regclass('public.program_routine_variants') is null and to_regnamespace('mm_private') is null")" t
+$P -d $DB -c "create table zz_block (x int); create index program_routine_variants_routine_id_idx on zz_block (x)" >/dev/null
+refuse "p5_1 failing at its index (after creating schema, helper and table)" phase_439h_p5_1_program_routine_variants.sql "already exists"
+expect "no table, helper or schema left behind" "$($P -d $DB -c "select to_regclass('public.program_routine_variants') is null and to_regnamespace('mm_private') is null")" t
+$P -d $DB -c "drop table zz_block; alter function public.set_updated_at() rename to set_updated_at_x" >/dev/null
+refuse "p5_1 without set_updated_at()" phase_439h_p5_1_program_routine_variants.sql "set_updated_at() is missing"
+$P -d $DB -c "alter function public.set_updated_at_x() rename to set_updated_at" >/dev/null
+o=$(run phase_439h_p5_1_program_routine_variants.sql); echo "$o" | grep -q "p5_1 FRESH" && pass "p5_1 applies after the dependency returns" || fail "p5_1 re-apply: $o"
+$P -d $DB -c "alter table profiles add column equipment text" >/dev/null
+refuse "p5_2 over a wrongly typed column" phase_439h_p5_2_profiles_equipment.sql "expected nullable text[]"
+$P -d $DB -c "alter table profiles drop column equipment" >/dev/null
+
+echo "== NULL vs empty array (owner review 2026-12-06)"
+$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment.sql" >/dev/null 2>&1
+expect "column comment states NULL = gym_access fallback, {} = no equipment" "$($P -d $DB -c "select col_description('public.profiles'::regclass, (select attnum from pg_attribute where attrelid='public.profiles'::regclass and attname='equipment')) like '%NULL = not set: keep deriving from gym_access%{} = the person has said they own no equipment%'")" t
+$P -d $DB -c "update profiles set equipment = '{}' where id = '$FREE'" >/dev/null
+expect "an empty array is stored as an answer, not as NULL" "$($P -d $DB -c "select count(*) filter (where equipment is null)||'/'||count(*) filter (where equipment = '{}') from profiles")" "$(( $($P -d $DB -c 'select count(*) from profiles') - 1 ))/1"
+refuse "p5_2 recovery while someone answered 'no equipment'" phase_439h_p5_2_profiles_equipment_recovery.sql "including empty"
+$P -d $DB -c "update profiles set equipment = null" >/dev/null
+o=$(run phase_439h_p5_2_profiles_equipment_recovery.sql); echo "$o" | grep -q "column dropped" && pass "p5_2 recovery once every value is NULL" || fail "p5_2 recovery: $o"
+$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
+o=$(run phase_439h_p5_4_muscle_gain_home_variants_recovery.sql); echo "$o" | grep -q "nothing to remove" && pass "p5_4 recovery with no variant table and no home Routine" || fail "p5_4 recovery dependency: $o"
+
 [ $FAIL = 0 ] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }
