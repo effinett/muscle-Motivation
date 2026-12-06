@@ -64,6 +64,7 @@ function allowedIds(h) {
   const addRow = (r) => { if (!r) return; ids.add(r.exercise_id); if (r.beginner_option) ids.add(r.beginner_option.exercise_id); };
   h.routine.forEach(addRow);
   h.plan.add.forEach((a) => addRow(a.exercise));
+  (h.plan.sessionPlans || []).forEach((p) => (p.plan.routineAdd || []).forEach(addRow));
   Object.values(h.slots).forEach((slot) => {
     (slot.options || []).forEach(addRow);
     const fb = slot.fallback;

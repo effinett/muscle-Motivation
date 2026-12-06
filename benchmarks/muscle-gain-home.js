@@ -351,7 +351,15 @@ function generate(opts) {
         ...ids.map((id) => ({ sets: id, to: 2 })));
       const minSets = Object.assign({}, hplan.minSets);
       ids.forEach((id) => { minSets[id] = 2; });
-      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: { minSets, trim } }];
+      const row = idOf('Chest-Supported Dumbbell Row'), hinge = idOf('Dumbbell Romanian Deadlift');
+      const calf = hplan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
+      trim.splice(trim.findIndex((t) => t.cut === hinge), 0, { sets: row, to: 2 });
+      Object.assign(minSets, { [row]: 2, [hinge]: 2, [calf.exercise_id]: 2 });
+      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: {
+        minSets, trim, essential: hplan.essential.concat([hinge, calf.exercise_id]),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== calf.exercise_id)
+      } }];
     }
     if (key === 'full_b' && opts.revision !== 3) {
       // The two-day short week needs chest on both days. Shift one shoulder
@@ -375,10 +383,15 @@ function generate(opts) {
       // The three-day short week retains a squat on Full A and a lunge on Full B.
       // Reserve room for knee-flexion work by reducing Full C's squat by one set.
       const squat = idOf('Goblet Squat'), curl = idOf('Slider Leg Curl');
+      const row = idOf('Chest-Supported Dumbbell Row');
+      const calf = out.full_a.plan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
       const trim = hplan.trim.slice();
       trim.splice(trim.findIndex((t) => t.cut === curl), 0, { sets: squat, to: 2 });
+      trim.splice(trim.findIndex((t) => t.cut === curl), 0, { sets: row, to: 2 });
       hplan.sessionPlans = [{ trainingDays: 3, lengthMin: 30,
-        plan: { minSets: Object.assign({}, hplan.minSets, { [squat]: 2 }), trim } }];
+        plan: { minSets: Object.assign({}, hplan.minSets, { [squat]: 2, [row]: 2, [curl]: 2, [calf.exercise_id]: 2 }),
+          essential: hplan.essential.concat([curl, calf.exercise_id]),
+          routineAdd: [Object.assign({}, calf, { sets: 2 })], trim } }];
     }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }

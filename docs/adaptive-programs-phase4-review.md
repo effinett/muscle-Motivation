@@ -66,8 +66,8 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | recovery Hamstrings session_sets | 64 | — |
 | recovery Quads session_sets | 12 | — |
 | recovery Shoulders session_sets | 136 | — |
-| volume Back | 916 (41%) | 960 (62%) |
-| volume Biceps | 252 (69%) | 224 (62%) |
+| volume Back | 916 (41%) | 1088 (62%) |
+| volume Biceps | 252 (69%) | 352 (62%) |
 | volume Calves | 128 (50%) | 444 (0%) |
 | volume Chest | 304 (57%) | 96 (64%) |
 | volume Core | — | 184 (0%) |
@@ -118,7 +118,7 @@ Kit B (Dumbbells + bench):
 |---|---|---|---|---|
 | full_a | 28→30 / 29→30 | 46→45 / 42→45 | 57→58 / 61→58 | 86→84 / 83→86 |
 | full_b | 28→26 / 31→29 | 47→45 / 45→43 | 55→58 / 57→58 | 83→86 / 81→86 |
-| full_c | 30 / 28 | 45 / 40 | 52 / 54→53 | 81→82 / 74→78 |
+| full_c | 30→29 / 28→30 | 45 / 40 | 52 / 54→53 | 81→82 / 74→78 |
 | upper_a | 31→27 / 30 | 45→43 / 47→44 | 59→60 / 56→59 | 85→84 / 82→86 |
 | lower_a | 28 / 30→29 | 47→45 / 46→41 | 60→59 / 57→58 | 82→90 / 82→83 |
 | upper_b | 30 / 31→30 | 46→42 / 46→45 | 57→60 / 56→54 | 82→83 / 68→71 |
@@ -293,8 +293,8 @@ Full-body examples use the three-day frequency; see the short-week correction fo
 
 | Length | Gym min (live estimate / detailed) | Kit | Home session (intermediate, full volume) | Home min |
 |---|---|---|---|---|
-| 30 | 29 / 30 | D | Goblet Squat 3 · Incline Dumbbell Press 3 · Chest-Supported Dumbbell Row 3 · Slider Leg Curl 2 | 30 |
-| 30 | 29 / 30 | A | Goblet Squat 2 · Dumbbell Floor Press 3 · Dumbbell Bent-Over Row 3 · Hamstring Walkout 2 | 28 |
+| 30 | 29 / 30 | D | Goblet Squat 2 · Incline Dumbbell Press 3 · Chest-Supported Dumbbell Row 2 · Slider Leg Curl 2 · Standing Dumbbell Calf Raise 2 | 29 |
+| 30 | 29 / 30 | A | Goblet Squat 2 · Dumbbell Floor Press 3 · Dumbbell Bent-Over Row 2 · Hamstring Walkout 2 · Standing Dumbbell Calf Raise 2 | 30 |
 | 45 | 43 / 45 | D | Goblet Squat 3 · Incline Dumbbell Press 3 · Chest-Supported Dumbbell Row 3 · Band Pull-Apart 3 · Slider Leg Curl 3 · Farmer Carry 3 | 45 |
 | 45 | 43 / 45 | A | Goblet Squat 3 · Dumbbell Floor Press 3 · Dumbbell Bent-Over Row 3 · Rear Delt Fly 3 · Hamstring Walkout 3 | 40 |
 | 60 | 57 / 52 | D | Goblet Squat 3 · Incline Dumbbell Press 3 · Chest-Supported Dumbbell Row 3 · Band Pull-Apart 3 · Slider Leg Curl 3 · Farmer Carry 3 · Dumbbell Romanian Deadlift 3 | 52 |
@@ -710,13 +710,13 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 | Trigger | Weeks | Lowest share | Day × length cells | Combinations |
 |---|---|---|---|---|
 | coverage vertical_pull | 2880 | — | 2×30, 2×45, 2×60, 2×90, 3×30, 3×45, 3×60, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×60, 5×90, 6×30, 6×45, 6×60, 6×90 | 72 |
-| volume Back | 1440 | 62% | 2×90, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×90, 6×45, 6×90 | 72 |
+| volume Back | 1696 | 62% | 2×30, 2×90, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×90, 6×45, 6×90 | 128 |
 | volume Calves | 936 | 0% | 2×90, 3×90, 4×45, 4×90, 5×45, 6×60 | 128 |
 | volume Quads | 928 | 73% | 4×90, 5×90, 6×30, 6×60 | 128 |
+| volume Biceps | 656 | 62% | 2×30, 4×30, 4×45, 4×90 | 128 |
 | volume Triceps | 496 | 60% | 4×30, 5×30, 6×30 | 128 |
 | excess Core week_direct | 448 | — | 5×90, 6×90 | 112 |
 | volume Shoulders | 444 | 50% | 2×30, 4×30, 4×60, 4×90 | 128 |
-| volume Biceps | 400 | 62% | 4×30, 4×45, 4×90 | 128 |
 | volume Core | 362 | 0% | 3×30, 3×45, 4×60 | 128 |
 | coverage lunge | 256 | — | 6×30 | 128 |
 | volume Chest | 192 | 64% | 6×45, 6×90 | 64 |
@@ -733,10 +733,10 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 - **volume Back.** Dumbbells only (or with a bench but no bands): with no vertical pull, the pulldown sets move onto the row, and in shorter sessions those moved sets give way to the length first (approved). The Dumbbell Bent-Over Row raises the worst case from 41% to 62% of the gym, but one row slot per session cannot hold the gym's two or three pulls. **Fix:** as for vertical pull; adding sets is not the fix.
 - **volume Calves.** A full-body or lower day reaches the end of its length before the plan's calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). Relative flags do not detect a zero-calf week when the gym comparison also has none; absolute coverage needs separate review. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.
 - **volume Quads.** Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.
+- **volume Biceps.** Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).
 - **volume Triceps.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): at 30 minutes the Triceps Kickback (5–6 days, both push days) and the Dumbbell Shoulder Press (4 days, Upper A) no longer fit, so triceps are trained only through the pressing. 60% of the gym week or more, every kit and level at 4–6 days × 30 min; none at 45 minutes or longer.
 - **excess Core week_direct.** At 5–6 days × 90 min, when the user's kit has no stand-in for one of a leg day's machine exercises, or a quicker one, the freed minutes reach the plan's next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)
 - **volume Shoulders.** Fixed 2026-12-05 for most cases (156 weeks → 20). The rear-delt exercise is the only direct posterior-shoulder work at home, and Upper A's trim used to cut it while curls and triceps extensions still had all their sets. The trim now takes those two arm exercises to 2 sets first; only then is the rear-delt exercise cut. Same exercises, same rest, no added volume, no new flag. Remaining: the full kit with bands at 4 days × 90 min, 12 direct sets a week against 16 (75%). Acceptable.
-- **volume Biceps.** Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).
 - **volume Core.** Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan's first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.
 - **coverage lunge.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 6 days × 30 min, every kit: the Walking Lunge (and the Bulgarian Split Squat on Legs A) no longer fits either leg day, so the week has no lunge. Quads and glutes keep the squat and the hinge; the lunge returns at 45 minutes.
 - **volume Chest.** No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.

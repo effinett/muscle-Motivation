@@ -32,8 +32,8 @@ Review triggers by kind (weeks flagged; a trigger is for review, not a failure):
 | recovery Back back_to_back | 40 | 40 | — |
 | recovery Biceps session_sets | 24 | 24 | — |
 | recovery Chest session_sets | 64 | 64 | — |
-| volume Back | 1296 | 1440 | +144 |
-| volume Biceps | 288 | 400 | +112 |
+| volume Back | 1296 | 1696 | +400 |
+| volume Biceps | 288 | 656 | +368 |
 | volume Calves | 448 | 936 | +488 |
 | volume Chest | 192 | 192 | — |
 | volume Core | 48 | 362 | +314 |
@@ -45,7 +45,7 @@ Volume flags by session length (a flag = a muscle below its review ratio of the 
 
 | Length | Rev 3 | Rev 4 |
 |---|---|---|
-| 30 min | 288 | 1594 |
+| 30 min | 288 | 2106 |
 | 45 min | 592 | 1312 |
 | 60 min | 312 | 640 |
 | 90 min | 1644 | 1652 |
@@ -69,8 +69,10 @@ the three-day frequency; the two-day short-week correction is reviewed separatel
 |---|---|---|---|---|---|
 | 30 | full_b | C (reference kit) | beginner | Bulgarian Split Squat ×2, Dumbbell Shoulder Press ×3, Band Lat Pulldown ×3, Dead Bug ×2 (30) | Bulgarian Split Squat ×2, Dumbbell Shoulder Press ×3, Band Lat Pulldown ×3 (26) |
 | 30 | full_b | C (reference kit) | intermediate | Bulgarian Split Squat ×2, Dumbbell Shoulder Press ×3, Band Lat Pulldown ×3, Dead Bug ×2 (30) | Bulgarian Split Squat ×2, Dumbbell Shoulder Press ×3, Band Lat Pulldown ×3 (26) |
-| 30 | full_c | A (dumbbells only) | beginner | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (30) | Goblet Squat ×2, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (28) |
-| 30 | full_c | A (dumbbells only) | intermediate | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (30) | Goblet Squat ×2, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (28) |
+| 30 | full_c | C (reference kit) | beginner | Goblet Squat ×3, Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Slider Leg Curl ×2 (30) | Goblet Squat ×2, Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×2, Slider Leg Curl ×2, Standing Dumbbell Calf Raise ×2 (29) |
+| 30 | full_c | C (reference kit) | intermediate | Goblet Squat ×3, Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Slider Leg Curl ×2 (30) | Goblet Squat ×2, Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×2, Slider Leg Curl ×2, Standing Dumbbell Calf Raise ×2 (29) |
+| 30 | full_c | A (dumbbells only) | beginner | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (30) | Goblet Squat ×2, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×2, Hamstring Walkout ×2, Standing Dumbbell Calf Raise ×2 (30) |
+| 30 | full_c | A (dumbbells only) | intermediate | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Hamstring Walkout ×2 (30) | Goblet Squat ×2, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×2, Hamstring Walkout ×2, Standing Dumbbell Calf Raise ×2 (30) |
 | 30 | upper_a | C (reference kit) | beginner | Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Dumbbell Shoulder Press ×2, Band Lat Pulldown ×2 (31) | Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Band Lat Pulldown ×2 (27) |
 | 30 | upper_a | C (reference kit) | intermediate | Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Dumbbell Shoulder Press ×2, Band Lat Pulldown ×2 (31) | Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Band Lat Pulldown ×2 (27) |
 | 30 | upper_b | C (reference kit) | beginner | Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×4, Band Lat Pulldown ×2, Lateral Raise ×2 (32) | Incline Dumbbell Press ×3, Chest-Supported Dumbbell Row ×3, Band Lat Pulldown ×2, Lateral Raise ×2 (30) |
@@ -136,7 +138,7 @@ the three-day frequency; the two-day short-week correction is reviewed separatel
 | 60 | legs_a | C (reference kit) | intermediate | Dumbbell Squat ×4, Dumbbell Romanian Deadlift ×3, Bulgarian Split Squat ×3, Slider Leg Curl ×3, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×2, Dead Bug ×3 (60) | Dumbbell Squat ×4, Dumbbell Romanian Deadlift ×3, Bulgarian Split Squat ×3, Slider Leg Curl ×3, Band Leg Extension ×2, Standing Dumbbell Calf Raise ×2, Dead Bug ×3 (57) |
 | 90 | lower_a | C (reference kit) | beginner | Goblet Squat ×5, Dumbbell Romanian Deadlift ×4, Reverse Lunge ×3, Slider Leg Curl ×4, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×4, Dead Bug ×3, Glute Bridge ×3, Single-Leg Dumbbell Calf Raise ×3 (91) | Goblet Squat ×5, Dumbbell Romanian Deadlift ×4, Reverse Lunge ×3, Slider Leg Curl ×4, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×4, Dead Bug ×3, Glute Bridge ×3, Lying Leg Raise ×3 (87) |
 
-**68 session variants change**, 52 of them at 30 or 45 minutes.
+**70 session variants change**, 54 of them at 30 or 45 minutes.
 The corrected 30-minute plans retain hamstring work by redistributing sets; rest is not shortened.
 
 ## 3. Re-orderings evaluated (not adopted)
@@ -147,7 +149,7 @@ movement of a kind, a re-ordering that keeps it was run through the full matrix:
 | Candidate | Pattern weeks recovered | Effect on muscle volume flags | Decision |
 |---|---|---|---|
 | Keep a lunge in the 6-day week at 30 min | 256 | Quads -256, Hamstrings +512 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
-| Keep an overhead press in the 4-day week at 30 min | 112 | Shoulders -112, Back +112, Biceps +112, Triceps -112 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
+| Keep an overhead press in the 4-day week at 30 min | 112 | Back +112, Shoulders -112, Biceps +112, Triceps -112 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
 
 Weekly **muscle** coverage was the priority (owner, 2026-12-06), so each re-ordering that cost more muscle
 flags than the pattern weeks it recovered was left out. The remaining pattern gaps at 30 and 45 minutes are

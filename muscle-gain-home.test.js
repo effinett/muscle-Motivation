@@ -58,6 +58,26 @@ test('two-day short week retains two chest presses after substitution and beginn
   }
 });
 
+test('short weeks retain calf and hamstring coverage across inventory and pull abilities', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [2, 3]) for (const items of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+        const rows = M.EXPECTED_SPLITS[days].map((key) => {
+          const h = HOME[key];
+          return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: items,
+            slots: h.slots, experience, abilities, completedInProgram: done, trainingDays: days, lengthMin: 30 });
+        });
+        const muscles = PV.evaluateWeek(rows, meta).muscles;
+        assert.ok(rows.every((s) => s.fits));
+        assert.ok(muscles.Calves.direct >= 2);
+        assert.ok(muscles.Hamstrings.effective > 0);
+        assert.ok(muscles.Chest.direct > 0 && muscles.Back.direct > 0 && muscles.Quads.direct > 0);
+      }
+    }
+  }
+});
+
 test('representative programming review reflects the current adaptation pipeline', () => {
   const review = require('./benchmarks/muscle-gain-programming-review');
   assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');
