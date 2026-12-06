@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const Subs = require('./exercise-substitution');
-const { findSubstitutions, explain, canInheritPrescription, muscleGroup, trackingClass } = Subs;
+const { findSubstitutions, explain, canInheritPrescription, muscleGroup, trackingClass, NOTE } = Subs;
 const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
 
 const byName = (n) => {
@@ -182,7 +182,9 @@ test('suggestion counts are capped so the sheet never dumps the catalog', () => 
     assert.ok(r.best.length <= 5, src.name + ' returned ' + r.best.length + ' best matches');
     assert.ok(r.other.length <= 4, src.name + ' returned ' + r.other.length + ' other options');
   });
-  const custom = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG, { bestLimit: 2, otherLimit: 1 });
+  // Barbell Back Squat has both close and related candidates (Bench Press has no
+  // related ones since §10.16: flyes are not replacements for a press).
+  const custom = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG, { bestLimit: 2, otherLimit: 1 });
   assert.strictEqual(custom.best.length, 2);
   assert.strictEqual(custom.other.length, 1);
 });
@@ -232,14 +234,16 @@ test('ties break on name then id, never on input order', () => {
 /* ── 12 + 36. explainability ──────────────────────────────────────────────── */
 
 test('every suggestion carries a deterministic, metadata-derived reason', () => {
-  const r = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG);
+  const r = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG);
+  assert.ok(r.best.length && r.other.length);
   r.best.forEach((c) => {
-    assert.match(c.reason, /^Same movement/, 'best reason: ' + c.reason);
+    assert.match(c.reason, /^(Direct replacement|Close alternative)( · |$)/, 'best reason: ' + c.reason);
     assert.ok(c.matched.length > 0, c.name + ' matched no field but was suggested');
   });
-  r.other.forEach((c) => assert.match(c.reason, /^Same muscle · Different movement/));
+  // Related exercises say so: they don't preserve the movement (owner, 2026-12-04).
+  r.other.forEach((c) => assert.match(c.reason, /^Related · Different movement/));
   // Reasons are labels, not generated prose: same pairing → same string.
-  const again = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG);
+  const again = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG);
   assert.deepStrictEqual(r.best.map((c) => c.reason), again.best.map((c) => c.reason));
 });
 
@@ -338,7 +342,7 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
     if (r.best.length || r.other.length) withAny++;
     else zero.push(src.name);
   });
-  assert.ok(withAny >= 130, 'coverage dropped to ' + withAny + '/' + EXERCISE_CATALOG.length);
+  assert.ok(withAny >= 140, 'coverage dropped to ' + withAny + '/' + EXERCISE_CATALOG.length);
   // These six are genuinely alone in their (muscle × tracking) cell. Returning
   // nothing is the CORRECT answer — the alternative is suggesting something wrong.
   //
@@ -354,10 +358,15 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
   // Shoulders hold (it must never inherit Pike Push-Up's rep prescription), and
   // five mobility drills are alone in their (muscle × timed) cell — offering a
   // strength exercise instead would be the wrong answer.
+  //
+  // Roadmap §10.16 (owner, 2026-12-04: "an empty list rather than an inappropriate
+  // replacement") adds four: Cable Kickback, Front Raise and Upright Row have no
+  // genuine replacement in the catalog, and Leg Extension has none until Band Leg
+  // Extension exists. Each keeps "Choose another exercise".
   assert.deepStrictEqual(zero.sort(), [
-    '90/90 Hip Rotation', 'Diaphragmatic Breathing', 'Farmer Carry', 'Hip Adduction',
-    'Incline Treadmill Walk', 'Kneeling Hip Flexor Stretch', 'Pike Lean',
-    'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Wall Sit'
+    '90/90 Hip Rotation', 'Cable Kickback', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
+    'Hip Adduction', 'Incline Treadmill Walk', 'Kneeling Hip Flexor Stretch', 'Leg Extension', 'Pike Lean',
+    'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Upright Row', 'Wall Sit'
   ]);
 });
 
@@ -384,7 +393,8 @@ test('CP4b: Wall Push-Up joins only the rep-tracked chest/push group', () => {
   const r = swapOf('Wall Push-Up');
   assert.deepStrictEqual(names(r.best),
     ['Incline Push-Up', 'Knee Push-Up', 'Push-Up', 'Decline Push-Up', 'Dumbbell Press']);
-  assert.deepStrictEqual(names(r.other), ['Dumbbell Fly', 'Cable Fly', 'Pec Deck']);
+  // Flyes are no longer offered (§10.16: an isolation fly is not a replacement for a push-up).
+  assert.deepStrictEqual(names(r.other), []);
   r.best.concat(r.other).forEach((c) => {
     const cand = byName(c.name);
     assert.strictEqual(muscleGroup(cand.primary_muscle), 'chest', c.name);
@@ -476,7 +486,7 @@ test('4.3.9B: Push-Up keeps its equipment-free progressions and loses the bench 
   ['Knee Push-Up', 'Wall Push-Up'].forEach((n) => assert.ok(free.includes(n), n + ' is offered'));
   // Each of these is offered today without the rule, so its absence is real.
   const all = allNames(swapAll('Push-Up'));
-  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Press', 'Cable Fly', 'Pec Deck'].forEach((n) => {
+  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Press'].forEach((n) => {
     assert.ok(all.includes(n), n + ' is an unrestricted candidate');
     assert.ok(!free.includes(n), n + ' is not offered');
   });
@@ -507,7 +517,8 @@ test('4.3.9B: nothing compatible means the existing honest note — never an equ
   assert.ok(allNames(swapAll('Pike Push-Up')).length > 0);
   const r = swapFree('Pike Push-Up');
   assert.deepStrictEqual(allNames(r), []);
-  assert.strictEqual(r.note, 'No close alternatives in the library for this one.');
+  assert.strictEqual(r.note, NOTE.none);
+  assert.match(r.note, /choose another exercise yourself/);
 });
 
 test('4.3.9B: no option, an empty option object or a non-function filter changes nothing', () => {

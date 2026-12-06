@@ -804,6 +804,136 @@
     return createExerciseIndex(catalog).getRelationships(idOrEx);
   }
 
+  /* ── 8b. Exercise suitability ───────────────────────────────────────────────
+   * ONE shared answer to "can B stand in for A?", used by Swap, checked against
+   * the adaptive engine's slot options, and meant for Coach (roadmap 4.7.5).
+   * Built on the relationship model above (curated family; same compound pattern
+   * + force + region; never shared muscle alone), plus two small reviewed tables.
+   * Owner decisions 2026-12-03/04 (roadmap §10.16):
+   *   direct          same curated family and no meaningful difference
+   *   close           same curated family WITH a meaningful difference
+   *                   (laterality, difficulty, range of motion, resistance type);
+   *                   or the same compound pattern + force + region; or the same
+   *                   core / rotation / mobility pattern + force + region; or a
+   *                   reviewed same-action pair
+   *   related         compatible compound patterns (squat ↔ lunge, horizontal ↔
+   *                   vertical pull, same region) or a reviewed related pair: similar
+   *                   muscles, but the movement — and so the programming intent —
+   *                   is not preserved
+   *   not_replacement everything else (compound ↔ isolation, two different
+   *                   isolation movements, unrelated compound patterns)
+   * Name-derived fallback families never count: only curated families establish
+   * that two exercises are the same movement. Pure and symmetric. */
+  var SUITABILITY_CLASSES = ['direct', 'close', 'related', 'not_replacement'];
+
+  // Reviewed: a variant that deliberately shortens the range of motion. Used to
+  // mark a meaningful difference and as a late tie-break, never as a reason to
+  // override equipment, experience or suitability.
+  var REDUCED_RANGE_BY_NAME = { 'dumbbell floor press': 1 };
+
+  // Reviewed differences inside a family that the name and difficulty don't show:
+  // grip = a grip the name implies without a grip word (hammer = neutral);
+  // level = leverage or intensity (a knee push-up is a regression of a push-up, a
+  // treadmill run is not a walk); emphasis = what the variant trains (a Romanian
+  // deadlift hinges for the hamstrings, a trap-bar deadlift pulls from the floor).
+  // A family that uses `emphasis` lists every member, so a missing entry is a gap
+  // the tests catch, not a silent match.
+  var VARIANT_DETAIL_BY_NAME = {
+    'incline push up': { level: 1 }, 'knee push up': { level: 1 }, 'push up': { level: 2 }, 'decline push up': { level: 3 },
+    'incline treadmill walk': { level: 1 }, 'treadmill run': { level: 2 },
+    'romanian deadlift': { emphasis: 'hip_hinge' }, 'stiff leg deadlift': { emphasis: 'hip_hinge' },
+    'dumbbell romanian deadlift': { emphasis: 'hip_hinge' }, 'single leg romanian deadlift': { emphasis: 'hip_hinge' },
+    'conventional deadlift': { emphasis: 'floor_pull' }, 'sumo deadlift': { emphasis: 'floor_pull' },
+    'trap bar deadlift': { emphasis: 'floor_pull' },
+    'lateral lunge': { emphasis: 'frontal_plane' }, 'forward lunge': { emphasis: 'sagittal' },
+    'reverse lunge': { emphasis: 'sagittal' }, 'split squat': { emphasis: 'sagittal' },
+    'walking lunge': { emphasis: 'sagittal' }, 'bulgarian split squat': { emphasis: 'sagittal' },
+    'dumbbell step up': { emphasis: 'sagittal' },
+    'hammer curl': { grip: 'neutral' }
+  };
+
+  // Reviewed pairs across families. A key is a curated family ('family:x') or a
+  // normalized exercise name ('name:x'), so a new member of a reviewed family
+  // joins its pairing without another table edit.
+  //   Close: straight-arm shoulder extension for the lats — the pulldown and the
+  //   pullovers share the joint action and arm path (owner, 2026-12-04: close if
+  //   the execution supports it).
+  var CLOSE_GROUPS = [
+    [['family:straight-arm-pulldown'], ['family:pullover']]
+  ];
+  //   Related: same target, different movement.
+  //   Face Pull ↔ the rear-delt flyes (owner, 2026-12-04: related, not direct).
+  //   Close-Grip Bench Press ↔ dips: both compound triceps presses, different
+  //   angle (a horizontal press vs a vertical one).
+  var RELATED_GROUPS = [
+    [['family:face-pull'], ['family:rear-delt-fly']],
+    [['name:close grip bench press'], ['family:dip']]
+  ];
+  var RELATED_PATTERNS = { 'squat|lunge': 1, 'lunge|squat': 1, 'horizontal_pull|vertical_pull': 1, 'vertical_pull|horizontal_pull': 1 };
+  var DRILL_PATTERNS = { core: 1, rotation: 1, mobility: 1 };
+
+  function curatedFamily(ex) { return ex ? (FAMILY_BY_NAME[normalizeExerciseName(ex.name)] || null) : null; }
+  function isReducedRange(ex) { return !!(ex && REDUCED_RANGE_BY_NAME[normalizeExerciseName(ex.name)]); }
+  function matchesKey(ex, key) {
+    if (key.indexOf('family:') === 0) return curatedFamily(ex) === key.slice(7);
+    if (key.indexOf('name:') === 0) return normalizeExerciseName(ex.name) === key.slice(5);
+    return false;
+  }
+  function sideMatches(ex, keys) { return keys.some(function (k) { return matchesKey(ex, k); }); }
+  function pairedIn(groups, a, b) {
+    return groups.some(function (g) {
+      return (sideMatches(a, g[0]) && sideMatches(b, g[1])) || (sideMatches(a, g[1]) && sideMatches(b, g[0]));
+    });
+  }
+  function inCloseGroup(a, b) { return pairedIn(CLOSE_GROUPS, a, b); }
+  function inRelatedGroup(a, b) { return pairedIn(RELATED_GROUPS, a, b); }
+  function primaryRegion(ex) { return regionOf(ex && ex.primary_muscle); }
+
+  function variantDetail(ex) { return VARIANT_DETAIL_BY_NAME[normalizeExerciseName(ex.name)] || {}; }
+  function timed(ex) { return /time|distance/.test(String(ex.tracking_type || '')); }
+
+  // Differences inside one family that change the training stimulus or intent.
+  // Equipment alone is not one (an equipment substitution keeps the movement).
+  function meaningfulDifferences(a, b) {
+    var d = [];
+    if (primaryRegion(a) !== primaryRegion(b)) d.push('target');
+    if (!!a.is_unilateral !== !!b.is_unilateral) d.push('laterality');
+    var ra = DIFFICULTY_RANK[a.difficulty] || 0, rb = DIFFICULTY_RANK[b.difficulty] || 0;
+    if (ra && rb && ra !== rb) d.push('difficulty');
+    if (isReducedRange(a) !== isReducedRange(b)) d.push('range_of_motion');
+    if (!!a.is_bodyweight !== !!b.is_bodyweight) d.push('resistance');
+    if (timed(a) !== timed(b)) d.push('tracking');
+    var va = deriveVariantSignals(a), vb = deriveVariantSignals(b);
+    if (va.position !== vb.position) d.push('position');
+    var da = variantDetail(a), db = variantDetail(b);
+    if ((da.grip || va.grip) !== (db.grip || vb.grip)) d.push('grip');
+    if (da.level !== db.level) d.push('leverage');
+    if (da.emphasis !== db.emphasis) d.push('emphasis');
+    return d;
+  }
+
+  function classifySuitability(a, b) {
+    if (!a || !b || !a.name || !b.name) return { class: 'not_replacement', basis: 'missing_input', differences: [] };
+    var fa = curatedFamily(a), fb = curatedFamily(b);
+    if (fa && fa === fb) {
+      var diffs = meaningfulDifferences(a, b);
+      return diffs.length ? { class: 'close', basis: 'same_family_with_differences', differences: diffs }
+        : { class: 'direct', basis: 'same_family', differences: [] };
+    }
+    if (inCloseGroup(a, b)) return { class: 'close', basis: 'reviewed_same_action', differences: [] };
+    var pa = a.movement_pattern, pb = b.movement_pattern;
+    var sameForceRegion = a.force_type === b.force_type && primaryRegion(a) === primaryRegion(b);
+    var ca = !!COMPOUND_PATTERNS[pa], cb = !!COMPOUND_PATTERNS[pb];
+    if (ca && cb && pa === pb && sameForceRegion) return { class: 'close', basis: 'same_pattern_force_region', differences: [] };
+    if (DRILL_PATTERNS[pa] && pa === pb && sameForceRegion) return { class: 'close', basis: 'same_drill_pattern', differences: [] };
+    if (ca && cb && RELATED_PATTERNS[pa + '|' + pb] && primaryRegion(a) === primaryRegion(b)) {
+      return { class: 'related', basis: 'related_pattern', differences: [] };
+    }
+    if (inRelatedGroup(a, b)) return { class: 'related', basis: 'reviewed_related', differences: [] };
+    var basis = ca !== cb ? 'compound_vs_isolation' : (ca ? 'different_movement' : 'different_isolation_movement');
+    return { class: 'not_replacement', basis: basis, differences: [] };
+  }
+
   /* ── 9. Validation ─────────────────────────────────────────────────────────
    * Deterministic data-quality checks over a catalog (and, optionally, an
    * explicit relationship list). Errors = must-fix identity problems; warnings =
@@ -948,6 +1078,13 @@
     searchExercises: searchExercises,
     // relationships
     getExerciseRelationships: getExerciseRelationships,
+    // suitability (shared by Swap, the adaptive engine and Coach)
+    SUITABILITY_CLASSES: SUITABILITY_CLASSES,
+    VARIANT_DETAIL_BY_NAME: VARIANT_DETAIL_BY_NAME,
+    SUITABILITY_CLOSE_GROUPS: CLOSE_GROUPS,
+    SUITABILITY_RELATED_GROUPS: RELATED_GROUPS,
+    classifySuitability: classifySuitability,
+    isReducedRange: isReducedRange,
     // validation
     validateExerciseCatalog: validateExerciseCatalog,
     validateRelationships: validateRelationships
