@@ -179,11 +179,13 @@ function migration3() {
 -- exposes nothing until a separate, approved publication step.
 --
 -- FRESH: the policy matches the reviewed text exactly -> replaced.
--- REPLAY: the policy already has the variant path -> no change.
--- Anything else aborts before any change.
+-- REPLAY: the policy matches the complete expected post-migration text exactly
+--         -> no change.
+-- Anything else (including a drifted variant path) aborts before any change.
 DO $mig$
 DECLARE
   k_before CONSTANT text := ${lit(S.SELECT_POLICY_BEFORE)};
+  k_after  CONSTANT text := ${lit(S.SELECT_POLICY_AFTER)};
   v_expr text; v_roles text; v_cmd text;
 BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
@@ -196,11 +198,8 @@ BEGIN
   IF v_roles <> '{authenticated}' OR v_cmd <> 'r' THEN
     RAISE EXCEPTION 'p5_3 aborted: policy roles/command are % / %, expected {authenticated} / r.', v_roles, v_cmd;
   END IF;
-  IF position('program_routine_variants' in v_expr) > 0 THEN
-    IF position(k_before in v_expr) = 0 AND position('pr.routine_id = workout_templates.id' in v_expr) = 0 THEN
-      RAISE EXCEPTION 'p5_3 aborted: the policy has a variant path but not the original path.';
-    END IF;
-    RAISE NOTICE 'p5_3 REPLAY: workout_templates_select already has the variant path. No change.';
+  IF v_expr = k_after THEN
+    RAISE NOTICE 'p5_3 REPLAY: workout_templates_select already equals the reviewed post-migration text. No change.';
     RETURN;
   END IF;
   IF v_expr IS DISTINCT FROM k_before THEN
@@ -214,10 +213,8 @@ BEGIN
 
   SELECT pg_get_expr(polqual, polrelid) INTO v_expr
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
-  IF position('program_routine_variants' in v_expr) = 0
-     OR position('pr.routine_id = workout_templates.id' in v_expr) = 0
-     OR position('v.routine_id = workout_templates.id' in v_expr) = 0 THEN
-    RAISE EXCEPTION 'p5_3 aborted: the new policy does not hold both read paths: %', v_expr;
+  IF v_expr IS DISTINCT FROM k_after THEN
+    RAISE EXCEPTION 'p5_3 aborted: the new policy differs from the reviewed post-migration text: %', v_expr;
   END IF;
   RAISE NOTICE 'p5_3 FRESH: workout_templates_select now also reads through program_routine_variants.';
 END
@@ -231,13 +228,14 @@ function recovery3() {
 DO $rec$
 DECLARE
   k_before CONSTANT text := ${lit(S.SELECT_POLICY_BEFORE)};
+  k_after  CONSTANT text := ${lit(S.SELECT_POLICY_AFTER)};
   v_expr text;
 BEGIN
   SELECT pg_get_expr(polqual, polrelid) INTO v_expr
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
   IF v_expr = k_before THEN RAISE NOTICE 'p5_3 recovery: policy already original. No change.'; RETURN; END IF;
-  IF v_expr IS NULL OR position('v.routine_id = workout_templates.id' in v_expr) = 0 THEN
-    RAISE EXCEPTION 'p5_3 recovery refused: unexpected policy: %', v_expr;
+  IF v_expr IS DISTINCT FROM k_after THEN
+    RAISE EXCEPTION 'p5_3 recovery refused: the policy is neither the original nor the reviewed post-migration text: %', v_expr;
   END IF;
   ALTER POLICY workout_templates_select ON public.workout_templates
     USING (
@@ -330,10 +328,12 @@ BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
     RAISE EXCEPTION 'p5_4 aborted: program_routine_variants does not exist (apply p5_1 first).';
   END IF;
+  -- The Routine read policy must be EXACTLY the reviewed post-p5_3 text, so the
+  -- private Routines below can never be exposed by a drifted policy.
   IF NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass
                   AND polname = 'workout_templates_select'
-                  AND position('v.routine_id = workout_templates.id' in pg_get_expr(polqual, polrelid)) > 0) THEN
-    RAISE EXCEPTION 'p5_4 aborted: workout_templates_select has no variant read path (apply p5_3 first).';
+                  AND pg_get_expr(polqual, polrelid) = ${lit(S.SELECT_POLICY_AFTER)}) THEN
+    RAISE EXCEPTION 'p5_4 aborted: workout_templates_select is not the reviewed post-p5_3 policy (apply p5_3 first).';
   END IF;
   LOCK TABLE public.workout_templates, public.program_routines, public.program_routine_variants IN SHARE ROW EXCLUSIVE MODE;
 

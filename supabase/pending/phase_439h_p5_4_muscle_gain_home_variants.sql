@@ -29,10 +29,21 @@ BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
     RAISE EXCEPTION 'p5_4 aborted: program_routine_variants does not exist (apply p5_1 first).';
   END IF;
+  -- The Routine read policy must be EXACTLY the reviewed post-p5_3 text, so the
+  -- private Routines below can never be exposed by a drifted policy.
   IF NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass
                   AND polname = 'workout_templates_select'
-                  AND position('v.routine_id = workout_templates.id' in pg_get_expr(polqual, polrelid)) > 0) THEN
-    RAISE EXCEPTION 'p5_4 aborted: workout_templates_select has no variant read path (apply p5_3 first).';
+                  AND pg_get_expr(polqual, polrelid) = '((auth.uid() = user_id) OR ((is_platform = true) AND (visibility = ''published''::text) AND (EXISTS ( SELECT 1
+   FROM ((program_routines pr
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((pr.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))) OR ((is_platform = true) AND (visibility = ''published''::text) AND (EXISTS ( SELECT 1
+   FROM (((program_routine_variants v
+     JOIN program_routines pr ON ((pr.id = v.program_routine_id)))
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((v.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))))') THEN
+    RAISE EXCEPTION 'p5_4 aborted: workout_templates_select is not the reviewed post-p5_3 policy (apply p5_3 first).';
   END IF;
   LOCK TABLE public.workout_templates, public.program_routines, public.program_routine_variants IN SHARE ROW EXCLUSIVE MODE;
 

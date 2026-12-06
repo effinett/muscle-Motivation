@@ -67,7 +67,9 @@ test('every exercise a home Routine, plan or slot can use is in the 177-exercise
 test('p5_4 inserts private platform Routines only, and never updates or deletes', () => {
   const m4 = built['phase_439h_p5_4_muscle_gain_home_variants.sql'];
   assert.match(m4, /SELECT routine_id, k_owner, name, exercises, 'muscle', true, 'private'/);
-  assert.doesNotMatch(m4, /'published'/);
+  // 'published' may appear only inside the pinned policy text it checks, never as a value written.
+  const withoutPolicy = m4.split(S.SELECT_POLICY_AFTER.replace(/'/g, "''")).join('');
+  assert.doesNotMatch(withoutPolicy, /'published'/);
   assert.doesNotMatch(m4, /\bUPDATE\s+public\./i);
   assert.doesNotMatch(m4, /\bDELETE\s+FROM\b/i);
   assert.match(m4, /an existing Routine or program session changed/);
@@ -105,6 +107,17 @@ test('p5_3 keeps today\'s read path and adds one with identical conditions', () 
   // The reviewed production text is the preflight, and the recovery restores it.
   assert.ok(m3.includes(S.SELECT_POLICY_BEFORE.replace(/'/g, "''")));
   assert.ok(built['phase_439h_p5_3_routine_read_policy_recovery.sql'].includes(S.SELECT_POLICY_ORIGINAL_SQL));
+  // Replay, p5_4 and the recovery accept only the complete reviewed post-p5_3 text
+  // (Codex review, PR #171): a drifted variant path is rejected, not trusted.
+  const after = S.SELECT_POLICY_AFTER.replace(/'/g, "''");
+  assert.ok(m3.includes("k_after  CONSTANT text := '" + after + "'"));
+  assert.match(m3, /IF v_expr = k_after THEN/);
+  assert.match(m3, /IF v_expr IS DISTINCT FROM k_after THEN/);
+  assert.ok(built['phase_439h_p5_4_muscle_gain_home_variants.sql'].includes("pg_get_expr(polqual, polrelid) = '" + after + "'"));
+  assert.ok(built['phase_439h_p5_3_routine_read_policy_recovery.sql'].includes("k_after  CONSTANT text := '" + after + "'"));
+  // The post text keeps the original path verbatim and adds the variant path with the same conditions.
+  assert.ok(S.SELECT_POLICY_AFTER.startsWith(S.SELECT_POLICY_BEFORE.slice(0, -2)));
+  assert.strictEqual((S.SELECT_POLICY_AFTER.match(/visibility = 'published'::text/g) || []).length, 2);
 });
 
 test('recoveries refuse unsafe states instead of forcing them', () => {

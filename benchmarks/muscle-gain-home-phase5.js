@@ -56,6 +56,13 @@ const variantId = (key) => stableId('home-variant:' + key);
 // exactly as pg_get_expr prints it (the policy migration's preflight).
 const SELECT_POLICY_BEFORE = "((auth.uid() = user_id) OR ((is_platform = true) AND (visibility = 'published'::text) AND (EXISTS ( SELECT 1\n   FROM ((program_routines pr\n     JOIN programs g ON ((g.id = pr.program_id)))\n     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY['active'::text, 'past_due'::text])))))\n  WHERE ((pr.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = 'ai_membership'::text) AND g.included_with_membership AND (g.status = 'published'::text))))))))";
 
+// The complete expression pg_get_expr prints AFTER p5_3 (captured from the
+// isolated test database, whose printing of the BEFORE text matches production
+// character for character). Replay and p5_4 accept only this exact text, so a
+// drifted policy (e.g. a variant path without visibility = 'published') is
+// rejected rather than trusted (Codex review, PR #171).
+const SELECT_POLICY_AFTER = "((auth.uid() = user_id) OR ((is_platform = true) AND (visibility = 'published'::text) AND (EXISTS ( SELECT 1\n   FROM ((program_routines pr\n     JOIN programs g ON ((g.id = pr.program_id)))\n     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY['active'::text, 'past_due'::text])))))\n  WHERE ((pr.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = 'ai_membership'::text) AND g.included_with_membership AND (g.status = 'published'::text))))))) OR ((is_platform = true) AND (visibility = 'published'::text) AND (EXISTS ( SELECT 1\n   FROM (((program_routine_variants v\n     JOIN program_routines pr ON ((pr.id = v.program_routine_id)))\n     JOIN programs g ON ((g.id = pr.program_id)))\n     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY['active'::text, 'past_due'::text])))))\n  WHERE ((v.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = 'ai_membership'::text) AND g.included_with_membership AND (g.status = 'published'::text))))))))";
+
 // The same expression as SQL source, plus the variant path with identical
 // conditions (is_platform, published, purchase or membership entitlement).
 const SELECT_POLICY_ORIGINAL_SQL = `(auth.uid() = user_id)
@@ -80,5 +87,5 @@ const SELECT_POLICY_VARIANT_PATH_SQL = `(is_platform = true AND visibility = 'pu
 module.exports = {
   PROGRAM_SLUG, PROGRAM_ID, OWNER_ID, PROGRAM_ROUTINE_IDS, SESSION_NAMES,
   stableId, routineId, variantId,
-  SELECT_POLICY_BEFORE, SELECT_POLICY_ORIGINAL_SQL, SELECT_POLICY_VARIANT_PATH_SQL
+  SELECT_POLICY_BEFORE, SELECT_POLICY_AFTER, SELECT_POLICY_ORIGINAL_SQL, SELECT_POLICY_VARIANT_PATH_SQL
 };

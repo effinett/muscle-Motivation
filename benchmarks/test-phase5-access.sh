@@ -110,6 +110,16 @@ expect "after recovery: all Routines byte-identical to before" "$($P -d $DB -c "
 expect "after recovery: gym unchanged" "$($P -d $DB -c "$GYMFP")" "$GYM0"
 expect "after recovery: no variants table" "$($P -d $DB -c "select to_regclass('public.program_routine_variants') is null")" t
 
+echo "== negative: drifted variant path (published condition removed)"
+$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
+$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment.sql" >/dev/null 2>&1
+$P -d $DB -f "$PEND/phase_439h_p5_3_routine_read_policy.sql" >/dev/null 2>&1
+$P -d $DB -c "alter policy workout_templates_select on workout_templates using ((auth.uid() = user_id) OR (is_platform AND exists (select 1 from program_routine_variants v where v.routine_id = workout_templates.id)))" >/dev/null
+refuse "p5_3 replay on a drifted policy" phase_439h_p5_3_routine_read_policy.sql "differs from the reviewed text"
+refuse "p5_4 on a drifted policy" phase_439h_p5_4_muscle_gain_home_variants.sql "not the reviewed post-p5_3 policy"
+refuse "p5_3 recovery on a drifted policy" phase_439h_p5_3_routine_read_policy_recovery.sql "neither the original nor"
+$P -d $DB -c "alter policy workout_templates_select on workout_templates using (true)" >/dev/null
+$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment_recovery.sql" >/dev/null 2>&1
 echo "== negative: diverged policy"
 $P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using (auth.uid() = user_id)" >/dev/null

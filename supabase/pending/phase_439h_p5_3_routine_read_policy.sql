@@ -13,8 +13,9 @@
 -- exposes nothing until a separate, approved publication step.
 --
 -- FRESH: the policy matches the reviewed text exactly -> replaced.
--- REPLAY: the policy already has the variant path -> no change.
--- Anything else aborts before any change.
+-- REPLAY: the policy matches the complete expected post-migration text exactly
+--         -> no change.
+-- Anything else (including a drifted variant path) aborts before any change.
 DO $mig$
 DECLARE
   k_before CONSTANT text := '((auth.uid() = user_id) OR ((is_platform = true) AND (visibility = ''published''::text) AND (EXISTS ( SELECT 1
@@ -22,6 +23,16 @@ DECLARE
      JOIN programs g ON ((g.id = pr.program_id)))
      JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
   WHERE ((pr.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))))';
+  k_after  CONSTANT text := '((auth.uid() = user_id) OR ((is_platform = true) AND (visibility = ''published''::text) AND (EXISTS ( SELECT 1
+   FROM ((program_routines pr
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((pr.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))) OR ((is_platform = true) AND (visibility = ''published''::text) AND (EXISTS ( SELECT 1
+   FROM (((program_routine_variants v
+     JOIN program_routines pr ON ((pr.id = v.program_routine_id)))
+     JOIN programs g ON ((g.id = pr.program_id)))
+     JOIN purchases p ON (((p.user_id = auth.uid()) AND (p.status = ANY (ARRAY[''active''::text, ''past_due''::text])))))
+  WHERE ((v.routine_id = workout_templates.id) AND ((p.product = g.slug) OR ((p.product = ''ai_membership''::text) AND g.included_with_membership AND (g.status = ''published''::text))))))))';
   v_expr text; v_roles text; v_cmd text;
 BEGIN
   IF to_regclass('public.program_routine_variants') IS NULL THEN
@@ -34,11 +45,8 @@ BEGIN
   IF v_roles <> '{authenticated}' OR v_cmd <> 'r' THEN
     RAISE EXCEPTION 'p5_3 aborted: policy roles/command are % / %, expected {authenticated} / r.', v_roles, v_cmd;
   END IF;
-  IF position('program_routine_variants' in v_expr) > 0 THEN
-    IF position(k_before in v_expr) = 0 AND position('pr.routine_id = workout_templates.id' in v_expr) = 0 THEN
-      RAISE EXCEPTION 'p5_3 aborted: the policy has a variant path but not the original path.';
-    END IF;
-    RAISE NOTICE 'p5_3 REPLAY: workout_templates_select already has the variant path. No change.';
+  IF v_expr = k_after THEN
+    RAISE NOTICE 'p5_3 REPLAY: workout_templates_select already equals the reviewed post-migration text. No change.';
     RETURN;
   END IF;
   IF v_expr IS DISTINCT FROM k_before THEN
@@ -68,10 +76,8 @@ BEGIN
 
   SELECT pg_get_expr(polqual, polrelid) INTO v_expr
     FROM pg_policy WHERE polrelid = 'public.workout_templates'::regclass AND polname = 'workout_templates_select';
-  IF position('program_routine_variants' in v_expr) = 0
-     OR position('pr.routine_id = workout_templates.id' in v_expr) = 0
-     OR position('v.routine_id = workout_templates.id' in v_expr) = 0 THEN
-    RAISE EXCEPTION 'p5_3 aborted: the new policy does not hold both read paths: %', v_expr;
+  IF v_expr IS DISTINCT FROM k_after THEN
+    RAISE EXCEPTION 'p5_3 aborted: the new policy differs from the reviewed post-migration text: %', v_expr;
   END IF;
   RAISE NOTICE 'p5_3 FRESH: workout_templates_select now also reads through program_routine_variants.';
 END
