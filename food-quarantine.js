@@ -53,7 +53,14 @@ function nqKey(o) {
 // → the quarantine entry for a food (or a key string), or null.
 function nqEntry(foodOrKey) {
   var key = typeof foodOrKey === 'string' ? foodOrKey : nqKey(foodOrKey);
-  return (key && NQ_BY_KEY[key]) || null;
+  var entry = (key && NQ_BY_KEY[key]) || null;
+  if (entry || !foodOrKey || typeof foodOrKey !== 'object') return entry;
+  // A USDA record can also carry a quarantined product barcode. Check both
+  // identities rather than letting the preferred USDA key mask the GTIN.
+  var raw = foodOrKey.raw_food || foodOrKey.raw_source_data || foodOrKey.raw || {};
+  var gtin = foodOrKey.gtin_upc || foodOrKey.gtinUpc || raw.gtin_upc || raw.gtinUpc || '';
+  gtin = String(gtin).replace(/\D/g, '').replace(/^0+/, '');
+  return (gtin && NQ_BY_KEY['gtin:' + gtin]) || null;
 }
 
 function nqIsQuarantined(foodOrKey) {

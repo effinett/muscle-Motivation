@@ -122,7 +122,7 @@ function pickReported(nutrients, ids) {
 //     alcohol allowed for liquids — catches a 0 kcal KIND pint with 26 g carbs
 //     and 13 g fat, or a 53 kcal trail mix whose macros make ~565.
 function usablePanel(f) {
-  if (quarantine.nqIsQuarantined({ fdcId: f && f.fdcId })) return false;
+  if (quarantine.nqIsQuarantined(f)) return false;
   const nutrients = Array.isArray(f && f.foodNutrients) ? f.foodNutrients : [];
   const unit = String(f.servingSizeUnit || '').toLowerCase();
   const metric = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt';

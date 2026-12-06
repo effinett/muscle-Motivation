@@ -90,7 +90,7 @@ function energyAgrees(p) {
   const rounding = serving > 0 ? LABEL_ROUNDING_KCAL_PER_SERVING * 100 / serving : 0;
   if (kcal === 0 && low > Math.max(ZERO_FLOOR_KCAL, rounding)) return false;
   const tol = (e) => Math.max(BAND_TOLERANCE * e, MIN_TOLERANCE_KCAL, rounding);
-  const alcoholRoom = (p.liquid && !(alcohol > 0) && protein <= 1 && fat <= 1) ? UNLISTED_ALCOHOL_MAX_KCAL : 0;
+  const alcoholRoom = (p.liquid && !reported(p.alcohol) && protein <= 1 && fat <= 1) ? UNLISTED_ALCOHOL_MAX_KCAL : 0;
   return !(kcal < low - tol(low) || kcal > high + tol(high) + alcoholRoom);
 }
 

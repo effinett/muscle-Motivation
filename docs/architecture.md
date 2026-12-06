@@ -91,7 +91,9 @@ The pure candidate-reranking intelligence behind every food search — extracted
     count 0) ± max(25 % of that end's estimate, 30 kcal/100 g, label rounding for one serving
     = 13.5 kcal × 100 / serving g). A 0 kcal panel whose low estimate exceeds max(10 kcal, that
     rounding) is a missing value. Liquids (ml servings) with ≤ 1 g protein and fat may carry
-    unlisted alcohol worth up to 230 kcal/100 ml (US alcohol labels omit alcohol grams).
+    unlisted alcohol worth up to 230 kcal/100 ml when alcohol is unreported (US alcohol labels
+    omit alcohol grams); a reported zero is not treated as missing. A gram serving alone does
+    not establish that the food is liquid, so some legitimate alcoholic foods may be excluded.
   - *Why these numbers (2026-12-03 audit of 5,600 real USDA foods across 28 searches — meat,
     fish, eggs, dairy, grains, fruit, vegetables, nuts, oils, alcohol, coffee, condiments,
     sweeteners, sugar-free and protein products):* 56 rejected (1.0 %), every one correct (no
@@ -124,8 +126,10 @@ The pure candidate-reranking intelligence behind every food search — extracted
      `food-quarantine.js` with reason, date and, when a verified equivalent exists, its
      replacement. PR-reviewed like any code change; the file is part of the search cache
      fingerprint, so cached results refresh with the deploy.
-  2. *Entry points refuse it* — search pools and barcode (`usablePanel`), even if the upstream
-     record later changes. Remove the entry only after re-verifying the upstream record.
+  2. *Entry points refuse it* — USDA search pools and barcode (`usablePanel`), and community
+     search and barcode (`offToFood`), even if the upstream record later changes. Check both
+     USDA and GTIN identities when both are present. Remove the entry only after re-verifying
+     the upstream record.
   3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the

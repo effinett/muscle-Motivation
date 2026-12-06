@@ -15,6 +15,7 @@
 'use strict';
 
 const { energyAgrees, panelSane } = require('./_panel.js');
+const quarantine = require('../food-quarantine.js');
 
 const OFF_USER_AGENT ='MuscleMotivation/1.0 (https://musclemotivation.fit)';
 
@@ -39,6 +40,7 @@ function offServing(product) {
 // complete and plausible. Pure.
 function offToFood(product, code) {
   if (!product || typeof product !== 'object') return null;
+  if (quarantine.nqIsQuarantined({ gtinUpc: code || product.code })) return null;
   const name = String(product.product_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!name) return null;
   const n = (product.nutriments && typeof product.nutriments === 'object') ? product.nutriments : {};

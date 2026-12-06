@@ -14,13 +14,15 @@ function quarantineWithSyntheticGtin() {
   return context.module.exports;
 }
 
-test('GTIN quarantine also applies when a USDA identity is present', { todo: 'PR #159 currently checks only the first available identity' }, () => {
+test('GTIN quarantine also applies when a USDA identity is present', () => {
   const q = quarantineWithSyntheticGtin();
   assert.equal(q.nqIsQuarantined({ gtin_upc: '00123456789012' }), true);
   assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, gtin_upc: '00123456789012' }), true);
+  assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, raw_food: { gtinUpc: '00123456789012' } }), true);
+  assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, gtin_upc: '123456789013' }), false);
 });
 
-test('USDA search applies a GTIN quarantine to raw records', { todo: 'PR #159 currently passes only fdcId to quarantine' }, () => {
+test('USDA search applies a GTIN quarantine to raw records', () => {
   const q = require('./food-quarantine.js');
   const original = q.nqIsQuarantined;
   try {
@@ -31,7 +33,7 @@ test('USDA search applies a GTIN quarantine to raw records', { todo: 'PR #159 cu
   } finally { q.nqIsQuarantined = original; }
 });
 
-test('unknown alcohol in a liquid is distinguished from explicitly reported zero', { todo: 'PR #159 treats unknown and explicit zero identically' }, () => {
+test('unknown alcohol in a liquid is distinguished from explicitly reported zero', () => {
   const { energyAgrees } = require('./api/_panel.js');
   const panel = { kcal: 100, protein: 0, carbs: 0, fat: 0, servingGrams: 100, liquid: true };
   assert.equal(energyAgrees({ ...panel, alcohol: null }), true);
@@ -46,7 +48,7 @@ test('alcoholic liquids with gram servings and unreported alcohol are not automa
   assert.equal(usablePanel({ ...food, servingSizeUnit: 'g' }), false);
 });
 
-test('community barcode conversion does not consult GTIN quarantine', () => {
+test('community barcode conversion respects GTIN quarantine', () => {
   const q = require('./food-quarantine.js');
   const original = q.nqIsQuarantined;
   try {
@@ -55,6 +57,10 @@ test('community barcode conversion does not consult GTIN quarantine', () => {
     const product = { product_name: 'Synthetic product', code: '123456789012', nutriments: {
       'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 25, fat_100g: 0,
     } };
-    assert.ok(offToFood(product, product.code));
+    assert.equal(offToFood(product, product.code), null);
   } finally { q.nqIsQuarantined = original; }
+  const { offToFood } = require('./api/_off.js');
+  assert.ok(offToFood({ product_name: 'Ordinary food', code: '123456789013', nutriments: {
+    'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 25, fat_100g: 0,
+  } }, '123456789013'));
 });
