@@ -60,6 +60,17 @@ function flags(e) {
   return f;
 }
 
+// A recorded match's state. Only an exact match with an ID counts as matched;
+// 'ambiguous' keeps its ID but is not complete; 'none' means no suitable video;
+// a record without an ID (and not 'none') is still to match.
+function matchState(rec) {
+  if (!rec) return 'to match';
+  if (rec.status === 'none') return 'none';
+  if (!rec.id) return 'to match';
+  if (rec.status === 'ambiguous') return 'ambiguous';
+  return 'exact';
+}
+
 function rows() {
   const used = new Map();
   for (const [slug, ids] of Object.entries(PROGRAMS)) if (Array.isArray(ids)) ids.forEach((id) => {
@@ -68,7 +79,7 @@ function rows() {
   const out = EXERCISE_CATALOG.map((e) => ({
     key: e.id, name: e.name, equipment: e.equipment, pattern: e.movement_pattern || '—',
     programs: used.has(e.id) ? used.get(e.id).size : 0, term: searchTerm(e.name, e.equipment),
-    flags: flags(e), status: MATCHES[e.id] ? 'matched' : 'to match', match: MATCHES[e.id] || null, candidate: false
+    flags: flags(e), status: matchState(MATCHES[e.id]), match: MATCHES[e.id] || null, candidate: false
   }));
   CANDIDATES.forEach((c) => out.push({ key: 'candidate:' + c.name, name: c.name, equipment: c.equipment, pattern: c.pattern,
     programs: 0, term: searchTerm(c.name, c.equipment), flags: flags({ name: c.name, equipment: c.equipment }),
@@ -92,7 +103,9 @@ function report() {
   p('|---|---|');
   p('| Catalog exercises | ' + cat.length + ' |');
   p('| Used by at least one Program | ' + cat.filter((r) => r.programs > 0).length + ' |');
-  p('| Matched to a Gym Visual ID | ' + cat.filter((r) => r.match).length + ' |');
+  p('| Matched to a Gym Visual ID (exact) | ' + cat.filter((r) => r.status === 'exact').length + ' |');
+  p('| Ambiguous (ID recorded, not complete) | ' + cat.filter((r) => r.status === 'ambiguous').length + ' |');
+  p('| No suitable video (`none`) | ' + cat.filter((r) => r.status === 'none').length + ' |');
   p('| Flagged as possibly ambiguous | ' + cat.filter((r) => r.flags.length).length + ' |');
   p('| Audit candidates (match only if approved) | ' + (rs.length - cat.length) + ' |');
   p();
@@ -104,7 +117,8 @@ function report() {
   p('| # | Exercise | Equipment | Programs | Search term | Check | Gym Visual ID |');
   p('|---|---|---|---|---|---|---|');
   rs.forEach((r, i) => {
-    const id = r.match ? (r.match.id + (r.match.status && r.match.status !== 'exact' ? ' (' + r.match.status + ')' : '')) : r.status;
+    const id = r.status === 'exact' ? r.match.id : r.status === 'ambiguous' ? r.match.id + ' (ambiguous)' :
+      r.status === 'none' ? 'none (no match)' : r.status;
     p('| ' + (i + 1) + ' | ' + r.name + ' | ' + r.equipment + ' | ' + (r.candidate ? '—' : r.programs) + ' | ' + r.term +
       ' | ' + (r.flags.join('; ') || '—') + ' | ' + id + ' |');
   });
@@ -120,4 +134,4 @@ if (require.main === module) {
   } else process.stdout.write(out);
 }
 
-module.exports = { rows, report, searchTerm, CANDIDATES };
+module.exports = { rows, report, searchTerm, matchState, CANDIDATES };

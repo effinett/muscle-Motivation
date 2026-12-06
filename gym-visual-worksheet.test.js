@@ -25,3 +25,14 @@ test('no Gym Visual id is invented: every match comes from the matches file', ()
     if (r.candidate) assert.strictEqual(r.match, null);
   }
 });
+
+test('only an exact match with an ID counts as matched (Codex review, PR #174)', () => {
+  assert.strictEqual(G.matchState(undefined), 'to match');
+  assert.strictEqual(G.matchState({ status: 'none' }), 'none');
+  assert.strictEqual(G.matchState({ status: 'none', id: '0001' }), 'none');
+  assert.strictEqual(G.matchState({ status: 'ambiguous', id: '0334' }), 'ambiguous');
+  assert.strictEqual(G.matchState({ status: 'ambiguous' }), 'to match');
+  assert.strictEqual(G.matchState({ id: '0334', title: 'Dumbbell Lateral Raise' }), 'exact');
+  assert.strictEqual(G.matchState({ status: 'exact', id: '0334' }), 'exact');
+  assert.strictEqual(G.matchState({ status: 'exact' }), 'to match');
+});

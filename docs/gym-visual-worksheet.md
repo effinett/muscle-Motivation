@@ -9,7 +9,9 @@
 |---|---|
 | Catalog exercises | 177 |
 | Used by at least one Program | 113 |
-| Matched to a Gym Visual ID | 0 |
+| Matched to a Gym Visual ID (exact) | 0 |
+| Ambiguous (ID recorded, not complete) | 0 |
+| No suitable video (`none`) | 0 |
 | Flagged as possibly ambiguous | 100 |
 | Audit candidates (match only if approved) | 7 |
 
