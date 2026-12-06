@@ -17,6 +17,13 @@ expect() { [ "$2" = "$3" ] && pass "$1 ($2)" || fail "$1: got '$2', expected '$3
 # Run SQL as a role with a JWT subject (in a rolled-back transaction).
 as() { $P -d $DB -c "begin; set local role $1; select set_config('request.jwt.claims','{\"sub\":\"$2\",\"role\":\"$1\"}',true) is null; $3; rollback;" | tail -1; }
 run() { $P -d $DB -f "$PEND/$1" 2>&1 | grep -E "NOTICE|ERROR" | sed 's/^psql:[^:]*:[0-9]*: //' | head -3; }
+# A refusal must be an ERROR naming the reason, and must leave the database unchanged.
+STATE="select md5(coalesce((select string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\") from workout_templates w),'') || coalesce((select string_agg(pg_get_expr(polqual, polrelid), '|' order by polname) from pg_policy where polrelid = 'public.workout_templates'::regclass),'') || coalesce((select string_agg(table_name||column_name, ',' order by table_name, column_name) from information_schema.columns where table_schema='public'),''))"
+refuse() {
+  local before after out; before=$($P -d $DB -c "$STATE"); out=$(run "$2"); after=$($P -d $DB -c "$STATE")
+  if echo "$out" | grep -q "ERROR" && echo "$out" | grep -qF "$3" && [ "$before" = "$after" ]; then pass "$1 refused, nothing changed"
+  else fail "$1: expected an ERROR containing '$3' and no change; got: $out"; fi
+}
 
 AUTHOR=bc970eca-a522-44b3-b405-a6357ddebade
 MEMBER=11111111-1111-4111-8111-111111111111
@@ -41,17 +48,20 @@ expect "policy text equals the reviewed production text" \
   "$($P -d $DB -c "select pg_get_expr(polqual, polrelid) = \$q\$$(node -e "process.stdout.write(require('$REPO/benchmarks/muscle-gain-home-phase5.js').SELECT_POLICY_BEFORE)")\$q\$ from pg_policy where polname='workout_templates_select'")" t
 
 echo "== negative: out of order"
-echo "p5_3 before p5_1: $(run phase_439h_p5_3_routine_read_policy.sql)"
-echo "p5_4 before p5_1: $(run phase_439h_p5_4_muscle_gain_home_variants.sql)"
+refuse "p5_3 before p5_1" phase_439h_p5_3_routine_read_policy.sql "apply p5_1 first"
+refuse "p5_4 before p5_1" phase_439h_p5_4_muscle_gain_home_variants.sql "apply p5_1 first"
 $P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
-echo "p5_4 before p5_3: $(run phase_439h_p5_4_muscle_gain_home_variants.sql)"
+refuse "p5_4 before p5_3" phase_439h_p5_4_muscle_gain_home_variants.sql "apply p5_3 first"
 $P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
 
 echo "== apply p5_1..p5_4 (FRESH), then each again (REPLAY)"
 for f in p5_1_program_routine_variants p5_2_profiles_equipment p5_3_routine_read_policy p5_4_muscle_gain_home_variants; do
   echo "$f: $(run phase_439h_$f.sql)"; done
 for f in p5_1_program_routine_variants p5_2_profiles_equipment p5_3_routine_read_policy p5_4_muscle_gain_home_variants; do
-  echo "$f again: $(run phase_439h_$f.sql)"; done
+  b=$($P -d $DB -c "$STATE"); o=$(run phase_439h_$f.sql); a=$($P -d $DB -c "$STATE")
+  if ! echo "$o" | grep -q ERROR && [ "$b" = "$a" ]; then pass "$f again changes nothing"; else fail "$f again: $o"; fi; done
+expect "p5_3 replay says REPLAY" "$(run phase_439h_p5_3_routine_read_policy.sql | grep -c 'p5_3 REPLAY')" 1
+expect "p5_4 replay says REPLAY" "$(run phase_439h_p5_4_muscle_gain_home_variants.sql | grep -c 'p5_4 REPLAY')" 1
 expect "home Routines inserted" "$($P -d $DB -c "$NHOME")" 13
 expect "variant rows" "$($P -d $DB -c "$NVAR")" 13
 expect "home Routines private" "$($P -d $DB -c "select count(*) from workout_templates w where $HOME and visibility='private'")" 13
@@ -82,16 +92,18 @@ expect "buyer sees 13 home Routines via the variant path" "$(as authenticated $B
 for who in OTHER FREE LAPSED; do expect "$who still sees no home Routine" "$(as authenticated ${!who} "$NHOME")" 0; done
 expect "anon still sees no home Routine" "$(as anon 00000000-0000-0000-0000-000000000000 "$NHOME")" 0
 expect "member still sees 16 gym Routines" "$(as authenticated $MEMBER "$NGYM")" 16
-echo "p5_4 recovery while published: $(run phase_439h_p5_4_muscle_gain_home_variants_recovery.sql)"
+refuse "p5_4 recovery while published" phase_439h_p5_4_muscle_gain_home_variants_recovery.sql "no longer private"
 $P -d $DB -c "update workout_templates w set visibility='private' where $HOME" >/dev/null
 
 echo "== recoveries, in order 4 -> 3 -> 2 -> 1 (out-of-order first)"
-echo "p5_1 recovery first: $(run phase_439h_p5_1_program_routine_variants_recovery.sql)"
+refuse "p5_1 recovery before p5_4 recovery" phase_439h_p5_1_program_routine_variants_recovery.sql "recover p5_4 first"
 $P -d $DB -c "insert into workouts (user_id, template_id) select '$MEMBER', id from workout_templates w where $HOME limit 1" >/dev/null
-echo "p5_4 recovery with a workout started: $(run phase_439h_p5_4_muscle_gain_home_variants_recovery.sql)"
+refuse "p5_4 recovery after a workout used a home Routine" phase_439h_p5_4_muscle_gain_home_variants_recovery.sql "workouts were started from a home Routine"
 $P -d $DB -c "delete from workouts" >/dev/null
 for f in p5_4_muscle_gain_home_variants p5_3_routine_read_policy p5_2_profiles_equipment p5_1_program_routine_variants; do
-  echo "$f recovery: $(run phase_439h_${f}_recovery.sql)"; echo "$f recovery again: $(run phase_439h_${f}_recovery.sql)"; done
+  o=$(run phase_439h_${f}_recovery.sql); echo "$o" | grep -q ERROR && fail "$f recovery: $o" || pass "$f recovery ran"
+  b=$($P -d $DB -c "$STATE"); o=$(run phase_439h_${f}_recovery.sql); a=$($P -d $DB -c "$STATE")
+  if echo "$o" | grep -q "No change" && [ "$b" = "$a" ]; then pass "$f recovery again changes nothing"; else fail "$f recovery again: $o"; fi; done
 expect "after recovery: policy text back to the reviewed text" \
   "$($P -d $DB -c "select pg_get_expr(polqual, polrelid) = \$q\$$(node -e "process.stdout.write(require('$REPO/benchmarks/muscle-gain-home-phase5.js').SELECT_POLICY_BEFORE)")\$q\$ from pg_policy where polname='workout_templates_select'")" t
 expect "after recovery: all Routines byte-identical to before" "$($P -d $DB -c "select md5(string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\")) from workout_templates w")" "$OTHERWT0"
@@ -101,5 +113,5 @@ expect "after recovery: no variants table" "$($P -d $DB -c "select to_regclass('
 echo "== negative: diverged policy"
 $P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using (auth.uid() = user_id)" >/dev/null
-echo "p5_3 on a changed policy: $(run phase_439h_p5_3_routine_read_policy.sql)"
+refuse "p5_3 on a changed policy" phase_439h_p5_3_routine_read_policy.sql "differs from the reviewed text"
 [ $FAIL = 0 ] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }
