@@ -43,7 +43,7 @@ catalog names.
 | Horizontal push | Dumbbell Floor Press, Push-Up and its regressions (Knee, Incline at C) · Band Chest Press with an anchor (C)¹ | Floor Press, Push-Up family | Push-Up, Knee, Wall, Close-Grip Push-Up |
 | Horizontal pull | Dumbbell Row, Bent-Over Row · Band Row with an anchor (C) | Dumbbell Row, Bent-Over Row | **None** (honest limit; no safe equipment-free row) |
 | Vertical push | Dumbbell Shoulder Press, Arnold Press | Same | Pike Push-Up, Pike Lean |
-| Vertical pull | **Not covered by the kit alone**²: Band Lat Pulldown needs the door anchor (C); Pull-Up needs a bar (D) | **None**: use the second row (Muscle Gain's authored answer) | **None** |
+| Vertical pull | Band Lat Pulldown with the door anchor; Pull-Up with a bar (D); without either, a documented row restructure² | Documented row restructure² | **None**: accepted limitation² |
 | Rear delt / upper back | Rear Delt Fly, **Band Pull-Apart** · face pull is a catalog-audit candidate | Rear Delt Fly | None |
 | Arms (one each, optional at short lengths) | Curls, Hammer Curl, Band Curl · Overhead Extension, Kickback, Band Triceps Extension | Dumbbell versions | Close-Grip Push-Up only (triceps) |
 | Lateral delt (optional) | Lateral Raise, Band Lateral Raise | Lateral Raise | None |
@@ -52,11 +52,11 @@ catalog names.
 but the shared equipment rules require `door_anchor` for it. One of the two needs to change before Home
 Fat Loss is written; recorded here, not changed.
 
-² **Unresolved requirement.** With the published kit (dumbbells, long band, mini band) and no door anchor,
-no catalog exercise trains the vertical pull. Decision needed when the sessions are written: (a) approve
-a row-based restructure for the kit (a second row variation, as Muscle Gain does for dumbbells-only),
-(b) make the door anchor part of the required kit, so Band Lat Pulldown is always available, or (c) both:
-the anchor is recommended, and the row answer covers anyone without one.
+² **Decided (owner, 2026-12-06).** With a door anchor (and bands), the vertical pull is **Band Lat Pulldown**;
+with a pull-up bar, the Pull-Up path applies (ability-gated at every experience level). With the kit but
+**no door anchor**, the slot becomes an appropriate **row**, recorded as an explicit, documented restructure
+(it is not a vertical pull and is not presented as one). With **no equipment**, the pulling limitation is
+accepted: no unsafe or misleading substitute (no door or towel rows).
 
 ### Lower (A and B)
 
@@ -82,7 +82,7 @@ the anchor is recommended, and the row answer covers anyone without one.
 
 | Finding | Effect |
 |---|---|
-| Every **kit** slot except the vertical pull is covered by the live catalog | The vertical pull is an open decision (², §3): a row restructure needs no new exercise; requiring the door anchor needs none either. No catalog addition is required either way |
+| Every **kit** slot is covered by the live catalog, the vertical pull through the owner's decision (², §3) | No catalog addition is required for Home Fat Loss to exist as specified |
 | Candidates that would improve it: band face pull, band glute kickback, side-lying hip abduction, bodyweight donkey kick, bodyweight good morning, bodyweight single-leg RDL | Already in the comprehensive catalog audit (owner 2026-12-06); each is judged on movement quality, equipment, progression and redundancy before approval |
 | **A (dumbbells only)** loses the mini-band abduction and the band pull-apart; the vertical pull is the same limit Muscle Gain already accepts | Viable with Rear Delt Fly and the bridge family; to be confirmed when the sessions are written |
 | **BW** has no row and no vertical pull, and only body-weight loading for the legs | Likely **not** offered for Home Fat Loss: a no-equipment version would be Bodyweight Fat Loss under another name. Recommend Bodyweight Fat Loss instead, unless the trainer review finds otherwise |
@@ -90,8 +90,7 @@ the anchor is recommended, and the row answer covers anyone without one.
 
 ## 5. Open for trainer review (not decided here)
 
-1. The kit's vertical pull: row restructure, required door anchor, or both (², §3).
-2. Whether A (dumbbells only) is offered, after the sessions are written.
-3. Whether BW is declared "not offered" for Home Fat Loss, with Bodyweight Fat Loss recommended.
-4. The weekly split per day count (2–6), each distinct, with conditioning placement.
-5. Which audit candidates, once approved, replace a current option.
+1. Whether A (dumbbells only) is offered, after the sessions are written.
+2. Whether BW is declared "not offered" for Home Fat Loss, with Bodyweight Fat Loss recommended.
+3. The weekly split per day count (2–6), each distinct, with conditioning placement.
+4. Which audit candidates, once approved, replace a current option.
