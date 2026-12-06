@@ -73,11 +73,24 @@ counts. Both retain their owner approval gates. Do not duplicate them in this ha
 Independent review of the short-week simulation identified additional requirements before adoption:
 resolve a serialized length-specific plan **before** both stand-in mapping and the beginner ramp;
 check mapped floors independently; prove the selector receives frequency and length for optional
-sessions and round-trips through p5_4; test mixed-length weeks and frequency changes. The Hamstring
-Walkout is catalogued as intermediate, so its suitability and progression for beginners needs an
+sessions and round-trips through p5_4; test mixed-length weeks and frequency changes. Correction:
+the fixture labels Hamstring Walkout beginner (Slider Leg Curl is intermediate); suitability and
+progression for beginners nevertheless need an
 explicit fitness review. Compare case-level changes, direct and weighted sets, recovery and unknown
 metadata; aggregate trigger counts can conceal offsetting regressions. The existing example also
 has zero calf sets, so a no-new-zero check alone is insufficient for a comprehensive coverage claim.
+
+**Continuation:** draft **PR #182** targets #177 and contains the short-week code, regenerated
+pending p5_4 and fingerprint, SQL-payload checks, and a mixed-length regression. The stronger
+absolute check exposed another 256 two-day 30-minute weeks with zero hamstring work. Both uniform
+matrices pass 5,120/5,120; 40,960 mixed-length weeks (including the ramp) have no hamstring gaps,
+overruns, unknowns or newly zero muscle groups. Existing gaps remain: 28,560 mixed weeks have zero
+modeled calf sets and 630 zero core sets. The two-day example reduces direct chest 3→2 and quads
+5→4; an independent reviewer flagged this as a material programming trade-off requiring review.
+Per-scenario volume and recovery review, beginner suitability, the actual Phase 6 caller and isolated
+PostgreSQL test remain open (`psql` unavailable here). Do not merge, apply p5_4 or activate on matrix
+success alone. Clean-copy verify: 3,783 pass, 14 live USDA tests skipped; eval 293/293, food 120 pass
+and 5 skip, exercise 241/241.
 
 Older PR merge-tree assessment against `main` 1f3e193: #159, #149, #144 and #131 merge cleanly;
 #145 conflicts in ROADMAP and ROADMAP-HISTORY; #143 conflicts in ROADMAP, the Supabase README and a
