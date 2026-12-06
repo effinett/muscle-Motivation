@@ -1,0 +1,60 @@
+// Pending regressions for PR #159. Synthetic identities only; no production data.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+function quarantineWithSyntheticGtin() {
+  const source = fs.readFileSync(path.join(__dirname, 'food-quarantine.js'), 'utf8')
+    .replace('var NQ_ENTRIES = [', "var NQ_ENTRIES = [{ key: 'gtin:123456789012', name: 'Synthetic', reason: 'test', since: '2026-12-06' },");
+  const context = { module: { exports: {} } };
+  vm.runInNewContext(source, context);
+  return context.module.exports;
+}
+
+test('GTIN quarantine also applies when a USDA identity is present', { todo: 'PR #159 currently checks only the first available identity' }, () => {
+  const q = quarantineWithSyntheticGtin();
+  assert.equal(q.nqIsQuarantined({ gtin_upc: '00123456789012' }), true);
+  assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, gtin_upc: '00123456789012' }), true);
+});
+
+test('USDA search applies a GTIN quarantine to raw records', { todo: 'PR #159 currently passes only fdcId to quarantine' }, () => {
+  const q = require('./food-quarantine.js');
+  const original = q.nqIsQuarantined;
+  try {
+    q.nqIsQuarantined = (food) => String(food.gtinUpc || '').replace(/^0+/, '') === '123456789012';
+    const { usablePanel } = require('./api/usda-search.js')._internals;
+    const foodNutrients = [[1008, 100], [1003, 0], [1005, 25], [1004, 0]].map(([nutrientId, value]) => ({ nutrientId, value }));
+    assert.equal(usablePanel({ fdcId: 42, gtinUpc: '00123456789012', dataType: 'Branded', servingSize: 100, servingSizeUnit: 'g', foodNutrients }), false);
+  } finally { q.nqIsQuarantined = original; }
+});
+
+test('unknown alcohol in a liquid is distinguished from explicitly reported zero', { todo: 'PR #159 treats unknown and explicit zero identically' }, () => {
+  const { energyAgrees } = require('./api/_panel.js');
+  const panel = { kcal: 100, protein: 0, carbs: 0, fat: 0, servingGrams: 100, liquid: true };
+  assert.equal(energyAgrees({ ...panel, alcohol: null }), true);
+  assert.equal(energyAgrees({ ...panel, alcohol: 0 }), false);
+});
+
+test('alcoholic liquids with gram servings and unreported alcohol are not automatically identified as liquids', () => {
+  const { usablePanel } = require('./api/usda-search.js')._internals;
+  const foodNutrients = [[1008, 67], [1003, 0], [1005, 0], [1004, 0]].map(([nutrientId, value]) => ({ nutrientId, value }));
+  const food = { fdcId: 42, dataType: 'Branded', servingSize: 100, foodNutrients };
+  assert.equal(usablePanel({ ...food, servingSizeUnit: 'ml' }), true);
+  assert.equal(usablePanel({ ...food, servingSizeUnit: 'g' }), false);
+});
+
+test('community barcode conversion does not consult GTIN quarantine', () => {
+  const q = require('./food-quarantine.js');
+  const original = q.nqIsQuarantined;
+  try {
+    q.nqIsQuarantined = () => true;
+    const { offToFood } = require('./api/_off.js');
+    const product = { product_name: 'Synthetic product', code: '123456789012', nutriments: {
+      'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 25, fat_100g: 0,
+    } };
+    assert.ok(offToFood(product, product.code));
+  } finally { q.nqIsQuarantined = original; }
+});
