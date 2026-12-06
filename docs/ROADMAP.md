@@ -933,7 +933,7 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 awaiting sign-off).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 awaiting sign-off; phase 5 p5_1/p5_2 prepared for individual approval and p5_3 for security review, `docs/adaptive-programs-phase5-approval.md`; p5_4 held for the revised workouts).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
@@ -1679,7 +1679,7 @@ exercise-metadata seam). Audit and extend; do not recreate.
     **Step 1 first pass (2026-12-06):** `docs/program-exercise-requirements-survey.md`, generated from every
     Program's current Routines with the shared rules: 27 distinct gap exercises across 9 Programs under the owner's per-Program setup direction (revised 2026-12-06; never force a setup that compromises a Program's purpose — recommend a better-suited Program instead), a
     first-pass proposal per gap (audit candidate / accept a restructure / accept an honest limit) for trainer review,
-    and the catalog coverage baseline for the audit. `home_fat_loss` requirements are set at document level (`docs/home-fat-loss-exercise-requirements.md`).
+    and the catalog coverage baseline for the audit. `home_fat_loss` requirements are set at document level (`docs/home-fat-loss-exercise-requirements.md`). Vertical pull decided 2026-12-06: Band Lat Pulldown with a door anchor; a documented row restructure without one; no substitute with no equipment.
     **Dependency (made explicit 2026-12-06):** this places the order after step 1's survey of every planned
     Program, which can run as documents alongside 4.3.9H phases 5–6, and before 4.3.8's copy lock (G7).
     If the survey cannot finish in time, the owner chooses between delaying the copy lock and a second,
