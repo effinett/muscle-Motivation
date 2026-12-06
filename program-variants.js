@@ -177,7 +177,7 @@
                                              ['resistance_bands', 'door_anchor', 'sturdy_chair']],
     '74914ea0-30e3-4852-91a2-194763d810f2': [DB], // Standing Dumbbell Calf Raise
     '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB], // Single-Leg Dumbbell Calf Raise
-    // 4.3.9H catalog release 2 (pending migration phase_439h_home_catalog_additions_2).
+    // 4.3.9H catalog release 2 (migration 20261205231336, live since 2026-12-05).
     // Hamstring Walkout and Close-Grip Push-Up need nothing: equipment-free allowlist.
     'a654e83f-dc8a-43d9-a860-2faa0ba9872b': [DB], // Dumbbell Bent-Over Row
     '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover

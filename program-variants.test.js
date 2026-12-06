@@ -15,7 +15,7 @@ const { EXERCISES: LIVE_CATALOG } = require('./benchmarks/program-variants-catal
 const ADDITIONS = require('./benchmarks/home-catalog-additions.js');
 // The live snapshot plus the 4.3.9H phase 3 rows (live in production since 2026-12-04).
 const CATALOG = Object.assign({}, LIVE_CATALOG);
-// Plus catalog release 2 (pending, 2026-12-04).
+// Plus catalog release 2 (live since 2026-12-05).
 for (const r of ADDITIONS.ROWS.concat(require('./benchmarks/home-catalog-additions-2.js').ROWS)) {
   CATALOG[r.id] = { id: r.id, name: r.name, equipment: r.equipment, primary: r.primary_muscle,
     secondary: r.secondary_muscles, pattern: r.movement_pattern, difficulty: r.difficulty };

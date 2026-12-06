@@ -317,7 +317,7 @@
     // the family of the movement it performs; Brisk Walk is its own movement.
     'dumbbell floor press': 'bench-press', 'band lat pulldown': 'pulldown',
     'dumbbell pullover': 'pullover', 'slider leg curl': 'leg-curl',
-    // 4.3.9H catalog release 2 (pending).
+    // 4.3.9H catalog release 2 (live since 2026-12-05).
     'dumbbell bent over row': 'row', 'floor dumbbell pullover': 'pullover', 'dumbbell hip thrust': 'hip-thrust',
     'hamstring walkout': 'leg-curl', 'band assisted chin up': 'pull-up', 'negative chin up': 'pull-up',
     'close grip push up': 'push-up',

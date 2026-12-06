@@ -136,7 +136,7 @@ const EXPLAIN = {
   'volume Biceps': 'Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).',
   'volume Chest': 'No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.',
   'volume Shoulders': 'Fixed 2026-12-05 for most cases (156 weeks → 20). The rear-delt exercise is the only direct posterior-shoulder work at home, and Upper A\'s trim used to cut it while curls and triceps extensions still had all their sets. The trim now takes those two arm exercises to 2 sets first; only then is the rear-delt exercise cut. Same exercises, same rest, no added volume, no new flag. Remaining: the full kit with bands at 4 days × 90 min, 12 direct sets a week against 16 (75%). Acceptable.',
-  'recovery Chest session_sets': 'Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym\'s Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Reviewed 2026-12-05 and kept; no sets or rest changed.',
+  'recovery Chest session_sets': 'Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym\'s Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Verified 2026-12-05: in all 64 flagged weeks, counting that push-up as triceps gives 20 chest and 15 triceps sets a week and an 11-set top session, exactly the gym\'s numbers; no flag remains. Kept; no sets or rest changed. (Limitation recorded: the catalog gives each exercise one primary muscle, so a hand-position cue changes the work but not the count.)',
   'excess Chest session_direct': 'Same session and same cause as above: Knee Push-Up (the beginner\'s close-hand version of the close-grip press) counts as 3 chest sets where the gym\'s close-grip press counts as triceps. The pressing itself matches the gym. Kept.',
   'excess Chest week_direct': 'Same cells and same cause: 23 direct chest sets a week against 20, the 3-set difference being that one beginner close-hand push-up. Kept.',
   'excess Back week_direct': 'Intermediate, 6 days × 45 min with a pull-up bar: 22 direct back sets a week against 21 in the gym, because chin-ups and the two-arm row fit one more set. Within normal limits; acceptable.',
@@ -169,7 +169,7 @@ function build() {
   p('> `benchmarks/muscle-gain-home.js`. Do not edit by hand; `muscle-gain-home.test.js` fails if this');
   p('> file differs from a fresh run. **Nothing here is published:** no page loads these workouts, no');
   p('> migration writes them, and no production Program is changed (roadmap 4.3.9H, plan §7).');
-  p('> Revision 3 uses the proposed 177-exercise catalog (release 2, pending: ');
+  p('> Revision 3 uses the 177-exercise catalog (release 2, live since 2026-12-05: ');
   p('> `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog.');
   p();
   p('## 1. Result');
@@ -276,7 +276,7 @@ function build() {
   p();
   p('## 3. What changed in revision 3');
   p();
-  p('1. **Catalog release 2** (pending): Dumbbell Bent-Over Row is the first option for every row slot');
+  p('1. **Catalog release 2** (live since 2026-12-05): Dumbbell Bent-Over Row is the first option for every row slot');
   p('   without a bench and the last-resort restructure for a vertical pull; Floor Dumbbell Pullover covers');
   p('   the straight-arm slot without a bench; Dumbbell Hip Thrust is written for the hip thrust (bench),');
   p('   single-leg bridge without one; Hamstring Walkout covers the leg curl without sliders; Close-Grip');
@@ -309,8 +309,10 @@ function build() {
   p('only beginners. Today an intermediate gets the written Chin-Up; once equipment setup records abilities');
   p('(Phase 6), the same `ABILITY_REQUIREMENTS` check decides for everyone.');
   p();
-  p('**Still open:** applying catalog release 2 (`docs/adaptive-programs-catalog-release-2.md`), which needs');
-  p('your approval; nothing is applied.');
+  p('**Approved 2026-12-05 (flag review):** the rear-delt priority in Upper A\'s trim, and the calf, chest');
+  p('and core trade-offs as explained in §9, for the pilot. No exercise or set is added just to fill time.');
+  p();
+  p('**Released 2026-12-05:** catalog release 2 (`docs/adaptive-programs-catalog-release-2.md` §10).');
   p();
   p('## 5. Duration estimate');
   p();
@@ -410,7 +412,6 @@ function build() {
   p();
   p('## 12. Still outstanding before Phase 5');
   p();
-  p('- Approval to apply catalog release 2 (package ready).');
   p('- Ability-based vertical pull for every experience level (with equipment setup, Phase 6).');
   p('- The end-to-end mobile workout and Swap test on a dedicated test account (instructions:');
   p('  `docs/test-account-mobile-e2e.md`).');

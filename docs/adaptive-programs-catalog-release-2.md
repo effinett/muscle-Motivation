@@ -1,6 +1,7 @@
 # Adaptive Programs — catalog release 2: release package (for owner approval)
 
-> **Status: PREPARED AND TESTED ON AN EXACT REPLICA, NOT APPLIED (2026-12-05).** The seven additions approved for preparation in the
+> **Status: RELEASED 2026-12-05** as migration `20261205231336` (owner-approved; every release gate
+> passed — record in §10). The text below is the package as reviewed. The seven additions approved for preparation in the
 > owner review of 2026-12-04 (catalog proposal 2) plus the one approved alias move, prepared as a
 > separate guarded release following the Phase 3 process (`docs/adaptive-programs-phase3-dry-run.md`).
 > Applying it needs the owner's explicit approval. Nothing here changes a Program, Routine, user record
@@ -26,7 +27,7 @@
   assistance is not a logged counterweight, so progression is not reversed.
 - Lying Dumbbell Leg Curl is **not** included (owner decision).
 - Source of truth: `benchmarks/home-catalog-additions-2.js`. Generated files (tests prove they match):
-  `supabase/pending/phase_439h_home_catalog_additions_2.sql` and
+  `supabase/migrations/20261205231336_phase_439h_home_catalog_additions_2.sql` (applied) and
   `supabase/pending/phase_439h_home_catalog_additions_2_recovery.sql`.
 
 ## 2. Fingerprints (verify before applying)
@@ -188,3 +189,23 @@ No order and no spending without approval.
   Swap lists in §6.
 - **CI, Codex review and file fingerprints** are confirmed on the PR for its final commit before the
   approval request.
+
+## 10. Release record (2026-12-05)
+
+Owner approval 2026-12-05, ten sequential gates, none bypassed. All times UTC.
+
+| # | Gate | Result |
+|---|---|---|
+| 1 | Reviewed commit, CI, Codex, fingerprints | PR #165 head `fc254d5`, up to date with `main`; CI `verify` green; Codex review complete, no findings; files `15a31cae…` / `1921453…` |
+| 2 | Merge and deploy | Merged as `42f7788` (23:10); production deployment READY and aliased to musclemotivation.fit |
+| 3 | Live code, compatible with 170 | musclemotivation.fit serves the merged `program-variants.js` (loop band, ability gate) with `must-revalidate`; on the 170-row catalog the merged code resolves, filters (41 equipment-free) and swaps exactly as before |
+| 4 | Preflight | UTC session; 170 rows / 56 Bodyweight; id md5 `37a03cea…`; full-row fingerprint `4720d0db…`; Dumbbell Row aliases as reviewed; none of the seven ids or names present |
+| 5 | Apply | `apply_migration` → version `20261205231336`; the recorded statement's sha256 is `15a31cae…`, byte-identical to the approved file |
+| 6 | Counts | 177 rows, 59 Bodyweight, id md5 `5b195d9c…`; all 43 equipment-free ids present and active |
+| 7 | Rows | The seven additions' content hashes equal the replica's (generated from the reviewed source); `bent over dumbbell row` is on Dumbbell Bent-Over Row only; the other 169 rows byte-identical to the preflight (`c2de9192…`); Dumbbell Row unchanged apart from its aliases and `updated_at` (23:13:36) |
+| 8 | Search, resolution, Swap, filters, open pages | A member's token sees all 177; production content equals the tested replica (`d4fb74a0…`) and the test fixture field for field; shared exercise tests 207/207 and exercise benchmark 241/241 on it; the service worker caches icons only, and scripts revalidate on load |
+| 9 | Programs, history, progression | Twelve tables byte-identical before and after: Programs (9), program routines and workouts, templates, enrolments, workouts, logged exercises and sets, PRs, favorites, progressions, custom exercises |
+| 10 | Documentation | This follow-up PR: the migration moved, byte-identical, to `supabase/migrations/` under its version; recovery stays in `pending/` |
+
+Adaptive Programs stay disabled and the Phase 4 home workouts unpublished. The recovery script was not
+run and needs the owner's decision; once any addition is used, roll forward instead.

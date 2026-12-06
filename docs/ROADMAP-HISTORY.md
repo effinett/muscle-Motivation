@@ -2150,3 +2150,26 @@ bypassed):
 script stays unapplied (owner approval only). No Program, enrolment, permission, Stripe or activation
 change; Phase 4 preparation starts as drafts only.
 
+## 2026-12-05 — 4.3.9H catalog release 2 released: seven home exercises and one alias move
+
+**Completed repository and production actions** (owner-approved 2026-12-05, ten sequential release gates,
+none bypassed; record: `docs/adaptive-programs-catalog-release-2.md` §10):
+1. PR #165 verified at the reviewed commit `fc254d5` (CI `verify` green, Codex clean, file fingerprints
+   `15a31cae…` / `1921453…`) and merged (`42f7788`); the production deployment was READY and the served
+   code confirmed; the merged code behaves as before on the 170-row catalog.
+2. Production preflight exact (UTC; 170 / 56; `37a03cea…`; full-row fingerprint `4720d0db…`); migration
+   applied as `20261205231336`; the recorded text's sha256 equals `15a31cae…`.
+3. Verified: 177 rows, 59 Bodyweight, `5b195d9c…`, 43 equipment-free; the seven rows as reviewed; the
+   alias on Dumbbell Bent-Over Row only; the other 169 rows byte-identical; Dumbbell Row changed only in
+   its aliases and timestamp; production content equal to the tested replica and the test fixture.
+4. Search, resolution, Swap and equipment-free filtering verified on that catalog; twelve Program,
+   history and progression tables byte-identical before and after.
+
+**Also on 2026-12-05:** the QA account's complimentary membership inserted (owner-approved, no Stripe
+transaction); revision 3 programming decisions approved, the rear-delt trim priority approved, and the
+calf, chest and core trade-offs accepted for the pilot.
+
+**Outstanding:** Effi's sign-off of the 13 home workouts (phase 4 exit) and the mobile end-to-end test
+on the QA account (in progress). The recovery script stays unapplied. Adaptive Programs stay disabled and
+the home workouts unpublished; no Program, enrolment, permission, Stripe or spending change.
+

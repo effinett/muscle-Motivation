@@ -21,7 +21,9 @@ const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS, ALIAS_MOVE } = require('./home-catalog-additions-2.js');
 const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
 
-const FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_439h_home_catalog_additions_2.sql');
+// Applied to production 2026-12-05 as version 20261205231336 (owner-approved); the
+// file is the exact applied text, so build() must keep producing it byte for byte.
+const FILE = path.join(__dirname, '..', 'supabase', 'migrations', '20261205231336_phase_439h_home_catalog_additions_2.sql');
 const RECOVERY_FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_439h_home_catalog_additions_2_recovery.sql');
 
 // Production, read 2026-12-04 after release 1 (version 20261204142333): 170 rows,

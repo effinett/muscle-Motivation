@@ -1,8 +1,8 @@
 /* Roadmap 4.3.9H — catalog release 2: the seven additions from catalog proposal 2
- * (owner-approved for preparation 2026-12-04; NOT applied to production).
+ * (owner-approved 2026-12-04; applied to production 2026-12-05 as version 20261205231336).
  *
- * The single source for the seven rows and the one alias move. The pending
- * migration (supabase/pending/phase_439h_home_catalog_additions_2.sql) and its
+ * The single source for the seven rows and the one alias move. The migration
+ * (supabase/migrations/20261205231336_phase_439h_home_catalog_additions_2.sql) and its
  * recovery are generated from this file by
  * benchmarks/build-home-catalog-migration-2.js, and the tests prove they match,
  * so the reviewed rows, the SQL and the fixtures cannot drift.

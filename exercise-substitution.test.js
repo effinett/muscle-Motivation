@@ -380,7 +380,7 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
 /* ── Phase 4.3.9B CP4b — containment for the fifteen catalog additions ───── */
 
 const H3_NAMES = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.name));
-// Catalog release 2 (pending): earlier snapshots are taken on the live 170.
+// Catalog release 2 (live since 2026-12-05): earlier snapshots are taken on the live 170.
 const R2 = require('./benchmarks/home-catalog-additions-2.js');
 const H4_NAMES = new Set(R2.ROWS.map((r) => r.name));
 const CAT170 = R2.withoutRelease2(EXERCISE_CATALOG);

@@ -924,7 +924,7 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–2 of 8 done).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 awaiting sign-off).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
@@ -1015,23 +1015,32 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     nothing better. Flag review (2026-12-05): Upper A's trim now reduces arm sets before cutting the
     rear-delt exercise (shoulder flags 156 → 20 weeks, no added volume or rest change); the calf, chest
     (a set-counting effect of the beginner close-hand push-up) and core flags reviewed and kept.
-    Phase 4 workouts stay unpublished and adaptive Programs disabled.
-  - **Catalog release 2 (2026-12-04): approved for preparation, PREPARED, NOT APPLIED.**
+    Phase 4 workouts stay unpublished and adaptive Programs disabled. **Owner, 2026-12-05:** the
+    rear-delt priority approved; the calf, chest and core trade-offs accepted for the pilot; no exercises
+    or sets added merely to fill unused time; the gym baseline stays locked. The chest flag was verified as
+    a counting effect (all 64 flagged weeks match the gym exactly when the beginner close-hand push-up is
+    counted as triceps). **Exit still open:** Effi signs off the 13 workouts.
+  - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
+    gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
     Dumbbell Hip Thrust, Hamstring Walkout, Band-Assisted Chin-Up, Negative Chin-Up (ability-gated),
     Close-Grip Push-Up (170 → 177; equipment-free 41 → 43 with the walkout and close-grip push-up), and
     the approved alias move of `bent over dumbbell row` to the new bilateral row. Lying Dumbbell Leg
-    Curl is not added. Guarded migration + recovery in `supabase/pending/`, resolver before/after,
-    Swap/suitability/filters/matrix rerun on 177. **2026-12-05:** the unmodified migration and recovery
-    tested on an exact local replica of the 170 production rows (full-row fingerprint equal to
-    production, no customer data), scenarios S1–S10. Final release package presented for approval;
-    applying needs the owner's explicit approval.
+    Curl is not added. Tested first on an exact local replica of the 170 production rows (scenarios
+    S1–S10, unmodified files). Production verified at 177 rows (59 Bodyweight, 43 equipment-free); the
+    other 169 rows, Programs, enrolments, history, PRs and progressions unchanged. Recovery stays in
+    `supabase/pending/` (owner approval only).
     All seven are on the 5.1.6-L Gym Visual list.
   - **Future personalization requirements (recorded 2026-12-04, owner-approved, not scheduled):**
     track the maximum available dumbbell resistance; ability-based exercise selection (ask, then choose
     assisted, eccentric or unassisted work from demonstrated ability — not a rigid ladder; engine hook
     `ABILITY_REQUIREMENTS` / `ctx.abilities`), **for every experience level, not only beginners**
-    (owner, 2026-12-05: today an intermediate gets the written Chin-Up); progression when no heavier weight exists, with the
+    (owner, 2026-12-05: today an intermediate gets the written Chin-Up); **required before adaptive
+    Programs are available to customers, together with safe equipment requirements and correct
+    band-assistance progression** (a lighter band as the person gets stronger, assistance never treated as
+    added load); per-prescription muscle attribution (the catalog gives each exercise one primary muscle,
+    so a hand-position cue — a close-hand knee push-up working mostly triceps — changes the work but not
+    the count; owner, 2026-12-05: record for later, no change now); progression when no heavier weight exists, with the
     method chosen for the exercise, available resistance, effort, recovery and goal (reps to a cap,
     tempo, pauses, unilateral variation, harder family member) — **shorter rest is never an automatic
     hypertrophy progression step**; never "add weight" that doesn't exist. Belongs with §10.16b
