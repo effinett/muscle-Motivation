@@ -35,6 +35,39 @@ Verify the resulting behavior through the real adaptation and stored-plan paths,
 weekly muscle coverage including core and quads, and examine recovery flags as well as totals.
 No candidate has yet satisfied all requirements; implementation and regeneration remain open.
 
+## 30-minute purpose-built investigation (continued)
+
+Owner direction: evaluate the whole short week and whether per-session floors can change, while
+preserving longer workouts. In a **simulation only**, Full C's Goblet Squat floor was reduced from
+three sets to two for the three-day, 30-minute case, with that reduction placed before removing its
+hamstring-curl slot. No rest or eligibility rule changed. The dumbbells-only full-volume example:
+
+| Session | Before | Candidate |
+|---|---|---|
+| Full A | Goblet Squat 3, Floor Press 3, Bent-Over Row 3 (29m56s) | unchanged |
+| Full B | Walking Lunge 2, Shoulder Press 3, Bent-Over Row 3, Dead Bug 2 (28m52s) | unchanged |
+| Full C | Goblet Squat 3, Floor Press 3, Bent-Over Row 3 (25m56s) | Goblet Squat 2, Floor Press 3, Bent-Over Row 3, Hamstring Walkout 2 (27m30s) |
+
+In that example, weekly effective sets change: quads 8 → 7, hamstrings 0 → 2, glutes 4 → 4.5;
+chest 6, back 9, shoulders 3 and core 2 are unchanged. Calves remain at zero in both; this is an
+existing limitation, not a newly solved coverage guarantee. The metric is the existing weighted
+catalog model, not a claim of physiological equivalence.
+
+An in-memory override was exercised across both full matrices. Against their respective original
+baselines, the only aggregate review-trigger changes were 128 fewer hamstring-volume and 128 fewer
+isolation-coverage flags in each matrix. **The checks did not pass:** the unmodified matrix still
+enforces the old three-set floor, yielding 4,992/5,120 full-volume and 4,928/5,120 ramp passes.
+This is evidence for a possible deliberate, length-specific floor decision, not a validated fix.
+The simulation used an in-process wrapper, not a persisted plan or the production storage path.
+Before adoption, define and review a serialized short-length plan contract, update the independent
+floor check to validate the applicable plan (never suppress other failures), assert absolute weekly
+coverage and no newly zero groups, compare all per-cell volume and recovery including the ramp, and
+verify the actual generated and stored plan. Re-run both matrices, tests and p5_4 regeneration.
+
+The separate offline architecture audit is in **PR #180**; it recommends a narrowly scoped offline
+resume/finish path and records current unchecked set-write errors, identity risks and approval gates.
+An independent review is pending. Do not duplicate it in this handoff PR.
+
 ## Current work
 
 - #173 and #175 merged. #177 (`e4a8c70`) makes revision 4 the default and regenerates the Phase 4
