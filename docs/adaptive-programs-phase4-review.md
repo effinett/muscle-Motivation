@@ -72,7 +72,7 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | volume Chest | 304 (57%) | 96 (64%) |
 | volume Core | — | 184 (0%) |
 | volume Hamstrings | 452 (0%) | — |
-| volume Quads | 224 (73%) | 464 (63%) |
+| volume Quads | 224 (73%) | 464 (73%) |
 | volume Shoulders | 12 (67%) | 176 (50%) |
 | volume Triceps | — | 224 (60%) |
 | **Weeks with any trigger** | 1954 | 2328 |
@@ -712,7 +712,7 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 | coverage vertical_pull | 2880 | — | 2×30, 2×45, 2×60, 2×90, 3×30, 3×45, 3×60, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×60, 5×90, 6×30, 6×45, 6×60, 6×90 | 72 |
 | volume Back | 1696 | 62% | 2×30, 2×90, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×90, 6×45, 6×90 | 128 |
 | volume Calves | 936 | 0% | 2×90, 3×90, 4×45, 4×90, 5×45, 6×60 | 128 |
-| volume Quads | 928 | 63% | 4×90, 5×90, 6×30, 6×60 | 128 |
+| volume Quads | 928 | 73% | 4×90, 5×90, 6×30, 6×60 | 128 |
 | volume Biceps | 656 | 62% | 2×30, 4×30, 4×45, 4×90 | 128 |
 | volume Triceps | 496 | 60% | 4×30, 5×30, 6×30 | 128 |
 | excess Core week_direct | 448 | — | 5×90, 6×90 | 112 |

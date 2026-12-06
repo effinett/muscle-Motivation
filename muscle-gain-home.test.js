@@ -106,7 +106,8 @@ test('six-day short weeks add calf work while retaining hamstrings', () => {
         experience, completedInProgram: done, trainingDays: 6, lengthMin: 30 });
       const muscles = PV.evaluateWeek([current], meta).muscles;
       assert.ok(current.fits);
-      assert.ok(muscles.Calves.direct >= 2 && muscles.Hamstrings.effective > 0 && muscles.Quads.direct >= 2);
+      assert.ok(muscles.Calves.direct >= 2 && muscles.Hamstrings.effective > 0 && muscles.Quads.direct >= 3);
+      assert.ok(muscles.Glutes.direct >= 2);
     }
   }
 });

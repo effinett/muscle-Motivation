@@ -402,14 +402,14 @@ function generate(opts) {
       hplan.sessionPlans = [4, 5].map((trainingDays) => ({ trainingDays, lengthMin: 30, plan }));
     }
     if (key === 'legs_b' && opts.revision !== 3) {
-      // Give the six-day short week calf work while retaining a knee-flexion
-      // slot and a substantial time margin. This trades one squat set.
+      // Keep calf and knee-flexion work while retaining three squat sets. The
+      // shorter session trades one hip-thrust set for the extra squat set.
       const calf = idOf('Standing Dumbbell Calf Raise'), curl = idOf('Slider Leg Curl');
-      const squat = idOf('Goblet Squat');
+      const squat = idOf('Goblet Squat'), hip = idOf('Dumbbell Hip Thrust');
       hplan.sessionPlans = [{ trainingDays: 6, lengthMin: 30, plan: {
         essential: hplan.essential.concat([calf, curl]),
-        minSets: Object.assign({}, hplan.minSets, { [calf]: 2, [curl]: 2, [squat]: 2 }),
-        trim: [{ sets: squat, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== calf))
+        minSets: Object.assign({}, hplan.minSets, { [calf]: 2, [curl]: 2, [squat]: 3, [hip]: 2 }),
+        trim: [{ sets: hip, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== calf))
       } }];
     }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
