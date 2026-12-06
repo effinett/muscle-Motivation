@@ -11,3 +11,17 @@ A practical planning sensitivity should compare reserves of **one, three and fiv
 The [time-efficient resistance-training review](https://pubmed.ncbi.nlm.nih.gov/34125411/) discusses time-constrained training and distinguishes general and specific warm-ups; it does not validate a universal three-minute allowance. A [warm-up review](https://pubmed.ncbi.nlm.nih.gov/39864808/) likewise does not supply a buffer for this app. Neither source establishes a universal guarantee.
 
 Before setting a default reserve, run timed observations using actual Train logging: beginners and intermediate users; fixed and adjustable dumbbells; bench, bands and anchor setup; unilateral work; different rep tempos; warm-up and ramp sets; and short and longer workouts. Measure time from start to completion, record timing components and overlap without personal health identifiers, and compare actual elapsed time with each modeled estimate. Report sample size, missing data, spread and upper-tail error; do not infer an individual guarantee from a small or unrepresentative sample. Preserve offline and privacy approvals, avoid collecting telemetry until its design is approved, and document the chosen margin and confidence. Phase 4 can compare authored plans and modeled sensitivity; integrated instrumentation belongs in the separately gated Phase 6 and offline work.
+
+## Sensitivity of the current 30-minute draft
+
+Run `node benchmarks/muscle-gain-programming-review.js --timing-sensitivity`. For each frequency this evaluates 512 weeks (128 dumbbell-based inventories × beginner/intermediate × ramp/full) using the existing detailed model. All 512 weeks fit the current 30-minute ceiling. The table counts weeks with **at least one existing session** exceeding the ceiling after subtracting the reserve; it does not rebuild the sessions and does not measure actual duration.
+
+| Training days | 1-minute reserve | 3-minute reserve | 5-minute reserve |
+|---:|---:|---:|---:|
+| 2 | 512 | 512 | 512 |
+| 3 | 512 | 512 | 512 |
+| 4 | 512 | 512 | 512 |
+| 5 | 512 | 512 | 512 |
+| 6 | 336 | 476 | 512 |
+
+All denominators are 512. A reserve would require re-authoring and comparing complete weeks, not merely relabeling the current plan. These figures are not evidence that a specific reserve guarantees completion.

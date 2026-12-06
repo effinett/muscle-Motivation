@@ -66,5 +66,23 @@ function ranges() {
   }
   return out;
 }
-if (require.main === module) console.log(process.argv.includes('--ranges') ? JSON.stringify(ranges(), null, 2) : report());
-module.exports = { week, report, ranges, KITS, META };
+function timingSensitivity() {
+  return [2, 3, 4, 5, 6].map((days) => {
+    const overReserve = { 60: 0, 180: 0, 300: 0 };
+    let weeks = 0, fits = 0;
+    for (const inventory of M.combos()) for (const experience of ['beginner', 'intermediate']) for (const ramp of [false, true]) {
+      const w = week(days, 30, inventory, experience, ramp);
+      weeks++;
+      if (w.sessions.every((s) => s.fits)) fits++;
+      Object.keys(overReserve).forEach((reserve) => {
+        if (w.sessions.some((s) => s.seconds > 1800 - Number(reserve))) overReserve[reserve]++;
+      });
+    }
+    return { days, weeks, fits, overReserve };
+  });
+}
+if (require.main === module) {
+  console.log(process.argv.includes('--ranges') ? JSON.stringify(ranges(), null, 2)
+    : process.argv.includes('--timing-sensitivity') ? JSON.stringify(timingSensitivity(), null, 2) : report());
+}
+module.exports = { week, report, ranges, timingSensitivity, KITS, META };
