@@ -353,6 +353,24 @@ function generate(opts) {
       ids.forEach((id) => { minSets[id] = 2; });
       hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: { minSets, trim } }];
     }
+    if (key === 'full_b' && opts.revision !== 3) {
+      // The two-day short week needs chest on both days. Shift one shoulder
+      // press and one pull set into a second two-set press without shortening rest.
+      const press = idOf('Incline Dumbbell Press');
+      const add = hplan.add.find((a) => a.exercise && a.exercise.exercise_id === press);
+      if (!add) throw new Error('Full B short plan requires its authored chest press');
+      const ids = ['Dumbbell Shoulder Press', 'Chin-Up'].map(idOf);
+      const trim = hplan.trim.slice();
+      const before = trim.findIndex((t) => t.cut === idOf('Dumbbell Romanian Deadlift'));
+      if (before < 0) throw new Error('Full B short trim anchor missing');
+      trim.splice(before, 0, ...ids.map((id) => ({ sets: id, to: 2 })));
+      const minSets = Object.assign({}, hplan.minSets);
+      ids.forEach((id) => { minSets[id] = 2; });
+      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: {
+        minSets, trim, routineAdd: [Object.assign({}, add.exercise, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== press)
+      } }];
+    }
     if (key === 'full_c' && opts.revision !== 3) {
       // The three-day short week retains a squat on Full A and a lunge on Full B.
       // Reserve room for knee-flexion work by reducing Full C's squat by one set.

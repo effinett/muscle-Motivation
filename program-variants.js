@@ -580,12 +580,14 @@
     var setup = ctx.setup || 'home';
     var W = duration();
     var lengthMin = ctx.lengthMin;
-    plan = sessionPlan(plan, ctx);
+    plan = setup === 'gym' ? (plan || {}) : sessionPlan(plan, ctx);
     if (setup === 'gym' || !W) return adapt(W ? W.build(routine, plan, lengthMin) : routine, ctx);
     var changes = [];
     var useExp = experienceRulesApply(setup, ctx.policy);
     var expCtx = { experience: ctx.experience, plan: plan };     // no ramp yet
-    var rows = routine || [];
+    // A purpose-built short session may add authored rows before equipment and
+    // ability checks. The base Routine and all other lengths stay unchanged.
+    var rows = (routine || []).concat(plan.routineAdd || []);
     if (useExp) { var e1 = applyExperience(rows, expCtx); rows = e1.exercises; changes = changes.concat(e1.changes); }
     var q = adaptForEquipment(rows, { inventory: ctx.inventory, slots: ctx.slots, setup: setup, abilities: ctx.abilities });
     changes = changes.concat(q.changes);

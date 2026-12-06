@@ -45,6 +45,24 @@ test('short-week plan retains hamstring work after equipment substitution and th
   }
 });
 
+test('two-day short week retains two chest presses after substitution and beginner ramp', () => {
+  for (const items of M.combos()) for (const done of [0, 99]) {
+    const rows = ['full_a', 'full_b'].map((key) => {
+      const h = HOME[key];
+      return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: items,
+        slots: h.slots, experience: 'beginner', completedInProgram: done, trainingDays: 2, lengthMin: 30 });
+    });
+    assert.ok(rows.every((s) => s.fits));
+    const meta = require('./benchmarks/muscle-gain-programming-review').META;
+    assert.ok(PV.evaluateWeek(rows, meta).muscles.Chest.direct >= 4);
+  }
+});
+
+test('representative programming review reflects the current adaptation pipeline', () => {
+  const review = require('./benchmarks/muscle-gain-programming-review');
+  assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');
+});
+
 test('13 home workouts, one per scheduled session key; legacy push/pull/legs stay gym-only', () => {
   assert.deepStrictEqual(Object.keys(HOME), H.SESSION_KEYS);
   assert.strictEqual(H.SESSION_KEYS.length, 13);

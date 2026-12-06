@@ -49,7 +49,7 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | Trigger | Before | After |
 |---|---|---|
 | coverage carry | — | 64 |
-| coverage core | — | 48 |
+| coverage core | — | 24 |
 | coverage isolation | 32 | — |
 | coverage lunge | — | 128 |
 | coverage vertical_pull | 1440 | 1920 |
@@ -69,11 +69,11 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | volume Back | 916 (41%) | 960 (62%) |
 | volume Biceps | 252 (69%) | 224 (62%) |
 | volume Calves | 128 (50%) | 444 (0%) |
-| volume Chest | 304 (57%) | 224 (64%) |
-| volume Core | — | 208 (0%) |
+| volume Chest | 304 (57%) | 96 (64%) |
+| volume Core | — | 184 (0%) |
 | volume Hamstrings | 452 (0%) | — |
 | volume Quads | 224 (73%) | 464 (73%) |
-| volume Shoulders | 12 (67%) | 48 (50%) |
+| volume Shoulders | 12 (67%) | 176 (50%) |
 | volume Triceps | — | 224 (60%) |
 | **Weeks with any trigger** | 1954 | 2328 |
 
@@ -697,7 +697,7 @@ replacements (tested). These intermediate-rated exercises reach beginner weeks; 
 | Dumbbell Bent-Over Row | 3364 |
 | Bulgarian Split Squat | 2112 |
 | Slider Leg Curl | 1664 |
-| Incline Dumbbell Press | 1344 |
+| Incline Dumbbell Press | 1408 |
 | Walking Lunge | 1088 |
 | Dumbbell Row | 768 |
 | Single-Leg Dumbbell Calf Raise | 624 |
@@ -715,17 +715,17 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 | volume Quads | 928 | 73% | 4×90, 5×90, 6×30, 6×60 | 128 |
 | volume Triceps | 496 | 60% | 4×30, 5×30, 6×30 | 128 |
 | excess Core week_direct | 448 | — | 5×90, 6×90 | 112 |
-| volume Chest | 448 | 64% | 2×30, 6×45, 6×90 | 128 |
-| volume Core | 404 | 0% | 2×30, 3×30, 3×45, 4×60 | 128 |
+| volume Shoulders | 444 | 50% | 2×30, 4×30, 4×60, 4×90 | 128 |
 | volume Biceps | 400 | 62% | 4×30, 4×45, 4×90 | 128 |
+| volume Core | 362 | 0% | 3×30, 3×45, 4×60 | 128 |
 | coverage lunge | 256 | — | 6×30 | 128 |
-| volume Shoulders | 188 | 50% | 4×30, 4×60, 4×90 | 56 |
+| volume Chest | 192 | 64% | 6×45, 6×90 | 64 |
 | coverage carry | 128 | — | 3×45 | 64 |
 | coverage vertical_push | 112 | — | 4×30 | 56 |
-| coverage core | 84 | — | 2×30, 3×30 | 24 |
 | excess Chest session_direct | 64 | — | 6×90 | 64 |
 | excess Chest week_direct | 64 | — | 6×90 | 64 |
 | recovery Chest session_sets | 64 | — | 6×90 | 64 |
+| coverage core | 42 | — | 3×30 | 24 |
 | recovery Back back_to_back | 40 | — | 3×60 | 20 |
 | recovery Biceps session_sets | 24 | — | 6×60 | 12 |
 
@@ -735,17 +735,17 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 - **volume Quads.** Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.
 - **volume Triceps.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): at 30 minutes the Triceps Kickback (5–6 days, both push days) and the Dumbbell Shoulder Press (4 days, Upper A) no longer fit, so triceps are trained only through the pressing. 60% of the gym week or more, every kit and level at 4–6 days × 30 min; none at 45 minutes or longer.
 - **excess Core week_direct.** At 5–6 days × 90 min, when the user's kit has no stand-in for one of a leg day's machine exercises, or a quicker one, the freed minutes reach the plan's next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)
-- **volume Chest.** No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.
-- **volume Core.** Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan's first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.
-- **volume Biceps.** Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).
-- **coverage lunge.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 6 days × 30 min, every kit: the Walking Lunge (and the Bulgarian Split Squat on Legs A) no longer fits either leg day, so the week has no lunge. Quads and glutes keep the squat and the hinge; the lunge returns at 45 minutes.
 - **volume Shoulders.** Fixed 2026-12-05 for most cases (156 weeks → 20). The rear-delt exercise is the only direct posterior-shoulder work at home, and Upper A's trim used to cut it while curls and triceps extensions still had all their sets. The trim now takes those two arm exercises to 2 sets first; only then is the rear-delt exercise cut. Same exercises, same rest, no added volume, no new flag. Remaining: the full kit with bands at 4 days × 90 min, 12 direct sets a week against 16 (75%). Acceptable.
+- **volume Biceps.** Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).
+- **volume Core.** Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan's first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.
+- **coverage lunge.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 6 days × 30 min, every kit: the Walking Lunge (and the Bulgarian Split Squat on Legs A) no longer fits either leg day, so the week has no lunge. Quads and glutes keep the squat and the hinge; the lunge returns at 45 minutes.
+- **volume Chest.** No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.
 - **coverage carry.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 3 days × 45 min without sliders: the Farmer Carry is Full C's first trim and no longer fits. It returns at 60 minutes.
 - **coverage vertical_push.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 4 days × 30 min, some kits: Upper A's Dumbbell Shoulder Press no longer fits, so the week has no overhead press; shoulders keep the lateral raise and the pressing. Back volume was kept instead (proposal §3).
-- **coverage core.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 2–3 days × 30 min, some kits: Full B's Dead Bug no longer fits, so the week has no core exercise; the essentials fill the 30 minutes and core returns at 45.
 - **excess Chest session_direct.** Same session and same cause as above: Knee Push-Up (the beginner's close-hand version of the close-grip press) counts as 3 chest sets where the gym's close-grip press counts as triceps. The pressing itself matches the gym. Kept.
 - **excess Chest week_direct.** Same cells and same cause: 23 direct chest sets a week against 20, the 3-set difference being that one beginner close-hand push-up. Kept.
 - **recovery Chest session_sets.** Beginner, 6 days × 90 min with a bench: 12 chest sets on Push B against 11 in the gym. The cause is how sets are counted, not extra pressing: the gym's Close-Grip Bench Press (counted as triceps) becomes Knee Push-Up for a beginner, which the catalog counts as chest, although it is prescribed with the hands just inside shoulder width and the elbows close, which shifts the work toward the triceps. Verified 2026-12-05: in all 64 flagged weeks, counting that push-up as triceps gives 20 chest and 15 triceps sets a week and an 11-set top session, exactly the gym's numbers; no flag remains. Kept; no sets or rest changed. (Limitation recorded: the catalog gives each exercise one primary muscle, so a hand-position cue changes the work but not the count.)
+- **coverage core.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): 2–3 days × 30 min, some kits: Full B's Dead Bug no longer fits, so the week has no core exercise; the essentials fill the 30 minutes and core returns at 45.
 - **recovery Back back_to_back.** 3 days × 60 min with a bench but no bands or loop band: the chin-up becomes a Dumbbell Bent-Over Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with a loop band or band + anchor.
 - **recovery Biceps session_sets.** 6 days × 60 min with bands but no anchor or bench: with no row variety left, spare time goes to curls (6 direct sets against 5). Acceptable for a pull day.
 

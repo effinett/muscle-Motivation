@@ -22,7 +22,7 @@ Review triggers by kind (weeks flagged; a trigger is for review, not a failure):
 | Trigger | Rev 3 | Rev 4 | Change |
 |---|---|---|---|
 | coverage carry | 0 | 128 | +128 |
-| coverage core | 0 | 84 | +84 |
+| coverage core | 0 | 42 | +42 |
 | coverage lunge | 0 | 256 | +256 |
 | coverage vertical_pull | 2880 | 2880 | — |
 | coverage vertical_push | 0 | 112 | +112 |
@@ -35,17 +35,17 @@ Review triggers by kind (weeks flagged; a trigger is for review, not a failure):
 | volume Back | 1296 | 1440 | +144 |
 | volume Biceps | 288 | 400 | +112 |
 | volume Calves | 448 | 936 | +488 |
-| volume Chest | 192 | 448 | +256 |
-| volume Core | 48 | 404 | +356 |
+| volume Chest | 192 | 192 | — |
+| volume Core | 48 | 362 | +314 |
 | volume Quads | 536 | 928 | +392 |
-| volume Shoulders | 28 | 188 | +160 |
+| volume Shoulders | 28 | 444 | +416 |
 | volume Triceps | 0 | 496 | +496 |
 
 Volume flags by session length (a flag = a muscle below its review ratio of the gym week built the same way):
 
 | Length | Rev 3 | Rev 4 |
 |---|---|---|
-| 30 min | 288 | 1636 |
+| 30 min | 288 | 1594 |
 | 45 min | 592 | 1312 |
 | 60 min | 312 | 640 |
 | 90 min | 1644 | 1652 |
@@ -147,7 +147,7 @@ movement of a kind, a re-ordering that keeps it was run through the full matrix:
 | Candidate | Pattern weeks recovered | Effect on muscle volume flags | Decision |
 |---|---|---|---|
 | Keep a lunge in the 6-day week at 30 min | 256 | Quads -256, Hamstrings +512 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
-| Keep an overhead press in the 4-day week at 30 min | 112 | Back +112, Biceps +112, Shoulders -112, Triceps -112 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
+| Keep an overhead press in the 4-day week at 30 min | 112 | Shoulders -112, Back +112, Biceps +112, Triceps -112 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
 
 Weekly **muscle** coverage was the priority (owner, 2026-12-06), so each re-ordering that cost more muscle
 flags than the pattern weeks it recovered was left out. The remaining pattern gaps at 30 and 45 minutes are

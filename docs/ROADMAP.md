@@ -940,7 +940,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   phases: `docs/adaptive-programs-plan.md`.
   - **Short-week correction under review:** `docs/adaptive-programs-short-week-correction.md` proposes
     frequency-specific 30-minute floors and records absolute coverage gaps and pending Phase 6 and
-    isolated-storage validation. Final workout review and p5_4 approval remain open.
+    isolated-storage validation. `docs/muscle-gain-programming-review.md` and the reproducible
+    `docs/muscle-gain-representative-weeks.md` examine complete weeks and identify unresolved calf,
+    mixed-duration and beginner-suitability gaps. Final workout review and p5_4 approval remain open.
+    Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
+    foundations, and #184 Training Experience proposal; their implementation gates remain in force.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.

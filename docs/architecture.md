@@ -634,7 +634,9 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Proposed short-week plans (pending review):** `sessionPlans` in the saved length plan optionally
   contains `{ trainingDays, lengthMin, plan }` overrides. `sessionPlan` selects an exact matching
   frequency and length before experience, equipment mapping, trimming and ramp; an applicable length
-  without a valid frequency fails closed, while other unmatched contexts use the base plan. The 2-day Full A and 3-day Full C 30-minute candidates reduce specified
+  without a valid frequency fails closed, while other unmatched contexts use the base plan. An override
+  may specify `routineAdd` rows, which enter the same equipment and ability resolution as written rows;
+  gym sessions do not select these home overrides. The 2-day Full A/B and 3-day Full C 30-minute candidates reduce specified
   per-session floors to preserve weekly hamstring work. Phase 6 must pass the actual frequency and
   length, validate missing/stale frequency and mixed-length weeks, and test persisted payloads before
   this contract is activated. These workouts and p5_4 remain held for final owner review.
