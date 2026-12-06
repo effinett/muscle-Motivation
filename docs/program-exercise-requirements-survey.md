@@ -21,16 +21,16 @@ so demo videos, may be needed; some are honest equipment limits with no home equ
 
 | Program | Exercises | Setups expected | Not possible as written (per setup) | Gaps (no direct/close stand-in) |
 |---|---|---|---|---|
-| `advanced_fat_loss` | 22 | C, D, A, BW | C 13 · D 10 · A 14 · BW 18 | 10 |
-| `advanced_home_strength` | 37 | A, BW | C 1 · D 1 · A 9 · BW 26 | 19 |
+| `advanced_fat_loss` | 22 | C, D | C 13 · D 10 · A 14 · BW 18 | 0 |
+| `advanced_home_strength` | 37 | C, D, A | C 1 · D 1 · A 9 · BW 26 | 1 |
 | `advanced_muscle` | 40 | C, D, A | C 35 · D 33 · A 38 · BW 40 | 7 |
-| `bodyweight_fat_loss` | 20 | — (already equipment-free) | C 0 · D 0 · A 0 · BW 0 | 0 |
-| `bodyweight_foundations` | 32 | — (already equipment-free) | C 0 · D 0 · A 0 · BW 0 | 0 |
+| `bodyweight_fat_loss` | 20 | BW | C 0 · D 0 · A 0 · BW 0 | 0 |
+| `bodyweight_foundations` | 32 | BW | C 0 · D 0 · A 0 · BW 0 | 0 |
 | `fat_loss_blueprint` | 37 | C, D, A, BW | C 21 · D 20 · A 25 · BW 34 | 25 |
 | `glute_builder` | 32 | C, D, A, BW | C 15 · D 15 · A 21 · BW 29 | 26 |
-| `home_strength` | 21 | A, BW | C 0 · D 0 · A 2 · BW 12 | 7 |
+| `home_strength` | 21 | C, D, A | C 0 · D 0 · A 2 · BW 12 | 0 |
 | `muscle_gain` | 47 | C, D, A | C 34 · D 32 · A 37 · BW 44 | 8 |
-| `home_fat_loss` | — | A, BW | not authored yet (4.3.9-L) | survey when its Routines exist |
+| `home_fat_loss` | — | C, D, A, BW (evaluate) | not authored yet (4.3.9-L) | requirements set at document level: `docs/home-fat-loss-exercise-requirements.md` |
 
 ## 3. Gap list — candidate catalog work (deduplicated across Programs)
 
@@ -40,77 +40,72 @@ accept the related restructure, or accept an honest equipment limit.
 
 | Exercise as written | Pattern | Programs | Setups | Related now |
 |---|---|---|---|---|
-| Lat Pulldown (Cable) | vertical_pull | 5: advanced_fat_loss, advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
-| Lateral Raise (Dumbbell) | isolation | 5: advanced_fat_loss, advanced_home_strength, fat_loss_blueprint, glute_builder, home_strength | BW | — |
-| Bicep Curl (Dumbbell) | isolation | 4: advanced_home_strength, fat_loss_blueprint, glute_builder, home_strength | BW | — |
-| Dumbbell Row (Dumbbell) | horizontal_pull | 4: advanced_home_strength, fat_loss_blueprint, glute_builder, home_strength | BW | — |
 | Face Pull (Cable) | horizontal_pull | 4: advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW, C, D | Rear Delt Fly, Band Pull-Apart |
-| Overhead Tricep Extension (Dumbbell) | isolation | 4: advanced_home_strength, fat_loss_blueprint, glute_builder, home_strength | BW | — |
-| Hammer Curl (Dumbbell) | isolation | 3: advanced_home_strength, fat_loss_blueprint, glute_builder | BW | — |
+| Lat Pulldown (Cable) | vertical_pull | 4: advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
 | Neutral-Grip Lat Pulldown (Cable) | vertical_pull | 3: fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
-| Romanian Deadlift (Barbell) | hinge | 3: advanced_fat_loss, fat_loss_blueprint, glute_builder | BW | — |
-| Seated Cable Row (Cable) | horizontal_pull | 3: advanced_fat_loss, fat_loss_blueprint, glute_builder | BW | — |
-| Tricep Pushdown (Cable) | isolation | 3: advanced_fat_loss, fat_loss_blueprint, glute_builder | BW | — |
-| Band Row (Band) | horizontal_pull | 2: advanced_home_strength, home_strength | BW | — |
+| Bicep Curl (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Cable Fly (Cable) | isolation | 2: advanced_muscle, muscle_gain | A | — |
-| Dumbbell Romanian Deadlift (Dumbbell) | hinge | 2: advanced_home_strength, home_strength | BW | — |
+| Dumbbell Row (Dumbbell) | horizontal_pull | 2: fat_loss_blueprint, glute_builder | BW | — |
+| Hammer Curl (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
+| Lateral Raise (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Leg Extension (Machine) | isolation | 2: advanced_muscle, muscle_gain | A | — |
+| Overhead Tricep Extension (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Pec Deck (Machine) | isolation | 2: fat_loss_blueprint, muscle_gain | A, BW | — |
-| Single-Leg Romanian Deadlift (Dumbbell) | hinge | 2: advanced_home_strength, home_strength | BW | — |
+| Romanian Deadlift (Barbell) | hinge | 2: fat_loss_blueprint, glute_builder | BW | — |
+| Seated Cable Row (Cable) | horizontal_pull | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Standing Hip Abduction (Band) | isolation | 2: advanced_home_strength, glute_builder | A, BW | — |
-| Band Bicep Curl (Band) | isolation | 1: advanced_home_strength | BW | — |
-| Band Lateral Raise (Band) | isolation | 1: advanced_home_strength | BW | — |
-| Band Pull-Apart (Band) | isolation | 1: advanced_home_strength | BW | — |
-| Band Triceps Extension (Band) | isolation | 1: advanced_home_strength | BW | — |
+| Tricep Pushdown (Cable) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Cable Kickback (Cable) | isolation | 1: glute_builder | A, BW, C, D | — |
 | Cable Lateral Raise (Cable) | isolation | 1: fat_loss_blueprint | BW | — |
 | Cable Pull-Through (Cable) | hinge | 1: glute_builder | BW | — |
 | Chest-Supported Dumbbell Row (Dumbbell) | horizontal_pull | 1: glute_builder | BW | — |
 | Chest-Supported Row (Machine) | horizontal_pull | 1: fat_loss_blueprint | BW | — |
-| Chin-Up (Bodyweight) | vertical_pull | 1: advanced_fat_loss | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
-| Concentration Curl (Dumbbell) | isolation | 1: advanced_home_strength | BW | — |
-| Dumbbell Shrug (Dumbbell) | isolation | 1: advanced_home_strength | BW | — |
 | Farmer Carry (Dumbbell) | carry | 1: fat_loss_blueprint | BW | — |
-| Front Raise (Dumbbell) | isolation | 1: advanced_home_strength | BW | — |
 | Incline Dumbbell Curl (Dumbbell) | isolation | 1: fat_loss_blueprint | BW | — |
-| Kettlebell Swing (Kettlebell) | hinge | 1: advanced_fat_loss | BW | — |
 | Pull-Up (Bodyweight) | vertical_pull | 1: advanced_muscle | A | Dumbbell Row, Dumbbell Bent-Over Row |
-| Rear Delt Fly (Dumbbell) | isolation | 1: advanced_home_strength | BW | — |
 | Reverse Pec Deck (Machine) | isolation | 1: fat_loss_blueprint | BW | — |
 | Rope Pushdown (Cable) | isolation | 1: fat_loss_blueprint | BW | — |
 | Seated Hip Abduction (Machine) | isolation | 1: glute_builder | A, BW | — |
 | Single-Arm Cable Row (Cable) | horizontal_pull | 1: fat_loss_blueprint | BW | — |
-| Trap Bar Deadlift (Barbell) | hinge | 1: advanced_fat_loss | BW | — |
-| Triceps Kickback (Dumbbell) | isolation | 1: advanced_home_strength | BW | — |
 
-**42 distinct gap exercises** across 9 Programs. Muscle Gain's have authored
+**27 distinct gap exercises** across 9 Programs. Muscle Gain's have authored
 answers already (the reviewed Phase 4 options, fallbacks and approved restructures); they are listed so
 the same answers can be reused by the other Programs.
 
-### 3a. First-pass recommendations (for trainer review — not decisions)
+### 3a. First-pass candidates (for the comprehensive catalog audit — not decisions)
 
 | Gap | Proposal | Why |
 |---|---|---|
-| Face Pull (4 Programs, every home setup) | **Add** a band face pull (door anchor high) | Only related answers today (Rear Delt Fly, Band Pull-Apart); a band version keeps the movement for C and D |
-| Cable Kickback (Glute Builder, every home setup) | **Add** a band glute kickback (ankle loop or anchor low) and a bodyweight donkey kick | No home answer at all today |
-| Standing / Seated Hip Abduction (A, BW) | **Add** side-lying hip abduction (bodyweight) | Abduction is central to Glute Builder; nothing equipment-free covers it |
-| Cable Fly / Pec Deck (A) | **Add** a floor dumbbell fly | Dumbbell Fly needs a bench; the floor version suits dumbbells-only |
-| Romanian Deadlift, Cable Pull-Through, Kettlebell Swing, Trap Bar Deadlift (BW) | **Consider** a bodyweight hinge (good morning, single-leg bodyweight RDL) | No equipment-free hinge; low load, so mainly for fat-loss and glute versions |
+| Face Pull (4 Programs, every home setup) | **Candidate:** band face pull (door anchor high) | Only related answers today (Rear Delt Fly, Band Pull-Apart); a band version keeps the movement for C and D |
+| Cable Kickback (Glute Builder, every home setup) | **Candidates:** band glute kickback (ankle loop or anchor low); bodyweight donkey kick | No home answer at all today |
+| Standing / Seated Hip Abduction (A, BW) | **Candidate:** side-lying hip abduction (bodyweight) | Abduction is central to Glute Builder; nothing equipment-free covers it |
+| Cable Fly / Pec Deck (A) | **Candidate:** floor dumbbell fly | Dumbbell Fly needs a bench; the floor version suits dumbbells-only |
+| Romanian Deadlift, Cable Pull-Through, Kettlebell Swing, Trap Bar Deadlift (BW) | **Candidates:** bodyweight good morning; bodyweight single-leg RDL | No equipment-free hinge; low load, so mainly for fat-loss and glute versions |
 | Lat Pulldown, Chin-Up, Pull-Up (A, BW) | **Accept the limit**; reuse Muscle Gain's authored answer (rows) | No safe equipment-free vertical pull; door and towel rows are a safety risk |
-| Rows, curls, raises, triceps work (BW) | **Accept the limit** for no-equipment versions, or require bands | Equipment-free isolation for these muscles is weak; a no-equipment strength version may not be worth offering |
+| Rows, curls, raises, triceps work (BW) | **Accept the limit**; where it defeats the Program's purpose, recommend a more suitable Program instead | Equipment-free isolation for these muscles is weak. No equipment-free version is planned for the muscle, Advanced Fat Loss or Home Strength Programs |
 | Leg Extension (A) | **Accept the limit** (Muscle Gain already restructures it) | A sissy squat is advanced and knee-demanding |
 
-Additions here would join the comprehensive catalog audit, then catalog release 3 and the Gym
-Visual list, so each is bought once.
+Owner direction 2026-12-06: all seven candidates go into the comprehensive catalog audit, which judges
+movement quality, equipment needs, progression potential and overlap with what the catalog has, before
+any is approved. Genuine equipment limits are accepted rather than covered by false substitutes. Approved
+additions go to catalog release 3 and the Gym Visual list, so each is bought once.
 
-## 4. Expected setups per Program (assumption for review)
+## 4. Expected setups per Program (owner direction 2026-12-06)
 
-| Program | Expected setups | Why |
+| Program | Setups | Direction |
 |---|---|---|
-| `muscle_gain`, `advanced_muscle` | C, D, A | Gym Programs with home versions; a no-equipment muscle-gain version is not proposed |
-| `fat_loss_blueprint`, `glute_builder`, `advanced_fat_loss` | C, D, A, BW | Gym Programs; fat loss and glute work can also be done with no equipment |
-| `home_strength`, `advanced_home_strength` | A, BW | Written for dumbbells and bands; dumbbells-only and no-equipment versions |
-| `bodyweight_fat_loss`, `bodyweight_foundations` | — | Already equipment-free |
+| `muscle_gain`, `advanced_muscle` | Gym; C, D; A where viable | Gym and equipped home, including dumbbells-only where it keeps the Program's purpose. No equipment-free version |
+| `fat_loss_blueprint`, `glute_builder` | Gym; C, D, A, BW evaluated | Evaluate gym, home and equipment-free versions |
+| `advanced_fat_loss` | Gym; C, D | Gym and equipped home |
+| `home_strength`, `advanced_home_strength` | C, D, A | Equipped home, including dumbbells-only. Equipment-free versions are not forced |
+| `home_fat_loss` | C, D, A, BW evaluated | Evaluate equipped and equipment-free (not authored yet) |
+| `bodyweight_foundations`, `bodyweight_fat_loss` | BW | Genuinely equipment-free: every prescribed exercise must pass the BW check |
+
+**Principle (owner, 2026-12-06):** never force a Program to support an equipment combination that
+compromises its fundamental training purpose. Where a setup is not viable, the right answer is to
+recommend a more suitable Program for that person, not to fill the session with weak substitutes. A gap
+in a setup marked "where viable" or "evaluated" can therefore be resolved by declaring that setup not
+offered for the Program.
 
 If the owner changes these expectations, rerun the survey: the gap list follows.
 

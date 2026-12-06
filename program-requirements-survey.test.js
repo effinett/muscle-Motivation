@@ -40,3 +40,16 @@ test('equipment-free Programs need nothing; the reference kit covers what it sho
   assert.ok(['direct', 'close'].includes(at('muscle_gain', 'Lat Pulldown', 'D')), 'a pull-up bar gives a genuine vertical pull');
   assert.ok(['related', 'none'].includes(at('glute_builder', 'Cable Kickback', 'C')));
 });
+
+test('owner setup direction 2026-12-06: equipment-free Programs pass BW, no forced BW for home strength', () => {
+  const { survey, EXPECTED } = require('./benchmarks/program-requirements-survey.js');
+  assert.deepStrictEqual(EXPECTED.home_strength, ['C', 'D', 'A']);
+  assert.deepStrictEqual(EXPECTED.advanced_home_strength, ['C', 'D', 'A']);
+  assert.deepStrictEqual(EXPECTED.advanced_fat_loss, ['C', 'D']);
+  const { rows } = survey();
+  for (const slug of ['bodyweight_fat_loss', 'bodyweight_foundations']) {
+    assert.deepStrictEqual(EXPECTED[slug], ['BW']);
+    const bad = rows.filter((r) => r.slug === slug && r.setup === 'BW' && r.result !== 'as written');
+    assert.deepStrictEqual(bad.map((r) => r.name), [], slug + ' must be genuinely equipment-free');
+  }
+});

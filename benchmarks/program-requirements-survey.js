@@ -41,18 +41,20 @@ const SETUPS = [
   { id: 'A', label: 'Dumbbells only', setup: 'home', items: CONFIG.A },
   { id: 'BW', label: 'No equipment', setup: 'bodyweight', items: [] }
 ];
-// Which setups each Program is expected to support (owner direction: home
-// versions of the gym Programs; bodyweight for home and fat-loss Programs).
+// Which setups each Program is expected to support or evaluate (owner direction
+// 2026-12-06). The gym setup is each gym Program's own and is not surveyed here.
+// Never force a Program to support an equipment combination that compromises its
+// training purpose: where a setup is not viable, recommend a more suitable Program.
 const EXPECTED = {
-  muscle_gain: ['C', 'D', 'A'],
-  fat_loss_blueprint: ['C', 'D', 'A', 'BW'],
-  glute_builder: ['C', 'D', 'A', 'BW'],
-  advanced_muscle: ['C', 'D', 'A'],
-  advanced_fat_loss: ['C', 'D', 'A', 'BW'],
-  home_strength: ['A', 'BW'],
-  advanced_home_strength: ['A', 'BW'],
-  bodyweight_fat_loss: [],
-  bodyweight_foundations: []
+  muscle_gain: ['C', 'D', 'A'],                 // gym + equipped home, dumbbells-only where viable
+  advanced_muscle: ['C', 'D', 'A'],             // same
+  fat_loss_blueprint: ['C', 'D', 'A', 'BW'],    // evaluate gym, home and equipment-free
+  glute_builder: ['C', 'D', 'A', 'BW'],         // same
+  advanced_fat_loss: ['C', 'D'],                // gym + equipped home
+  home_strength: ['C', 'D', 'A'],               // equipped home incl. dumbbells-only; no equipment-free version
+  advanced_home_strength: ['C', 'D', 'A'],      // same
+  bodyweight_fat_loss: ['BW'],                  // genuinely equipment-free: every exercise must pass BW
+  bodyweight_foundations: ['BW']                // same
 };
 const RANK = { direct: 0, close: 1, related: 2, not_replacement: 3 };
 const NON_STRENGTH = new Set(['mobility', 'gait', 'breathing', 'stretch']);
@@ -135,7 +137,7 @@ function report() {
     const g = rows.filter((r) => r.slug === slug && exp.includes(r.setup) && (r.result === 'related' || r.result === 'none'));
     p('| `' + slug + '` | ' + PROGRAMS[slug].length + ' | ' + (exp.join(', ') || '— (already equipment-free)') + ' | ' + per + ' | ' + g.length + ' |');
   }
-  p('| `home_fat_loss` | — | A, BW | not authored yet (4.3.9-L) | survey when its Routines exist |');
+  p('| `home_fat_loss` | — | C, D, A, BW (evaluate) | not authored yet (4.3.9-L) | requirements set at document level: `docs/home-fat-loss-exercise-requirements.md` |');
   p();
   p('## 3. Gap list — candidate catalog work (deduplicated across Programs)');
   p();
@@ -157,30 +159,40 @@ function report() {
   p('answers already (the reviewed Phase 4 options, fallbacks and approved restructures); they are listed so');
   p('the same answers can be reused by the other Programs.');
   p();
-  p('### 3a. First-pass recommendations (for trainer review — not decisions)');
+  p('### 3a. First-pass candidates (for the comprehensive catalog audit — not decisions)');
   p();
   p('| Gap | Proposal | Why |');
   p('|---|---|---|');
-  p('| Face Pull (4 Programs, every home setup) | **Add** a band face pull (door anchor high) | Only related answers today (Rear Delt Fly, Band Pull-Apart); a band version keeps the movement for C and D |');
-  p('| Cable Kickback (Glute Builder, every home setup) | **Add** a band glute kickback (ankle loop or anchor low) and a bodyweight donkey kick | No home answer at all today |');
-  p('| Standing / Seated Hip Abduction (A, BW) | **Add** side-lying hip abduction (bodyweight) | Abduction is central to Glute Builder; nothing equipment-free covers it |');
-  p('| Cable Fly / Pec Deck (A) | **Add** a floor dumbbell fly | Dumbbell Fly needs a bench; the floor version suits dumbbells-only |');
-  p('| Romanian Deadlift, Cable Pull-Through, Kettlebell Swing, Trap Bar Deadlift (BW) | **Consider** a bodyweight hinge (good morning, single-leg bodyweight RDL) | No equipment-free hinge; low load, so mainly for fat-loss and glute versions |');
+  p('| Face Pull (4 Programs, every home setup) | **Candidate:** band face pull (door anchor high) | Only related answers today (Rear Delt Fly, Band Pull-Apart); a band version keeps the movement for C and D |');
+  p('| Cable Kickback (Glute Builder, every home setup) | **Candidates:** band glute kickback (ankle loop or anchor low); bodyweight donkey kick | No home answer at all today |');
+  p('| Standing / Seated Hip Abduction (A, BW) | **Candidate:** side-lying hip abduction (bodyweight) | Abduction is central to Glute Builder; nothing equipment-free covers it |');
+  p('| Cable Fly / Pec Deck (A) | **Candidate:** floor dumbbell fly | Dumbbell Fly needs a bench; the floor version suits dumbbells-only |');
+  p('| Romanian Deadlift, Cable Pull-Through, Kettlebell Swing, Trap Bar Deadlift (BW) | **Candidates:** bodyweight good morning; bodyweight single-leg RDL | No equipment-free hinge; low load, so mainly for fat-loss and glute versions |');
   p('| Lat Pulldown, Chin-Up, Pull-Up (A, BW) | **Accept the limit**; reuse Muscle Gain\'s authored answer (rows) | No safe equipment-free vertical pull; door and towel rows are a safety risk |');
-  p('| Rows, curls, raises, triceps work (BW) | **Accept the limit** for no-equipment versions, or require bands | Equipment-free isolation for these muscles is weak; a no-equipment strength version may not be worth offering |');
+  p('| Rows, curls, raises, triceps work (BW) | **Accept the limit**; where it defeats the Program\'s purpose, recommend a more suitable Program instead | Equipment-free isolation for these muscles is weak. No equipment-free version is planned for the muscle, Advanced Fat Loss or Home Strength Programs |');
   p('| Leg Extension (A) | **Accept the limit** (Muscle Gain already restructures it) | A sissy squat is advanced and knee-demanding |');
   p();
-  p('Additions here would join the comprehensive catalog audit, then catalog release 3 and the Gym');
-  p('Visual list, so each is bought once.');
+  p('Owner direction 2026-12-06: all seven candidates go into the comprehensive catalog audit, which judges');
+  p('movement quality, equipment needs, progression potential and overlap with what the catalog has, before');
+  p('any is approved. Genuine equipment limits are accepted rather than covered by false substitutes. Approved');
+  p('additions go to catalog release 3 and the Gym Visual list, so each is bought once.');
   p();
-  p('## 4. Expected setups per Program (assumption for review)');
+  p('## 4. Expected setups per Program (owner direction 2026-12-06)');
   p();
-  p('| Program | Expected setups | Why |');
+  p('| Program | Setups | Direction |');
   p('|---|---|---|');
-  p('| `muscle_gain`, `advanced_muscle` | C, D, A | Gym Programs with home versions; a no-equipment muscle-gain version is not proposed |');
-  p('| `fat_loss_blueprint`, `glute_builder`, `advanced_fat_loss` | C, D, A, BW | Gym Programs; fat loss and glute work can also be done with no equipment |');
-  p('| `home_strength`, `advanced_home_strength` | A, BW | Written for dumbbells and bands; dumbbells-only and no-equipment versions |');
-  p('| `bodyweight_fat_loss`, `bodyweight_foundations` | — | Already equipment-free |');
+  p('| `muscle_gain`, `advanced_muscle` | Gym; C, D; A where viable | Gym and equipped home, including dumbbells-only where it keeps the Program\'s purpose. No equipment-free version |');
+  p('| `fat_loss_blueprint`, `glute_builder` | Gym; C, D, A, BW evaluated | Evaluate gym, home and equipment-free versions |');
+  p('| `advanced_fat_loss` | Gym; C, D | Gym and equipped home |');
+  p('| `home_strength`, `advanced_home_strength` | C, D, A | Equipped home, including dumbbells-only. Equipment-free versions are not forced |');
+  p('| `home_fat_loss` | C, D, A, BW evaluated | Evaluate equipped and equipment-free (not authored yet) |');
+  p('| `bodyweight_foundations`, `bodyweight_fat_loss` | BW | Genuinely equipment-free: every prescribed exercise must pass the BW check |');
+  p();
+  p('**Principle (owner, 2026-12-06):** never force a Program to support an equipment combination that');
+  p('compromises its fundamental training purpose. Where a setup is not viable, the right answer is to');
+  p('recommend a more suitable Program for that person, not to fill the session with weak substitutes. A gap');
+  p('in a setup marked "where viable" or "evaluated" can therefore be resolved by declaring that setup not');
+  p('offered for the Program.');
   p();
   p('If the owner changes these expectations, rerun the survey: the gap list follows.');
   p();
