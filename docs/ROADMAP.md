@@ -1035,6 +1035,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
     setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
     they are built once.
+  - **Phase 5 storage: PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
+    (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
+    read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
+    2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,
+    replay and recovery, 38/38. Each migration needs its own approval; publication is a later step.
   - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
     gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
