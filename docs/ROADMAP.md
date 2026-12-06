@@ -1680,6 +1680,9 @@ exercise-metadata seam). Audit and extend; do not recreate.
     Program's current Routines with the shared rules: 27 distinct gap exercises across 9 Programs under the owner's per-Program setup direction (revised 2026-12-06; never force a setup that compromises a Program's purpose — recommend a better-suited Program instead), a
     first-pass proposal per gap (audit candidate / accept a restructure / accept an honest limit) for trainer review,
     and the catalog coverage baseline for the audit. `home_fat_loss` requirements are set at document level (`docs/home-fat-loss-exercise-requirements.md`). Vertical pull decided 2026-12-06: Band Lat Pulldown with a door anchor; a documented row restructure without one; no substitute with no equipment.
+    **Matching started (2026-12-06):** `docs/gym-visual-worksheet.md` is the one deduplicated procurement list
+    (177 catalog exercises by Program use, plus the seven audit candidates, pending), with search terms and
+    ambiguity flags. IDs are recorded only from Gym Visual's own catalog (`benchmarks/gym-visual-matches.json`).
     **Dependency (made explicit 2026-12-06):** this places the order after step 1's survey of every planned
     Program, which can run as documents alongside 4.3.9H phases 5–6, and before 4.3.8's copy lock (G7).
     If the survey cannot finish in time, the owner chooses between delaying the copy lock and a second,
