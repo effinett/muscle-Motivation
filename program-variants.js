@@ -190,9 +190,28 @@
   // 2026-12-04). The engine never chooses one unless ctx.abilities records it;
   // nothing records abilities yet (a future personalization input), so today
   // they are offered only when a person picks them. Equipment is still checked.
+  //
+  // Every experience level (owner decision 2026-12-06, PR #173): an unknown
+  // ability is never treated as a demonstrated one, so an intermediate or
+  // advanced person without the ability on record gets the slot's options or
+  // fallback, exactly like a beginner. Gym Routines are written by a trainer for
+  // the gym and are not adapted here (their review is separate), so the gate
+  // applies to every adapted setup except 'gym'.
   var ABILITY_REQUIREMENTS = freezeDeep({
     '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': { ability: 'chin_up_top',
-      note: 'Can hold the top of a chin-up (chin over the bar) for about 5 seconds, and has a sturdy box or stair to reach the top safely, never a chair.' }
+      note: 'Can hold the top of a chin-up (chin over the bar) for about 5 seconds, and has a sturdy box or stair to reach the top safely, never a chair.' },
+    '9daedcaa-e007-488f-8a4d-17957361b10e': { ability: 'chin_up',            // Chin-Up
+      note: 'Can do at least 3 full chin-ups with control, from a dead hang to chin over the bar.' },
+    '39e89b3b-bc0c-4cf3-b78f-dff5fcdc6481': { ability: 'pull_up',            // Pull-Up
+      note: 'Can do at least 3 full pull-ups (overhand grip) with control.' },
+    'd609a511-99d8-46a2-8dad-674b03c7f1ec': { ability: 'dip',                // Dips
+      note: 'Can do at least 5 full bodyweight dips without shoulder pain.' },
+    '5df17fbb-fe7e-4a33-bc4b-a8be97e3d9e5': { ability: 'hang_knee_raise',    // Hanging Knee Raise
+      note: 'Can hang from a bar for 20 seconds and raise both knees to hip height with control.' },
+    'd06aa93c-276f-4b9e-ad8f-3477c96f4f4e': { ability: 'hang_leg_raise',     // Hanging Leg Raise
+      note: 'Can raise straight legs to hip height from a hang, with control, for 5 reps.' },
+    '8a56a474-29e1-47b1-a68f-8cb98718223e': { ability: 'pistol_squat',       // Pistol Squat
+      note: 'Can lower to a low box on one leg and stand back up with control, each side.' }
   });
   function hasAbility(exerciseId, abilities) {
     var gate = ABILITY_REQUIREMENTS[exerciseId];
@@ -348,7 +367,7 @@
     var slots = ctx.slots || {};
     var setup = ctx.setup || 'home';
     var abilities = ctx.abilities || [];
-    var ok = function (id) { return allowedInSetup(id, setup, inv) && hasAbility(id, abilities); };
+    var ok = function (id) { return allowedInSetup(id, setup, inv) && (setup === 'gym' || hasAbility(id, abilities)); };
     var changes = [];
     var unresolved = [];
     var rows = clone(exercises || []).map(function (ex) { return { ex: ex, from: ex.slot_id || ex.exercise_id, pending: null }; });

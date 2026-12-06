@@ -194,7 +194,9 @@ test('the same workout differs by what the person owns, and every result is poss
   const built = W.build(SESSIONS.upper_a, PLANS.upper_a, 60).exercises;
   const out = {};
   for (const c of PV.TEST_CONFIGURATIONS) {
-    const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: c.items, slots: UPPER_A_SLOTS, experience: 'intermediate', lengthMin: 60 });
+    // Equipment is the variable here; the chin-up ability is on record (since
+    // 2026-12-06 ability gating applies to every level).
+    const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: c.items, slots: UPPER_A_SLOTS, experience: 'intermediate', lengthMin: 60, abilities: ['chin_up'] });
     out[c.id] = r.exercises.map((e) => e.name + ' ' + e.sets);
     const fails = PV.hardChecks({ setup: 'home', inventory: c.items, scheduleKeys: ['upper_a'], expectedKeys: ['upper_a'], sessions: [{ key: 'upper_a', exercises: r.exercises, fits: r.fits }] });
     assert.deepStrictEqual(fails, [], c.id);
@@ -204,6 +206,10 @@ test('the same workout differs by what the person owns, and every result is poss
   assert.deepStrictEqual(out.D, ['Dumbbell Press 4', 'Chest-Supported Dumbbell Row 4', 'Dumbbell Shoulder Press 3', 'Chin-Up 3', 'Band Pull-Apart 3', 'Bicep Curl 3', 'Overhead Tricep Extension 3']);
   assert.notDeepStrictEqual(out.A, out.B);
   assert.notDeepStrictEqual(out.C, out.D);
+  // Without the ability on record, a bar alone does not give an intermediate chin-ups.
+  const noAbility = PV.adapt({ exercises: built }, { setup: 'home', inventory: CONFIG.D, slots: UPPER_A_SLOTS, experience: 'intermediate', lengthMin: 60 });
+  assert.ok(!noAbility.exercises.some((e) => e.name === 'Chin-Up'));
+  assert.deepStrictEqual(noAbility.unresolved, []);
 });
 
 test('an equipment swap keeps the experience effort note, including a fallback option', () => {
@@ -212,7 +218,7 @@ test('an equipment swap keeps the experience effort note, including a fallback o
     [id('Bench Press')]: { options: [row('Dumbbell Press', 0)] },
     [id('Lat Pulldown')]: { options: [], fallback: { type: 'option', exercise: row('Chin-Up', 0, 5, 10) } }
   };
-  const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: CONFIG.D, slots, experience: 'intermediate' });
+  const r = PV.adapt({ exercises: built }, { setup: 'home', inventory: CONFIG.D, slots, experience: 'intermediate', abilities: ['chin_up'] });
   assert.deepStrictEqual(r.exercises.map((e) => [e.name, e.effort_note]), [
     ['Dumbbell Press', 'Stop 1–2 reps short of failure.'], ['Chin-Up', 'Stop 1–2 reps short of failure.']
   ]);
