@@ -1596,6 +1596,7 @@
 <script src="progression.js"></script>
 <script src="bodyweight-progression.js"></script>
 <script src="workout-duration.js"></script>
+<script src="rest-timer.js"></script>
 <!-- Shared exercise-intelligence core (Phase 4.2.1E) — powers the picker's
      normalization/alias/variant-aware search (Phase 4.2.1F). Load before the
      inline consumer below. -->
@@ -2755,6 +2756,7 @@
     document.getElementById('activeWorkoutName').value  = currentWorkout.name;
     renderExercises();
     startTimer();
+    restoreRest();
     registerActiveWorkoutDirty();
   }
 
@@ -2794,22 +2796,42 @@
   }
 
   // ── Rest timer ────────────────────────────────────────────────────
-  function startRest() {
+  // The rest period's start is saved per workout (rest-timer.js, roadmap §10.18)
+  // so leaving the workout, reloading or reopening the app resumes it. Pass a
+  // saved start to resume; with none, a new rest period starts now.
+  function startRest(resumeFromMs) {
     if (restInterval) clearInterval(restInterval);
-    restStart = Date.now();
+    var RT = (typeof RestTimer !== 'undefined') ? RestTimer : null;
+    var wid = currentWorkout && currentWorkout.id;
+    restStart = resumeFromMs != null ? Number(resumeFromMs) : Date.now();
+    if (RT && resumeFromMs == null) RT.save(localStorage, wid, restStart);
     document.getElementById('restStrip').classList.add('show');
-    restInterval = setInterval(function() {
-      var elapsed = Math.floor((Date.now() - restStart) / 1000);
+    var tick = function() {
+      // An expired rest disappears; it is never restarted.
+      if (RT && RT.isExpired(restStart, Date.now())) { stopRest(); return; }
+      var elapsed = RT ? RT.elapsedSec(restStart, Date.now()) : Math.floor((Date.now() - restStart) / 1000);
       var m = Math.floor(elapsed / 60), s = elapsed % 60;
       document.getElementById('restTime').textContent = m + ':' + String(s).padStart(2, '0');
-    }, 1000);
+    };
+    tick();
+    restInterval = setInterval(tick, 1000);
   }
 
   function stopRest() {
     if (restInterval) clearInterval(restInterval);
     restInterval = null; restStart = null;
+    if (typeof RestTimer !== 'undefined' && currentWorkout) RestTimer.clear(localStorage, currentWorkout.id);
     document.getElementById('restStrip').classList.remove('show');
     document.getElementById('restTime').textContent = '0:00';
+  }
+
+  // Resume this workout's rest period, if one is still active (§10.18).
+  function restoreRest() {
+    if (typeof RestTimer === 'undefined' || !currentWorkout) return;
+    var now = Date.now();
+    RestTimer.sweep(localStorage, currentWorkout.id, now);
+    var start = RestTimer.restore(localStorage, currentWorkout.id, now);
+    if (start != null) startRest(start);
   }
 
   // ── Render exercises ──────────────────────────────────────────────
