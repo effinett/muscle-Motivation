@@ -37,8 +37,8 @@ a session or 20 in a week where the gym has fewer.
 
 ## 2. Before and after catalog release 2
 
-"Before" is revision 2 on the live 170-row catalog (`benchmarks/muscle-gain-home-rev2-snapshot.json`,
-captured before any release-2 change). "After" is this revision on the proposed 177-row catalog,
+"Before" is revision 2 on the 170-row catalog, live until 2026-12-05 (`benchmarks/muscle-gain-home-rev2-snapshot.json`,
+captured before any release-2 change). "After" is this revision on the 177-row catalog, live since 2026-12-05,
 with the demand-based rest defaults and tempo timing. The before matrix had no loop band, so
 trigger counts are compared on the 64 combinations without one (half the after matrix).
 

@@ -21,7 +21,7 @@ const BASE = require('./muscle-gain-baseline.js');
 const { SESSIONS, PLANS } = require('./muscle-gain-duration-fixtures.js');
 
 const FILE = path.join(__dirname, '..', 'docs', 'adaptive-programs-phase4-review.md');
-// Revision 2 on the live 170-row catalog, captured before catalog release 2.
+// Revision 2 on the 170-row catalog (live until 2026-12-05), captured before catalog release 2.
 const BEFORE_FILE = path.join(__dirname, 'muscle-gain-home-rev2-snapshot.json');
 const byId = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
 const nm = (id) => (byId.get(id) || { name: id }).name;
@@ -206,8 +206,8 @@ function build() {
   p();
   p('## 2. Before and after catalog release 2');
   p();
-  p('"Before" is revision 2 on the live 170-row catalog (`benchmarks/muscle-gain-home-rev2-snapshot.json`,');
-  p('captured before any release-2 change). "After" is this revision on the proposed 177-row catalog,');
+  p('"Before" is revision 2 on the 170-row catalog, live until 2026-12-05 (`benchmarks/muscle-gain-home-rev2-snapshot.json`,');
+  p('captured before any release-2 change). "After" is this revision on the 177-row catalog, live since 2026-12-05,');
   p('with the demand-based rest defaults and tempo timing. The before matrix had no loop band, so');
   p('trigger counts are compared on the 64 combinations without one (half the after matrix).');
   p();
