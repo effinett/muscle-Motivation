@@ -453,3 +453,11 @@ test('household alternatives exist only for items where every requiring exercise
   }
 });
 
+
+test('Band Chest Press: bands with a door anchor, or bands alone (band behind the upper back)', () => {
+  const BCP = '6d7b582c-02cd-4a69-9c4d-490c15a6abc2';
+  assert.strictEqual(PV.canPerform(BCP, ['dumbbells', 'resistance_bands', 'door_anchor']), true);
+  assert.strictEqual(PV.canPerform(BCP, ['dumbbells', 'resistance_bands']), true);
+  assert.strictEqual(PV.canPerform(BCP, ['dumbbells']), false);
+  assert.strictEqual(PV.canPerform(BCP, ['dumbbells', 'door_anchor']), false);
+});
