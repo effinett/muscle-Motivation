@@ -30,25 +30,48 @@ function extract(name) {
 const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(extract('hasOwnHistory') + '\n' + extract('swapConfirmationText'), ctx);
-const text = (n, h, w) => vm.runInContext('swapConfirmationText(' + JSON.stringify(n) + ',' + h + ',' + JSON.stringify(w) + ')', ctx);
+const text = (n, h, w, l) => vm.runInContext('swapConfirmationText(' + JSON.stringify(n) + ',' + h + ',' +
+  JSON.stringify(w) + ',' + JSON.stringify(l === undefined ? null : l) + ')', ctx);
 const own = (ex) => vm.runInContext('hasOwnHistory(' + JSON.stringify(ex) + ')', ctx);
 
-test('own history with a weight: says its own last weights are used', () => {
-  const t = text('Dumbbell Press', true, 60);
-  assert.strictEqual(t, 'Swapped to Dumbbell Press — sets kept, using your last Dumbbell Press weights.');
+test('own last weight repeated: says its own last weight, with the number', () => {
+  const t = text('Dumbbell Press', true, 60, 60);
+  assert.strictEqual(t, 'Swapped to Dumbbell Press — sets kept, using your last Dumbbell Press weight (60 lb).');
   assert.doesNotMatch(t, /reset/i);
 });
 
-test('own history without a weight (bodyweight): says its own history is used', () => {
-  const t = text('Push-Up', true, null);
-  assert.strictEqual(t, 'Swapped to Push-Up — sets kept, using your Push-Up history.');
-  assert.doesNotMatch(t, /weights/i);
+test('progression recommends a different weight: says so, never "your last weight"', () => {
+  const up = text('Dumbbell Press', true, 65, 60);
+  assert.strictEqual(up, 'Swapped to Dumbbell Press — sets kept, set to 65 lb from your Dumbbell Press progression.');
+  assert.doesNotMatch(up, /your last/);
+  const down = text('Dumbbell Press', true, 55, 60);
+  assert.match(down, /set to 55 lb from your Dumbbell Press progression/);
+  // A weight with no recorded last weight is still described as progression, not "last".
+  assert.match(text('Dumbbell Press', true, 60, null), /set to 60 lb from your Dumbbell Press progression/);
 });
 
-test('no history: says it starts fresh, never claims old weights', () => {
-  const t = text('Floor Dumbbell Pullover', false, null);
+test('the real progression engine: last 60 lb × 12 at the top of 8–12 → 65 lb, worded as progression', () => {
+  const P = require('./progression.js');
+  const history = [{ date: '2026-12-01', sets: [{ weight: 60, reps: 12 }, { weight: 60, reps: 12 }, { weight: 60, reps: 12 }] }];
+  const rec = P.analyze({ exerciseName: 'Dumbbell Press', repsLow: 8, repsHigh: 12, targetSets: 3, history });
+  assert.strictEqual(rec.recommendedWeight, 65);
+  assert.match(text('Dumbbell Press', true, rec.recommendedWeight, 60), /set to 65 lb from your Dumbbell Press progression/);
+  const hold = [{ date: '2026-12-01', sets: [{ weight: 60, reps: 9 }, { weight: 60, reps: 9 }, { weight: 60, reps: 8 }] }];
+  const rec2 = P.analyze({ exerciseName: 'Dumbbell Press', repsLow: 8, repsHigh: 12, targetSets: 3, history: hold });
+  assert.strictEqual(rec2.recommendedWeight, 60);
+  assert.match(text('Dumbbell Press', true, rec2.recommendedWeight, 60), /using your last Dumbbell Press weight \(60 lb\)/);
+});
+
+test('own history without a weight (bodyweight): says its own history is used', () => {
+  const t = text('Push-Up', true, null, null);
+  assert.strictEqual(t, 'Swapped to Push-Up — sets kept, using your Push-Up history.');
+  assert.doesNotMatch(t, /lb|weight/i);
+});
+
+test('no history: says it starts fresh and never names a weight', () => {
+  const t = text('Floor Dumbbell Pullover', false, null, null);
   assert.strictEqual(t, 'Swapped to Floor Dumbbell Pullover — sets kept. No history for it yet, so it starts fresh.');
-  assert.doesNotMatch(t, /your last|using your/i);
+  assert.doesNotMatch(t, /your last|using your|lb/i);
 });
 
 test('own history is judged only by the replacement\'s loaded history', () => {
@@ -67,7 +90,7 @@ test('the swap clears the old identity (history and programmed values) before lo
   assert.ok(clearAt > 0 && progAt > clearAt && loadAt > progAt && seedAt > loadAt,
     'clear old history → clear programmed values → load the new identity → seed');
   // The message comes from the helper, after the seed is known; the old text is gone.
-  assert.match(apply, /showToast\(swapConfirmationText\(name, hasOwnHistory\(ex\), seed\)\);/);
+  assert.match(apply, /showToast\(swapConfirmationText\(name, hasOwnHistory\(ex\), seed, ex\.last_weight\)\);/);
   assert.doesNotMatch(HTML, /weights reset/);
 });
 
