@@ -16,7 +16,7 @@
  *   + duplicates    — a session never lists the same exercise twice
  *   + identity      — every exercise belongs to its session's workout
  *   + set limit     — no exercise above PV.EXERCISE_SETS_MAX
- *   + beginner      — no ABILITY_GATED exercise in a beginner week
+ *   + ability       — no ABILITY_GATED exercise at any level without the ability on record
  *   + essentials    — every essential with a stand-in keeps at least its floor
  * Review triggers (never failures): ProgramVariants.reviewTriggers vs the gym
  * week built with the same detailed estimate, plus absolute excess checks.
@@ -83,7 +83,7 @@ function combos() {
 
 function run(opts) {
   opts = opts || {};
-  const home = H.generate();
+  const home = H.generate({ revision: opts.revision });
   const base = BASE.compute();
   const gymD = H.gymDetailed();
   const allowed = Object.fromEntries(H.SESSION_KEYS.map((k) => [k, allowedIds(home[k])]));
@@ -146,9 +146,11 @@ function run(opts) {
             if (foreign.length) hard.push({ kind: 'foreign_exercise', session: s.key, exercises: foreign });
             const heavy = s.exercises.filter((e) => e.sets > PV.EXERCISE_SETS_MAX).map((e) => e.name + ' ' + e.sets);
             if (heavy.length) hard.push({ kind: 'exercise_sets', session: s.key, exercises: heavy });
+            // Every level (owner decision 2026-12-06): no ability is on record in
+            // the matrix, so no ability-gated exercise may appear for anyone.
+            const gated = s.exercises.filter((e) => ABILITY_GATED.has(e.name)).map((e) => e.name);
+            if (gated.length) hard.push({ kind: 'ability_gated', session: s.key, exercise: gated, experience: exp });
             if (exp === 'beginner') {
-              const gated = s.exercises.filter((e) => ABILITY_GATED.has(e.name)).map((e) => e.name);
-              if (gated.length) hard.push({ kind: 'beginner_ability', session: s.key, exercises: gated });
               s.exercises.forEach((e) => {
                 const meta = META[e.exercise_id];
                 if (meta && meta.difficulty !== 'beginner') beginnerIntermediate[e.name] = (beginnerIntermediate[e.name] || 0) + 1;
