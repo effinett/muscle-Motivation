@@ -938,6 +938,9 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
   phases: `docs/adaptive-programs-plan.md`.
+  - **Short-week correction under review:** `docs/adaptive-programs-short-week-correction.md` proposes
+    frequency-specific 30-minute floors and records absolute coverage gaps and pending Phase 6 and
+    isolated-storage validation. Final workout review and p5_4 approval remain open.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.

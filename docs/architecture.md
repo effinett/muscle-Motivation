@@ -631,6 +631,13 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   ramp. `ctx.setup === 'gym'` is exactly `adapt(build(...))`, so the gym baseline is untouched.
   Returns `standsFor` (written id → today's stand-in) so callers can check what the length plan kept
   for each essential.
+- **Proposed short-week plans (pending review):** `sessionPlans` in the saved length plan optionally
+  contains `{ trainingDays, lengthMin, plan }` overrides. `sessionPlan` selects an exact matching
+  frequency and length before experience, equipment mapping, trimming and ramp; an applicable length
+  without a valid frequency fails closed, while other unmatched contexts use the base plan. The 2-day Full A and 3-day Full C 30-minute candidates reduce specified
+  per-session floors to preserve weekly hamstring work. Phase 6 must pass the actual frequency and
+  length, validate missing/stale frequency and mixed-length weeks, and test persisted payloads before
+  this contract is activated. These workouts and p5_4 remain held for final owner review.
 - **Abilities (catalog release 2).** `ABILITY_REQUIREMENTS` (exercise id → `{ ability, note }`): such an
   exercise is chosen only when `ctx.abilities` includes the ability (Negative Chin-Up: `chin_up_top`, hold
   the top about 5 s with a safe box or stair). Equipment is still checked; nothing records abilities yet.

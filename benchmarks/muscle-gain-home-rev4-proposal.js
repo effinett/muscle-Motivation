@@ -117,7 +117,8 @@ function report() {
   p();
   p('**Reading it.** Revision 3 used up to 2 minutes past the length to keep one more accessory; revision 4');
   p('trims it, so most new flags are an accessory muscle (triceps, calves, quads isolation, core) a little below');
-  p('the gym week at 30–60 minutes. No essential lift is cut or taken below its minimum sets, and rest is');
+  p('the gym week at 30–60 minutes. The 2- and 3-day 30-minute plans lower selected per-session floors');
+  p('to two sets to retain hamstring work; all applicable floors are enforced and rest is');
   p('unchanged. The gym comparison week is built with the same 2-minute tolerance as the live gym plans, so part');
   p('of each gap is the gym week itself running over; the separate gym review (§4) would narrow it.');
   p();
@@ -125,7 +126,9 @@ function report() {
   p();
   p('Every session whose exercises or sets differ between the revisions, for the reference kit (C) and');
   p('dumbbells only (A), beginner and intermediate. Rest, exercise choice and order are unchanged; only what');
-  p('the length plan trims to fit differs. Estimated minutes in brackets.');
+  p('the length plan trims to fit differs. Estimated minutes in brackets. Full-body examples here use');
+  p('the three-day frequency; the two-day short-week correction is reviewed separately in');
+  p('`docs/adaptive-programs-short-week-correction.md`.');
   p();
   const diffs = sessionDiffs();
   p('| Length | Session | Kit | Level | Revision 3 | Revision 4 |');
@@ -133,7 +136,7 @@ function report() {
   diffs.forEach((d) => p('| ' + d.len + ' | ' + d.key + ' | ' + d.kit + ' | ' + d.exp + ' | ' + d.fa + ' (' + d.a.estimateMin + ') | ' + d.fb + ' (' + d.b.estimateMin + ') |'));
   p();
   p('**' + diffs.length + ' session variants change**, ' + diffs.filter((d) => d.len <= 45).length + ' of them at 30 or 45 minutes.');
-  p('Revision 4 never adds an exercise or a set, and never shortens rest.');
+  p('The corrected 30-minute plans retain hamstring work by redistributing sets; rest is not shortened.');
   p();
   p('## 3. Re-orderings evaluated (not adopted)');
   p();
@@ -158,10 +161,8 @@ function report() {
   p('- **Lunge** (6 days × 30): quads and glutes are trained by the squat and the hinge every leg day.');
   p('- **Overhead press** (4 days × 30, some kits): shoulders keep the lateral raise and pressing; back volume is kept instead.');
   p('- **Core** (2–3 days × 30, some kits): the essentials fill the 30 minutes; core returns at 45.');
-  p('- **Isolation and hamstrings** (3 days × 30, no sliders): the Hamstring Walkout is the week\'s only hamstring');
-  p('  exercise and no longer fits, and these 30-minute full-body sessions have no hinge, so the week has no');
-  p('  hamstring work (0 effective sets against the gym\'s 2). **For the owner\'s final review**: sliders, a');
-  p('  45-minute session or a trim order that keeps the walkout would each restore it.');
+  p('- **Hamstrings** (2–3 days × 30): proposed short-week floors reserve time for a hinge or curl.');
+  p('  The change and its weekly volume trade-offs require owner review; calves may still be absent.');
   p('- **Carry** (3 days × 45): the Farmer Carry is the first trim of its session in both revisions; at 45 minutes it no longer fits.');
   p();
   p('## 4. Decision');

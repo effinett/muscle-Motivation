@@ -133,7 +133,7 @@ function run(opts) {
             // essential that has a stand-in today is still in the session at
             // least at its floor; one with no stand-in (equipment made it
             // impossible) is counted for review, never silently passed.
-            const plan = home[s.key].plan;
+            const plan = PV.sessionPlan(home[s.key].plan, { trainingDays: days, lengthMin: len });
             plan.essential.forEach((eid) => {
               const now = s.standsFor && s.standsFor[eid];
               const row = now && s.exercises.find((e) => e.exercise_id === now);
@@ -159,6 +159,9 @@ function run(opts) {
           });
           const cell = { exp, days, len, items: items.join('+') };
           const ev = PV.evaluateWeek(sessions, META);
+          // Every home combination includes dumbbells, so a suitable hamstring
+          // exercise exists; a week with no contribution is a hard failure.
+          if (ev.muscles.Hamstrings.effective <= 0) hard.push({ kind: 'zero_hamstring_coverage' });
           const t = PV.reviewTriggers(ev, gymEval);
           // Absolute volume checks (owner review 2026-12-04), beside the
           // relative ones: too much for one muscle in a session or a week, and

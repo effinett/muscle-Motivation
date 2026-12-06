@@ -342,6 +342,26 @@ function generate(opts) {
       else if (fb.drop) slots[hid].fallback = { type: 'drop', reason: fb.drop };
       else delete slots[hid].fallback;
     });
+    if (key === 'full_a' && opts.revision !== 3) {
+      // Two short sessions have no other chest press, so retain two sets while
+      // reserving time for the week's hinge and the second day's core work.
+      const ids = ['Dumbbell Squat', 'Dumbbell Press'].map(idOf);
+      const trim = hplan.trim.slice();
+      trim.splice(trim.findIndex((t) => t.cut === idOf('Dumbbell Romanian Deadlift')), 0,
+        ...ids.map((id) => ({ sets: id, to: 2 })));
+      const minSets = Object.assign({}, hplan.minSets);
+      ids.forEach((id) => { minSets[id] = 2; });
+      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: { minSets, trim } }];
+    }
+    if (key === 'full_c' && opts.revision !== 3) {
+      // The three-day short week retains a squat on Full A and a lunge on Full B.
+      // Reserve room for knee-flexion work by reducing Full C's squat by one set.
+      const squat = idOf('Goblet Squat'), curl = idOf('Slider Leg Curl');
+      const trim = hplan.trim.slice();
+      trim.splice(trim.findIndex((t) => t.cut === curl), 0, { sets: squat, to: 2 });
+      hplan.sessionPlans = [{ trainingDays: 3, lengthMin: 30,
+        plan: { minSets: Object.assign({}, hplan.minSets, { [squat]: 2 }), trim } }];
+    }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }
   return out;

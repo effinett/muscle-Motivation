@@ -51,6 +51,18 @@ test('the 13 home Routines are the reviewed Phase 4 draft, one per Muscle Gain s
   assert.strictEqual(S.routineId('upper_a'), S.routineId('upper_a'));
 });
 
+test('the generated p5_4 payload preserves and selects the short-week plans', () => {
+  const sql = built['phase_439h_p5_4_muscle_gain_home_variants.sql'];
+  const plans = [...sql.matchAll(/\$j\$(.*?)\$j\$::jsonb/g)].map((m) => JSON.parse(m[1]));
+  for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
+    const row = B.rows().find((r) => r.key === key);
+    const stored = plans.find((p) => p && p.sessionPlans && JSON.stringify(p) === JSON.stringify(row.lengthPlan));
+    assert.ok(stored, key + ' plan missing from SQL');
+    const P = require('./program-variants.js');
+    assert.notDeepStrictEqual(P.sessionPlan(stored, { trainingDays: days, lengthMin: 30 }).minSets, stored.minSets);
+  }
+});
+
 test('legacy gym-only sessions (push, pull, legs) get no home variant', () => {
   for (const k of ['push', 'pull', 'legs']) assert.ok(!(k in S.PROGRAM_ROUTINE_IDS));
 });

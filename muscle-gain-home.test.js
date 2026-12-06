@@ -18,6 +18,33 @@ const HOME = H.generate();
 const byId = new Map(C.map((e) => [e.id, e]));
 const KIT_D = PV.normalizeInventory(['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step']);
 
+test('short-week plans round-trip through JSON and apply only to their exact frequency and length', () => {
+  for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
+    const p = JSON.parse(JSON.stringify(HOME[key].plan));
+    const chosen = PV.sessionPlan(p, { trainingDays: days, lengthMin: 30 });
+    assert.notDeepStrictEqual(chosen.minSets, p.minSets);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: String(days), lengthMin: 30 }).minSets, chosen.minSets);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days, lengthMin: 45 }), p);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days + 1, lengthMin: 30 }), p);
+    assert.throws(() => PV.sessionPlan(p, { lengthMin: 30 }), /trainingDays is required/);
+  }
+});
+
+test('short-week plan retains hamstring work after equipment substitution and the beginner ramp', () => {
+  for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
+    for (const done of [0, 99]) {
+      const h = HOME[key];
+      const result = PV.adaptSession(h.routine, JSON.parse(JSON.stringify(h.plan)), {
+        setup: 'home', inventory: ['dumbbells'], slots: h.slots,
+        experience: 'beginner', completedInProgram: done, trainingDays: days, lengthMin: 30
+      });
+      assert.ok(result.fits);
+      assert.ok(result.exercises.some((e) => byId.get(e.exercise_id).primary_muscle === 'Hamstrings'));
+      assert.ok(result.exercises.find((e) => e.name === 'Goblet Squat').sets >= 2);
+    }
+  }
+});
+
 test('13 home workouts, one per scheduled session key; legacy push/pull/legs stay gym-only', () => {
   assert.deepStrictEqual(Object.keys(HOME), H.SESSION_KEYS);
   assert.strictEqual(H.SESSION_KEYS.length, 13);

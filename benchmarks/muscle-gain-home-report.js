@@ -54,10 +54,10 @@ function needs(id) {
   return req.map((all) => all.map((i) => ITEM_LABEL[i] || i).join(' + ')).join(' or ');
 }
 
-function adaptRun(key, len, items, exp) {
+function adaptRun(key, len, items, exp, days) {
   const h = H.generate()[key];
   return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: PV.normalizeInventory(items), slots: h.slots, experience: exp,
-    completedInProgram: 99, trainingDays: 4, lengthMin: len });
+    completedInProgram: 99, trainingDays: days || (key.startsWith('full_') ? 3 : 4), lengthMin: len });
 }
 
 function fallbackText(slot) {
@@ -93,6 +93,7 @@ function workoutSection(key, home, gymD) {
   const homeRows = h.routine.concat(h.plan.add.filter((x) => x.exercise).map((x) => x.exercise));
   out.push('', 'Rows marked + are added only at longer lengths. Written equipment: ' +
     [...new Set(homeRows.map((r) => needs(r.exercise_id)))].filter((x) => x !== 'nothing').join('; ') + '.', '');
+  out.push('Full-body examples use the three-day frequency; see the short-week correction for two-day examples.', '');
   out.push('| Length | Gym min (live estimate / detailed) | Kit | Home session (intermediate, full volume) | Home min |');
   out.push('|---|---|---|---|---|');
   BASE.LENGTHS.forEach((len) => {
@@ -111,7 +112,7 @@ function volumeTable(days, len, base, gymD) {
   const live = base.cells[days + 'x' + len];
   const liveEval = PV.evaluateWeek(live.sessions.map((s) => ({ key: s.key, exercises: s.exercises })), META);
   const gymEval = PV.evaluateWeek(live.keys.map((key) => ({ key, exercises: W.build(gymD[key].routine, gymD[key].plan, len).exercises })), META);
-  const evals = KITS.map((k) => PV.evaluateWeek(live.keys.map((key) => ({ key, exercises: adaptRun(key, len, k.items, 'intermediate').exercises })), META));
+  const evals = KITS.map((k) => PV.evaluateWeek(live.keys.map((key) => ({ key, exercises: adaptRun(key, len, k.items, 'intermediate', days).exercises })), META));
   const out = ['**' + days + ' days × ' + len + ' min** (' + live.keys.join(', ') + '). Each cell: direct / indirect sets, then effective sets and % of the like-for-like gym week.', '',
     '| Muscle | Gym prescribed (live) | Gym, same estimate | ' + KITS.map((k) => k.id + ' ' + k.label).join(' | ') + ' |', '|---|---|---|' + KITS.map(() => '---').join('|') + '|'];
   const cell = (m) => m.direct + ' / ' + m.indirect + ' → ' + m.effective;
@@ -131,7 +132,7 @@ const EXPLAIN = {
   'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no band + door anchor; or a bar but no loop band and no chin-up ability on record (since 2026-12-06 no experience level is assumed able to do a chin-up, and negatives need an ability on record). The pulldown sets move to a row (+2, at most 5 on one exercise) or become a Dumbbell Bent-Over Row, the approved last-resort restructure. **Fix:** a loop band (Band-Assisted Chin-Up) or a band + door anchor, recommended in equipment setup (Phase 6); recording the chin-up ability later unlocks negatives.',
   'volume Back': 'Dumbbells only (or with a bench but no bands): with no vertical pull, the pulldown sets move onto the row, and in shorter sessions those moved sets give way to the length first (approved). The Dumbbell Bent-Over Row raises the worst case from 41% to 62% of the gym, but one row slot per session cannot hold the gym\'s two or three pulls. **Fix:** as for vertical pull; adding sets is not the fix.',
   'volume Quads': 'Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.',
-  'volume Calves': 'A full-body or lower day reaches the end of its length before the plan\'s calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). 50% or more, at least 3 direct sets a week, every week has calf work. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.',
+  'volume Calves': 'A full-body or lower day reaches the end of its length before the plan\'s calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). Relative flags do not detect a zero-calf week when the gym comparison also has none; absolute coverage needs separate review. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.',
   'excess Core week_direct': 'At 5–6 days × 90 min, when the user\'s kit has no stand-in for one of a leg day\'s machine exercises, or a quicker one, the freed minutes reach the plan\'s next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)',
   'volume Biceps': 'Dumbbells only at 4 days: at 30 minutes the length plan trims the second curl, and at 90 minutes the gym fills spare time with a third curl the home week has no room for. 73% or more. Acceptable in absolute terms (curls are also trained indirectly by every row).',
   'volume Chest': 'No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.',
@@ -431,8 +432,8 @@ function build() {
   p();
   p('## 12. Still outstanding before Phase 5');
   p();
-  p('- The owner\'s final review of revision 4\'s coverage and volume trade-offs (§9; the hamstring week at');
-  p('  3 days × 30 min without sliders first), then p5_4\'s approval with its regenerated fingerprint.');
+  p('- The owner\'s final review of the 2- and 3-day short-week coverage and volume trade-offs,');
+  p('  the phase 6 integration gate, then p5_4\'s separate approval with its regenerated fingerprint.');
   p('- Ability-based vertical pull for every experience level (with equipment setup, Phase 6).');
   p('- The end-to-end mobile workout and Swap test on a dedicated test account (instructions:');
   p('  `docs/test-account-mobile-e2e.md`).');

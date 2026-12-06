@@ -556,12 +556,31 @@
   //      the same trim/add rules, essentials and floors as the gym build
   //   5. the beginner starting-volume ramp and effort note on the built session
   // A gym session is exactly build → adapt, unchanged (baseline lock).
+  // An authored short-week plan is selected before both equipment mapping and
+  // the beginner ramp. Without an exact frequency/length match the base plan
+  // remains authoritative; the saved plan can therefore be used independently.
+  function sessionPlan(plan, ctx) {
+    plan = plan || {};
+    ctx = ctx || {};
+    var choices = Array.isArray(plan.sessionPlans) ? plan.sessionPlans : [];
+    var days = Number(ctx.trainingDays);
+    var length = Number(ctx.lengthMin);
+    if (choices.some(function (p) { return p && p.lengthMin === length; }) &&
+        (!Number.isInteger(days) || days < 2 || days > 6)) {
+      throw new Error('trainingDays is required for this session plan');
+    }
+    var match = choices.find(function (p) {
+      return p && p.trainingDays === days && p.lengthMin === length;
+    });
+    return match ? Object.assign({}, plan, match.plan) : plan;
+  }
+
   function adaptSession(routine, plan, ctx) {
     ctx = ctx || {};
     var setup = ctx.setup || 'home';
     var W = duration();
     var lengthMin = ctx.lengthMin;
-    plan = plan || {};
+    plan = sessionPlan(plan, ctx);
     if (setup === 'gym' || !W) return adapt(W ? W.build(routine, plan, lengthMin) : routine, ctx);
     var changes = [];
     var useExp = experienceRulesApply(setup, ctx.policy);
@@ -828,6 +847,7 @@
     adaptForEquipment: adaptForEquipment,
     reviewSlots: reviewSlots,
     adapt: adapt, adaptSession: adaptSession,
+    sessionPlan: sessionPlan,
     evaluateWeek: evaluateWeek,
     reviewTriggers: reviewTriggers,
     hardChecks: hardChecks
