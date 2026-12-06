@@ -634,6 +634,11 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Abilities (catalog release 2).** `ABILITY_REQUIREMENTS` (exercise id → `{ ability, note }`): such an
   exercise is chosen only when `ctx.abilities` includes the ability (Negative Chin-Up: `chin_up_top`, hold
   the top about 5 s with a safe box or stair). Equipment is still checked; nothing records abilities yet.
+  **Every experience level (2026-12-06):** Chin-Up (`chin_up`), Pull-Up (`pull_up`), Dips (`dip`), Hanging
+  Knee Raise (`hang_knee_raise`), Hanging Leg Raise (`hang_leg_raise`) and Pistol Squat (`pistol_squat`)
+  are gated too, for every level: an unknown ability is never a demonstrated one, so the slot's options or
+  fallback are used. The gate applies to every adapted setup except `gym` (trainer-written gym Routines are
+  not adapted by ability; their review is separate).
   `ITEMS` gains `loop_band` (a pull-up assistance band; ordinary bands never stand in for it).
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
@@ -664,7 +669,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `benchmarks/muscle-gain-home.js` (`HOME_MAP` gym exercise → home slot, `SESSION_OVERRIDES`,
   `generate()` → per session `{ routine, plan, slots }`); matrix `benchmarks/muscle-gain-home-matrix.js`
   (5,120 weekly runs over 128 equipment combinations incl. the loop band; hard checks incl. the
-  independent split, session identity, beginner ability, set limit and essentials-at-floor; review
+  independent split, session identity, ability gating at every level, set limit and essentials-at-floor; review
   triggers + absolute excess); review package generator
   `benchmarks/muscle-gain-home-report.js` → `docs/adaptive-programs-phase4-review.md`. Locked by
   `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, beginner

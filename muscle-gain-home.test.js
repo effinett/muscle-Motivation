@@ -106,9 +106,18 @@ test('engine: a beginner option the person cannot do falls back to the exercise 
     experience: 'beginner', completedInProgram: 99, trainingDays: 3 });
   assert.ok(!r2.exercises.some((e) => e.name === 'Chin-Up'), 'a beginner is never given chin-ups');
   r2.exercises.forEach((e) => assert.ok(!('slot_written' in e) && !('slot_id' in e) && !('written_needs_ability' in e), 'engine bookkeeping never leaks'));
-  // An intermediate with a bar does get them.
+  // Every level (owner decision 2026-12-06): an intermediate with a bar but no
+  // chin-up ability on record does NOT get them; unknown is not demonstrated.
   const r3 = PV.adapt({ exercises: [chin] }, { setup: 'home', inventory: ['dumbbells', 'pull_up_bar'], slots: HOME.full_b.slots, experience: 'intermediate' });
-  assert.deepStrictEqual(r3.exercises.map((e) => e.name), ['Chin-Up']);
+  assert.ok(!r3.exercises.some((e) => e.name === 'Chin-Up'), 'no chin-ups without the ability on record');
+  assert.ok(r3.exercises.length >= 1, 'the slot still trains the back');
+  // With the ability on record, they do.
+  const r4 = PV.adapt({ exercises: [chin] }, { setup: 'home', inventory: ['dumbbells', 'pull_up_bar'], slots: HOME.full_b.slots,
+    experience: 'intermediate', abilities: [PV.ABILITY_REQUIREMENTS[H.idOf('Chin-Up')].ability] });
+  assert.deepStrictEqual(r4.exercises.map((e) => e.name), ['Chin-Up']);
+  // The gym is not adapted by ability (its review is separate).
+  const r5 = PV.adapt({ exercises: [chin] }, { setup: 'gym', inventory: [], slots: {}, experience: 'intermediate' });
+  assert.deepStrictEqual(r5.exercises.map((e) => e.name), ['Chin-Up']);
 });
 
 test('every gym → home replacement is direct, close or related; related and skipped ones are listed for review', () => {
@@ -182,11 +191,13 @@ test('review triggers: every kind has a written explanation; vertical pulling is
   full.triggers.filter((t) => t.triggers.some((x) => x.pattern === 'vertical_pull')).forEach((t) => {
     const items = t.items.split('+');
     const band = items.includes('resistance_bands') && items.includes('door_anchor');
-    // A beginner is never assumed able to do a chin-up: with a bar they need a
-    // loop band for the assisted version (negatives need an ability on record).
+    // No one is assumed able to do a chin-up: with a bar they need a loop band
+    // for the assisted version (negatives need an ability on record).
     const bar = items.includes('pull_up_bar');
     const assisted = bar && items.includes('loop_band');
-    assert.ok(!band && (!bar || (t.exp === 'beginner' && !assisted)), t.exp + ' ' + t.items);
+    // Every level (2026-12-06): no ability is on record in the matrix, so a bar
+    // alone never allows a chin-up for anyone.
+    assert.ok(!band && (!bar || !assisted), t.exp + ' ' + t.items);
   });
 });
 
@@ -269,4 +280,16 @@ test('the owner review package is current (regenerate with: node benchmarks/musc
   const R = require('./benchmarks/muscle-gain-home-report.js');
   assert.strictEqual(fs.readFileSync(R.FILE, 'utf8'), R.build());
   assert.ok(!/UNEXPLAINED/.test(R.build()), 'every review trigger has a written explanation');
+});
+
+test('revision 4 proposal: never over the chosen length, and the proposal doc is current', () => {
+  const r4 = require('./benchmarks/muscle-gain-home-matrix.js').run({ revision: 4 });
+  assert.strictEqual(r4.passed, r4.runs);
+  assert.ok(r4.results.every((r) => r.maxOver <= 0), 'no session past the chosen length');
+  // Revision 3 stays the default (what p5_4 embeds) until revision 4 is approved.
+  assert.ok(Object.values(H.generate()).every((s) => s.plan.overToleranceSec == null));
+  assert.ok(Object.values(H.generate({ revision: 4 })).every((s) => s.plan.overToleranceSec === 0));
+  const P = require('./benchmarks/muscle-gain-home-rev4-proposal.js');
+  assert.strictEqual(require('fs').readFileSync(P.FILE, 'utf8'), P.report() + '\n',
+    'regenerate with: node benchmarks/muscle-gain-home-rev4-proposal.js --write');
 });

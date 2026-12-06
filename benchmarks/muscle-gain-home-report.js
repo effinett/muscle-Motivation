@@ -128,7 +128,7 @@ function volumeTable(days, len, base, gymD) {
 
 // Why each review trigger happens (owner-facing). Key: kind group/pattern [measure].
 const EXPLAIN = {
-  'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no band + door anchor; or a beginner with a bar but no loop band (a beginner is never assumed able to do a chin-up, and negatives need an ability on record). The pulldown sets move to a row (+2, at most 5 on one exercise) or become a Dumbbell Bent-Over Row, the approved last-resort restructure. **Fix:** a loop band (Band-Assisted Chin-Up) or a band + door anchor, recommended in equipment setup (Phase 6); recording the chin-up ability later unlocks negatives.',
+  'coverage vertical_pull': 'No way to pull from overhead: no pull-up bar and no band + door anchor; or a bar but no loop band and no chin-up ability on record (since 2026-12-06 no experience level is assumed able to do a chin-up, and negatives need an ability on record). The pulldown sets move to a row (+2, at most 5 on one exercise) or become a Dumbbell Bent-Over Row, the approved last-resort restructure. **Fix:** a loop band (Band-Assisted Chin-Up) or a band + door anchor, recommended in equipment setup (Phase 6); recording the chin-up ability later unlocks negatives.',
   'volume Back': 'Dumbbells only (or with a bench but no bands): with no vertical pull, the pulldown sets move onto the row, and in shorter sessions those moved sets give way to the length first (approved). The Dumbbell Bent-Over Row raises the worst case from 41% to 62% of the gym, but one row slot per session cannot hold the gym\'s two or three pulls. **Fix:** as for vertical pull; adding sets is not the fix.',
   'volume Quads': 'Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.',
   'volume Calves': 'A full-body or lower day reaches the end of its length before the plan\'s calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). 50% or more, at least 3 direct sets a week, every week has calf work. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.',
@@ -282,7 +282,7 @@ function build() {
   p('   single-leg bridge without one; Hamstring Walkout covers the leg curl without sliders; Close-Grip');
   p('   Push-Up is the close-grip press (beginner: Knee Push-Up with narrow hands); Bench Dip is never automatic.');
   p('2. **Vertical pull by ability, not a fixed ladder.** Written: Chin-Up. A beginner is never assumed able');
-  p('   to do one: the beginner option is the Band-Assisted Chin-Up, which needs a pull-up bar **and a loop');
+  p('   to do one, and since 2026-12-06 neither is anyone else without the ability on record: the beginner option is the Band-Assisted Chin-Up, which needs a pull-up bar **and a loop');
   p('   band** (a new equipment item: ordinary bands with handles do not count). Negative Chin-Up is offered');
   p('   only when the person\'s ability (holding the top for about 5 s, with a safe box or stair) is on record');
   p('   (`ABILITY_REQUIREMENTS`); nothing records abilities yet, so today it is never chosen automatically.');
@@ -305,9 +305,11 @@ function build() {
   p('at most five sets on one exercise; essential movements and their minimum sets preserved; and the');
   p('remaining back and vertical-pull limitations where the kit allows nothing better (§9).');
   p();
-  p('**Recorded for later:** choosing the vertical pull by ability must apply to every experience level, not');
-  p('only beginners. Today an intermediate gets the written Chin-Up; once equipment setup records abilities');
-  p('(Phase 6), the same `ABILITY_REQUIREMENTS` check decides for everyone.');
+  p('**Implemented 2026-12-06 (owner decision, PR #173):** ability gating applies to every experience level.');
+  p('Chin-Up, Pull-Up, Dips, Hanging Knee Raise, Hanging Leg Raise and Pistol Squat are in `ABILITY_REQUIREMENTS`');
+  p('with Negative Chin-Up; an unknown ability is never treated as a demonstrated one, so an intermediate with a');
+  p('bar but no chin-up on record gets the slot\'s options or fallback, like a beginner. Gym Routines are not');
+  p('adapted by ability (their review is separate). Recording abilities is Phase 6 (equipment setup).');
   p();
   p('**Approved 2026-12-05 (flag review):** the rear-delt priority in Upper A\'s trim, and the calf, chest');
   p('and core trade-offs as explained in §9, for the pilot. No exercise or set is added just to fill time.');

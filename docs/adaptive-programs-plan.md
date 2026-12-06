@@ -389,8 +389,8 @@ Muscle, unchanged.
 workouts.
 
 **Hard checks** (any failure blocks; run for all 40 Foundation cells × every home equipment combination,
-i.e. dumbbells plus any subset of the 6 optional items = 64 combinations, 2,560 runs; beginner and
-intermediate inside the 40; the 4 configurations of §3.3 are the ones shown side by side):
+i.e. dumbbells plus any subset of the 7 optional items (6 at first; the loop band added in catalog release
+2) = 128 combinations, 5,120 runs (2,560 before the loop band); beginner and intermediate inside the 40; the 4 configurations of §3.3 are the ones shown side by side):
 
 1. Every exercise is supported by the configuration's equipment (R5); no equipment-free violation (R7).
 2. Each day count uses its own split, equal to the gym schedule (R3).
@@ -454,10 +454,10 @@ verify` green · Codex finds nothing blocking.
 | 1 Baseline lock — **done** (PR #158) | Fixture + strict test that fails if gym output changes | none | owner merges |
 | 2 Shared engine — **done** (PR #158) | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
 | 3 Catalog additions — **done** (released 2026-12-04, migration `20261204142333`; record: `docs/adaptive-programs-phase3-dry-run.md` §10) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
-| 4 Home workouts — **approved in principle with conditions (owner 2026-12-06; `docs/adaptive-programs-phase4-conditions.md`)** (catalog release 2 released 2026-12-05, migration `20261205231336`) | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 2,560-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
+| 4 Home workouts — **approved in principle with conditions (owner 2026-12-06; `docs/adaptive-programs-phase4-conditions.md`)** (catalog release 2 released 2026-12-05, migration `20261205231336`) | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 5,120-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
 | 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
 | 6 Wiring | Train / workout load variants, today-only setup switch (designed with the length control and session chooser of the Training Experience Redesign, roadmap §10.17, so they are built once), Profile equipment checklist, Swap and picker gate (after the Swap ranking fix, roadmap §10.16c; one shared equipment-requirement source for the engine and the picker, so "Bodyweight" no longer implies no equipment, QA-09b); flag off except test account | none | owner merges (deploys) |
-| 7 Validation | 2,560-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, an end-to-end mobile workout and Swap UI test on a designated test account (outstanding since phase 3; never on a real member's account), flag-off rollback, production parity check | read-only | owner signs off |
+| 7 Validation | 5,120-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, an end-to-end mobile workout and Swap UI test on a designated test account (outstanding since phase 3; never on a real member's account), flag-off rollback, production parity check | read-only | owner signs off |
 
 Then: owner decides whether to enable for real home users. Bodyweight setup, Advanced level, Fat Loss,
 and any merge or retirement of standalone Programs are separate decisions.
@@ -486,7 +486,7 @@ detailed duration estimate, home rest periods, a 5-set limit for moved sets, the
 chin-ups, and independent split, session-identity, ability, per-exercise and absolute-volume checks.
 Revision 1 notes follow. The 13 home workouts are
 authored in `benchmarks/muscle-gain-home.js` (slot specs → generated Routines, length plans and slot
-maps), validated by `benchmarks/muscle-gain-home-matrix.js` (2,560 runs; all hard checks pass at full
+maps), validated by `benchmarks/muscle-gain-home-matrix.js` (5,120 runs since catalog release 2; all hard checks pass at full
 volume and with the beginner ramp) and locked by `muscle-gain-home.test.js`, which also enforces the
 `reviewSlots` zero-error gate. The review package is `docs/adaptive-programs-phase4-review.md`
 (generated; the test fails if it is stale). Engine refinements made for it, all inside `adapt` /
