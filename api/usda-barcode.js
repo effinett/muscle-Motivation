@@ -17,7 +17,7 @@
 // Env: USDA_API_KEY (DEMO_KEY fallback for local/dev only) + SUPABASE_URL +
 // SUPABASE_ANON_KEY — same as the other USDA routes. Key never reaches the browser.
 
-const { trimFood } = require('./usda-search.js')._internals;
+const { trimFood, usablePanel } = require('./usda-search.js')._internals;
 const { offToFood, OFF_USER_AGENT } = require('./_off.js');
 
 const SUPABASE_URL      = process.env.SUPABASE_URL;
@@ -183,6 +183,9 @@ async function lookupBarcode(code) {
       if (seen.has(f.fdcId)) return;
       if (gtinKey(f.gtinUpc) !== key) return;
       seen.add(f.fdcId);
+      // A USDA label whose calories disagree with its macros (or report none)
+      // would log wrong numbers — treat it as no USDA match (shared rule).
+      if (!usablePanel(f)) return;
       f._trim = trimFood(f);
       matches.push(f);
     });
