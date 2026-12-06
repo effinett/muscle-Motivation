@@ -122,7 +122,7 @@ Kit B (Dumbbells + bench):
 | upper_a | 31→27 / 30 | 45→43 / 47→44 | 59→60 / 56→59 | 85→84 / 82→86 |
 | lower_a | 28 / 30→29 | 47→45 / 46→41 | 60→59 / 57→58 | 82→90 / 82→83 |
 | upper_b | 30 / 31→30 | 46→42 / 46→45 | 57→60 / 56→54 | 82→83 / 68→71 |
-| lower_b | 31→26 / 31→25 | 46→41 / 46→43 | 62→55 / 61→57 | 85→84 / 77→81 |
+| lower_b | 31→30 / 31→30 | 46→41 / 46→43 | 62→55 / 61→57 | 85→84 / 77→81 |
 | push_a | 32→30 / 31→25 | 47→44 / 43→45 | 54→55 / 53→55 | 89→90 / 86→88 |
 | pull_a | 31→29 / 28→29 | 44 / 42→44 | 55→57 / 53→57 | 91→89 / 70→85 |
 | legs_a | 31→25 / 31→26 | 46→44 / 47→44 | 59→57 / 55→57 | 88→87 / 80→84 |
@@ -415,8 +415,8 @@ Full-body examples use the three-day frequency; see the short-week correction fo
 
 | Length | Gym min (live estimate / detailed) | Kit | Home session (intermediate, full volume) | Home min |
 |---|---|---|---|---|
-| 30 | 32 / 30 | D | Goblet Squat 3 · Dumbbell Romanian Deadlift 3 · Bulgarian Split Squat 2 | 26 |
-| 30 | 32 / 30 | A | Goblet Squat 3 · Dumbbell Romanian Deadlift 3 · Walking Lunge 2 | 25 |
+| 30 | 32 / 30 | D | Goblet Squat 3 · Dumbbell Romanian Deadlift 3 · Bulgarian Split Squat 2 · Standing Dumbbell Calf Raise 2 | 30 |
+| 30 | 32 / 30 | A | Goblet Squat 3 · Dumbbell Romanian Deadlift 3 · Walking Lunge 2 · Standing Dumbbell Calf Raise 2 | 30 |
 | 45 | 46 / 45 | D | Goblet Squat 4 · Dumbbell Romanian Deadlift 3 · Bulgarian Split Squat 3 · Dumbbell Hip Thrust 2 · Slider Leg Curl 2 | 41 |
 | 45 | 46 / 45 | A | Goblet Squat 4 · Dumbbell Romanian Deadlift 3 · Walking Lunge 3 · Single-Leg Glute Bridge 2 · Hamstring Walkout 2 | 43 |
 | 60 | 56 / 61 | D | Goblet Squat 4 · Dumbbell Romanian Deadlift 3 · Bulgarian Split Squat 3 · Dumbbell Hip Thrust 3 · Slider Leg Curl 3 · Standing Dumbbell Calf Raise 4 | 55 |

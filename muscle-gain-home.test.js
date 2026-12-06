@@ -78,6 +78,25 @@ test('short weeks retain calf and hamstring coverage across inventory and pull a
   }
 });
 
+test('four- and five-day short weeks retain calf work without losing other direct sets', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [4, 5]) for (const inventory of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      const h = HOME.lower_b, ctx = { setup: 'home', inventory, slots: h.slots, experience,
+        completedInProgram: done, trainingDays: days, lengthMin: 30 };
+      const beforePlan = Object.assign({}, h.plan); delete beforePlan.sessionPlans;
+      const before = PV.evaluateWeek([PV.adaptSession(h.routine, beforePlan, ctx)], meta);
+      const current = PV.adaptSession(h.routine, h.plan, ctx);
+      const after = PV.evaluateWeek([current], meta);
+      assert.ok(current.fits);
+      assert.ok(after.muscles.Calves.direct >= 2);
+      for (const group of PV.GROUPS.filter((g) => g !== 'Calves')) {
+        assert.ok(after.muscles[group].direct >= before.muscles[group].direct, group);
+      }
+    }
+  }
+});
+
 test('representative programming review reflects the current adaptation pipeline', () => {
   const review = require('./benchmarks/muscle-gain-programming-review');
   assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');

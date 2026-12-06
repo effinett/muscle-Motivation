@@ -393,6 +393,14 @@ function generate(opts) {
           essential: hplan.essential.concat([curl, calf.exercise_id]),
           routineAdd: [Object.assign({}, calf, { sets: 2 })], trim } }];
     }
+    if (key === 'lower_b' && opts.revision !== 3) {
+      // The four- and five-day weeks both include Lower B. Retain its authored
+      // two-set calf raise in the short session; longer plans are unchanged.
+      const calf = idOf('Standing Dumbbell Calf Raise');
+      const plan = { minSets: Object.assign({}, hplan.minSets, { [calf]: 2 }),
+        essential: hplan.essential.concat([calf]), trim: hplan.trim.filter((t) => t.cut !== calf) };
+      hplan.sessionPlans = [4, 5].map((trainingDays) => ({ trainingDays, lengthMin: 30, plan }));
+    }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }
   return out;

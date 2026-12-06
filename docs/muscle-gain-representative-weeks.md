@@ -158,7 +158,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - upper_a (29:30): Dumbbell Floor Press 3×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Shoulder Press 2×8–12, rest 90s
 - lower_a (28:56): Dumbbell Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 120s; Hamstring Walkout 2×6–10, rest 60s; Dead Bug 2×10–15, rest 60s
 - upper_b (29:57): Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s
-- lower_b (25:15): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 2×10–12, rest 60s
+- lower_b (29:42): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 2×10–12, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -170,7 +170,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 8 | 0 | 8 |
 | Hamstrings | 8 | 0 | 8 |
 | Glutes | 0 | 16 | 8 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 2 | 0 | 2 |
 
 ### 4 days × 45 minutes
@@ -239,7 +239,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - pull_a (29:22): Dumbbell Bent-Over Row 4×8–12, rest 120s; Rear Delt Fly 2×12–20, rest 60s; Floor Dumbbell Pullover 2×12–15, rest 60s; Bicep Curl 3×8–12, rest 60s
 - legs_a (25:41): Dumbbell Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Hamstring Walkout 2×6–10, rest 60s; Dead Bug 2×10–15, rest 60s
 - upper_b (29:57): Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s
-- lower_b (25:15): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 2×10–12, rest 60s
+- lower_b (29:42): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 2×10–12, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -251,7 +251,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 8 | 0 | 8 |
 | Hamstrings | 7 | 0 | 7 |
 | Glutes | 0 | 15 | 7.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 2 | 0 | 2 |
 
 ### 5 days × 45 minutes
@@ -560,7 +560,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - upper_a (27:03): Dumbbell Press 3×8–12, rest 150s; Chest-Supported Dumbbell Row 3×8–12, rest 150s; Band Lat Pulldown 2×10–15, rest 90s
 - lower_a (28:14): Dumbbell Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 120s; Slider Leg Curl 2×8–12, rest 60s; Dead Bug 2×10–15, rest 60s
 - upper_b (29:30): Incline Dumbbell Press 3×8–12, rest 150s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Lat Pulldown 2×10–15, rest 90s; Lateral Raise 2×12–20, rest 60s
-- lower_b (25:31): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 2×8–12, rest 90s
+- lower_b (29:58): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 2×8–12, rest 90s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -572,7 +572,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 8 | 0 | 8 |
 | Hamstrings | 8 | 0 | 8 |
 | Glutes | 0 | 16 | 8 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 2 | 0 | 2 |
 
 ### 4 days × 45 minutes
@@ -641,7 +641,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - pull_a (29:19): Band Lat Pulldown 3×10–15, rest 120s; Chest-Supported Dumbbell Row 3×8–12, rest 120s; Band Pull-Apart 2×15–20, rest 60s; Bicep Curl 2×8–12, rest 60s
 - legs_a (24:59): Dumbbell Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Slider Leg Curl 2×8–12, rest 60s; Dead Bug 2×10–15, rest 60s
 - upper_b (29:30): Incline Dumbbell Press 3×8–12, rest 150s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Lat Pulldown 2×10–15, rest 90s; Lateral Raise 2×12–20, rest 60s
-- lower_b (25:31): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 2×8–12, rest 90s
+- lower_b (29:58): Goblet Squat 3×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 2×8–12, rest 90s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -653,7 +653,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 8 | 0 | 8 |
 | Hamstrings | 7 | 0 | 7 |
 | Glutes | 0 | 15 | 7.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 2 | 0 | 2 |
 
 ### 5 days × 45 minutes
