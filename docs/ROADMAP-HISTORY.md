@@ -2195,3 +2195,21 @@ Experience Redesign (§10.17), classified as UX improvements and exploratory ide
 placements awaiting the owner's review; added to the protected commitments; cross-referenced from 4.3.8C,
 4.3.8G, 4.3.9H phase 6 and 4.9.6. Nothing implemented or authorized; no phase reordered or renumbered.
 
+## 2026-12-06 — Critical path extended; QA placements approved (owner decisions)
+
+PR #167 reviewed at `1ad7b74` and the roadmap direction approved with refinements:
+- **Critical path extended (owner-approved):** `4.4 → 4.3.9H (phases 4–8) → Training Experience Redesign →
+  offline workout reliability → 4.5-I (with integrated validation) → 4.3.8 → 4.5-A`. 4.3.8's wording reflects
+  the final redesigned experience; 4.4 keeps its position, coordinating its entry points with the redesign;
+  exploratory and advanced personalization stays off the critical path. Phase numbers unchanged.
+- **§10.17 placements approved** with conditions: QA-11 and the QA-02 wording as independent PRs (both
+  authorized); QA-02 ranking and QA-10 as one movement-similarity model preserving §10.16's safeguards, with
+  every new exercise given relationships and validation; TX-1 with phase 5; TX-2 with phase 6 after separate
+  design approval; entitlement-based Train personalization in the redesign, usage-based later; offline audit
+  with phase 5, implementation before launch; QA-07 and QA-08 remain investigations.
+- **Gym Visual safeguard expanded:** requirements of every planned adaptive Program, the full catalog
+  audit and release 3 before the bulk order; dependency recorded in 5.1.6-L. No spending authorized.
+- **QA record corrected:** manual and automated verification distinguished; the release 2 alias and
+  Close-Grip Swap checks, the Phase 3 search checks, offline completion and sync, progression after
+  deletion and the page cache headers carried to round 2.
+

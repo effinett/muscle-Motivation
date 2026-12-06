@@ -200,7 +200,13 @@ later phases must not break them.
 
 **The macro-order below is locked and must not be changed without Effi's explicit approval:**
 
-> **4.4 → 4.5-I → 4.3.8 → 4.5-A**
+> **4.4 → 4.3.9H (phases 4–8) → Training Experience Redesign → offline workout reliability →
+> 4.5-I (with integrated validation) → 4.3.8 → 4.5-A**
+
+**Extended 2026-12-06 (owner-approved)** from `4.4 → 4.5-I → 4.3.8 → 4.5-A`: adaptive Programs, the
+foundational Training Experience Redesign, offline workout reliability and integrated validation now come
+before the formal paid launch, and 4.3.8's wording reflects the final redesigned experience (§10.17).
+4.4 keeps its position. Gates G1–G6 are unchanged.
 
 **Phase numbers are stable identities; execution order lives in §13.** A number is never reused or
 reassigned, so cross-references stay valid when the order changes. Read a number as a name, not a
@@ -1024,9 +1030,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     a counting effect (all 64 flagged weeks match the gym exactly when the beginner close-hand push-up is
     counted as triceps). **Exit still open:** Effi signs off the 13 workouts.
   - **Mobile QA on the QA account (owner, 2026-12-05): round 1 complete with documented exceptions**
-    (offline completion and sync, and progression after deleting a workout, still unverified).
-    **Round 1 complete with documented exceptions (owner, 2026-12-05)**; findings QA-01–QA-12 in §10.16c and
-    §10.17–§10.19; checklist in `docs/test-account-mobile-e2e.md`.
+    (record, carry-forward and findings QA-01–QA-12 in §10.16c and §10.17–§10.19; checklist in
+    `docs/test-account-mobile-e2e.md`).
   - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
     setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
     they are built once.
@@ -1656,10 +1661,20 @@ exercise-metadata seam). Audit and extend; do not recreate.
     any exercise without a match, so as much of the required library as possible is bought in a single
     bulk order. **No order is placed and no money is spent without the owner's approval.** Deliverable:
     the catalog-to-ID list for review; the purchase is the owner's decision.
-    **Expanded prerequisite (owner, 2026-12-05):** before the order is finalised, complete the adaptive
-    Program exercise requirements **and** the comprehensive catalog coverage audit (QA-09, §10.17),
-    including approved additions and meaningful variations beyond what Programs prescribe, so one bulk
-    order covers as complete an approved library as possible. No spending is authorized.
+    **Procurement safeguard (owner, 2026-12-05/06).** Before the bulk order is placed:
+    1. **Exercise requirements of every planned adaptive Program** are established, not only the Muscle
+       Gain pilot: for each Program, its sessions mapped across the home setups to the catalog exercises
+       they need (documents first; the full adaptive build of each Program can come later).
+    2. **The comprehensive catalog audit** (QA-09) for Program users, custom routines and Quick Sessions,
+       including approved meaningful variations, equipment requirements (QA-09b) and substitution
+       relationships (QA-02/QA-10 model).
+    3. **Catalog release 3** applies the approved additions (its own guarded migration and approval).
+    4. Only when there is confidence that the remaining planned Programs will not need substantial further
+       catalog expansion is the bulk order proposed to the owner. No spending is authorized.
+    **Dependency (made explicit 2026-12-06):** this places the order after step 1's survey of every planned
+    Program, which can run as documents alongside 4.3.9H phases 5–6, and before 4.3.8's copy lock (G7).
+    If the survey cannot finish in time, the owner chooses between delaying the copy lock and a second,
+    smaller order later.
     Must include (owner, 2026-12-04): the ten release 1 additions and the seven catalog release 2
     additions (Dumbbell Bent-Over Row, Floor Dumbbell Pullover, Dumbbell Hip Thrust, Hamstring Walkout,
     Band-Assisted Chin-Up, Negative Chin-Up, Close-Grip Push-Up), whether or not release 2 is applied
@@ -2272,14 +2287,19 @@ deadlifts before Dumbbell Romanian Deadlift.
 when it has one. The message should say what actually happened (its own last weights, or a starting weight
 when it has no history). Never transfer weights between exercises (standing rule) is unchanged.
 
-**Direction (owner, 2026-12-05).** Fix the movement-similarity model across the catalog, not Bench Press or
+**Wording fix AUTHORIZED 2026-12-06** as its own PR: say whether the replacement's own history was used or it
+starts without history; never transfer weights between different exercises.
+
+**Direction (owner, 2026-12-05/06).** Fix the movement-similarity model across the catalog, not Bench Press or
 Romanian Deadlift by hand: record the variant details that change the movement for every family where
 they matter (angle, hinge style, stance, grip, range), and score "same variant" above equipment within a
 tier. Shared intelligence: Swap, the adaptive engine's slot review and option order (4.3.9H) and Coach swaps
 (4.7.5) all inherit it. Benchmarks and Swap golden lists change in the same PR; §10.16's eligibility rules do
-not. Done together with the QA-10 audit (§10.17), which reviews the classifications this ranking reads.
+not. Done together with the QA-10 audit (§10.17), which reviews the classifications this ranking reads, as
+**one comprehensive model**; every exercise added later receives its relationships and validation through
+the same model.
 
-## 10.17 Mobile QA round 1 — record and findings QA-01 to QA-12 — **RECORDED 2026-12-05 (owner); placements proposed, pending owner review**
+## 10.17 Mobile QA round 1 — record and findings QA-01 to QA-12 — **RECORDED 2026-12-05; placements APPROVED 2026-12-06 (owner, with the conditions below)**
 
 ### Round 1 result — **COMPLETE WITH DOCUMENTED EXCEPTIONS** (owner, 2026-12-05)
 
@@ -2294,14 +2314,20 @@ visible while scrolling · workout completion, personal records, history and the
 workouts do not advance the Program schedule · weight and rep progression carries into later sessions,
 including after a swap · Swap tested on Bench Press, Lat Pulldown, Face Pull, Front Raise, Standing Calf Raise
 and Leg Curl; direct, close, related and empty states work as designed (their fitness quality and coverage
-need auditing: QA-10) · all seven catalog release 2 exercises are searchable · closing and reopening the app
+need auditing: QA-10) · all seven catalog release 2 exercises are found by search · closing and reopening the app
 online keeps an unfinished workout, its replacements and logged sets · sets can be logged offline in an
 already-open workout, and survive closing the app and reconnecting · deleting a completed workout · Quick
 Session create, log and discard, leaving no history entry or unfinished workout.
 
-**Documented exceptions — still unverified:** completing a workout while offline and its synchronization;
-progression recalculation after a completed workout is deleted. **Defects found:** QA-11 (rest timer) and
-QA-12 (offline reopen); QA-02 (Swap ranking and wording).
+Everything above was performed by hand on the device. **Verified only by automated checks so far** (tests
+and the catalog release 2 gates, not by hand): "bent over dumbbell row" resolving to Dumbbell Bent-Over
+Row, and Close-Grip Bench Press → Close-Grip Push-Up in Swap.
+
+**Carried to round 2 (manual):** those two checks; the ten Phase 3 additions found by search; completing a
+workout offline and its synchronization; progression recalculation after a completed workout is deleted;
+the deployed pages' cache headers (Claude, read-only, alongside the device test); the QA-11 and QA-02
+wording fixes once merged. **Defects found in round 1:** QA-02 (Swap ranking and wording), QA-11 (rest
+timer), QA-12 (offline reopen).
 
 ### Findings
 
@@ -2311,17 +2337,31 @@ investigate · **Expansion** = new capability or content.
 | ID | Finding | Type | Evidence / dependency | Proposed placement |
 |---|---|---|---|---|
 | QA-01 | Length choice at **every** Program workout entry point, not only the recommended one: an alternative workout starts at the usual length with no session override. Design the shared session controls together with phase 6's home/gym and length controls | UX | Phase 6 adds a today-only home/gym switch to the same controls; building length first means building twice. One-session rule stays | TX-1 design → TX-2 with 4.3.9H phase 6 |
-| QA-02 | Swap ranking keeps the movement first; truthful confirmation wording | **Bug** | §10.16c | **Approved:** after phase 4 sign-off, before phase 6 |
+| QA-02 | Swap ranking keeps the movement first; truthful confirmation wording | **Bug** | §10.16c | **Approved:** wording now, as its own PR (authorized 2026-12-06); ranking after phase 4 sign-off, before phase 6, as one model with QA-10 |
 | QA-03 | One shared, directly reachable workout chooser from Home, Train and Program pages. Today Home's Choose a Workout → Train → Programs → the Program page → scroll past "Start Here", "Philosophy" and "The 12-Week Arc" to "Your Schedule" | UX | The list of sessions comes from `schedules.js` and stays; what each loads changes in phase 6 | TX-1 → TX-2 |
 | QA-04 | Workout-first Program pages (recommended session, length, the person's split, other workouts first; education in guide cards or sections, all content kept); a short, skippable first-time Program introduction for purchase or membership, built on the first-run tour architecture | UX + Explore (intro) | The five Program pages are bespoke; sections such as "Home / Dumbbell Swaps" become obsolete once Programs adapt to equipment. Intro belongs on 4.3.8G | TX-1 → TX-2; intro with 4.3.8G |
 | QA-05 | Personalized Train, in two parts. **Entitlement-based** (initial redesign): with a Program, recommended workout, length and Start Workout lead; other Program workouts, reusable workouts, saved workouts and Quick Session stay close. Without Program access, no irrelevant Program recommendations; Quick Session and custom workouts lead; Programs stay discoverable as a non-intrusive upgrade path (owner direction). **Behaviour-based** prominence later, with navigation kept predictable | UX (entitlement) + Explore (behaviour) | Entitlement exists (4.3.6L); free tier (§14, 4.5) | Entitlement part TX-1 → TX-2; behaviour part 4.9.6 |
 | QA-06 | Put the person's own split first and keep other Program workouts in a separate area; replace repeated "Optional" labels with states that mean something (Recommended Next, Completed, Selected) only where useful | UX | Program pages label every non-recommended session "Optional" (`program-muscle-gain.html`); per-day-count splits need §10.15 before other Programs adopt 4.3.9H | TX-1 → TX-2 |
-| QA-07 | Completion feedback says "Matched" when more sets were done at the same weight and reps; recognise more volume without calling it more strength | UX (feedback logic) | The breakdown compares each exercise's best estimated 1RM only (`workout-complete.html`); the "New Best Volume" record uses one set, not total volume. Length choices (4.3.9G) make set counts vary, so this appears more often | Investigation now; small independent change after owner review (pre-launch candidate) or 5.1.2 |
-| QA-08 | Progression increments by exercise type, working weight and equipment (Dumbbell Shoulder Press 25 → 30 lb = +20%); smaller steps and double progression where appropriate. **Investigation only; the progression engine is not changed** | Explore | `progression.js` rounds every suggestion to the nearest 5 lb. Realistic steps depend on owned equipment (`profiles.equipment`, phase 5) | Audit (documents) now; implementation in **5.1.3 Equipment-aware increments**, after 4.3.9H phase 5–6 data exists, unless the owner pulls it forward |
+| QA-07 | Completion feedback says "Matched" when more sets were done at the same weight and reps; recognise more volume without calling it more strength | UX (feedback logic) | The breakdown compares each exercise's best estimated 1RM only (`workout-complete.html`); the "New Best Volume" record uses one set, not total volume. Length choices (4.3.9G) make set counts vary, so this appears more often | **Investigation only** (approved); any change needs separate implementation approval — pre-launch candidate or 5.1.2 |
+| QA-08 | Progression increments by exercise type, working weight and equipment (Dumbbell Shoulder Press 25 → 30 lb = +20%); smaller steps and double progression where appropriate. **Investigation only; the progression engine is not changed** | Explore | `progression.js` rounds every suggestion to the nearest 5 lb. Realistic steps depend on owned equipment (`profiles.equipment`, phase 5) | **Investigation only** (approved; documents); implementation needs separate approval — proposed 5.1.3 Equipment-aware increments, after 4.3.9H phase 5–6 data exists |
 | QA-09 | Comprehensive exercise catalog for custom routines and Quick Sessions, not only Program needs: common exercises and meaningful variations across equipment, patterns and muscles, no size targets or duplicates. Plus: **(a)** the picker shows "+ Add" above valid catalog matches, inviting duplicates; **(b)** equipment requirements independent of the Bodyweight tag | Expansion + UX (a) + data (b) | (a) The add row is fixed above the list by design (keyboard visibility); exact canonical names already create no custom, near misses do. (b) The picker's "Bodyweight" filter lists 59 exercises, 16 of which need something (a pull-up bar for Chin-Up, Pull-Up, Negative Chin-Up, Hanging raises; a bench, box, slider or wheel for others). Requirements exist only inside the adaptive engine today (`program-variants.js`) | Coverage audit (documents) after phase 4 sign-off, **before the Gym Visual order** → catalog release 3 (guarded migration, own approval). (a) with the picker work in TX-2. (b) one shared requirement source, built with phase 6's picker gate |
 | QA-10 | Personal-trainer-quality substitution across the whole catalog: direct, close and related relationships; Front Raise returns none (viable variations should be considered for the catalog); review calf raise and leg curl classification and ranking by biomechanics, similarity, loading and emphasis | Explore + Expansion | Shares the model fixed in QA-02; Front Raise variations depend on catalog release 3 | With QA-02 (same workstream, before phase 6); Front Raise relationships after release 3 |
-| QA-11 | Rest timer disappears after leaving the workout and returning | **Bug** | §10.18 | Standalone reliability fix, independent of the redesign and adaptive Programs (pre-launch) |
-| QA-12 | Offline reopen fails after the app is fully closed; reliable offline reopen, resume, logging, rest timer, local completion and safe sync | **Bug / reliability** | §10.19 | Architecture audit now (documents); implementation as a pre-launch reliability track, before formal launch |
+| QA-11 | Rest timer disappears after leaving the workout and returning | **Bug** | §10.18 | **Authorized 2026-12-06** as its own narrowly scoped PR, independent of the redesign and adaptive Programs |
+| QA-12 | Offline reopen fails after the app is fully closed; reliable offline reopen, resume, logging, rest timer, local completion and safe sync | **Bug / reliability** | §10.19 | **Approved:** architecture audit (documents) alongside phase 5; implementation before formal launch (critical path, §13) |
+
+**Conditions on the approved placements (owner, 2026-12-06):**
+- QA-11 and the QA-02 wording are independent fixes, each in its own narrowly scoped PR.
+- QA-02 ranking and QA-10 share **one comprehensive movement-similarity model**; the existing eligibility
+  and safety safeguards (§10.16) are preserved unchanged.
+- **Every newly added exercise** (catalog release 3 and after) receives appropriate substitution
+  relationships and is validated by the same model, not only the existing 177.
+- TX-1 runs alongside phase 5. TX-2 is coordinated with phase 6 and needs **separate owner approval of the
+  design** before it is built.
+- Entitlement-based Train personalization belongs to the redesign; usage-based personalization comes later
+  (4.9.6).
+- The offline architecture audit runs alongside phase 5; offline reliability is implemented before the
+  formal launch.
+- QA-07 and QA-08 stay investigations until implementation is separately approved.
 
 ### Training Experience Redesign (QA-01, 03, 04, 05 entitlement part, 06, 09a)
 
@@ -2332,26 +2372,26 @@ training; no implementation before review; do not interrupt the adaptive Program
 
 - **TX-1, audit and proposal (documents only) — APPROVED IN PRINCIPLE 2026-12-05:** alongside 4.3.9H
   phase 5, so it and the phase 6 wiring design are made together.
-- **TX-2, implementation — APPROVED IN PRINCIPLE 2026-12-05 to coordinate with or immediately after 4.3.9H
-  phase 6, never before.** Needs owner review of TX-1 first.
+- **TX-2, implementation — coordinated with 4.3.9H phase 6 (approved 2026-12-06), never before it, and
+  only after the owner separately approves the TX-1 design.**
 - **TX-3, behaviour-based prominence:** 4.9.6.
 
-**Owner direction (2026-12-05):** adaptive Programs and the foundational training experience should be
-ready **before the formal paid launch**. Launch implications are recorded below; adopting them changes the
-locked critical path and needs the owner's explicit approval (§12.3).
+**Owner decision (2026-12-06):** adaptive Programs, the foundational Training Experience Redesign, offline
+workout reliability and integrated validation are on the critical path **before the formal paid launch**
+(§13 updated). Exploratory and advanced personalization (QA-05 behaviour part, 4.9.6) stays off it.
 
-### Launch implications of the owner's direction (proposed, not adopted)
+### Launch implications — **ADOPTED 2026-12-06 (owner)**
 
-1. **4.3.8 first-run tour** walks through Home and Train (4.3.8B/C) and explains the plan (4.3.8I). It has to
-   be written against the redesigned surfaces, so its copy lock moves after TX-2. The first-time Program
+1. **4.3.8 first-run tour** walks through Home and Train (4.3.8B/C) and explains the plan (4.3.8I). Its
+   wording reflects the final redesigned experience, so its copy lock follows TX-2. The first-time Program
    introduction (QA-04) is built on 4.3.8G, not as a second tour.
-2. **5.1.6-L demos and the Gym Visual order** gate 4.3.8's copy lock (G7). With the catalog audit and
-   release 3 now before the order, the chain is: catalog audit → release 3 → one bulk order (owner approval)
-   → demos → 4.3.8 copy lock.
+2. **5.1.6-L demos and the Gym Visual order** gate 4.3.8's copy lock (G7). The order now waits for the
+   procurement safeguard in 5.1.6-L (exercise requirements of **every planned adaptive Program**, the full
+   catalog audit, release 3); the dependency chain is spelled out there.
 3. **4.3.9H phases 5–8 and TX-2** join the pre-launch work before 4.5-A, and so does the offline reliability
    track (QA-12).
-4. **4.4 Coach v1** is largely independent and can keep its place; only its launcher and in-workout entry
-   (4.4.7, 4.4.8) should follow the TX-1 proposal so they sit in the final layout.
+4. **4.4 Coach v1 keeps its position** (owner, 2026-12-06); its launcher and in-workout entry points (4.4.7,
+   4.4.8) are coordinated with the redesign so they sit in the final layout.
 
 ## 10.18 Rest timer disappears after leaving and returning to a workout (QA-11) — **CONFIRMED, recorded 2026-12-05**
 
@@ -2363,8 +2403,10 @@ workout (`wkt_start_<id>`), so a reload or return rebuilds the workout timer but
 when the workout resumes, and clear it when rest ends normally, so a return never restarts or cancels a
 rest period early. Rest stays a default, never a limit. Design the stored timestamp so 4.8.3 (native rest
 timer) extends it rather than replacing it, and reuse the same local-state approach QA-12 will formalise.
-**Placement (proposed):** standalone pre-launch reliability fix, independent of the redesign and adaptive
-Programs; can run before or alongside phase 5. Needs the owner's go-ahead.
+**Placement: AUTHORIZED 2026-12-06** as its own narrowly scoped PR. Validation required (owner): an active rest
+period restores after navigation, reload, and closing and reopening the app; it ends normally on expiry,
+manual dismissal, workout completion and discard; a stale timer never appears in a different workout. The
+persistence design is coordinated with the offline architecture (§10.19).
 
 ## 10.19 Offline reliability of the installed app (QA-12) — **CONFIRMED, recorded 2026-12-05; priority before formal launch**
 
@@ -2381,8 +2423,8 @@ returns, with duplicate prevention and conflict handling; iOS installed-app limi
 eviction; how updates still reach users. Achieve it within the PWA; native App Store publication is not
 required for this.
 
-**Placement (proposed):** audit alongside phase 5; implementation as a pre-launch reliability track before
-4.5-A, coordinated with TX-2 where both touch the workout page. Changing the service worker's caching rules
+**Placement: APPROVED 2026-12-06:** audit alongside phase 5; implementation before the formal launch, on
+the critical path (§13), coordinated with TX-2 where both touch the workout page. Changing the service worker's caching rules
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
 
@@ -2589,18 +2631,30 @@ weakens a requirement, or permits unrelated phases to overlap.
 
 ## Next — pre-launch critical path
 
-Reordered 2026-09-02. Rationale and binding gates G1–G6 are in §4.
+Reordered 2026-09-02 (rationale and binding gates G1–G6 in §4). **Extended 2026-12-06 (owner):** adaptive
+Programs, the foundational Training Experience Redesign, offline workout reliability and integrated
+validation come before the formal paid launch; the first-run tour's wording reflects the final redesigned
+experience; 4.4 keeps its position. Phase numbers are unchanged.
 
 | # | Phase | Classification |
 |---|---|---|
-| 1 | **4.4** — Personal AI Coach v1, Read-Only | LAUNCH-BLOCKING |
-| 2 | **4.5-I** — Pre-Activation Build & Certification (all activation flags OFF) | LAUNCH-BLOCKING |
-| 3 | **4.3.8** — Interactive First-Run Experience | LAUNCH-BLOCKING |
-| 4 | **4.5-A** — Paid-Only Activation | LAUNCH-BLOCKING |
+| 1 | **4.4** — Personal AI Coach v1, Read-Only *(entry points 4.4.7 / 4.4.8 coordinated with the redesign)* | LAUNCH-BLOCKING |
+| 2 | **4.3.9H** — Adaptive goal Programs, phases 4–8 *(already in progress; may run alongside 4.4)* | LAUNCH-BLOCKING (2026-12-06) |
+| 3 | **Training Experience Redesign** — TX-1 with 4.3.9H phase 5, TX-2 with phase 6 after separate design approval (§10.17) | LAUNCH-BLOCKING (2026-12-06) |
+| 4 | **Offline workout reliability** — audit with phase 5, implementation before launch (§10.19) | LAUNCH-BLOCKING (2026-12-06) |
+| 5 | **4.5-I** — Pre-Activation Build & Certification (all activation flags OFF), **including integrated validation** of adaptive Programs, the redesign and offline reliability together | LAUNCH-BLOCKING |
+| 6 | **4.3.8** — Interactive First-Run Experience *(wording written against the final redesigned experience)* | LAUNCH-BLOCKING |
+| 7 | **4.5-A** — Paid-Only Activation | LAUNCH-BLOCKING |
 
 **Parallel, gated:** **4.3.9-L** Recommendation Catalog Coverage (§4.3.9; G1 makes it an early-4.4
 dependency, not an independent track with slack) · **validation-debt closure** VD-A through VD-F (§10.13) ·
-**5.1.6-L** Launch Exercise Demos (§5.1; G7 lands it before 4.3.8's copy lock).
+**5.1.6-L** Launch Exercise Demos (§5.1; G7 lands it before 4.3.8's copy lock; the Gym Visual order now
+follows its procurement safeguard) · the independent fixes QA-11 and QA-02 wording (authorized 2026-12-06),
+and the QA-02/QA-10 movement-similarity model (before 4.3.9H phase 6).
+
+**Not on the critical path** (owner, 2026-12-06): exploratory and advanced personalization — QA-05's
+behaviour-based prominence (4.9.6), QA-07 and QA-08 until their investigations are approved for
+implementation.
 
 ## Then, in order — post-launch
 
@@ -2634,8 +2688,9 @@ dependency, not an independent track with slack) · **validation-debt closure** 
 ## Priority rule
 
 - **P0** — blocking bugs, data integrity, auth, payments, security. Fix immediately.
-- **P1** — the commercial critical path: `4.4 → 4.5-I → 4.3.8 → 4.5-A`, plus the parallel gated
-  4.3.9-L, 5.1.6-L and validation-debt tracks.
+- **P1** — the commercial critical path: `4.4 → 4.3.9H (4–8) → Training Experience Redesign → offline
+  reliability → 4.5-I (with integrated validation) → 4.3.8 → 4.5-A` (extended 2026-12-06), plus the parallel
+  gated 4.3.9-L, 5.1.6-L and validation-debt tracks.
 - **P2** — improvements directly supporting activation or retention; pull forward only when they
   materially support the current phase.
 - **P3** — post-launch expansion, 4.6 onward.

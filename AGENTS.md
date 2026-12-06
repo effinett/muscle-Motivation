@@ -350,9 +350,10 @@ enforced in two independent places. Funnel telemetry (`analytics-core.js` +
 user id and no profile data**, and emits **nothing** for an already-onboarded user. 4.3.8, 4.3.9, 4.4
 and 4.5 are NOT STARTED.
 
-**Locked commercial critical path (reordered 2026-09-02, owner-approved):**
-`4.4 (Coach v1, read-only) → 4.5-I (pre-activation build & certification, flags OFF) →
-4.3.8 (first-run) → 4.5-A (paid-only activation)`,
+**Locked commercial critical path (reordered 2026-09-02; extended 2026-12-06, owner-approved):**
+`4.4 (Coach v1, read-only) → 4.3.9H adaptive Programs (phases 4–8) → Training Experience Redesign →
+offline workout reliability → 4.5-I (pre-activation build & certification, flags OFF, integrated
+validation) → 4.3.8 (first-run, worded for the redesigned experience) → 4.5-A (paid-only activation)`,
 then `4.6 → 4.7 → 4.8 → 4.9 → 4.3.9-X → 5.0 → 5.1`.
 
 Running in **parallel and gated**: **4.3.9-L Recommendation Catalog Coverage**, **5.1.6-L Launch

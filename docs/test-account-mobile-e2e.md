@@ -70,10 +70,20 @@ returning id, user_id, product, status, stripe_session_id, created_at;
 Tick each item; note anything odd with a screenshot.
 
 > **Round 1 (owner, 2026-12-05): COMPLETE WITH DOCUMENTED EXCEPTIONS.** This closes the round, not the
-> question of whether the release is bug-free. Still unverified: completing a workout offline and its
-> synchronization; progression recalculation after a completed workout is deleted. Defects found: QA-02
-> (Swap ranking and wording), QA-11 (rest timer after leaving and returning), QA-12 (offline reopen). Full
-> record and findings QA-01–QA-12: roadmap §10.16c and §10.17–§10.19.
+> question of whether the release is bug-free. Defects found: QA-02 (Swap ranking and wording), QA-11
+> (rest timer after leaving and returning), QA-12 (offline reopen). Full record and findings QA-01–QA-12:
+> roadmap §10.16c and §10.17–§10.19.
+>
+> **Manual vs automated.** A ticked item below was performed by hand on the device in round 1. Where a
+> Swap scenario's exact list contents are written out, the scenario was tested by hand and the exact
+> contents are pinned by the automated Swap tests. Items verified **only** by automated checks (tests or
+> the release gates) stay unticked and are carried to round 2.
+>
+> **Carried to round 2 (manual):** the ten Phase 3 additions found by search; "bent over dumbbell row"
+> picks Dumbbell Bent-Over Row; Close-Grip Bench Press → Close-Grip Push-Up in Swap; completing a workout
+> offline and its synchronization; progression after a completed workout is deleted; the deployed pages'
+> cache headers (Claude, read-only, alongside the device test). Plus, once merged: the QA-11 rest-timer
+> and QA-02 wording fixes.
 
 **Workout**
 - [x] Train → Muscle Gain → start the Program; today's session loads with exercises, sets and reps.
@@ -104,14 +114,17 @@ Tick each item; note anything odd with a screenshot.
       replacement" note and no list.
 - [x] After a swap, the replacement starts without the old exercise's weight (no weight carried over);
       sets and rep range are kept, and the two exercises' histories stay separate.
-- [ ] *(Not part of the round 1 record; carry to round 2.)* Exercise picker search finds each of the 10 Phase 3 additions by name: Band Lat Pulldown, Band
+- [ ] *(Round 2, manual.)* Exercise picker search finds each of the 10 Phase 3 additions by name: Band Lat Pulldown, Band
       Leg Extension, Brisk Walk, Dumbbell Floor Press, Dumbbell Pullover, Single-Leg Bodyweight Calf
       Raise, Single-Leg Dumbbell Calf Raise, Slider Leg Curl, Standing Bodyweight Calf Raise, Standing
       Dumbbell Calf Raise.
 - [x] Catalog release 2 (live 2026-12-05): picker search finds Dumbbell Bent-Over Row, Floor Dumbbell
       Pullover, Dumbbell Hip Thrust, Hamstring Walkout, Band-Assisted Chin-Up, Negative Chin-Up and
-      Close-Grip Push-Up; searching "bent over dumbbell row" picks Dumbbell Bent-Over Row; Swap on
-      Close-Grip Bench Press offers Close-Grip Push-Up.
+      Close-Grip Push-Up. *(Manual, round 1.)*
+- [ ] *(Round 2, manual.)* Searching "bent over dumbbell row" picks Dumbbell Bent-Over Row. *Automated
+      only so far: release gate 8 and `home-catalog-additions-2.test.js`.*
+- [ ] *(Round 2, manual.)* Swap on Close-Grip Bench Press offers Close-Grip Push-Up. *Automated only so
+      far: release gate 8 and `exercise-substitution.test.js`.*
 
 **PWA / cache**
 - [x] Close the app fully, reopen (online): still signed in; the unfinished workout, its replacements and
