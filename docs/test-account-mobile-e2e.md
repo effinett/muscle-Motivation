@@ -69,37 +69,72 @@ returning id, user_id, product, status, stripe_session_id, created_at;
 
 Tick each item; note anything odd with a screenshot.
 
+> **Round 1 (owner, 2026-12-05): COMPLETE WITH DOCUMENTED EXCEPTIONS.** This closes the round, not the
+> question of whether the release is bug-free. Defects found: QA-02 (Swap ranking and wording), QA-11
+> (rest timer after leaving and returning), QA-12 (offline reopen). Full record and findings QA-01–QA-12:
+> roadmap §10.16c and §10.17–§10.19.
+>
+> **Manual vs automated.** A ticked item below was performed by hand on the device in round 1. Where a
+> Swap scenario's exact list contents are written out, the scenario was tested by hand and the exact
+> contents are pinned by the automated Swap tests. Items verified **only** by automated checks (tests or
+> the release gates) stay unticked and are carried to round 2.
+>
+> **Carried to round 2 (manual):** the ten Phase 3 additions found by search; "bent over dumbbell row"
+> picks Dumbbell Bent-Over Row; Close-Grip Bench Press → Close-Grip Push-Up in Swap; completing a workout
+> offline and its synchronization; progression after a completed workout is deleted; the deployed pages'
+> cache headers (Claude, read-only, alongside the device test). Plus, once merged: the QA-11 rest-timer
+> and QA-02 wording fixes.
+
 **Workout**
-- [ ] Train → Muscle Gain → start the Program; today's session loads with exercises, sets and reps.
-- [ ] Change today's length (30 / 45 / 60 / 90): the session changes, and a different length
+- [x] Train → Muscle Gain → start the Program; today's session loads with exercises, sets and reps.
+- [x] Change today's length (30 / 45 / 60 / 90): the session changes, and a different length
       applies to today only.
-- [ ] Log at least three exercises: weight, reps, a set marked done; rest timer runs.
-- [ ] Finish the workout: the completion screen, then History shows it with the right exercises.
-- [ ] Next session of the same exercise: the progression suggestion appears and makes sense.
+- [x] Log at least three exercises: weight, reps, a set marked done; rest timer runs.
+- [x] Finish the workout: the completion screen, then History shows it with the right exercises.
+- [x] Home's weekly workout counter updates, and the Program moves to the next session (Upper A → Lower A);
+      personal records saved; an optional workout does not advance the schedule.
+- [x] Rest timer stays visible while scrolling. **Leaving the workout and returning loses an active rest
+      period** (QA-11, roadmap §10.18).
+- [x] Delete a completed workout. *Progression recalculation afterwards: not yet verified.*
+- [x] Quick Session: create, log, discard; discarding leaves no history entry or workout to resume.
+- [x] Next session of the same exercise: the progression suggestion appears and makes sense.
 
 **Swap** (open an exercise → Swap exercise)
-- [ ] Bench Press: "Best matches" lists close pressing alternatives, including Dumbbell Press and
-      the new Dumbbell Floor Press.
-- [ ] Lat Pulldown: Band Lat Pulldown is a best match; rows are listed apart under "Related
+- [x] Bench Press: "Best matches" lists close pressing alternatives, including Dumbbell Press and
+      the new Dumbbell Floor Press. *Swap to Dumbbell Press worked; flat Dumbbell Press ranks below the
+      barbell incline and decline presses (QA-02, roadmap §10.16c).*
+- [x] Lat Pulldown: Band Lat Pulldown is a best match; rows are listed apart under "Related
       exercises" with the "different movement" hint.
-- [ ] Standing Calf Raise: Standing Dumbbell Calf Raise and Standing Bodyweight Calf Raise appear
+- [x] Standing Calf Raise: Standing Dumbbell Calf Raise and Standing Bodyweight Calf Raise appear
       (the list shows the top five).
-- [ ] Leg Curl: Slider Leg Curl appears beside the machine curls.
-- [ ] Face Pull: no "Best matches"; Band Pull-Apart, Reverse Pec Deck and Rear Delt Fly under
+- [x] Leg Curl: Slider Leg Curl appears beside the machine curls.
+- [x] Face Pull: no "Best matches"; Band Pull-Apart, Reverse Pec Deck and Rear Delt Fly under
       "Related exercises".
-- [ ] Add Front Raise with the exercise picker, then Swap it: the "nothing in the library is a genuine
+- [x] Add Front Raise with the exercise picker, then Swap it: the "nothing in the library is a genuine
       replacement" note and no list.
-- [ ] After a swap, the replacement starts without the old exercise's weight (no weight carried over).
-- [ ] Exercise picker search finds each of the 10 Phase 3 additions by name: Band Lat Pulldown, Band
+- [x] After a swap, the replacement starts without the old exercise's weight (no weight carried over);
+      sets and rep range are kept, and the two exercises' histories stay separate.
+- [ ] *(Round 2, manual.)* Exercise picker search finds each of the 10 Phase 3 additions by name: Band Lat Pulldown, Band
       Leg Extension, Brisk Walk, Dumbbell Floor Press, Dumbbell Pullover, Single-Leg Bodyweight Calf
       Raise, Single-Leg Dumbbell Calf Raise, Slider Leg Curl, Standing Bodyweight Calf Raise, Standing
       Dumbbell Calf Raise.
+- [x] Catalog release 2 (live 2026-12-05): picker search finds Dumbbell Bent-Over Row, Floor Dumbbell
+      Pullover, Dumbbell Hip Thrust, Hamstring Walkout, Band-Assisted Chin-Up, Negative Chin-Up and
+      Close-Grip Push-Up. *(Manual, round 1.)*
+- [ ] *(Round 2, manual.)* Searching "bent over dumbbell row" picks Dumbbell Bent-Over Row. *Automated
+      only so far: release gate 8 and `home-catalog-additions-2.test.js`.*
+- [ ] *(Round 2, manual.)* Swap on Close-Grip Bench Press offers Close-Grip Push-Up. *Automated only so
+      far: release gate 8 and `exercise-substitution.test.js`.*
 
 **PWA / cache**
-- [ ] Close the app fully, reopen: still signed in; today's session unchanged.
-- [ ] Airplane mode briefly: the app shows its offline state and doesn't show stale data as new.
-- [ ] Claude checks the HTTP cache headers of the deployed pages and scripts at the same time
-      (read-only) and reports them with the results.
+- [x] Close the app fully, reopen (online): still signed in; the unfinished workout, its replacements and
+      logged sets are kept.
+- [~] Airplane mode: sets log offline in an already-open workout and survive closing the app and
+      reconnecting; **reopening the closed app offline fails** (QA-12, roadmap §10.19). Completing a
+      workout offline and its sync: not yet verified.
+- [~] Claude checks the HTTP cache headers of the deployed pages and scripts at the same time
+      (read-only) and reports them with the results. *Scripts checked 2026-12-05 (`program-variants.js`:
+      `public, max-age=0, must-revalidate`); pages still to check alongside the device test.*
 
 ## 4. Afterwards
 
