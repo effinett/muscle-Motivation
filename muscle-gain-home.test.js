@@ -97,6 +97,20 @@ test('four- and five-day short weeks retain calf work without losing other direc
   }
 });
 
+test('six-day short weeks add calf work while retaining hamstrings', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const inventory of M.combos()) for (const experience of ['beginner', 'intermediate']) {
+    for (const done of [0, 99]) {
+      const h = HOME.legs_b;
+      const current = PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory, slots: h.slots,
+        experience, completedInProgram: done, trainingDays: 6, lengthMin: 30 });
+      const muscles = PV.evaluateWeek([current], meta).muscles;
+      assert.ok(current.fits);
+      assert.ok(muscles.Calves.direct >= 2 && muscles.Hamstrings.effective > 0 && muscles.Quads.direct >= 2);
+    }
+  }
+});
+
 test('representative programming review reflects the current adaptation pipeline', () => {
   const review = require('./benchmarks/muscle-gain-programming-review');
   assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');

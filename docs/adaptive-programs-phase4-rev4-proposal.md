@@ -93,9 +93,10 @@ the three-day frequency; the two-day short-week correction is reviewed separatel
 | 30 | push_b | A (dumbbells only) | intermediate | Dumbbell Floor Press ×3, Dumbbell Shoulder Press ×3, Lateral Raise ×2, Triceps Kickback ×2 (31) | Dumbbell Floor Press ×3, Dumbbell Shoulder Press ×3, Lateral Raise ×2 (24) |
 | 30 | pull_b | A (dumbbells only) | beginner | Dumbbell Bent-Over Row ×4, Dumbbell Row ×2, Rear Delt Fly ×2, Bicep Curl ×3 (31) | Dumbbell Bent-Over Row ×4, Dumbbell Row ×2, Rear Delt Fly ×2, Bicep Curl ×2 (29) |
 | 30 | pull_b | A (dumbbells only) | intermediate | Dumbbell Bent-Over Row ×4, Dumbbell Row ×2, Rear Delt Fly ×2, Bicep Curl ×3 (31) | Dumbbell Bent-Over Row ×4, Dumbbell Row ×2, Rear Delt Fly ×2, Bicep Curl ×2 (29) |
-| 30 | legs_b | C (reference kit) | beginner | Goblet Squat ×3, Glute Bridge ×3, Walking Lunge ×2, Slider Leg Curl ×2 (31) | Goblet Squat ×3, Glute Bridge ×3, Slider Leg Curl ×2 (25) |
-| 30 | legs_b | C (reference kit) | intermediate | Goblet Squat ×3, Dumbbell Hip Thrust ×3, Walking Lunge ×2, Slider Leg Curl ×2 (30) | Goblet Squat ×3, Dumbbell Hip Thrust ×3, Slider Leg Curl ×2 (25) |
-| 30 | legs_b | A (dumbbells only) | beginner | Goblet Squat ×3, Glute Bridge ×3, Walking Lunge ×2, Hamstring Walkout ×2 (32) | Goblet Squat ×3, Glute Bridge ×3, Hamstring Walkout ×2 (26) |
+| 30 | legs_b | C (reference kit) | beginner | Goblet Squat ×3, Glute Bridge ×3, Walking Lunge ×2, Slider Leg Curl ×2 (31) | Goblet Squat ×2, Glute Bridge ×3, Slider Leg Curl ×2, Standing Dumbbell Calf Raise ×2 (27) |
+| 30 | legs_b | C (reference kit) | intermediate | Goblet Squat ×3, Dumbbell Hip Thrust ×3, Walking Lunge ×2, Slider Leg Curl ×2 (30) | Goblet Squat ×2, Dumbbell Hip Thrust ×3, Slider Leg Curl ×2, Standing Dumbbell Calf Raise ×2 (26) |
+| 30 | legs_b | A (dumbbells only) | beginner | Goblet Squat ×3, Glute Bridge ×3, Walking Lunge ×2, Hamstring Walkout ×2 (32) | Goblet Squat ×2, Glute Bridge ×3, Hamstring Walkout ×2, Standing Dumbbell Calf Raise ×2 (28) |
+| 30 | legs_b | A (dumbbells only) | intermediate | Goblet Squat ×3, Single-Leg Glute Bridge ×3, Hamstring Walkout ×2 (27) | Goblet Squat ×2, Single-Leg Glute Bridge ×3, Hamstring Walkout ×2, Standing Dumbbell Calf Raise ×2 (28) |
 | 45 | full_b | A (dumbbells only) | beginner | Walking Lunge ×3, Dumbbell Shoulder Press ×3, Dumbbell Bent-Over Row ×3, Dumbbell Romanian Deadlift ×3, Lateral Raise ×2, Dead Bug ×3 (45) | Walking Lunge ×3, Dumbbell Shoulder Press ×3, Dumbbell Bent-Over Row ×3, Dumbbell Romanian Deadlift ×2, Lateral Raise ×2, Dead Bug ×3 (43) |
 | 45 | full_b | A (dumbbells only) | intermediate | Walking Lunge ×3, Dumbbell Shoulder Press ×3, Dumbbell Bent-Over Row ×3, Dumbbell Romanian Deadlift ×3, Lateral Raise ×2, Dead Bug ×3 (45) | Walking Lunge ×3, Dumbbell Shoulder Press ×3, Dumbbell Bent-Over Row ×3, Dumbbell Romanian Deadlift ×2, Lateral Raise ×2, Dead Bug ×3 (43) |
 | 45 | full_c | A (dumbbells only) | beginner | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Rear Delt Fly ×3, Hamstring Walkout ×3, Farmer Carry ×3 (45) | Goblet Squat ×3, Dumbbell Floor Press ×3, Dumbbell Bent-Over Row ×3, Rear Delt Fly ×3, Hamstring Walkout ×3 (40) |
@@ -138,7 +139,7 @@ the three-day frequency; the two-day short-week correction is reviewed separatel
 | 60 | legs_a | C (reference kit) | intermediate | Dumbbell Squat ×4, Dumbbell Romanian Deadlift ×3, Bulgarian Split Squat ×3, Slider Leg Curl ×3, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×2, Dead Bug ×3 (60) | Dumbbell Squat ×4, Dumbbell Romanian Deadlift ×3, Bulgarian Split Squat ×3, Slider Leg Curl ×3, Band Leg Extension ×2, Standing Dumbbell Calf Raise ×2, Dead Bug ×3 (57) |
 | 90 | lower_a | C (reference kit) | beginner | Goblet Squat ×5, Dumbbell Romanian Deadlift ×4, Reverse Lunge ×3, Slider Leg Curl ×4, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×4, Dead Bug ×3, Glute Bridge ×3, Single-Leg Dumbbell Calf Raise ×3 (91) | Goblet Squat ×5, Dumbbell Romanian Deadlift ×4, Reverse Lunge ×3, Slider Leg Curl ×4, Band Leg Extension ×3, Standing Dumbbell Calf Raise ×4, Dead Bug ×3, Glute Bridge ×3, Lying Leg Raise ×3 (87) |
 
-**70 session variants change**, 54 of them at 30 or 45 minutes.
+**71 session variants change**, 55 of them at 30 or 45 minutes.
 The corrected 30-minute plans retain hamstring work by redistributing sets; rest is not shortened.
 
 ## 3. Re-orderings evaluated (not adopted)
@@ -148,7 +149,7 @@ movement of a kind, a re-ordering that keeps it was run through the full matrix:
 
 | Candidate | Pattern weeks recovered | Effect on muscle volume flags | Decision |
 |---|---|---|---|
-| Keep a lunge in the 6-day week at 30 min | 256 | Quads -256, Hamstrings +512 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
+| Keep a lunge in the 6-day week at 30 min | 256 | Quads -256, Hamstrings +256 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
 | Keep an overhead press in the 4-day week at 30 min | 112 | Back +112, Shoulders -112, Biceps +112, Triceps -112 | Not adopted: it trades a muscle's weekly volume for a movement pattern the week's other exercises already cover |
 
 Weekly **muscle** coverage was the priority (owner, 2026-12-06), so each re-ordering that cost more muscle
