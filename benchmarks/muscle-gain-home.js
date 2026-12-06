@@ -238,7 +238,8 @@ function homeOf(gymRow, override) {
   return rowFrom(spec, gymRow);
 }
 
-function generate() {
+function generate(opts) {
+  opts = opts || {};
   const out = {};
   for (const key of SESSION_KEYS) {
     const gym = F.SESSIONS[key], plan = F.PLANS[key], ov = SESSION_OVERRIDES[key] || {};
@@ -296,6 +297,15 @@ function generate() {
         hplan.trim = rest;
       }
     }
+    // Never over the selected length (owner decision 2026-12-06, PR #173
+    // option B): the engine trims each session to fit the chosen length.
+    // PROPOSED (revision 4): applied only with generate({ revision: 4 }) until
+    // the owner approves the revised plans; revision 3 stays the default (and
+    // what p5_4 embeds) until then.
+    // The authored trim order is kept: reordering it was evaluated session by
+    // session and each candidate traded one muscle's weekly volume for another
+    // movement pattern (docs/adaptive-programs-phase4-rev4-proposal.md §3).
+    if (opts.revision === 4) hplan.overToleranceSec = 0;
     (plan.add || []).forEach((a) => {
       if (a.exercise) {
         const gname = nameOf(a.exercise.exercise_id);
