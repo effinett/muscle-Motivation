@@ -241,3 +241,36 @@ test('workout.html loads rest-timer.js and wires save, clear and restore', () =>
   const finish = HTML.slice(HTML.indexOf('This workout was already finished.'));
   assert.match(finish.slice(0, 1200), /stopRest\(\);/);
 });
+
+// ── PWA and offline behaviour ────────────────────────────────────────────────
+test('rest-timer.js is never cached by the service worker (pass-through like every page script)', () => {
+  const P = require('./sw-policy.js');
+  assert.strictEqual(P.isAllowlistedPath('/rest-timer.js'), false);
+  assert.ok(!P.STATIC_ALLOWLIST.some((u) => /\.js$/.test(u)), 'no script is ever in the static cache');
+});
+
+test('page: if rest-timer.js failed to load, the rest timer still runs as before (no persistence)', () => {
+  const st = memoryStorage(); const clock = { now: T0 };
+  const p = openPage(st, clock, 'w1');
+  p.ctx.RestTimer = undefined;
+  vm.runInContext('var RestTimer = undefined;', p.ctx);
+  vm.runInContext('restoreRest(); startRest()', p.ctx);
+  assert.ok(p.showing());
+  clock.now += 12_000; p.tick();
+  assert.strictEqual(p.shown(), '0:12');
+  vm.runInContext('stopRest()', p.ctx);
+  assert.ok(!p.showing());
+  assert.strictEqual(st.length, 0, 'nothing saved without the module');
+});
+
+test('a future countdown can build on the saved start and keep counting up past the target', () => {
+  // 4.8.3 shows target − elapsed until the target, then counts up; only the start is stored.
+  const st = memoryStorage();
+  RT.save(st, 'w1', T0);
+  const start = RT.restore(st, 'w1', T0 + 150_000);
+  const target = 120;
+  const elapsed = RT.elapsedSec(start, T0 + 150_000);
+  assert.strictEqual(elapsed - target, 30, 'past the target it keeps counting up from the same start');
+  assert.deepStrictEqual(Object.keys(st._map.size ? Object.fromEntries(st._map) : {}), [RT.key('w1')]);
+  assert.strictEqual(st.getItem(RT.key('w1')), String(T0), 'only the start is stored');
+});

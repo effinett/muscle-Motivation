@@ -18,6 +18,12 @@
  *   • Leftover saved rests of other workouts are removed only once they have
  *     expired, so another workout's active rest is never cancelled early.
  *
+ * Only the START is stored, never a target or a remaining time. A future
+ * prescribed-rest countdown (roadmap 4.8.3) derives its target from the
+ * exercise's rest_sec and shows `target − elapsed`, then keeps counting up
+ * past the target from the same start — so it needs no change to what is
+ * saved here, and a resumed countdown can never restart.
+ *
  * Storage is device-local (localStorage), the same mechanism as the workout
  * timer (`wkt_start_<id>`), so it works offline; the offline architecture
  * audit (§10.19) may later move both into one local workout-state store.
