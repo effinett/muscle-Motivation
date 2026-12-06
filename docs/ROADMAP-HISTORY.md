@@ -2173,7 +2173,21 @@ calf, chest and core trade-offs accepted for the pilot.
 on the QA account (in progress). The recovery script stays unapplied. Adaptive Programs stay disabled and
 the home workouts unpublished; no Program, enrolment, permission, Stripe or spending change.
 
-## 2026-12-05 — Mobile QA findings and the Training Experience Redesign recorded (planning record)
+## 2026-12-05 — Mobile QA round 1 recorded; findings QA-01 to QA-12 (planning record)
+
+Owner's mobile QA round 1 on the QA account: **complete with documented exceptions** (offline completion and
+sync, and progression after deleting a workout, still unverified; not a claim that the release is bug-free).
+Twelve findings recorded and classified (§10.16c, §10.17–§10.19): confirmed bugs QA-02 (Swap ranking and
+wording), QA-11 (rest timer after leaving and returning) and QA-12 (offline reopen); UX improvements QA-01,
+03, 04, 05, 06, 07; exploratory QA-04 intro, QA-05 behaviour part, QA-08; expansion QA-09, QA-10.
+**Owner decisions:** the QA-02 fix slot approved (after the 4.3.9H phase 4 sign-off, before phase 6); the
+documents-only redesign audit alongside phase 5 and the redesign coordinated with or right after phase 6,
+approved in principle; preferred direction that adaptive Programs and the foundational training
+experience are ready before the formal paid launch (launch implications recorded, not adopted); Programs
+stay discoverable to users without access as a non-intrusive upgrade path; the Gym Visual order now waits
+for the comprehensive catalog coverage audit. No phase reordered or renumbered; nothing implemented.
+
+## 2026-12-05 — Mobile QA findings and the Training Experience Redesign recorded (planning record, superseded by the entry above)
 
 From the owner's mobile QA on the QA account (in progress, not complete): QA-02 Swap ranking recorded as a
 confirmed defect (§10.16c, reproduced in code); QA-01, QA-03, QA-04 and QA-05 recorded as the Training
