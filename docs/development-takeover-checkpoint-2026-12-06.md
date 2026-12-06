@@ -3,6 +3,38 @@
 This is a partial investigation, not an approval or phase sign-off. It supplements the handoff in
 PR #176; its observations are pinned to `main` 1f3e193 and the PR heads listed below.
 
+## Continuation checkpoint: revision 4 experiments
+
+Effi authorized implementation of the coverage correction and approved #178's equipment-rule
+direction. The catalog release 3 audit must therefore assess and prepare instructions for both
+the anchored and the band-behind-the-upper-back versions; the catalog data change still needs its
+own approval. Gym Visual matching remains deferred.
+
+Three exploratory changes were run in memory against the full-volume 5,120-case matrix at #177
+head; none was saved to the product or migration, and these numbers are not a replacement for the
+beginner-ramp matrix or the final comparison:
+
+1. Cut Full B's Dead Bug before its Romanian deadlift and add two Dead Bug sets to Full C. All
+   hard checks passed, but 42 weeks still had zero hamstring effective sets; core-coverage flags
+   increased by 172, carry flags by 128, and core-volume flags by 44. Reject this candidate.
+2. Replace Full C's Goblet Squat with three Dumbbell Romanian Deadlift sets and make the squat a
+   length-plan addition. All hard checks passed and all 128 hamstring volume flags disappeared,
+   but quad-volume flags increased by 512 and hamstring recovery flags by 256. Reject this
+   unrestricted candidate; it changes longer sessions as well as 30-minute sessions.
+3. Keep both Full C movements in the Routine, make the Romanian deadlift essential and trim the
+   squat last. All hard checks passed and all 128 hamstring volume flags disappeared, but quad
+   flags increased by 256, core-volume flags by 128, carry-coverage flags by 128, and hamstring
+   recovery flags by 256. Reject this unrestricted candidate.
+
+In the affected dumbbells-only Full C, the original essential floors are three sets each for
+Goblet Squat, floor press and row. A two-set dumbbell Romanian deadlift with 90 seconds' rest
+does not fit alongside these at 30 minutes under the current detailed estimator. Re-authoring
+the 30-minute week may require a length-specific plan or another principled redistribution; do
+not silently relax the existing floor or shorten the prescribed rest to make the matrix pass.
+Verify the resulting behavior through the real adaptation and stored-plan paths, compare absolute
+weekly muscle coverage including core and quads, and examine recovery flags as well as totals.
+No candidate has yet satisfied all requirements; implementation and regeneration remain open.
+
 ## Current work
 
 - #173 and #175 merged. #177 (`e4a8c70`) makes revision 4 the default and regenerates the Phase 4
