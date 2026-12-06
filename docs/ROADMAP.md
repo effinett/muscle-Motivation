@@ -1035,6 +1035,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
     setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
     they are built once.
+  - **Phase 5 storage: PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
+    (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
+    read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
+    2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,
+    replay and recovery, 94/94. Each migration needs its own approval; publication is a later step.
   - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
     gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
@@ -1671,6 +1676,10 @@ exercise-metadata seam). Audit and extend; do not recreate.
     3. **Catalog release 3** applies the approved additions (its own guarded migration and approval).
     4. Only when there is confidence that the remaining planned Programs will not need substantial further
        catalog expansion is the bulk order proposed to the owner. No spending is authorized.
+    **Step 1 first pass (2026-12-06):** `docs/program-exercise-requirements-survey.md`, generated from every
+    Program's current Routines with the shared rules: 27 distinct gap exercises across 9 Programs under the owner's per-Program setup direction (revised 2026-12-06; never force a setup that compromises a Program's purpose — recommend a better-suited Program instead), a
+    first-pass proposal per gap (audit candidate / accept a restructure / accept an honest limit) for trainer review,
+    and the catalog coverage baseline for the audit. `home_fat_loss` requirements are set at document level (`docs/home-fat-loss-exercise-requirements.md`).
     **Dependency (made explicit 2026-12-06):** this places the order after step 1's survey of every planned
     Program, which can run as documents alongside 4.3.9H phases 5–6, and before 4.3.8's copy lock (G7).
     If the survey cannot finish in time, the owner chooses between delaying the copy lock and a second,
