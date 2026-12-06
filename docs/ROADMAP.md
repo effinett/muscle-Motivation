@@ -1671,6 +1671,10 @@ exercise-metadata seam). Audit and extend; do not recreate.
     3. **Catalog release 3** applies the approved additions (its own guarded migration and approval).
     4. Only when there is confidence that the remaining planned Programs will not need substantial further
        catalog expansion is the bulk order proposed to the owner. No spending is authorized.
+    **Step 1 first pass (2026-12-06):** `docs/program-exercise-requirements-survey.md`, generated from every
+    Program's current Routines with the shared rules: 42 distinct gap exercises across 9 Programs, a
+    first-pass proposal per gap (add / accept a restructure / accept an honest limit) for trainer review,
+    and the catalog coverage baseline for the audit. `home_fat_loss` is surveyed once its Routines exist.
     **Dependency (made explicit 2026-12-06):** this places the order after step 1's survey of every planned
     Program, which can run as documents alongside 4.3.9H phases 5–6, and before 4.3.8's copy lock (G7).
     If the survey cannot finish in time, the owner chooses between delaying the copy lock and a second,
