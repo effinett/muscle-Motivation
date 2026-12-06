@@ -66,7 +66,25 @@ verify the actual generated and stored plan. Re-run both matrices, tests and p5_
 
 The separate offline architecture audit is in **PR #180**; it recommends a narrowly scoped offline
 resume/finish path and records current unchecked set-write errors, identity risks and approval gates.
-An independent review is pending. Do not duplicate it in this handoff PR.
+An independent review confirmed the main findings and added race, expiry and rollback-compatibility
+tests. The separate gym-duration review is in **PR #181**; an independent review reproduced its
+counts. Both retain their owner approval gates. Do not duplicate them in this handoff PR.
+
+Independent review of the short-week simulation identified additional requirements before adoption:
+resolve a serialized length-specific plan **before** both stand-in mapping and the beginner ramp;
+check mapped floors independently; prove the selector receives frequency and length for optional
+sessions and round-trips through p5_4; test mixed-length weeks and frequency changes. The Hamstring
+Walkout is catalogued as intermediate, so its suitability and progression for beginners needs an
+explicit fitness review. Compare case-level changes, direct and weighted sets, recovery and unknown
+metadata; aggregate trigger counts can conceal offsetting regressions. The existing example also
+has zero calf sets, so a no-new-zero check alone is insufficient for a comprehensive coverage claim.
+
+Older PR merge-tree assessment against `main` 1f3e193: #159, #149, #144 and #131 merge cleanly;
+#145 conflicts in ROADMAP and ROADMAP-HISTORY; #143 conflicts in ROADMAP, the Supabase README and a
+migration-count test. A clean merge is not approval or proof that a PR is current. #143 changes the
+live Advanced Muscle split and reports its database migration already applied; #131's guarded draft
+predates the current catalog and requires fresh content and starting-state review. Do not apply,
+merge or close either on this evidence alone.
 
 ## Current work
 
