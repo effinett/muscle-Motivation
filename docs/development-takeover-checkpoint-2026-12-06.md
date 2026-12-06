@@ -1,0 +1,79 @@
+# Development takeover checkpoint — 2026-12-06
+
+This is a partial investigation, not an approval or phase sign-off. It supplements the handoff in
+PR #176; its observations are pinned to `main` 1f3e193 and the PR heads listed below.
+
+## Current work
+
+- #173 and #175 merged. #177 (`e4a8c70`) makes revision 4 the default and regenerates the Phase 4
+  package and pending p5_4; its final coverage review remains open. The migration is not approved
+  or applied. #178 (`e8cfe66`) proposes the Band Chest Press requirement correction; it is open.
+- #174 (`3341904`) is open; matching is deferred. Its earlier review finding has a reported fix on
+  the current head, but the outdated thread remains unresolved. #176 (`acdeaee`) is open and its
+  handoff predates #177 and #178.
+- QA-11 and the QA-02 wording fix merged as #168 and #169. Do not repeat them. The catalog audit,
+  shared movement model, offline architecture audit and TX-1 proposal remain to be completed.
+- Phase 5 applications remain individually approval-gated; p5_3 also needs security review. The
+  gym Muscle Gain duration review remains outstanding. No production changes are authorized here.
+
+## Revision 4 coverage review
+
+**Hold #177 for correction and renewed review.** Its own matrix identifies 128 of 5,120 full-volume
+weeks with no effective hamstring sets: three days, 30 minutes, without sliders. In the documented
+dumbbells-only Full C example, strict trimming drops both Hamstring Walkout sets while retaining
+three sets each of squat, floor press and row; the other two days have no surviving hinge. A ratio
+flag against the gym week is not an adequate substitute for an absolute weekly coverage invariant.
+
+Candidate direction: re-author the affected three-day short week to reserve time for a suitable
+hamstring movement, redistributing existing sets across sessions and reducing redundant work as
+needed. Evaluate a dumbbell Romanian deadlift in a full-body session and the walkout when suitable;
+do not treat them as interchangeable without reviewing loading, experience and equipment. Preserve
+all essential movement floors, prescribed rest and the strict detailed estimate. This is a proposal,
+not an asserted tested solution: quantify the exact set trade-offs and check all equipment, ability
+and beginner-ramp combinations before selecting it. Add a hard weekly zero-coverage check where a
+viable movement exists; keep honest equipment limitations explicit rather than inventing substitutes.
+Rerun both 5,120-case matrices, examine all affected muscle and movement coverage, regenerate the
+review documents and p5_4, and re-run the isolated storage checks before seeking final sign-off.
+
+## Independent #178 review
+
+The patch adds bands alone as an alternative in the existing any-of/all-of requirement contract;
+`canPerform` accepts either alternative and still rejects missing bands. Its tests cover the four
+stated inventory cases. The published page's wrapped-band instructions support the chosen direction;
+the catalog's anchored-only instructions remain a documented inconsistency to resolve before that
+catalog instruction is presented for the unanchored version. No code defect identified in this
+limited review; no production catalog change or merge is authorized. Review the current head again
+if the shared requirements contract or planned consumer changes.
+
+## Older open PRs
+
+All six have successful historical `verify` runs on their current heads, not proof against current
+main. #159 is a broad food validation/quarantine change and needs a fresh review and integration
+assessment; #149 is the WhatsApp prefill; #145 records workout-length scope that may now be
+superseded by the current roadmap and implementation; #144 is iOS Chrome install guidance; #143
+contains schedule wiring for an already-applied migration and needs special attention to live-member
+effects; #131 is an unapplied, explicitly held Home Fat Loss draft with stale pinned counts and
+content assumptions. None has been merged or closed by this audit. Recheck current conflicts,
+equivalence and owner decisions before disposition; don't infer that an old green run makes it ready.
+
+## Audit starting points and remaining evidence
+
+- The existing all-Program survey is a preliminary 177-exercise snapshot with 27 distinct gaps and
+  seven candidates. QA-09 must additionally cover custom Routines and Quick Sessions, and evaluate
+  quality, equipment, progression and redundancy; do not count the survey as the comprehensive audit.
+- QA-02/QA-10 require one shared movement model, with variant details above equipment within an
+  eligibility tier, existing safeguards unchanged, and benchmark and Swap golden-list updates.
+  The model follows Phase 4 sign-off and precedes phase 6; do not duplicate the existing resolver.
+- QA-12: `sw-policy.js` and `sw-runtime.js` currently exclude HTML, scripts, API and user data from
+  the static cache; the documented offline-reopen failure is therefore consistent with the design.
+  `workout.html` stores timer metadata locally, but this observation alone does not prove durable
+  offline set writes, completion or sync. Audit auth, local persistence, conflict/idempotency,
+  privacy, eviction and update lifecycle before recommending a design. Cache-policy changes need
+  separate owner approval.
+- TX-1 must examine Home, Train, Program pages, history, custom Routines and Quick Sessions for free,
+  individual-purchase and membership access. Preserve education and coordinate controls with adaptive
+  phase 6; TX-2 requires separate design approval. The full audit and cohesive proposal are outstanding.
+
+GitHub Actions `verify` was successful for the then-current heads of all ten open PRs on 2026-12-06.
+Only #174 had a review thread; it was outdated and unresolved. This checkpoint does not constitute a
+complete code review, a local verification run, or confirmation of present mergeability.
