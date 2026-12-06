@@ -673,6 +673,21 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   week built under the same detailed estimate (`gymDetailed()`); the package also shows the live gym
   prescription.
 
+### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
+
+- **What it owns:** saving and restoring the live workout's rest period, so leaving the workout, reloading
+  or reopening the app resumes it. `workout.html` keeps the display (`startRest` / `stopRest`) and calls
+  `restoreRest()` from `showActiveView()`.
+- **Contract:** one saved start per workout under `wkt_rest_<workoutId>` (device-local, like
+  `wkt_start_<id>`); `restore` returns it only while active; a rest expires `EXPIRE_SEC` (15 min) after it
+  started and is then removed, never restarted; a future or unreadable value is discarded; `sweep` removes
+  other workouts' rests only once expired. Cleared on Done Resting, un-ticking a set, finishing and
+  discarding (all through `stopRest`).
+- **Invariants:** a workout never shows another workout's rest; an active rest is never cancelled early;
+  rest stays a default, never a limit. Pure (storage and clock injected). The offline architecture audit
+  (§10.19) may fold it into one local workout-state store. Tests: `rest-timer.test.js` (module, the page's
+  real functions in a VM, wiring).
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.
