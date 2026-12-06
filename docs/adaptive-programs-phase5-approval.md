@@ -6,8 +6,9 @@
 > embeds their length plans and is regenerated then). Design and isolated test: `docs/adaptive-programs-phase5-storage.md` (94/94).
 
 Each migration is applied only after its own explicit approval, in order p5_1 → p5_2 → p5_3, each
-through `apply_migration` (tracked), never `execute_sql`. Immediately before each one, the read-only
-preflight below is re-run and must match. **Recoveries are never run automatically.**
+through `apply_migration` (tracked), never `execute_sql`. Immediately before each one, its own
+**stage preconditions** (§0a) are re-checked read-only and must hold. §0 is the starting snapshot only.
+**Recoveries are never run automatically.**
 
 ## 0. Production preflight (read-only, 2026-12-06 17:15 UTC)
 
@@ -22,6 +23,21 @@ preflight below is re-run and must match. **Recoveries are never run automatical
 | `program_routines` policies | `program_routines_read_entitled` r, permissive, `{authenticated}` | exactly that ✓ |
 | `workout_templates_select` expression (md5) | `8e0f8696a1da865d4f21b75766c8ee10` (= the reviewed `SELECT_POLICY_BEFORE`) | `8e0f8696…ee10` ✓ |
 | Row-level security on `workout_templates`, `program_routines`, `profiles` | on, not forced | on, not forced ✓ |
+
+## 0a. Stage preconditions (re-checked immediately before each step)
+
+The common rows hold at every stage: dependencies present; `workout_templates` and `program_routines`
+policy sets exactly as in §0; RLS on and not forced.
+
+| Before | Latest migration is | `program_routine_variants`, `mm_private`, helper | `profiles.equipment` | `workout_templates_select` md5 |
+|---|---|---|---|---|
+| **p5_1** | `20261205231336` | absent (index name free) | absent | `8e0f8696…ee10` (original) |
+| **p5_2** | p5_1's version (recorded at apply) | present, exactly as p5_1 verifies it (one policy, `authenticated:SELECT`, definer helper not executable by `anon`), **0 rows** | absent | original |
+| **p5_3** | p5_2's version | as before p5_2, still 0 rows | present: `text[]`, nullable, no default | original (p5_3 itself refuses anything else, and accepts the complete post-text only as a replay) |
+| **p5_4** (held) | p5_3's version | as before p5_3 | present | the reviewed post-p5_3 text |
+
+A step whose own preconditions do not hold is not applied: the deviation is reported for review. Each file
+also enforces its preconditions itself and aborts with nothing changed.
 
 ## 1. p5_1 — `program_routine_variants` (new table) — for approval
 
