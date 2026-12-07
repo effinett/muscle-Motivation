@@ -170,6 +170,78 @@ test('missing quarantine module blocks a direct external save before any write',
   } finally { global.nqIsQuarantined = original; }
 });
 
+test('missing quarantine module blocks stale selections and shows search error', async () => {
+  const originalCheck = global.nqIsQuarantined;
+  const originalToast = global.showToast;
+  const originalOpen = global.nuOpenUsdaCard;
+  const notices = [];
+  let opened = 0;
+  global.nqIsQuarantined = undefined;
+  global.showToast = (message) => notices.push(message);
+  global.nuOpenUsdaCard = () => { opened++; };
+  try {
+    nu_usdaResults = [nuNormalizeUsdaFood({ fdcId: GOOD_MAYO, description: 'Old result', nutrients: {} })];
+    nu_ownMatches = [{ name: 'Old favorite', usda_fdc_id: GOOD_MAYO }];
+    nuPickUsda(0);
+    nuPickOwn(0);
+    await nuQuickAdd('usda', 0);
+    await nuQuickAdd('own', 0);
+    assert.strictEqual(opened, 0);
+    assert.strictEqual(notices.length, 4);
+    assert.ok(notices.every((message) => /checks are unavailable/i.test(message)));
+    await nuRunUsdaSearch('mayo');
+    assert.match(el('nuUsdaStatus').textContent, /checks are unavailable/i);
+    assert.deepStrictEqual(nu_usdaResults, []);
+  } finally {
+    global.nqIsQuarantined = originalCheck;
+    global.showToast = originalToast;
+    global.nuOpenUsdaCard = originalOpen;
+  }
+});
+
+test('missing quarantine module preflights all AI items before writing', async () => {
+  const originalCheck = global.nqIsQuarantined;
+  const originalSave = global.nuSaveLog;
+  let writes = 0;
+  global.nqIsQuarantined = undefined;
+  global.nuSaveLog = async () => { writes++; return { data: {}, error: null }; };
+  try {
+    await assert.rejects(nuAiLogItems([
+      { food: { name: 'Manual', source: 'manual' }, perUnit: {} },
+      { food: { name: 'External', usda_fdc_id: GOOD_MAYO }, perUnit: {} },
+    ], 'lunch', '2026-12-06'), /checks are unavailable/i);
+    assert.strictEqual(writes, 0);
+  } finally { global.nqIsQuarantined = originalCheck; global.nuSaveLog = originalSave; }
+});
+
+test('missing quarantine module allows manual insert and historical edit', async () => {
+  const originalCheck = global.nqIsQuarantined;
+  const originalUpsert = global.nuUpsertFood;
+  const originalFrom = global.supabaseClient.from;
+  const writes = [];
+  global.nqIsQuarantined = undefined;
+  global.nuUpsertFood = async () => null;
+  global.supabaseClient.from = (table) => {
+    assert.equal(table, 'food_logs');
+    const q = { insert(row) { writes.push(['insert', row]); return q; },
+      update(row) { writes.push(['update', row]); return q; },
+      eq() { return q; }, select() { return q; },
+      async single() { return { data: { id: '1' }, error: null }; } };
+    return q;
+  };
+  try {
+    const manual = { name: 'Manual shake', calories: 120, protein: 20, carbs: 5, fat: 2, servings: 1 };
+    assert.ifError((await nuSaveLog('u1', manual)).error);
+    assert.ifError((await nuSaveLog('u1', { ...manual, id: 'existing' })).error);
+    assert.deepStrictEqual(writes.map(([op]) => op), ['insert', 'update']);
+    assert.ok(writes.every(([, row]) => !Object.hasOwn(row, 'source')));
+  } finally {
+    global.nqIsQuarantined = originalCheck;
+    global.nuUpsertFood = originalUpsert;
+    global.supabaseClient.from = originalFrom;
+  }
+});
+
 test('AI logging preflights all items before writing any food', async () => {
   const original = global.nuSaveLog;
   let writes = 0;
