@@ -141,7 +141,12 @@ The pure candidate-reranking intelligence behind every food search — extracted
      panel-rule changes also bump the barcode request version. Remove an entry only after
      re-verifying the upstream record.
      Stale search responses are filtered on receipt and cache reads, with another check at
-     selection and before logging, including Quick Log. Unlisted-alcohol tolerance remains a
+     selection and before logging, including Quick Log. If the browser quarantine module fails
+     to load, searches and barcode lookup fail with a retry message, and identifiable external
+     saved foods cannot be re-logged; unrelated manual entries remain available. Historical
+     rows are not mislabeled as known bad solely because the check is unavailable. Records with
+     no retained external identity remain indistinguishable from manual entries.
+     Unlisted-alcohol tolerance remains a
      bounded plausibility heuristic: it can admit incorrectly reported liquid panels and does
      not verify alcohol content.
      Older community-food reusable definitions that were stored without a GTIN cannot be

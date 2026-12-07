@@ -129,7 +129,7 @@ global.supabaseClient = {
   from: () => { throw new Error('DB must not be touched'); },
 };
 global.showToast = () => {};
-['food-core.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 nu_favorites = []; nu_favKeys = {}; nu_ownFoods = []; nu_corrections = [];

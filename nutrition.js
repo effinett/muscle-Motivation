@@ -42,10 +42,26 @@ function nuFmtDateLong(dateStr) {
 // Rounding + macro scaling (nuRound, nuRound1, nuScaleMacros) live in
 // food-core.js — loaded before this file on every page and in the tests.
 
-// Known-inaccurate external foods (food-quarantine.js). Reuse paths never
-// re-log one; history keeps it, tagged. Missing module → nothing quarantined.
+// Known-inaccurate external foods (food-quarantine.js). If its script is
+// unavailable, do not reuse identifiable external foods without the check.
+// A genuinely manual entry without external provenance remains available.
+function nuQuarantineReady() { return typeof nqIsQuarantined === 'function'; }
+function nuQuarantineMessage() {
+  return nuQuarantineReady() ? 'This food has a data issue. Search for another food.'
+    : 'Food safety checks are unavailable. Reload and try again; manual entry is still available.';
+}
+function nuExternalIdentity(food) {
+  if (!food || typeof food !== 'object') return false;
+  return [food, food.raw_food, food.raw_source_data, food.raw].some(function (o) {
+    if (!o || typeof o !== 'object') return false;
+    return ['usda_fdc_id', 'fdc_id', 'fdcId', 'gtin_upc', 'gtinUpc'].some(function (k) {
+      return o[k] != null && String(o[k]) !== '';
+    }) || (typeof o.food_key === 'string' && /^(usda|gtin):/.test(o.food_key))
+      || /^(usda|openfoodfacts|off)$/i.test(String(o.source || ''));
+  });
+}
 function nuQuarantined(o) {
-  return typeof nqIsQuarantined === 'function' && nqIsQuarantined(o);
+  return nuQuarantineReady() ? nqIsQuarantined(o) : nuExternalIdentity(o);
 }
 
 var NU_MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -168,7 +184,7 @@ async function nuUpsertFood(userId, food, src) {
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
 async function nuSaveLog(userId, entry) {
-  if (!entry.id && nuQuarantined(entry.src)) return { error: new Error('Food has a data issue. Search for another food.') };
+  if (!entry.id && nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
 
@@ -375,7 +391,7 @@ async function nuSave(opts) {
 
   if (!name) { showToast('Enter a food name.'); return; }
   if (!document.getElementById('nuFoodId').value && nuQuarantined(nu_pendingSource)) {
-    showToast('This food has a data issue. Search for another food.'); return;
+    showToast(nuQuarantineMessage()); return;
   }
   if (NU_MEALS.indexOf(meal) === -1) { showToast('Pick a meal.'); return; }
   if (!servings || servings <= 0) servings = 1;
@@ -609,7 +625,7 @@ async function nuQuickAdd(kind, i) {
   var own = (kind === 'own');
   var item = own ? nu_ownMatches[i] : nu_usdaResults[i];
   if (!item) return;
-  if (nuQuarantined(item)) { showToast('This food has a data issue. Search for another food.'); return; }
+  if (nuQuarantined(item)) { showToast(nuQuarantineMessage()); return; }
   nu_quickAdding = true;
   try {
     var fdcId = own ? (item.raw_food && item.raw_food.fdcId) : item.usda_fdc_id;
@@ -815,7 +831,7 @@ function nuRenderOwnResults(q) {
 function nuPickOwn(i) {
   var item = nu_ownMatches[i];
   if (!item) return;
-  if (nuQuarantined(item)) { showToast('This food has a data issue. Search for another food.'); return; }
+  if (nuQuarantined(item)) { showToast(nuQuarantineMessage()); return; }
   nuPickTelemetry(i, 'own');
   if (nu_usdaAbort) { try { nu_usdaAbort.abort(); } catch (e) {} nu_usdaAbort = null; }
   if (nu_usdaTimer) { clearTimeout(nu_usdaTimer); nu_usdaTimer = null; }
@@ -904,6 +920,7 @@ function nuQueryCachePut(q, foods, community) {
 // adapter, the one manual-search caller passes { signal }.)
 async function nuUsdaSearch(query, opts) {
   opts = opts || {};
+  if (!nuQuarantineReady()) throw new Error(nuQuarantineMessage());
   var s = await supabaseClient.auth.getSession();
   var token = s.data.session && s.data.session.access_token;
   if (!token) throw new Error('Not authenticated');
@@ -1405,7 +1422,7 @@ function nuApplySearchQuantity(f) {
 function nuPickUsda(i) {
   var f = nu_usdaResults[i];
   if (!f) return;
-  if (nuQuarantined(f)) { showToast('This food has a data issue. Search for another food.'); return; }
+  if (nuQuarantined(f)) { showToast(nuQuarantineMessage()); return; }
   // Community rows report as 'branded' (the telemetry vocabulary has no
   // separate source for them yet).
   nuPickTelemetry(i, (f.group === 'branded' || f.group === 'community') ? 'branded' : 'generic');
@@ -1727,6 +1744,7 @@ function nuManualBarcode() {
 // Look the code up through the server proxy. Success stops the camera and opens
 // the EXISTING selected-food card (nuPickUsda) with the matched food.
 async function nuBarcodeLookup(code) {
+  if (!nuQuarantineReady()) { nuScanSetStatus(nuQuarantineMessage(), 'error'); return; }
   nu_scanBusy = true;
   nuScanSetStatus('Looking up ' + code + '…', 'loading');
   try {
@@ -2298,6 +2316,7 @@ async function nuLogSavedMeal(savedMeal, meal, date, report) {
 function nuSkippedNote(report) {
   var names = (report && report.skipped) || [];
   if (!names.length) return '';
+  if (!nuQuarantineReady()) return ' Skipped ' + names.join(', ') + ' — food safety checks are unavailable. Reload and try again.';
   return ' Skipped ' + names.join(', ') + ' — its nutrition data has a known error; log it again from search.';
 }
 
@@ -2703,7 +2722,7 @@ async function nuAiLogItems(items, meal, date) {
   if (!uid) throw new Error('Not authenticated');
   if ((items || []).some(function (it) {
     return !it.unmatched && !it.needsChoice && !it.needsClarification && nuQuarantined(it.food);
-  })) throw new Error('A food has a data issue. Search for another food.');
+  })) throw new Error(nuQuarantineMessage());
   var count = 0;
   for (var i = 0; i < (items || []).length; i++) {
     var it = items[i];

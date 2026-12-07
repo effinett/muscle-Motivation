@@ -992,7 +992,7 @@
           if (dm.estimated) sub.push('<span class="ai-est-badge" title="Estimated portion — tap to adjust">Est.</span> ' + nuEsc(dm.serving));
           // Known-inaccurate external food (food-quarantine.js): history is never
           // rewritten — the row keeps what was logged and is visibly tagged.
-          if (nuQuarantined(l)) sub.push('<span class="ai-est-badge" title="This food\'s source data has a known error — tap to correct the entry">Data issue</span>');
+          if (nuQuarantineReady() && nuQuarantined(l)) sub.push('<span class="ai-est-badge" title="This food\'s source data has a known error — tap to correct the entry">Data issue</span>');
           sub.push(nuEsc(dm.macroSummary));
           return '<div class="food-row" data-id="' + l.id + '" onclick="editEntry(this)">' +
             '<div class="food-main">' +

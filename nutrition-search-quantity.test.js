@@ -109,7 +109,7 @@ global.supabaseClient = {
   auth: { getSession: async () => ({ data: { session: { access_token: 't', user: { id: 'u1' } } } }) },
   from: () => { throw new Error('DB must not be touched'); },
 };
-['food-core.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 nu_favorites = []; nu_favKeys = {}; nu_ownFoods = [];

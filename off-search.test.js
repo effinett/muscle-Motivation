@@ -253,7 +253,7 @@ const ctx = vm.createContext({
   showToast: () => {},
 });
 ctx.window = ctx;
-['food-core.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
 });
 vm.runInContext('nu_favorites = []; nu_favKeys = {}; nu_ownFoods = []; nu_corrections = [];', ctx);

@@ -127,6 +127,49 @@ test('stale search responses, in-memory cache, selection and AI logging reject q
   } finally { global.fetch = origFetch; global.showToast = origToast; global.nuOpenUsdaCard = origOpen; }
 });
 
+test('missing quarantine module blocks external reuse and search but permits manual entries', async () => {
+  const original = global.nqIsQuarantined;
+  const originalFetch = global.fetch;
+  const originalSave = global.nuSaveLog;
+  let fetches = 0;
+  const writes = [];
+  global.nqIsQuarantined = undefined;
+  global.fetch = async () => { fetches++; throw new Error('must not fetch'); };
+  global.nuSaveLog = async (_uid, entry) => { writes.push(entry.name); return { data: { id: '1' }, error: null }; };
+  try {
+    for (const item of [{ usda_fdc_id: BAD_MAYO }, { food_key: 'usda:' + BAD_MAYO },
+      { gtin_upc: '00123456789012' }, { raw_food: { fdcId: BAD_MAYO } }, { source: 'usda' }]) {
+      assert.ok(nuQuarantined(item));
+    }
+    assert.ok(!nuQuarantined({ name: 'Manual shake', source: 'manual' }));
+    await assert.rejects(nuUsdaSearch('mayo'), /checks are unavailable/i);
+    await nuBarcodeLookup('123456789012');
+    assert.match(el('nuScanStatus').textContent, /checks are unavailable/i);
+    assert.equal(fetches, 0);
+    const report = {};
+    const count = await nuLogSavedMeal({ items: [
+      { name: 'External', usda_fdc_id: BAD_MAYO },
+      { name: 'Manual shake', source: 'manual' },
+    ] }, 'lunch', '2026-12-06', report);
+    assert.equal(count, 1);
+    assert.deepStrictEqual(writes, ['Manual shake']);
+    assert.match(nuSkippedNote(report), /checks are unavailable/i);
+  } finally {
+    global.nqIsQuarantined = original;
+    global.fetch = originalFetch;
+    global.nuSaveLog = originalSave;
+  }
+});
+
+test('missing quarantine module blocks a direct external save before any write', async () => {
+  const original = global.nqIsQuarantined;
+  global.nqIsQuarantined = undefined;
+  try {
+    const result = await nuSaveLog('u1', { src: { usda_fdc_id: BAD_MAYO } });
+    assert.match(result.error.message, /checks are unavailable/i);
+  } finally { global.nqIsQuarantined = original; }
+});
+
 test('AI logging preflights all items before writing any food', async () => {
   const original = global.nuSaveLog;
   let writes = 0;
@@ -181,7 +224,7 @@ test('saved meals / Copy Yesterday log the rest, skip it, and say which', async 
 test('history is never rewritten: the log view only tags the row', () => {
   const html = fs.readFileSync(path.join(__dirname, 'nutrition.html'), 'utf8');
   assert.match(html, /<script src="food-quarantine\.js"><\/script>\s*\n?\s*<script src="food-telemetry\.js">/, 'loaded before nutrition.js');
-  assert.match(html, /if \(nuQuarantined\(l\)\) sub\.push\('<span class="ai-est-badge"[^>]*>Data issue<\/span>'\)/);
+  assert.match(html, /if \(nuQuarantineReady\(\) && nuQuarantined\(l\)\) sub\.push\('<span class="ai-est-badge"[^>]*>Data issue<\/span>'\)/);
   const nutrition = fs.readFileSync(path.join(__dirname, 'nutrition.js'), 'utf8');
   assert.ok(!/from\('food_logs'\)\s*\.update\([^)]*quarantin/i.test(nutrition), 'no code path rewrites a log for quarantine');
 });
