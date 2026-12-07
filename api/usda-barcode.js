@@ -131,7 +131,9 @@ async function lookupOpenFoodFacts(code) {
         const d = await r.json();
         settled = true;
         // Exact-barcode guard, zero-pad insensitive — same rule as the USDA path.
-        if (d && d.status === 1 && d.product && gtinKey(d.code || d.product.code || digits) === key) {
+        if (d && d.status === 1 && d.product && [d.code, d.product.code].every(function (v) {
+          return !v || gtinKey(v) === key;
+        })) {
           food = offToFood(d.product, digits);
         }
       }

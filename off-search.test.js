@@ -114,6 +114,7 @@ test('searchOpenFoodFacts: identifies itself, US-only, fills label servings, rem
     assert.strictEqual(r.foods[0].servingSize, null, 'per 100 g until a serving is known');
   });
   assert.strictEqual(off.offServingMemo.size, 0, 'a failed serving read is not remembered');
+  assert.ok(off.offSearchMemo.has('royo'), 'the overall search response is still memoized for an hour, including any exclusion caused by the failed serving read');
 
   resetOff();
   await withFetch(async () => { throw new Error('network'); }, async () => {
@@ -145,6 +146,19 @@ test('search enriches tiny servings before validation without accepting impossib
     servings: { '100000000001': { code: '100000000099', serving_quantity: 1, serving_quantity_unit: 'g' } } });
   const rejected = await withFetch(mismatch.impl, () => off.searchOpenFoodFacts('royo', ['royo']));
   assert.deepStrictEqual(rejected.foods, [], 'a different product cannot supply the serving');
+  resetOff();
+  const conflicting = offWorld({ hits: [hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+    'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } })],
+    servings: { '100000000001': { code: '100000000099', serving_quantity: 1, serving_quantity_unit: 'g' } } });
+  const impl = async (url, init) => {
+    const response = await conflicting.impl(url, init);
+    if (!String(url).startsWith(off.OFF_PRODUCT_ENDPOINT)) return response;
+    const body = await response.json();
+    body.code = '100000000001';
+    return { ok: true, json: async () => body };
+  };
+  assert.deepStrictEqual((await withFetch(impl, () => off.searchOpenFoodFacts('royo', ['royo']))).foods, [],
+    'a matching outer code cannot mask a conflicting product code');
 });
 
 test('searchOpenFoodFacts: stays under their per-minute cap', async () => {

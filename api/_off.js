@@ -188,8 +188,10 @@ async function offFetchServing(code) {
   try {
     const d = await offFetchJson(OFF_PRODUCT_ENDPOINT + key + '?fields=code,serving_size,serving_quantity,serving_quantity_unit',
       OFF_SERVING_TIMEOUT_MS);
-    const returnedCode = d && (d.code || (d.product && d.product.code));
-    const sameCode = !returnedCode || String(returnedCode).replace(/\D/g, '').replace(/^0+/, '') === key.replace(/^0+/, '');
+    const returnedCodes = d ? [d.code, d.product && d.product.code] : [];
+    const sameCode = returnedCodes.every(function (code) {
+      return !code || String(code).replace(/\D/g, '').replace(/^0+/, '') === key.replace(/^0+/, '');
+    });
     const serving = (d && d.product && sameCode) ? offServing(d.product) : null;
     offServingMemo.set(key, { at: Date.now(), serving: serving });
     while (offServingMemo.size > OFF_SEARCH_MEMO_MAX) offServingMemo.delete(offServingMemo.keys().next().value);
