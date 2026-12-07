@@ -1,8 +1,8 @@
-# Bounded history-aware Program adaptation — design for review
+# Bounded history-aware Program adaptation — deferred future design
 
 ## Decision and scope
 
-Recommend **static, authored weekly improvements first**, followed by a **bounded history-aware selector within each existing Program session**. The selector would choose or reorder only trainer-authored alternatives and set steps that satisfy the session's movement floors, equipment, ability, experience, progression and duration rules. It is not an unrestricted workout generator or a way to repay missed sets. This is a design, not authorization to activate or a claim that recorded sets measure effort.
+Owner-approved direction: release **static authored plans first**. A **bounded history-aware selector within each existing Program session** is a future capability and an input to Muscle AI development; its implementation is not a prerequisite for initial Adaptive Programs. The selector would choose or reorder only trainer-authored alternatives and set steps that satisfy the session's movement floors, equipment, ability, experience, progression and duration rules. It is not an unrestricted workout generator or a way to repay missed sets. This is a design, not authorization to activate or a claim that recorded sets measure effort.
 
 | Approach | Benefits | Limits |
 |---|---|---|

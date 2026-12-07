@@ -636,8 +636,9 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   frequency and length before experience, equipment mapping, trimming and ramp; an applicable length
   without a valid frequency fails closed, while other unmatched contexts use the base plan. An override
   may specify `routineAdd` rows, which enter the same equipment and ability resolution as written rows;
-  gym sessions do not select these home overrides. The 2-day Full A/B and 3-day Full C 30-minute candidates reduce specified
-  per-session floors to preserve weekly hamstring work. Phase 6 must pass the actual frequency and
+  gym sessions do not select these home overrides. Selected two- through six-day 30-minute sessions
+  and affected 45/60-minute sessions use these overrides for weekly coverage. Thus frequency must be
+  supplied for any applicable length, not only 30 minutes. Phase 6 must pass the actual frequency and
   length, validate missing/stale frequency and mixed-length weeks, and test persisted payloads before
   this contract is activated. These workouts and p5_4 remain held for final owner review.
 - **Abilities (catalog release 2).** `ABILITY_REQUIREMENTS` (exercise id → `{ ability, note }`): such an

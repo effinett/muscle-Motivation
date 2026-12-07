@@ -940,14 +940,20 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   phases: `docs/adaptive-programs-plan.md`.
   - **Short-week correction under review:** `docs/adaptive-programs-short-week-correction.md` proposes
     frequency-specific 30-minute floors and records absolute coverage gaps and pending Phase 6 and
-    isolated-storage validation. The proposed bounded, history-aware mixed-duration architecture and
-    its Phase 4/6 and offline dependencies are in `docs/adaptive-programs-history-aware-design.md`;
-    it does not authorize R14 or activation. `docs/adaptive-programs-duration-audit.md` records practical
+    isolated-storage validation (`docs/adaptive-programs-phase5-disposable-validation.md`; the
+    independently verified 177-row fixture and manifest are not yet available). Owner direction: initial release uses static authored plans; bounded
+    history-aware adaptation is an explicitly deferred future capability and input to Muscle AI,
+    **not a prerequisite for the initial Adaptive Programs release**. Its design and dependencies are
+    in `docs/adaptive-programs-history-aware-design.md`; it does not authorize R14 or activation.
+    `docs/fitness-programming-acceptance-standard.md` defines pilot fitness review and distinguishes
+    release requirements from optional optimization. Practical timed-workout observations are a QA
+    milestone before making stronger wall-clock duration claims; no universal reserve is imposed. `docs/adaptive-programs-duration-audit.md` records practical
     timing uncertainty and the proposed measurement approach. `docs/muscle-gain-programming-review.md` and the reproducible
     `docs/muscle-gain-representative-weeks.md` examine complete weeks and identify unresolved calf,
     mixed-duration and beginner-suitability gaps. Final workout review and p5_4 approval remain open.
     Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
     foundations, and #184 Training Experience proposal; their implementation gates remain in force.
+    `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.
@@ -1204,7 +1210,9 @@ with unbounded AI unit economics.**
 Goals · body stats · activity · preferences · targets · the plan produced in 4.3.7.
 
 ### 4.4.4 — Training intelligence
-Routines · programs · exercise history · workout history · consistency · relevant performance.
+Routines · programs · exercise history · workout history · consistency · relevant performance. The
+bounded history-aware Program adaptation design is an input to future Muscle AI development, subject to
+its own approval, data reliability and roadmap gates; it is not required for initial Adaptive Programs.
 
 ### 4.4.5 — Nutrition intelligence
 Calorie/protein/macro targets · today's intake · food history · adherence patterns.

@@ -24,9 +24,42 @@ test('short-week plans round-trip through JSON and apply only to their exact fre
     const chosen = PV.sessionPlan(p, { trainingDays: days, lengthMin: 30 });
     assert.notDeepStrictEqual(chosen.minSets, p.minSets);
     assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: String(days), lengthMin: 30 }).minSets, chosen.minSets);
-    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days, lengthMin: 45 }), p);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days, lengthMin: 90 }), p);
     assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days + 1, lengthMin: 30 }), p);
     assert.throws(() => PV.sessionPlan(p, { lengthMin: 30 }), /trainingDays is required/);
+  }
+});
+
+test('affected 45- and 60-minute weeks include calves without losing chest or hamstrings', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [2, 3]) for (const lengthMin of [45, 60]) for (const inventory of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+        const build = (previous) => M.EXPECTED_SPLITS[days].map((key) => {
+          const h = HOME[key], plan = Object.assign({}, h.plan);
+          if (previous) delete plan.sessionPlans;
+          return PV.adaptSession(h.routine, plan, { setup: 'home', inventory, slots: h.slots,
+            experience, abilities, completedInProgram: done, trainingDays: days, lengthMin });
+        });
+        const rows = build(false), before = PV.evaluateWeek(build(true), meta).muscles;
+        const muscles = PV.evaluateWeek(rows, meta).muscles;
+        assert.ok(rows.every((s) => s.fits));
+        assert.ok(muscles.Calves.direct >= 2);
+        assert.ok(muscles.Chest.direct >= before.Chest.direct && muscles.Hamstrings.direct >= before.Hamstrings.direct);
+        rows.forEach((s) => assert.strictEqual(new Set(s.exercises.map((e) => e.exercise_id)).size, s.exercises.length));
+      }
+    }
+  }
+});
+
+test('longer frequency-specific plans require a valid frequency', () => {
+  for (const [key, days, lengths] of [['full_b', 2, [45, 60]], ['full_c', 3, [45, 60]], ['lower_b', 4, [45]]]) {
+    const plan = HOME[key].plan;
+    for (const lengthMin of lengths) {
+      assert.throws(() => PV.sessionPlan(plan, { lengthMin }), /trainingDays is required/);
+      assert.throws(() => PV.sessionPlan(plan, { lengthMin, trainingDays: 1 }), /trainingDays is required/);
+      assert.notDeepStrictEqual(PV.sessionPlan(plan, { lengthMin, trainingDays: days }), plan);
+    }
   }
 });
 

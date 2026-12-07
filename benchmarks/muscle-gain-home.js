@@ -51,7 +51,7 @@ const PUSH_UP_NOTE = 'When 15 is easy, slow the lowering or raise your feet on a
 const ROWS = ['Barbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Single-Arm Cable Row', 'Dumbbell Row'];
 const ASSISTED_NOTE = 'Use the band that lets you reach the top of the range with control; a lighter band when 10 is easy.';
 const NEGATIVE_NOTE = 'Step up to the top, then lower over 3–5 seconds. Stop the set when a lowering gets shorter than 2 seconds.';
-const WALKOUT_NOTE = 'Keep your hips up the whole time; small, slow steps.';
+const WALKOUT_NOTE = 'Start with one or two small, controlled steps out and back. Lower your hips and reset between reps if needed; stop when you cannot keep control.';
 const PRESSES = ['Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press'];
 const SQUATS = ['Barbell Back Squat', 'Leg Press', 'Hack Squat'];
 const CURLS = ['Bicep Curl', 'Barbell Curl', 'Hammer Curl', 'Incline Dumbbell Curl'];
@@ -378,6 +378,15 @@ function generate(opts) {
         minSets, trim, routineAdd: [Object.assign({}, add.exercise, { sets: 2 })],
         add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== press)
       } }];
+      // In the two-day longer week, reserve a calf slot rather than relying on
+      // an addition that the trim-only branch never reaches.
+      const calf = hplan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
+      [45, 60].forEach((lengthMin) => hplan.sessionPlans.push({ trainingDays: 2, lengthMin, plan: {
+        essential: hplan.essential.concat([calf.exercise_id]),
+        minSets: Object.assign({}, hplan.minSets, { [calf.exercise_id]: 2 }),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== calf.exercise_id)
+      } }));
     }
     if (key === 'full_c' && opts.revision !== 3) {
       // The three-day short week retains a squat on Full A and a lunge on Full B.
@@ -392,6 +401,12 @@ function generate(opts) {
         plan: { minSets: Object.assign({}, hplan.minSets, { [squat]: 2, [row]: 2, [curl]: 2, [calf.exercise_id]: 2 }),
           essential: hplan.essential.concat([curl, calf.exercise_id]),
           routineAdd: [Object.assign({}, calf, { sets: 2 })], trim } }];
+      [45, 60].forEach((lengthMin) => hplan.sessionPlans.push({ trainingDays: 3, lengthMin, plan: {
+        minSets: Object.assign({}, hplan.minSets, { [calf.exercise_id]: 2, [row]: 2, [curl]: 3, [idOf('Farmer Carry')]: 2 }),
+        essential: hplan.essential.concat([calf.exercise_id, curl, idOf('Farmer Carry')]),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        trim: [{ sets: row, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== idOf('Farmer Carry')))
+      } }));
     }
     if (key === 'lower_b' && opts.revision !== 3) {
       // The four- and five-day weeks both include Lower B. Retain its authored
@@ -400,6 +415,7 @@ function generate(opts) {
       const plan = { minSets: Object.assign({}, hplan.minSets, { [calf]: 2 }),
         essential: hplan.essential.concat([calf]), trim: hplan.trim.filter((t) => t.cut !== calf) };
       hplan.sessionPlans = [4, 5].map((trainingDays) => ({ trainingDays, lengthMin: 30, plan }));
+      hplan.sessionPlans.push({ trainingDays: 4, lengthMin: 45, plan });
     }
     if (key === 'legs_b' && opts.revision !== 3) {
       // Keep calf and knee-flexion work while retaining three squat sets. The

@@ -26,37 +26,37 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 ### 2 days × 45 minutes
 
 - full_a (44:35): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 2×8–12, rest 90s
-- full_b (43:14): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
+- full_b (43:14): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Dead Bug 3×10–15, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 4 | 0 | 4 |
 | Back | 7 | 0 | 7 |
-| Shoulders | 5 | 0 | 5 |
+| Shoulders | 3 | 0 | 3 |
 | Biceps | 0 | 7 | 3.5 |
 | Triceps | 0 | 7 | 3.5 |
 | Quads | 7 | 0 | 7 |
 | Hamstrings | 4 | 0 | 4 |
 | Glutes | 0 | 11 | 5.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 0 | 3 |
 
 ### 2 days × 60 minutes
 
 - full_a (58:03): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Triceps Kickback 2×10–15, rest 60s
-- full_b (57:50): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Dumbbell Row 3×8–12, rest 90s
+- full_b (53:02): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 4 | 0 | 4 |
-| Back | 10 | 0 | 10 |
+| Back | 7 | 0 | 7 |
 | Shoulders | 6 | 0 | 6 |
-| Biceps | 2 | 10 | 7 |
+| Biceps | 2 | 7 | 5.5 |
 | Triceps | 2 | 7 | 5.5 |
 | Quads | 7 | 0 | 7 |
 | Hamstrings | 6 | 0 | 6 |
 | Glutes | 0 | 13 | 6.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 0 | 3 |
 
 ### 2 days × 90 minutes
@@ -100,26 +100,26 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 
 - full_a (44:35): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 2×8–12, rest 90s
 - full_b (43:14): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
-- full_c (40:02): Goblet Squat 3×10–15, rest 120s; Dumbbell Floor Press 3×8–12, rest 90s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Rear Delt Fly 3×12–20, rest 60s; Hamstring Walkout 3×6–10, rest 60s
+- full_c (40:56): Goblet Squat 3×10–15, rest 120s; Dumbbell Floor Press 3×8–12, rest 90s; Dumbbell Bent-Over Row 2×8–12, rest 90s; Hamstring Walkout 3×6–10, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 7 | 0 | 7 |
-| Back | 10 | 3 | 11.5 |
-| Shoulders | 8 | 0 | 8 |
-| Biceps | 0 | 10 | 5 |
+| Back | 9 | 0 | 9 |
+| Shoulders | 5 | 0 | 5 |
+| Biceps | 0 | 9 | 4.5 |
 | Triceps | 0 | 10 | 5 |
 | Quads | 10 | 0 | 10 |
 | Hamstrings | 7 | 0 | 7 |
 | Glutes | 0 | 17 | 8.5 |
-| Calves | 0 | 0 | 0 |
-| Core | 3 | 0 | 3 |
+| Calves | 2 | 0 | 2 |
+| Core | 3 | 3 | 4.5 |
 
 ### 3 days × 60 minutes
 
 - full_a (58:03): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Triceps Kickback 2×10–15, rest 60s
 - full_b (57:50): Walking Lunge 3×10–12, rest 60s; Dumbbell Shoulder Press 3×8–12, rest 120s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Dumbbell Row 3×8–12, rest 90s
-- full_c (52:47): Goblet Squat 3×10–15, rest 120s; Dumbbell Floor Press 3×8–12, rest 90s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Rear Delt Fly 3×12–20, rest 60s; Hamstring Walkout 3×6–10, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Dumbbell Romanian Deadlift 3×8–12, rest 90s
+- full_c (57:14): Goblet Squat 3×10–15, rest 120s; Dumbbell Floor Press 3×8–12, rest 90s; Dumbbell Bent-Over Row 3×8–12, rest 90s; Rear Delt Fly 3×12–20, rest 60s; Hamstring Walkout 3×6–10, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s; Dumbbell Romanian Deadlift 3×8–12, rest 90s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -131,7 +131,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 10 | 0 | 10 |
 | Hamstrings | 12 | 0 | 12 |
 | Glutes | 0 | 22 | 11 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 3 | 4.5 |
 
 ### 3 days × 90 minutes
@@ -178,7 +178,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - upper_a (43:58): Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 150s; Dumbbell Shoulder Press 2×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Triceps Kickback 2×10–15, rest 60s
 - lower_a (40:48): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 120s; Reverse Lunge 2×8–12, rest 90s; Hamstring Walkout 2×6–10, rest 60s; Dead Bug 3×10–15, rest 60s
 - upper_b (44:55): Dumbbell Floor Press 4×8–12, rest 150s; Dumbbell Bent-Over Row 4×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Hammer Curl 3×10–15, rest 60s; Overhead Tricep Extension 3×10–15, rest 60s
-- lower_b (42:33): Goblet Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 3×10–12, rest 60s; Single-Leg Glute Bridge 2×10–15, rest 60s; Hamstring Walkout 2×6–10, rest 60s
+- lower_b (44:13): Goblet Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Walking Lunge 2×10–12, rest 60s; Single-Leg Glute Bridge 2×10–15, rest 60s; Hamstring Walkout 2×6–10, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -187,10 +187,10 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Shoulders | 5 | 0 | 5 |
 | Biceps | 5 | 8 | 9 |
 | Triceps | 5 | 10 | 10 |
-| Quads | 13 | 0 | 13 |
+| Quads | 12 | 0 | 12 |
 | Hamstrings | 10 | 2 | 11 |
-| Glutes | 2 | 23 | 13.5 |
-| Calves | 0 | 0 | 0 |
+| Glutes | 2 | 22 | 13 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 2 | 4 |
 
 ### 4 days × 60 minutes
@@ -428,37 +428,37 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 ### 2 days × 45 minutes
 
 - full_a (44:35): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 2×8–12, rest 90s
-- full_b (44:49): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
+- full_b (44:49): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Dead Bug 3×10–15, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 4 | 0 | 4 |
 | Back | 7 | 0 | 7 |
-| Shoulders | 5 | 0 | 5 |
+| Shoulders | 3 | 0 | 3 |
 | Biceps | 0 | 7 | 3.5 |
 | Triceps | 0 | 7 | 3.5 |
 | Quads | 7 | 0 | 7 |
 | Hamstrings | 4 | 0 | 4 |
 | Glutes | 0 | 11 | 5.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 0 | 3 |
 
 ### 2 days × 60 minutes
 
 - full_a (58:19): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Band Triceps Extension 3×10–15, rest 60s
-- full_b (57:40): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Chest-Supported Dumbbell Row 3×8–12, rest 120s
+- full_b (54:37): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 4 | 0 | 4 |
-| Back | 10 | 0 | 10 |
+| Back | 7 | 0 | 7 |
 | Shoulders | 6 | 0 | 6 |
-| Biceps | 2 | 10 | 7 |
+| Biceps | 2 | 7 | 5.5 |
 | Triceps | 3 | 7 | 6.5 |
 | Quads | 7 | 0 | 7 |
 | Hamstrings | 6 | 0 | 6 |
 | Glutes | 0 | 13 | 6.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 0 | 3 |
 
 ### 2 days × 90 minutes
@@ -502,26 +502,26 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 
 - full_a (44:35): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 2×8–12, rest 90s
 - full_b (44:49): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 2×8–12, rest 90s; Lateral Raise 2×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
-- full_c (44:30): Goblet Squat 3×10–15, rest 120s; Incline Dumbbell Press 3×8–12, rest 90s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Pull-Apart 3×15–20, rest 60s; Slider Leg Curl 3×8–12, rest 60s; Farmer Carry 3×30–40 sec, rest 60s
+- full_c (44:31): Goblet Squat 3×10–15, rest 120s; Incline Dumbbell Press 3×8–12, rest 90s; Chest-Supported Dumbbell Row 2×8–12, rest 90s; Band Pull-Apart 2×15–20, rest 60s; Slider Leg Curl 3×8–12, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 7 | 0 | 7 |
-| Back | 10 | 3 | 11.5 |
-| Shoulders | 8 | 0 | 8 |
-| Biceps | 0 | 10 | 5 |
+| Back | 9 | 2 | 10 |
+| Shoulders | 7 | 0 | 7 |
+| Biceps | 0 | 9 | 4.5 |
 | Triceps | 0 | 10 | 5 |
 | Quads | 10 | 0 | 10 |
 | Hamstrings | 7 | 0 | 7 |
 | Glutes | 0 | 17 | 8.5 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 3 | 4.5 |
 
 ### 3 days × 60 minutes
 
 - full_a (58:19): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Band Triceps Extension 3×10–15, rest 60s
 - full_b (57:40): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Chest-Supported Dumbbell Row 3×8–12, rest 120s
-- full_c (52:00): Goblet Squat 3×10–15, rest 120s; Incline Dumbbell Press 3×8–12, rest 90s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Pull-Apart 3×15–20, rest 60s; Slider Leg Curl 3×8–12, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Dumbbell Romanian Deadlift 3×8–12, rest 90s
+- full_c (56:27): Goblet Squat 3×10–15, rest 120s; Incline Dumbbell Press 3×8–12, rest 90s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Pull-Apart 3×15–20, rest 60s; Slider Leg Curl 3×8–12, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s; Dumbbell Romanian Deadlift 3×8–12, rest 90s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -533,7 +533,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 10 | 0 | 10 |
 | Hamstrings | 12 | 0 | 12 |
 | Glutes | 0 | 22 | 11 |
-| Calves | 0 | 0 | 0 |
+| Calves | 2 | 0 | 2 |
 | Core | 3 | 3 | 4.5 |
 
 ### 3 days × 90 minutes
@@ -580,7 +580,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 - upper_a (43:21): Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Shoulder Press 2×8–12, rest 90s; Band Lat Pulldown 2×10–15, rest 90s; Band Triceps Extension 2×10–15, rest 60s
 - lower_a (44:33): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 120s; Reverse Lunge 2×8–12, rest 90s; Slider Leg Curl 2×8–12, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
 - upper_b (42:26): Incline Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 90s; Band Lat Pulldown 3×10–15, rest 90s; Lateral Raise 2×12–20, rest 60s; Overhead Tricep Extension 2×10–15, rest 60s
-- lower_b (40:53): Goblet Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Hip Thrust 2×10–15, rest 90s; Slider Leg Curl 2×8–12, rest 60s
+- lower_b (42:10): Goblet Squat 4×10–15, rest 120s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bulgarian Split Squat 2×8–12, rest 90s; Dumbbell Hip Thrust 2×10–15, rest 90s; Slider Leg Curl 2×8–12, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
@@ -589,10 +589,10 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Shoulders | 4 | 0 | 4 |
 | Biceps | 0 | 13 | 6.5 |
 | Triceps | 4 | 10 | 9 |
-| Quads | 13 | 0 | 13 |
+| Quads | 12 | 0 | 12 |
 | Hamstrings | 10 | 2 | 11 |
-| Glutes | 2 | 23 | 13.5 |
-| Calves | 2 | 0 | 2 |
+| Glutes | 2 | 22 | 13 |
+| Calves | 4 | 0 | 4 |
 | Core | 3 | 0 | 3 |
 
 ### 4 days × 60 minutes
