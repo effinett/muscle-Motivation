@@ -415,7 +415,7 @@ function generate(opts) {
       const plan = { minSets: Object.assign({}, hplan.minSets, { [calf]: 2 }),
         essential: hplan.essential.concat([calf]), trim: hplan.trim.filter((t) => t.cut !== calf) };
       hplan.sessionPlans = [4, 5].map((trainingDays) => ({ trainingDays, lengthMin: 30, plan }));
-      hplan.sessionPlans.push({ trainingDays: 4, lengthMin: 45, plan });
+      [4, 5].forEach((trainingDays) => hplan.sessionPlans.push({ trainingDays, lengthMin: 45, plan }));
     }
     if (key === 'legs_b' && opts.revision !== 3) {
       // Keep calf and knee-flexion work while retaining three squat sets. The

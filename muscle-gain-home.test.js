@@ -53,7 +53,7 @@ test('affected 45- and 60-minute weeks include calves without losing chest or ha
 });
 
 test('longer frequency-specific plans require a valid frequency', () => {
-  for (const [key, days, lengths] of [['full_b', 2, [45, 60]], ['full_c', 3, [45, 60]], ['lower_b', 4, [45]]]) {
+  for (const [key, days, lengths] of [['full_b', 2, [45, 60]], ['full_c', 3, [45, 60]], ['lower_b', 4, [45]], ['lower_b', 5, [45]]]) {
     const plan = HOME[key].plan;
     for (const lengthMin of lengths) {
       assert.throws(() => PV.sessionPlan(plan, { lengthMin }), /trainingDays is required/);
@@ -148,6 +148,23 @@ test('six-day short weeks add calf work while retaining hamstrings', () => {
 test('representative programming review reflects the current adaptation pipeline', () => {
   const review = require('./benchmarks/muscle-gain-programming-review');
   assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');
+});
+
+test('weekly coverage totals equal the sum of individual session totals', () => {
+  const review = require('./benchmarks/muscle-gain-programming-review');
+  for (const days of [4, 5, 6]) {
+    const sessions = M.EXPECTED_SPLITS[days].map((key, i) => {
+      const h = HOME[key];
+      return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: ['dumbbells'],
+        slots: h.slots, experience: 'beginner', completedInProgram: 0, trainingDays: days,
+        lengthMin: [30, 45, 60, 90][i % 4] });
+    });
+    const whole = PV.evaluateWeek(sessions, review.META).muscles;
+    const parts = sessions.map((s) => PV.evaluateWeek([s], review.META).muscles);
+    for (const group of PV.GROUPS) for (const field of ['direct', 'indirect', 'effective']) {
+      assert.strictEqual(whole[group][field], parts.reduce((sum, p) => sum + p[group][field], 0));
+    }
+  }
 });
 
 test('13 home workouts, one per scheduled session key; legacy push/pull/legs stay gym-only', () => {

@@ -19,7 +19,7 @@
 | Hard checks, beginner first-two-weeks ramp | 5120 / 5120 pass |
 | Longest session over its length | 0 min (limit 0: never over the selected length), detailed estimate |
 | reviewSlots gate (§10.16) | 0 errors in all 13 workouts |
-| Weeks with review triggers | 4586 / 5120; reference kit C: 27 / 40, fully equipped D: 0 / 40 |
+| Weeks with review triggers | 4474 / 5120; reference kit C: 25 / 40, fully equipped D: 0 / 40 |
 | Adapted sessions where moved sets gave way to the length | 3600 of 13312 |
 | Adapted sessions shortened by their own length plan | 7392 of 13312 |
 | Essentials after substitution | every essential with a possible stand-in is kept at or above its minimum sets in all 10,240 weeks (hard check); none possible: pull_a Chin-Up in 1152 sessions, pull_b Chin-Up in 576 sessions (no bar, bands or loop band; its sets move to a row) |
@@ -67,14 +67,14 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | recovery Shoulders session_sets | 136 | — |
 | volume Back | 916 (41%) | 1280 (62%) |
 | volume Biceps | 252 (69%) | 480 (62%) |
-| volume Calves | 128 (50%) | 380 (50%) |
+| volume Calves | 128 (50%) | 252 (50%) |
 | volume Chest | 304 (57%) | 96 (64%) |
 | volume Core | — | 120 (0%) |
 | volume Hamstrings | 452 (0%) | — |
 | volume Quads | 224 (73%) | 464 (73%) |
 | volume Shoulders | 12 (67%) | 368 (50%) |
 | volume Triceps | — | 224 (60%) |
-| **Weeks with any trigger** | 1954 | 2392 |
+| **Weeks with any trigger** | 1954 | 2360 |
 
 **Movement coverage lost** (weeks where the gym trains a pattern the home week lacks): vertical pull 1440 → 1920; isolation 32 → 0. With a loop band as well, beginners with a bar get the Band-Assisted Chin-Up: 960 of 2560 loop-band weeks lose vertical pull (only those with no bar and no band + anchor).
 
@@ -713,7 +713,7 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 | volume Quads | 928 | 73% | 4×90, 5×90, 6×30, 6×60 | 128 |
 | volume Biceps | 912 | 62% | 2×30, 2×60, 4×30, 4×45, 4×90 | 128 |
 | volume Shoulders | 828 | 50% | 2×30, 2×45, 3×45, 4×30, 4×60, 4×90 | 128 |
-| volume Calves | 808 | 50% | 2×90, 3×90, 4×45, 4×90, 5×45, 6×60 | 128 |
+| volume Calves | 552 | 50% | 2×90, 3×90, 4×45, 4×90, 6×60 | 110 |
 | volume Triceps | 496 | 60% | 4×30, 5×30, 6×30 | 128 |
 | excess Core week_direct | 448 | — | 5×90, 6×90 | 112 |
 | coverage lunge | 256 | — | 6×30 | 128 |
@@ -757,128 +757,128 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, bench, bands | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor | 40/40 | 31 | Calves 50% |
-| dumbbells, bench, bands, door anchor | 40/40 | 29 | Core 0% |
+| dumbbells, bands, door anchor | 40/40 | 29 | Calves 50% |
+| dumbbells, bench, bands, door anchor | 40/40 | 27 | Core 0% |
 | dumbbells, pull-up bar | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, pull-up bar | 40/40 | 40 | Calves 50% |
 | dumbbells, bands, pull-up bar | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, pull-up bar | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor, pull-up bar | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, pull-up bar | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar | 40/40 | 31 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar | 40/40 | 29 | Core 0% |
-| dumbbells, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar | 40/40 | 29 | Calves 50% |
+| dumbbells, bench, bands, door anchor, pull-up bar | 40/40 | 27 | Core 0% |
+| dumbbells, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, sliders | 40/40 | 29 | Calves 50% |
-| dumbbells, bench, bands, door anchor, sliders | 40/40 | 27 | Core 0% |
-| dumbbells, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, sliders | 40/40 | 27 | Calves 50% |
+| dumbbells, bench, bands, door anchor, sliders | 40/40 | 25 | Core 0% |
+| dumbbells, pull-up bar, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, pull-up bar, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, sliders | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, pull-up bar, sliders | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, sliders | 40/40 | 29 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders | 40/40 | 27 | Core 0% |
+| dumbbells, bands, door anchor, pull-up bar, sliders | 40/40 | 27 | Calves 50% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders | 40/40 | 25 | Core 0% |
 | dumbbells, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bands, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, step | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, step | 40/40 | 33 | Core 0% |
-| dumbbells, bench, bands, door anchor, step | 40/40 | 29 | Core 0% |
+| dumbbells, bands, door anchor, step | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, step | 40/40 | 27 | Core 0% |
 | dumbbells, pull-up bar, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, pull-up bar, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bands, pull-up bar, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, pull-up bar, step | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor, pull-up bar, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, pull-up bar, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, step | 40/40 | 33 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, step | 40/40 | 29 | Core 0% |
-| dumbbells, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar, step | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, step | 40/40 | 27 | Core 0% |
+| dumbbells, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, sliders, step | 40/40 | 31 | Core 0% |
-| dumbbells, bench, bands, door anchor, sliders, step | 40/40 | 27 | Core 0% |
-| dumbbells, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, sliders, step | 40/40 | 29 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders, step | 40/40 | 25 | Core 0% |
+| dumbbells, pull-up bar, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, pull-up bar, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, sliders, step | 40/40 | 31 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step | 40/40 | 27 | Core 0% |
+| dumbbells, bands, door anchor, pull-up bar, sliders, step | 40/40 | 29 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step | 40/40 | 25 | Core 0% |
 | dumbbells, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bands, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, loop band | 40/40 | 31 | Calves 50% |
-| dumbbells, bench, bands, door anchor, loop band | 40/40 | 29 | Core 0% |
-| dumbbells, pull-up bar, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bands, pull-up bar, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, bands, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, door anchor, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, loop band | 40/40 | 31 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar, loop band | 40/40 | 28 | Core 0% |
-| dumbbells, sliders, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, loop band | 40/40 | 29 | Calves 50% |
+| dumbbells, bench, bands, door anchor, loop band | 40/40 | 27 | Core 0% |
+| dumbbells, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, pull-up bar, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bands, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, bands, pull-up bar, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, door anchor, pull-up bar, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar, loop band | 40/40 | 29 | Calves 50% |
+| dumbbells, bench, bands, door anchor, pull-up bar, loop band | 40/40 | 26 | Core 0% |
+| dumbbells, sliders, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, sliders, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, sliders, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, sliders, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, sliders, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, sliders, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, sliders, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, sliders, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, sliders, loop band | 40/40 | 29 | Calves 50% |
-| dumbbells, bench, bands, door anchor, sliders, loop band | 40/40 | 27 | Core 0% |
-| dumbbells, pull-up bar, sliders, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, bands, pull-up bar, sliders, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, bands, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, sliders, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, door anchor, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 29 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 26 | Core 0% |
+| dumbbells, bands, door anchor, sliders, loop band | 40/40 | 27 | Calves 50% |
+| dumbbells, bench, bands, door anchor, sliders, loop band | 40/40 | 25 | Core 0% |
+| dumbbells, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, pull-up bar, sliders, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, bands, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, bands, pull-up bar, sliders, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, sliders, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, door anchor, pull-up bar, sliders, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 27 | Calves 50% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 24 | Core 0% |
 | dumbbells, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bands, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, door anchor, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, step, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, step, loop band | 40/40 | 33 | Core 0% |
-| dumbbells, bench, bands, door anchor, step, loop band | 40/40 | 29 | Core 0% |
-| dumbbells, pull-up bar, step, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bands, pull-up bar, step, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, bands, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, step, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, door anchor, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, step, loop band | 40/40 | 32 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, step, loop band | 40/40 | 28 | Core 0% |
-| dumbbells, sliders, step, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, door anchor, step, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, step, loop band | 40/40 | 27 | Core 0% |
+| dumbbells, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, pull-up bar, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bands, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, bands, pull-up bar, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, step, loop band | 40/40 | 32 | Calves 50% |
+| dumbbells, bench, door anchor, pull-up bar, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar, step, loop band | 40/40 | 30 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, step, loop band | 40/40 | 26 | Core 0% |
+| dumbbells, sliders, step, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, sliders, step, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, sliders, step, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, bands, sliders, step, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, bands, sliders, step, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, door anchor, sliders, step, loop band | 40/40 | 40 | Calves 50% |
+| dumbbells, door anchor, sliders, step, loop band | 40/40 | 40 | Shoulders 60% |
 | dumbbells, bench, door anchor, sliders, step, loop band | 40/40 | 40 | Calves 50% |
-| dumbbells, bands, door anchor, sliders, step, loop band | 40/40 | 31 | Core 0% |
-| dumbbells, bench, bands, door anchor, sliders, step, loop band | 40/40 | 27 | Core 0% |
-| dumbbells, pull-up bar, sliders, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, bands, pull-up bar, sliders, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, bands, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 32 | Calves 50% |
-| dumbbells, bench, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
-| dumbbells, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 30 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 26 | Core 0% |
+| dumbbells, bands, door anchor, sliders, step, loop band | 40/40 | 29 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders, step, loop band | 40/40 | 25 | Core 0% |
+| dumbbells, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, pull-up bar, sliders, step, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, bands, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, bands, pull-up bar, sliders, step, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 30 | Calves 50% |
+| dumbbells, bench, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 28 | Calves 50% |
+| dumbbells, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 28 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 24 | Core 0% |
 
 ## 11. Gym → home replacements
 

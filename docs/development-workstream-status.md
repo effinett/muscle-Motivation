@@ -15,7 +15,7 @@ This is a development assessment, not permission to merge, publish, activate, mi
 
 **Live gym duration.** #181 is an independent audit of the existing tolerance, not an approved change to live gym behavior. Resolve its findings with a separate reviewed decision.
 
-**Nutrition #159.** Draft #185 carries corrections and regression tests for quarantine identity and alcohol-data concerns. Independent reviewers found stale search caches, OFF serving-size ordering, and incomplete-label false-rejection risk; this work remains under review. Do not merge #159 or claim broad food acceptance until all paths are reviewed and representative labeled cases support the trade-offs.
+**Nutrition #159.** Draft #185 carries corrections and regression tests for quarantine identity and alcohol-data concerns. The current #185 candidate addresses the reviewed stale-cache, identity, partial-write and OFF serving-ordering defects; a fresh focused independent review found no further blocker. Material limits remain: only four OFF hits receive enrichment, transient serving failures can suppress results for an hour, missing alcohol is a bounded plausibility heuristic, gram-serving alcoholic products can be rejected, and older OFF definitions may not retain a GTIN. Partial USDA failures can make barcode lookup unavailable. Do not merge #159 or claim broad food acceptance before representative labeled cases, final integration review and owner approval.
 
 ## Older pull requests
 

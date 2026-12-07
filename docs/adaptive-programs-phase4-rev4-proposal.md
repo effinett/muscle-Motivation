@@ -15,7 +15,7 @@
 | Hard checks, beginner ramp | — | 5120 / 5120 |
 | Weeks with a session past the chosen length | 3034 | 0 |
 | Longest overrun | 2 min | 0 min |
-| Weeks with review triggers | 3563 | 4586 |
+| Weeks with review triggers | 3563 | 4474 |
 
 Review triggers by kind (weeks flagged; a trigger is for review, not a failure):
 
@@ -33,7 +33,7 @@ Review triggers by kind (weeks flagged; a trigger is for review, not a failure):
 | recovery Chest session_sets | 64 | 64 | — |
 | volume Back | 1296 | 2080 | +784 |
 | volume Biceps | 288 | 912 | +624 |
-| volume Calves | 448 | 808 | +360 |
+| volume Calves | 448 | 552 | +104 |
 | volume Chest | 192 | 192 | — |
 | volume Core | 48 | 234 | +186 |
 | volume Quads | 536 | 928 | +392 |
@@ -45,7 +45,7 @@ Volume flags by session length (a flag = a muscle below its review ratio of the 
 | Length | Rev 3 | Rev 4 |
 |---|---|---|
 | 30 min | 288 | 2106 |
-| 45 min | 592 | 1568 |
+| 45 min | 592 | 1312 |
 | 60 min | 312 | 1152 |
 | 90 min | 1644 | 1652 |
 
