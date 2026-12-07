@@ -95,7 +95,7 @@ async function nuFetchRecentFoods(userId, limit) {
   try {
     var res = await supabaseClient
       .from('foods')
-      .select('id, name, default_calories, default_protein, default_carbs, default_fat, usda_fdc_id')
+      .select('id, name, default_calories, default_protein, default_carbs, default_fat, usda_fdc_id, brand, serving_description, default_fiber, default_sugar')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
       .limit(limit || 12);
@@ -518,7 +518,12 @@ function nuRenderRecent(foods) {
 function nuPickSaved(i) {
   var f = nu_recentFoods[i];
   if (!f) return;
-  nu_pendingSource = null;          // re-logging a saved food is a plain manual entry
+  if (nuQuarantined(f)) { showToast(nuQuarantineMessage()); return; }
+  nu_pendingSource = f.usda_fdc_id != null ? {
+    name: f.name, usda_fdc_id: f.usda_fdc_id, brand: f.brand || null,
+    serving_description: f.serving_description || null,
+    fiber: f.default_fiber, sugar: f.default_sugar,
+  } : null;
   document.getElementById('nuName').value     = f.name;
   document.getElementById('nuCalories').value = +f.default_calories || 0;
   document.getElementById('nuProtein').value  = +f.default_protein  || 0;
@@ -846,7 +851,7 @@ function nuPickOwn(i) {
   if (nu_usdaAbort) { try { nu_usdaAbort.abort(); } catch (e) {} nu_usdaAbort = null; }
   if (nu_usdaTimer) { clearTimeout(nu_usdaTimer); nu_usdaTimer = null; }
   var raw = item.raw_food;
-  if (raw && (raw.fdcId != null || raw.source === 'off')) {
+  if (raw && (raw.fdcId != null || (raw.source === 'off' && raw.description && raw.nutrients))) {
     if (raw.portions && raw.portions.length && !nu_detailCache[raw.fdcId]) {
       nu_detailCache[raw.fdcId] = raw.portions;
     }
@@ -1447,15 +1452,15 @@ function nuPickUsda(i) {
 // A food from the Open Food Facts barcode fallback (community data, not USDA).
 // Read from the raw payload so the shared NormalizedFood shape is untouched.
 function nuIsUnverified(f) {
-  return !!(f && f.raw && f.raw.source === 'off');
+  return !!(f && (f.source === 'off' || (f.raw && f.raw.source === 'off')));
 }
 // Rebuild community provenance without representing it as a USDA food.
 function nuCommunityReplaySource(item) {
-  return { name: item.name, gtin_upc: item.gtin_upc, brand: item.brand || null,
+  return { name: item.name, source: 'off', gtin_upc: item.gtin_upc, brand: item.brand || null,
     serving_unit: item.serving_unit || null, serving_amount: item.serving_amount,
     serving_description: item.serving_description || null, grams: item.grams,
     fiber: item.fiber, sugar: item.sugar,
-    raw: Object.assign({}, item.raw_food || {}, { source: 'off' }) };
+    raw: item.raw_food || null };
 }
 // Card badge: the green USDA mark, or a neutral "Unverified" one that names the
 // source (which is also the attribution Open Food Facts' licence asks for).
@@ -1898,7 +1903,7 @@ function nuFavCandidate() {
   // Editing a USDA-logged entry: keep the food's USDA identity as long as the
   // name is untouched — the SAME rule nuSave uses for provenance. A renamed
   // entry is a different food, so it falls through to the custom key.
-  if (nu_editSource && name && name === nu_editSource.name) {
+  if (nu_editSource && name && (name === nu_editSource.name || nu_editSource.source === 'off')) {
     if (nu_editSource.source === 'off') {
       if (typeof nqKey !== 'function') return null;
       return { food_key: nqKey(nu_editSource), food_name: name, brand_name: nu_editSource.brand,
@@ -2069,7 +2074,7 @@ function nuOpenModalWithFood(item, opts) {
   nuOpenFoodModal();
 
   var raw = item && item.raw_food;
-  if (raw && (raw.fdcId != null || raw.source === 'off')) {
+  if (raw && (raw.fdcId != null || (raw.source === 'off' && raw.description && raw.nutrients))) {
     // Stored household portions open the card instantly (and stay consistent
     // with any later fetch, which would return the same trimmed portions).
     if (raw.portions && raw.portions.length && !nu_detailCache[raw.fdcId]) {

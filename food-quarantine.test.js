@@ -339,13 +339,69 @@ test('community saved-meal replay keeps GTIN and honors quarantine', async () =>
   try {
     await nuLogSavedMeal({ items: [item] }, 'lunch', '2026-12-07');
     assert.equal(writes[0].src.gtin_upc, item.gtin_upc);
-    assert.equal(writes[0].src.raw.source, 'off');
+    assert.equal(writes[0].src.source, 'off');
+    assert.equal(writes[0].src.raw, null, 'a missing source panel is not fabricated');
     global.nqIsQuarantined = (x) => x && x.gtin_upc === item.gtin_upc;
     const report = {};
     await nuLogSavedMeal({ items: [item] }, 'lunch', '2026-12-07', report);
     assert.equal(writes.length, 1);
     assert.deepStrictEqual(report.skipped, [item.name]);
   } finally { global.nuSaveLog = originalSave; global.nqIsQuarantined = originalCheck; }
+});
+
+test('saved USDA chip retains identity on save; manual and quarantined chips remain safe', async () => {
+  const originalSave = global.nuSaveLog, originalClose = global.nuCloseModal, originalToast = global.showToast;
+  const saves = [], notices = [];
+  global.nuSaveLog = async (_uid, entry) => { saves.push(entry); return { data: {}, error: null }; };
+  global.nuCloseModal = () => {}; global.showToast = (message) => notices.push(message);
+  try {
+    el('nuFoodId').value = ''; el('nuMeal').value = 'lunch';
+    nu_recentFoods = [
+      { name: 'Good USDA', usda_fdc_id: GOOD_MAYO, default_calories: 100, brand: 'Brand' },
+      { name: 'Manual food', default_calories: 150 },
+      { name: 'Bad USDA', usda_fdc_id: BAD_MAYO, default_calories: 100 },
+    ];
+    nuPickSaved(0); await nuSave();
+    assert.equal(saves[0].src.usda_fdc_id, GOOD_MAYO);
+    assert.equal(saves[0].src.brand, 'Brand');
+    nuPickSaved(1); await nuSave();
+    assert.equal(saves[1].src, null);
+    nuPickSaved(2);
+    assert.equal(saves.length, 2);
+    assert.ok(notices.some((message) => /data issue/i.test(message)));
+  } finally {
+    global.nuSaveLog = originalSave; global.nuCloseModal = originalClose; global.showToast = originalToast;
+    nu_pendingSource = null; nu_recentFoods = [];
+  }
+});
+
+test('renamed community log favorite retains GTIN and source', () => {
+  const previous = nu_editSource;
+  try {
+    nu_pendingSource = null;
+    nu_editSource = { name: 'Old name', source: 'off', gtin_upc: '123456789012' };
+    el('nuName').value = 'New name';
+    const favorite = nuFavCandidate();
+    assert.equal(favorite.food_name, 'New name');
+    assert.equal(favorite.food_key, 'gtin:123456789012');
+    assert.equal(favorite.source, 'off');
+  } finally { nu_editSource = previous; }
+});
+
+test('community replay with an incomplete raw panel uses saved values rather than an empty card', () => {
+  const openModal = global.nuOpenFoodModal, openCard = global.nuOpenUsdaCard, showForm = global.nuShowForm;
+  let cards = 0;
+  global.nuOpenFoodModal = () => {}; global.nuOpenUsdaCard = () => { cards++; }; global.nuShowForm = () => {};
+  try {
+    nuOpenModalWithFood({ name: 'Community', source: 'off', gtin_upc: '123456789012',
+      raw_food: { source: 'off' }, calories: 150, protein: 4, carbs: 20, fat: 5 });
+    assert.equal(cards, 0);
+    assert.equal(+el('nuCalories').value, 150);
+    assert.equal(nu_pendingSource.gtin_upc, '123456789012');
+  } finally {
+    global.nuOpenFoodModal = openModal; global.nuOpenUsdaCard = openCard; global.nuShowForm = showForm;
+    nu_pendingSource = null;
+  }
 });
 
 test('editing a community log preserves its food link and provenance without a name-only upsert', async () => {
