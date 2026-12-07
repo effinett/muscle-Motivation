@@ -1,6 +1,6 @@
 # Fitness programming acceptance standard — Muscle Gain pilot
 
-This standard assesses a complete repeatable training week, not whether shorter workouts match the volume of longer ones. It is a release-review framework, not a promise of results, a universal minimum volume or a medical assessment. Final programming approval remains the owner's decision.
+Owner-approved reusable framework for Adaptive Programs. This standard assesses a complete repeatable training week, not whether shorter workouts match the volume of longer ones. It is a release-review framework, not a promise of results, a universal minimum volume or a medical assessment. Final programming approval remains the owner's decision.
 
 ## Required for the pilot
 

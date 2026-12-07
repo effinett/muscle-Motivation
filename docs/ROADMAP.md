@@ -945,7 +945,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     history-aware adaptation is an explicitly deferred future capability and input to Muscle AI,
     **not a prerequisite for the initial Adaptive Programs release**. Its design and dependencies are
     in `docs/adaptive-programs-history-aware-design.md`; it does not authorize R14 or activation.
-    `docs/fitness-programming-acceptance-standard.md` defines pilot fitness review and distinguishes
+    `docs/fitness-programming-acceptance-standard.md` is the owner-approved reusable Adaptive Programs
+    fitness framework; it defines pilot fitness review and distinguishes
     release requirements from optional optimization. Practical timed-workout observations are a QA
     milestone before making stronger wall-clock duration claims; no universal reserve is imposed. `docs/adaptive-programs-duration-audit.md` records practical
     timing uncertainty and the proposed measurement approach. `docs/muscle-gain-programming-review.md` and the reproducible
