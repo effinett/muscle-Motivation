@@ -130,9 +130,18 @@ The pure candidate-reranking intelligence behind every food search — extracted
      search and barcode (`offToFood`), even if the upstream record later changes. Check both
      every supported USDA and GTIN identity, including conflicting stored snapshots. An exact
      quarantined USDA barcode hit cannot silently fall back to community data for that barcode
-     when no valid USDA hit exists. The browser checks cached barcode results again before use;
+     when no valid USDA hit exists. An incomplete set of USDA barcode queries is an unavailable
+     lookup rather than a clean miss eligible for community fallback. The browser checks cached
+     barcode results again before use;
      panel-rule changes also bump the barcode request version. Remove an entry only after
      re-verifying the upstream record.
+     Stale search responses are filtered on receipt and cache reads, with another check at
+     selection and before logging, including Quick Log. Unlisted-alcohol tolerance remains a
+     bounded plausibility heuristic: it can admit incorrectly reported liquid panels and does
+     not verify alcohol content.
+     Older community-food reusable definitions that were stored without a GTIN cannot be
+     identified by a later GTIN quarantine; auditing or correcting those records requires a
+     separately approved data process. No name-based identity is inferred.
   3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the

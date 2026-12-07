@@ -204,6 +204,19 @@ test('lookupBarcode: quarantined exact USDA identity cannot reappear through com
   assert.strictEqual(w.log.off.length, 0);
 });
 
+test('lookupBarcode: a partial USDA outage is not treated as a clean miss', async () => {
+  offMemo.clear();
+  let count = 0;
+  const w = world({ off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(async (url, init) => {
+    if (String(url).startsWith('https://api.nal.usda.gov/') && ++count === 1) throw new Error('unavailable');
+    return w.impl(url, init);
+  }, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.status, 502);
+  assert.match(r.body.error, /unavailable/i);
+  assert.strictEqual(w.log.off.length, 0);
+});
+
 test('route: an unverified result is cached for an hour, a USDA one for a day', async () => {
   offMemo.clear();
   const mk = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });

@@ -195,7 +195,15 @@ async function lookupBarcode(code) {
   });
 
   // USDA has no product for this barcode → try Open Food Facts (unverified).
-  if (!matches.length) return { status: 200, body: { food: quarantinedExact ? null : await lookupOpenFoodFacts(code) } };
+  if (!matches.length) {
+    if (quarantinedExact) return { status: 200, body: { food: null } };
+    // A failed padding-variant query is not a clean miss: it may have held a
+    // quarantined exact identity, so do not substitute community data.
+    if (results.some((r) => r.status === 'rejected')) {
+      return { status: 502, body: { error: 'Food database is unavailable right now.' } };
+    }
+    return { status: 200, body: { food: await lookupOpenFoodFacts(code) } };
+  }
 
   const best = pickBest(matches);
   const food = best._trim;

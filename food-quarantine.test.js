@@ -106,6 +106,27 @@ test('cached barcode responses are checked before opening the food card', async 
   }
 });
 
+test('stale search responses, in-memory cache, selection and AI logging reject quarantined food', async () => {
+  const bad = { fdcId: BAD_MAYO, description: 'Bad food', nutrients: {} };
+  const good = { fdcId: GOOD_MAYO, description: 'Good food', nutrients: {} };
+  const origFetch = global.fetch, origToast = global.showToast;
+  const origOpen = global.nuOpenUsdaCard;
+  let opened = 0;
+  global.showToast = () => {};
+  global.nuOpenUsdaCard = () => { opened++; };
+  try {
+    global.fetch = async () => ({ ok: true, json: async () => ({ foods: [bad, good], community: [] }) });
+    assert.deepStrictEqual((await nuUsdaSearch('cached test')).map((f) => f.fdcId), [GOOD_MAYO]);
+    nuQueryCachePut('old cache', [bad, good], []);
+    assert.deepStrictEqual((await nuUsdaSearch('old cache')).map((f) => f.fdcId), [GOOD_MAYO]);
+    nu_usdaResults = [nuNormalizeUsdaFood(bad)];
+    nuPickUsda(0);
+    await nuQuickAdd('usda', 0);
+    assert.strictEqual(opened, 0);
+    await assert.rejects(nuAiLogItems([{ food: nuNormalizeUsdaFood(bad), perUnit: {} }], 'lunch', '2026-12-06'), /data issue/);
+  } finally { global.fetch = origFetch; global.showToast = origToast; global.nuOpenUsdaCard = origOpen; }
+});
+
 /* ── reuse paths ─────────────────────────────────────────────────────── */
 test('favorites + recents (Your foods, chips, one-tap, Quick Log suggestions) drop it', () => {
   const favs = [{ food_name: 'Mayonnaise, Regular', fdc_id: BAD_MAYO, calories: 0 },

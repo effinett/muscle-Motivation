@@ -78,3 +78,18 @@ test('community barcode conversion respects GTIN quarantine', () => {
     'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 25, fat_100g: 0,
   } }, '123456789013'));
 });
+
+test('community conversion checks supplied and product barcodes independently', () => {
+  const q = require('./food-quarantine.js');
+  const original = q.nqIsQuarantined;
+  try {
+    q.nqIsQuarantined = (food) => [food.gtinUpc, food.raw && food.raw.gtinUpc].some((id) => id === '123456789012');
+    const { offToFood } = require('./api/_off.js');
+    const product = { product_name: 'Synthetic', code: '123456789012', nutriments: {
+      'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 25, fat_100g: 0,
+    } };
+    assert.equal(offToFood(product, '123456789013'), null);
+    assert.equal(offToFood({ ...product, code: '123456789013' }, '123456789012'), null);
+    assert.ok(offToFood({ ...product, code: '123456789013' }, '123456789013'));
+  } finally { q.nqIsQuarantined = original; }
+});

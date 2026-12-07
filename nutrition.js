@@ -168,6 +168,7 @@ async function nuUpsertFood(userId, food, src) {
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
 async function nuSaveLog(userId, entry) {
+  if (!entry.id && nuQuarantined(entry.src)) return { error: new Error('Food has a data issue. Search for another food.') };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
 
@@ -373,6 +374,9 @@ async function nuSave(opts) {
   var fat      = parseFloat(document.getElementById('nuFat').value);
 
   if (!name) { showToast('Enter a food name.'); return; }
+  if (!document.getElementById('nuFoodId').value && nuQuarantined(nu_pendingSource)) {
+    showToast('This food has a data issue. Search for another food.'); return;
+  }
   if (NU_MEALS.indexOf(meal) === -1) { showToast('Pick a meal.'); return; }
   if (!servings || servings <= 0) servings = 1;
   if (isNaN(calories) || calories < 0) { showToast('Enter calories.'); return; }
@@ -605,6 +609,7 @@ async function nuQuickAdd(kind, i) {
   var own = (kind === 'own');
   var item = own ? nu_ownMatches[i] : nu_usdaResults[i];
   if (!item) return;
+  if (nuQuarantined(item)) { showToast('This food has a data issue. Search for another food.'); return; }
   nu_quickAdding = true;
   try {
     var fdcId = own ? (item.raw_food && item.raw_food.fdcId) : item.usda_fdc_id;
@@ -810,6 +815,7 @@ function nuRenderOwnResults(q) {
 function nuPickOwn(i) {
   var item = nu_ownMatches[i];
   if (!item) return;
+  if (nuQuarantined(item)) { showToast('This food has a data issue. Search for another food.'); return; }
   nuPickTelemetry(i, 'own');
   if (nu_usdaAbort) { try { nu_usdaAbort.abort(); } catch (e) {} nu_usdaAbort = null; }
   if (nu_usdaTimer) { clearTimeout(nu_usdaTimer); nu_usdaTimer = null; }
@@ -932,7 +938,8 @@ async function nuUsdaSearch(query, opts) {
   if (contextual) fetchOpts.cache = 'no-store';
   else {
     var cached = nuQueryCacheGet(query);
-    if (cached) return opts.withCommunity ? cached.foods.concat(cached.community) : cached.foods;
+    if (cached) return (opts.withCommunity ? cached.foods.concat(cached.community) : cached.foods)
+      .filter(function (f) { return !nuQuarantined(f); });
   }
   var res = await fetch('/api/usda-search?q=' + encodeURIComponent(query), fetchOpts);
   if (!res.ok) {
@@ -941,10 +948,10 @@ async function nuUsdaSearch(query, opts) {
     var err = new Error(msg); err.status = res.status; throw err;
   }
   var data = await res.json();
-  var foods = (data && data.foods) || [];
+  var foods = ((data && data.foods) || []).filter(function (f) { return !nuQuarantined(f); });
   // `community` (Open Food Facts, unverified) is returned only to callers that
   // ask for it — the search screen. Every resolver path gets USDA foods only.
-  var community = (data && Array.isArray(data.community)) ? data.community : [];
+  var community = (data && Array.isArray(data.community)) ? data.community.filter(function (f) { return !nuQuarantined(f); }) : [];
   if (!contextual) nuQueryCachePut(query, foods, community);
   return opts.withCommunity ? foods.concat(community) : foods;
 }
@@ -1398,6 +1405,7 @@ function nuApplySearchQuantity(f) {
 function nuPickUsda(i) {
   var f = nu_usdaResults[i];
   if (!f) return;
+  if (nuQuarantined(f)) { showToast('This food has a data issue. Search for another food.'); return; }
   // Community rows report as 'branded' (the telemetry vocabulary has no
   // separate source for them yet).
   nuPickTelemetry(i, (f.group === 'branded' || f.group === 'community') ? 'branded' : 'generic');
@@ -2698,6 +2706,7 @@ async function nuAiLogItems(items, meal, date) {
     var it = items[i];
     if (it.unmatched || it.needsChoice || it.needsClarification) continue;
     var f = it.food, pu = it.perUnit || {};
+    if (nuQuarantined(f)) throw new Error('A food has a data issue. Search for another food.');
     // Shape shared with nuLogSavedMeal via the core's nuBuildSaveSrc — identity
     // from the resolved food, serving from the ResolvedItem, macros per-unit.
     var src = nuBuildSaveSrc({
