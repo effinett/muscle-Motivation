@@ -62,7 +62,7 @@ The pure candidate-reranking intelligence behind every food search — extracted
   Every food passes `offToFood`, which accepts energy anywhere between "fiber and sugar alcohols count
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
-- **Nutrition data validation — PERMANENT REQUIREMENT (`Live`, 2026-12-03).** No externally
+- **Nutrition data validation — PERMANENT REQUIREMENT (owner decision 2026-12-03; implementation in open PR #159 and draft #185, not yet live).** No externally
   sourced nutrition panel reaches a member unless it passes the shared rules in `api/_panel.js`.
   This binds every current and future external food data provider (USDA, Open Food Facts, any
   future database, restaurant API, barcode or photo source): a new provider is not done until
@@ -125,7 +125,7 @@ The pure candidate-reranking intelligence behind every food search — extracted
   - *Manual entries* (source `manual`, typed by the member or coach) are the member's own data
     and are never blocked by these rules.
   Covered by `panel.test.js`.
-- **Inaccurate saved foods — PERMANENT PROCEDURE (`Live`, 2026-12-03).** When an externally
+- **Inaccurate saved foods — PERMANENT PROCEDURE (proposed in open PR #159 and draft #185; not yet live).** When an externally
   sourced food is found to be materially wrong after members may have saved it:
   1. *Quarantine it* — add its identity (`usda:<fdcId>` or `gtin:<digits>`) to `NQ_ENTRIES` in
      `food-quarantine.js` with reason, date and, when a verified equivalent exists, its
@@ -156,18 +156,23 @@ The pure candidate-reranking intelligence behind every food search — extracted
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the
      skipped food so the member re-picks it from search).
-  4. *History is never rewritten* — `food_logs` rows keep what was logged and show a "Data
+  4. *Historical edits do not create an identity-free reusable copy* — an identified quarantined
+     log can be corrected without upserting a manual food or changing its existing food link;
+     the same protection applies when quarantine checks are unavailable. Manual edit behavior
+     remains unchanged.
+  5. *History is never rewritten* — `food_logs` rows keep what was logged and show a "Data
      issue" tag (`nutrition.html`), so the member or coach can correct the entry deliberately.
      Correcting a historical row is a separate, explicitly approved data change.
-  5. *Stored definitions* — with owner approval, correct reusable records (the `foods` quick-add
+  6. *Stored definitions* — with owner approval, correct reusable records (the `foods` quick-add
      row, favorites, saved-meal items) to the verified replacement, guarded so the update
      applies only while the row still holds the bad values. Audit `food_logs`, `foods`,
      `user_food_favorites` and `saved_meals` for the identity first.
-  6. *Re-audit stored data when a validation rule tightens* — a rule change protects new
+  7. *Re-audit stored data when a validation rule tightens* — a rule change protects new
      entries only; trimmed snapshots cannot tell "0" from "missing", so legacy rows are found
      by identity and by query, not by re-running the panel rules in the client.
-  First use: USDA 2758986 → replacement SR Legacy 171009 (one `foods` row corrected; the
-  member's log row left for the coach). Covered by `food-quarantine.test.js`.
+  Initial proposed entry: USDA 2758986 → replacement SR Legacy 171009. Earlier handoff
+  documentation reported one `foods` row corrected and the log retained for the coach; that
+  historical data action is not independently verified here. Covered by `food-quarantine.test.js`.
 - **Extension seam:** `options.signals` — pure `(candidate, features, ctx) → number` passes.
   Phases 4.2.3+ (confidence, correction memory, portion compatibility, meal context,
   preferences) plug in there without touching candidate acquisition or creating a second
