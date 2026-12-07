@@ -194,6 +194,16 @@ test('lookupBarcode: a USDA label whose calories do not add up falls back to Ope
   assert.notStrictEqual(r.body.food.nutrients.kcal, 0);
 });
 
+test('lookupBarcode: quarantined exact USDA identity cannot reappear through community fallback', async () => {
+  offMemo.clear();
+  const bad = { fdcId: 2758986, description: 'Quarantined', dataType: 'Branded', gtinUpc: '123456789012',
+    foodNutrients: [{ nutrientId: 1008, value: 100 }, { nutrientId: 1005, value: 25 }] };
+  const w = world({ usdaFoods: [bad], off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(w.impl, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.body.food, null);
+  assert.strictEqual(w.log.off.length, 0);
+});
+
 test('route: an unverified result is cached for an hour, a USDA one for a day', async () => {
   offMemo.clear();
   const mk = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });

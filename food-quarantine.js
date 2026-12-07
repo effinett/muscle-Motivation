@@ -29,7 +29,7 @@ var NQ_ENTRIES = [
 ];
 
 var NQ_BY_KEY = (function () {
-  var m = {};
+  var m = Object.create(null);
   NQ_ENTRIES.forEach(function (e) { m[e.key] = e; });
   return m;
 })();
@@ -52,15 +52,25 @@ function nqKey(o) {
 
 // → the quarantine entry for a food (or a key string), or null.
 function nqEntry(foodOrKey) {
-  var key = typeof foodOrKey === 'string' ? foodOrKey : nqKey(foodOrKey);
-  var entry = (key && NQ_BY_KEY[key]) || null;
-  if (entry || !foodOrKey || typeof foodOrKey !== 'object') return entry;
-  // A USDA record can also carry a quarantined product barcode. Check both
-  // identities rather than letting the preferred USDA key mask the GTIN.
-  var raw = foodOrKey.raw_food || foodOrKey.raw_source_data || foodOrKey.raw || {};
-  var gtin = foodOrKey.gtin_upc || foodOrKey.gtinUpc || raw.gtin_upc || raw.gtinUpc || '';
-  gtin = String(gtin).replace(/\D/g, '').replace(/^0+/, '');
-  return (gtin && NQ_BY_KEY['gtin:' + gtin]) || null;
+  if (typeof foodOrKey === 'string') return NQ_BY_KEY[foodOrKey] || null;
+  if (!foodOrKey || typeof foodOrKey !== 'object') return null;
+  // Stored snapshots can disagree. Every supported identity must be checked,
+  // rather than letting a preferred but clean identity mask a quarantined one.
+  var objects = [foodOrKey, foodOrKey.raw_food, foodOrKey.raw_source_data, foodOrKey.raw];
+  var keys = [];
+  objects.forEach(function (o) {
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.food_key === 'string') keys.push(o.food_key);
+    ['usda_fdc_id', 'fdc_id', 'fdcId'].forEach(function (field) {
+      if (o[field] != null && String(o[field]) !== '') keys.push('usda:' + String(o[field]));
+    });
+    ['gtin_upc', 'gtinUpc'].forEach(function (field) {
+      var gtin = String(o[field] || '').replace(/\D/g, '').replace(/^0+/, '');
+      if (gtin) keys.push('gtin:' + gtin);
+    });
+  });
+  for (var i = 0; i < keys.length; i++) if (NQ_BY_KEY[keys[i]]) return NQ_BY_KEY[keys[i]];
+  return null;
 }
 
 function nqIsQuarantined(foodOrKey) {

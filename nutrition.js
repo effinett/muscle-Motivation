@@ -1728,7 +1728,7 @@ async function nuBarcodeLookup(code) {
     // `pv` = nutrition-panel rule version. Barcode answers are browser-cached for
     // a day; bumping it whenever the shared panel rule (api/_panel.js) changes
     // means no answer cached under an older rule is ever reused.
-    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code) + '&pv=2', {
+    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code) + '&pv=3', {
       headers: { Authorization: 'Bearer ' + token },
     });
     if (!res.ok) {
@@ -1737,7 +1737,7 @@ async function nuBarcodeLookup(code) {
       throw new Error(msg);
     }
     var data = await res.json();
-    if (!data || !data.food) {
+    if (!data || !data.food || nuQuarantined(data.food) || nuQuarantined({ gtin_upc: code })) {
       nu_scanTried[code] = true;                  // don't re-hit USDA while it stays in frame
       nuScanSetStatus('Food not found. Search manually instead.', 'error');
       document.getElementById('nuScanSearchBtn').style.display = 'block';

@@ -67,6 +67,45 @@ test('search pools and barcode refuse a quarantined id even with a complete pane
   assert.strictEqual(usablePanel({ fdcId: GOOD_MAYO, dataType: 'SR Legacy', foodNutrients: panel }), true);
 });
 
+test('prototype names are not quarantine entries', () => {
+  for (const key of ['constructor', '__proto__', 'toString']) {
+    assert.strictEqual(nq.nqEntry(key), null);
+    assert.strictEqual(nq.nqEntry({ food_key: key }), null);
+  }
+});
+
+test('conflicting identities cannot mask a quarantined USDA record', () => {
+  for (const food of [
+    { usda_fdc_id: GOOD_MAYO, fdc_id: BAD_MAYO },
+    { food_key: 'usda:' + GOOD_MAYO, fdcId: BAD_MAYO },
+    { usda_fdc_id: GOOD_MAYO, raw_food: { fdcId: BAD_MAYO } },
+    { raw_food: { fdcId: GOOD_MAYO }, raw_source_data: { fdcId: BAD_MAYO } },
+  ]) assert.ok(nq.nqIsQuarantined(food));
+});
+
+test('cached barcode responses are checked before opening the food card', async () => {
+  const originalFetch = global.fetch;
+  const originalPick = global.nuPickUsda;
+  const originalRender = global.nuRenderUsdaResults;
+  const originalStop = global.nuStopScanner;
+  const picked = [];
+  global.nuPickUsda = (i) => picked.push(i);
+  global.nuRenderUsdaResults = () => {};
+  global.nuStopScanner = () => {};
+  try {
+    global.fetch = async () => ({ ok: true, json: async () => ({ food: { fdcId: BAD_MAYO, description: 'Cached bad food' } }) });
+    await nuBarcodeLookup('123456789012');
+    assert.deepStrictEqual(picked, []);
+    assert.match(el('nuScanStatus').textContent, /not found/i);
+    global.fetch = async () => ({ ok: true, json: async () => ({ food: { fdcId: GOOD_MAYO, description: 'Good food', nutrients: {} } }) });
+    await nuBarcodeLookup('123456789013');
+    assert.deepStrictEqual(picked, [0]);
+  } finally {
+    global.fetch = originalFetch; global.nuPickUsda = originalPick;
+    global.nuRenderUsdaResults = originalRender; global.nuStopScanner = originalStop;
+  }
+});
+
 /* ── reuse paths ─────────────────────────────────────────────────────── */
 test('favorites + recents (Your foods, chips, one-tap, Quick Log suggestions) drop it', () => {
   const favs = [{ food_name: 'Mayonnaise, Regular', fdc_id: BAD_MAYO, calories: 0 },

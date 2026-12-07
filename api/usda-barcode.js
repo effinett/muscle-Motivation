@@ -19,6 +19,7 @@
 
 const { trimFood, usablePanel } = require('./usda-search.js')._internals;
 const { offToFood, OFF_USER_AGENT } = require('./_off.js');
+const quarantine = require('../food-quarantine.js');
 
 const SUPABASE_URL      = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -177,11 +178,13 @@ async function lookupBarcode(code) {
   // Merge, keep only EXACT barcode matches (zero-pad insensitive), dedupe by fdcId.
   const seen = new Set();
   const matches = [];
+  let quarantinedExact = false;
   results.forEach((r) => {
     if (r.status !== 'fulfilled') return;
     r.value.forEach((f) => {
       if (seen.has(f.fdcId)) return;
       if (gtinKey(f.gtinUpc) !== key) return;
+      if (quarantine.nqIsQuarantined(f)) { quarantinedExact = true; return; }
       seen.add(f.fdcId);
       // A USDA label whose calories disagree with its macros (or report none)
       // would log wrong numbers — treat it as no USDA match (shared rule).
@@ -192,7 +195,7 @@ async function lookupBarcode(code) {
   });
 
   // USDA has no product for this barcode → try Open Food Facts (unverified).
-  if (!matches.length) return { status: 200, body: { food: await lookupOpenFoodFacts(code) } };
+  if (!matches.length) return { status: 200, body: { food: quarantinedExact ? null : await lookupOpenFoodFacts(code) } };
 
   const best = pickBest(matches);
   const food = best._trim;

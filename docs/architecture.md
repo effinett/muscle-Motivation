@@ -128,8 +128,11 @@ The pure candidate-reranking intelligence behind every food search — extracted
      fingerprint, so cached results refresh with the deploy.
   2. *Entry points refuse it* — USDA search pools and barcode (`usablePanel`), and community
      search and barcode (`offToFood`), even if the upstream record later changes. Check both
-     USDA and GTIN identities when both are present. Remove the entry only after re-verifying
-     the upstream record.
+     every supported USDA and GTIN identity, including conflicting stored snapshots. An exact
+     quarantined USDA barcode hit cannot silently fall back to community data for that barcode
+     when no valid USDA hit exists. The browser checks cached barcode results again before use;
+     panel-rule changes also bump the barcode request version. Remove an entry only after
+     re-verifying the upstream record.
   3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the

@@ -40,6 +40,20 @@ test('unknown alcohol in a liquid is distinguished from explicitly reported zero
   assert.equal(energyAgrees({ ...panel, alcohol: 0 }), false);
 });
 
+test('label conversion preserves the difference between missing and zero alcohol', () => {
+  const { usablePanel } = require('./api/usda-search.js')._internals;
+  const { offToFood } = require('./api/_off.js');
+  const foodNutrients = [[1008, 100], [1003, 0], [1005, 0], [1004, 0]].map(([nutrientId, value]) => ({ nutrientId, value }));
+  const food = { fdcId: 42, dataType: 'Branded', servingSize: 100, servingSizeUnit: 'ml', foodNutrients };
+  assert.equal(usablePanel(food), true);
+  assert.equal(usablePanel({ ...food, foodNutrients: [...foodNutrients, { nutrientId: 1018, value: 0 }] }), false);
+  const product = { product_name: 'Synthetic liquid', serving_quantity: 100, serving_quantity_unit: 'ml', nutriments: {
+    'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0,
+  } };
+  assert.ok(offToFood(product, '123456789013'));
+  assert.equal(offToFood({ ...product, nutriments: { ...product.nutriments, alcohol_100g: 0 } }, '123456789013'), null);
+});
+
 test('alcoholic liquids with gram servings and unreported alcohol are not automatically identified as liquids', () => {
   const { usablePanel } = require('./api/usda-search.js')._internals;
   const foodNutrients = [[1008, 67], [1003, 0], [1005, 0], [1004, 0]].map(([nutrientId, value]) => ({ nutrientId, value }));
