@@ -159,7 +159,8 @@ async function lookupBarcode(code) {
     const r = await fetch(url);
     if (!r.ok) { const e = new Error('upstream'); e.status = r.status; throw e; }
     const d = await r.json();
-    return Array.isArray(d.foods) ? d.foods : [];
+    if (!d || !Array.isArray(d.foods)) throw new Error('invalid USDA response');
+    return d.foods;
   }));
 
   if (results.every((r) => r.status === 'rejected')) {

@@ -188,7 +188,9 @@ async function offFetchServing(code) {
   try {
     const d = await offFetchJson(OFF_PRODUCT_ENDPOINT + key + '?fields=code,serving_size,serving_quantity,serving_quantity_unit',
       OFF_SERVING_TIMEOUT_MS);
-    const serving = (d && d.product) ? offServing(d.product) : null;
+    const returnedCode = d && (d.code || (d.product && d.product.code));
+    const sameCode = !returnedCode || String(returnedCode).replace(/\D/g, '').replace(/^0+/, '') === key.replace(/^0+/, '');
+    const serving = (d && d.product && sameCode) ? offServing(d.product) : null;
     offServingMemo.set(key, { at: Date.now(), serving: serving });
     while (offServingMemo.size > OFF_SEARCH_MEMO_MAX) offServingMemo.delete(offServingMemo.keys().next().value);
     return serving;
@@ -231,6 +233,29 @@ function communityFoods(products, query, missing) {
   return out.slice(0, OFF_SEARCH_MAX).map(function (x) { return x.f; });
 }
 
+// Select a bounded set of relevant raw hits before panel validation. A label
+// with a tiny serving can need its serving size for correct rounding checks;
+// rejecting it first would make that information impossible to retrieve.
+async function enrichSearchHits(products, query, missing) {
+  const want = (missing && missing.length) ? missing : offQueryWords(query);
+  const all = offQueryWords(query);
+  const candidates = (products || []).map(function (p, i) {
+    if (!p || !p.product_name || !p.code || quarantine.nqIsQuarantined({ gtinUpc: p.code })) return null;
+    const words = offWords(String(p.product_name) + ' ' + String(p.brands || ''));
+    if (!want.every(function (w) { return offCovers(words, w); })) return null;
+    return { p: p, i: i, hits: all.filter(function (w) { return offCovers(words, w); }).length };
+  }).filter(Boolean).sort(function (a, b) { return (b.hits - a.hits) || (a.i - b.i); });
+  const selected = candidates.slice(0, OFF_SERVING_DETAIL);
+  const servings = await Promise.all(selected.map(function (x) { return offFetchServing(x.p.code); }));
+  const enriched = (products || []).slice();
+  selected.forEach(function (x, i) {
+    const sv = servings[i];
+    if (sv) enriched[x.i] = Object.assign({}, x.p, { serving_quantity: sv.servingSize,
+      serving_quantity_unit: sv.servingSizeUnit, serving_size: sv.householdServing });
+  });
+  return enriched;
+}
+
 // → { foods, ok }. ok=false means "could not ask" (rate cap, timeout, network):
 // the caller must not store that answer durably. Never throws.
 async function searchOpenFoodFacts(query, missing) {
@@ -243,7 +268,8 @@ async function searchOpenFoodFacts(query, missing) {
 
   try {
     const d = await offFetchJson(offSearchUrl(key), OFF_SEARCH_TIMEOUT_MS);
-    const foods = await addServings(communityFoods(d && (d.hits || d.products), key, missing));
+    const products = (d && (d.hits || d.products)) || [];
+    const foods = communityFoods(await enrichSearchHits(products, key, missing), key, missing);
     offSearchMemo.set(key, { at: Date.now(), foods: JSON.parse(JSON.stringify(foods)) });
     while (offSearchMemo.size > OFF_SEARCH_MEMO_MAX) offSearchMemo.delete(offSearchMemo.keys().next().value);
     return { foods: foods, ok: true };

@@ -2701,12 +2701,14 @@ async function nuAiLogItems(items, meal, date) {
   var s = await supabaseClient.auth.getSession();
   var uid = s.data.session && s.data.session.user && s.data.session.user.id;
   if (!uid) throw new Error('Not authenticated');
+  if ((items || []).some(function (it) {
+    return !it.unmatched && !it.needsChoice && !it.needsClarification && nuQuarantined(it.food);
+  })) throw new Error('A food has a data issue. Search for another food.');
   var count = 0;
   for (var i = 0; i < (items || []).length; i++) {
     var it = items[i];
     if (it.unmatched || it.needsChoice || it.needsClarification) continue;
     var f = it.food, pu = it.perUnit || {};
-    if (nuQuarantined(f)) throw new Error('A food has a data issue. Search for another food.');
     // Shape shared with nuLogSavedMeal via the core's nuBuildSaveSrc — identity
     // from the resolved food, serving from the ResolvedItem, macros per-unit.
     var src = nuBuildSaveSrc({

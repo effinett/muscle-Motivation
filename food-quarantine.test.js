@@ -127,6 +127,19 @@ test('stale search responses, in-memory cache, selection and AI logging reject q
   } finally { global.fetch = origFetch; global.showToast = origToast; global.nuOpenUsdaCard = origOpen; }
 });
 
+test('AI logging preflights all items before writing any food', async () => {
+  const original = global.nuSaveLog;
+  let writes = 0;
+  global.nuSaveLog = async () => { writes++; return { data: {}, error: null }; };
+  try {
+    await assert.rejects(nuAiLogItems([
+      { food: { name: 'Good', usda_fdc_id: GOOD_MAYO }, perUnit: {} },
+      { food: { name: 'Bad', usda_fdc_id: BAD_MAYO }, perUnit: {} },
+    ], 'lunch', '2026-12-06'), /data issue/);
+    assert.strictEqual(writes, 0);
+  } finally { global.nuSaveLog = original; }
+});
+
 /* ── reuse paths ─────────────────────────────────────────────────────── */
 test('favorites + recents (Your foods, chips, one-tap, Quick Log suggestions) drop it', () => {
   const favs = [{ food_name: 'Mayonnaise, Regular', fdc_id: BAD_MAYO, calories: 0 },

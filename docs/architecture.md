@@ -94,6 +94,9 @@ The pure candidate-reranking intelligence behind every food search — extracted
     unlisted alcohol worth up to 230 kcal/100 ml when alcohol is unreported (US alcohol labels
     omit alcohol grams); a reported zero is not treated as missing. A gram serving alone does
     not establish that the food is liquid, so some legitimate alcoholic foods may be excluded.
+    Community search fetches serving details for at most four relevant hits before final panel
+    validation; the existing product request rate cap applies. Other hits are checked without
+    serving details, and unavailable serving data can still cause a false rejection.
   - *Why these numbers (2026-12-03 audit of 5,600 real USDA foods across 28 searches — meat,
     fish, eggs, dairy, grains, fruit, vegetables, nuts, oils, alcohol, coffee, condiments,
     sweeteners, sugar-free and protein products):* 56 rejected (1.0 %), every one correct (no

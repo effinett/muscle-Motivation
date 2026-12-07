@@ -125,6 +125,28 @@ test('searchOpenFoodFacts: identifies itself, US-only, fills label servings, rem
   assert.strictEqual(off.offSearchMemo.size, 0, 'a failure is never remembered');
 });
 
+test('search enriches tiny servings before validation without accepting impossible panels', async () => {
+  resetOff();
+  const w = offWorld({ hits: [
+    hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+      'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } }),
+    hit({ code: '100000000002', product_name: 'Royo impossible', nutriments: {
+      'energy-kcal_100g': 4000, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0 } }),
+  ], servings: {
+    '100000000001': { serving_size: '1 packet', serving_quantity: 1, serving_quantity_unit: 'g' },
+    '100000000002': { serving_size: '1 packet', serving_quantity: 1, serving_quantity_unit: 'g' },
+  } });
+  const result = await withFetch(w.impl, () => off.searchOpenFoodFacts('royo', ['royo']));
+  assert.deepStrictEqual(result.foods.map((f) => [f.description, f.servingSize]), [['Royo sweetener', 1]]);
+  assert.strictEqual(w.log.product.length, 2);
+  resetOff();
+  const mismatch = offWorld({ hits: [hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+    'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } })],
+    servings: { '100000000001': { code: '100000000099', serving_quantity: 1, serving_quantity_unit: 'g' } } });
+  const rejected = await withFetch(mismatch.impl, () => off.searchOpenFoodFacts('royo', ['royo']));
+  assert.deepStrictEqual(rejected.foods, [], 'a different product cannot supply the serving');
+});
+
 test('searchOpenFoodFacts: stays under their per-minute cap', async () => {
   resetOff();
   let n = 0;
