@@ -287,6 +287,25 @@ test('editing a quarantined historical log never creates an identity-free reusab
   }
 });
 
+test('characterization: a newly logged community food currently loses GTIN provenance', async () => {
+  const originalSave = global.nuSaveLog, originalClose = global.nuCloseModal, originalToast = global.showToast;
+  let saved;
+  global.nuSaveLog = async (_uid, entry) => { saved = entry; return { data: { id: '1' }, error: null }; };
+  global.nuCloseModal = () => {}; global.showToast = () => {};
+  try {
+    el('nuFoodId').value = ''; el('nuName').value = 'Community food'; el('nuMeal').value = 'lunch';
+    el('nuServings').value = '1'; el('nuCalories').value = '100';
+    el('nuProtein').value = '0'; el('nuCarbs').value = '25'; el('nuFat').value = '0';
+    nu_pendingSource = { name: 'Community food', gtin_upc: '123456789012', raw: { source: 'off' } };
+    await nuSave();
+    assert.ok(saved, 'the normal logging path ran');
+    assert.strictEqual(saved.src, null, 'current code discards OFF identity before persistence');
+  } finally {
+    global.nuSaveLog = originalSave; global.nuCloseModal = originalClose; global.showToast = originalToast;
+    nu_pendingSource = null;
+  }
+});
+
 test('modal preserves historical identity across rename and reset for safe editing', async () => {
   const prev = { open: global.nuOpenFoodModal, form: global.nuShowForm,
     preview: global.nuUpdateTotalPreview, toast: global.showToast, from: global.supabaseClient.from };

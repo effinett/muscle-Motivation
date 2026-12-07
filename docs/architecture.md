@@ -133,7 +133,9 @@ The pure candidate-reranking intelligence behind every food search — extracted
      fingerprint, so cached results refresh with the deploy.
   2. *Entry points refuse it* — USDA search pools and barcode (`usablePanel`), and community
      search and barcode (`offToFood`), even if the upstream record later changes. Check both
-     every supported USDA and GTIN identity, including conflicting stored snapshots. An exact
+     every supported USDA and GTIN identity, including conflicting stored snapshots; GTIN keys
+     compare independent of leading zero padding, including catalog and stored `food_key` values.
+     An exact
      quarantined USDA barcode hit cannot silently fall back to community data for that barcode
      when no valid USDA hit exists. An incomplete set of USDA barcode queries is an unavailable
      lookup rather than a clean miss eligible for community fallback. The browser checks cached
@@ -149,9 +151,11 @@ The pure candidate-reranking intelligence behind every food search — extracted
      Unlisted-alcohol tolerance remains a
      bounded plausibility heuristic: it can admit incorrectly reported liquid panels and does
      not verify alcohol content.
-     Older community-food reusable definitions that were stored without a GTIN cannot be
-     identified by a later GTIN quarantine; auditing or correcting those records requires a
-     separately approved data process. No name-based identity is inferred.
+     Community foods currently lose GTIN provenance when newly logged as manual as well as in
+     older reusable definitions. These copies cannot be identified by a later GTIN quarantine.
+     Resolving end-to-end community identity is an open disposition blocker; auditing or
+     correcting already-stored records requires a separately approved data process. No name-based
+     identity is inferred.
   3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the

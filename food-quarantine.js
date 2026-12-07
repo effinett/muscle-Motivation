@@ -28,9 +28,17 @@ var NQ_ENTRIES = [
   },
 ];
 
+// GTIN-12/13/14 representations may differ only in leading padding zeros.
+// Keep malformed food keys distinct rather than extracting digits from them.
+function nqCanonicalKey(key) {
+  if (typeof key !== 'string' || !/^gtin:\d+$/.test(key)) return key;
+  var digits = key.slice(5).replace(/^0+/, '');
+  return digits ? 'gtin:' + digits : null;
+}
+
 var NQ_BY_KEY = (function () {
   var m = Object.create(null);
-  NQ_ENTRIES.forEach(function (e) { m[e.key] = e; });
+  NQ_ENTRIES.forEach(function (e) { var key = nqCanonicalKey(e.key); if (key) m[key] = e; });
   return m;
 })();
 
@@ -52,7 +60,7 @@ function nqKey(o) {
 
 // → the quarantine entry for a food (or a key string), or null.
 function nqEntry(foodOrKey) {
-  if (typeof foodOrKey === 'string') return NQ_BY_KEY[foodOrKey] || null;
+  if (typeof foodOrKey === 'string') return NQ_BY_KEY[nqCanonicalKey(foodOrKey)] || null;
   if (!foodOrKey || typeof foodOrKey !== 'object') return null;
   // Stored snapshots can disagree. Every supported identity must be checked,
   // rather than letting a preferred but clean identity mask a quarantined one.
@@ -60,7 +68,7 @@ function nqEntry(foodOrKey) {
   var keys = [];
   objects.forEach(function (o) {
     if (!o || typeof o !== 'object') return;
-    if (typeof o.food_key === 'string') keys.push(o.food_key);
+    if (typeof o.food_key === 'string') keys.push(nqCanonicalKey(o.food_key));
     ['usda_fdc_id', 'fdc_id', 'fdcId'].forEach(function (field) {
       if (o[field] != null && String(o[field]) !== '') keys.push('usda:' + String(o[field]));
     });

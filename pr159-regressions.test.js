@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function quarantineWithSyntheticGtin() {
+function quarantineWithSyntheticGtin(key = 'gtin:123456789012') {
   const source = fs.readFileSync(path.join(__dirname, 'food-quarantine.js'), 'utf8')
-    .replace('var NQ_ENTRIES = [', "var NQ_ENTRIES = [{ key: 'gtin:123456789012', name: 'Synthetic', reason: 'test', since: '2026-12-06' },");
+    .replace('var NQ_ENTRIES = [', `var NQ_ENTRIES = [{ key: '${key}', name: 'Synthetic', reason: 'test', since: '2026-12-06' },`);
   const context = { module: { exports: {} } };
   vm.runInNewContext(source, context);
   return context.module.exports;
@@ -20,6 +20,20 @@ test('GTIN quarantine also applies when a USDA identity is present', () => {
   assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, gtin_upc: '00123456789012' }), true);
   assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, raw_food: { gtinUpc: '00123456789012' } }), true);
   assert.equal(q.nqIsQuarantined({ usda_fdc_id: 42, gtin_upc: '123456789013' }), false);
+});
+
+test('GTIN quarantine canonicalizes padded stored keys and catalog entries', () => {
+  for (const entry of ['gtin:123456789012', 'gtin:00123456789012']) {
+    const q = quarantineWithSyntheticGtin(entry);
+    for (const candidate of [
+      'gtin:123456789012', 'gtin:00123456789012',
+      { food_key: 'gtin:00123456789012' },
+      { raw_food: { food_key: 'gtin:00123456789012' } },
+      { usda_fdc_id: 42, gtin_upc: '00123456789012' },
+    ]) assert.equal(q.nqIsQuarantined(candidate), true);
+    for (const candidate of ['gtin:00123456789013', 'gtin:ABC123456789012',
+      { food_key: 'gtin:ABC123456789012' }]) assert.equal(q.nqIsQuarantined(candidate), false);
+  }
 });
 
 test('USDA search applies a GTIN quarantine to raw records', () => {

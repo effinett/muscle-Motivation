@@ -28,8 +28,19 @@ information; reject or surface uncertainty rather than fabricate it. The
 manufacturer's Quest test exercises only the data supplied to the panel rule,
 not a live provider response.
 
+**Open disposition blocker — newly logged community food:** The normal save
+path deliberately drops Open Food Facts provenance and GTIN before saving it as
+manual, including the name-based reusable food definition. This is ongoing,
+not limited to old records: a later GTIN quarantine cannot reliably identify
+such newly saved copies. `foods` has no GTIN field, so retaining it only in the
+log would not secure every reuse path. Resolve or explicitly accept the gap
+after examining log, reusable-food, favorite and saved-meal identity together;
+do not mislabel community food as USDA. The characterization test documents the
+current behavior and is not evidence that the behavior is acceptable.
+
 **Disposition:** Review #159 and #185 together as one integration against
-current main, including a fresh independent review of the final combined commit.
+current main, including a fresh independent review of the final combined commit
+and disposition of the community-food identity blocker above.
 Do not merge #159 separately. This evidence does not authorize merging or prove
 any production data or device flow. Full verify and current CI must pass on the
 actual combined PR head.

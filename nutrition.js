@@ -1759,7 +1759,7 @@ async function nuBarcodeLookup(code) {
     // `pv` = nutrition-panel rule version. Barcode answers are browser-cached for
     // a day; bumping it whenever the shared panel rule (api/_panel.js) changes
     // means no answer cached under an older rule is ever reused.
-    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code) + '&pv=3', {
+    var res = await fetch('/api/usda-barcode?code=' + encodeURIComponent(code) + '&pv=4', {
       headers: { Authorization: 'Bearer ' + token },
     });
     if (!res.ok) {
