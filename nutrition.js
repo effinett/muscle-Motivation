@@ -522,6 +522,8 @@ function nuPickSaved(i) {
   nu_pendingSource = f.usda_fdc_id != null ? {
     name: f.name, usda_fdc_id: f.usda_fdc_id, brand: f.brand || null,
     serving_description: f.serving_description || null,
+    calories: f.default_calories, protein: f.default_protein,
+    carbs: f.default_carbs, fat: f.default_fat,
     fiber: f.default_fiber, sugar: f.default_sugar,
   } : null;
   document.getElementById('nuName').value     = f.name;

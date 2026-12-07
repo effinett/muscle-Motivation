@@ -361,7 +361,9 @@ test('saved USDA chip retains identity on save; manual and quarantined chips rem
       { name: 'Manual food', default_calories: 150 },
       { name: 'Bad USDA', usda_fdc_id: BAD_MAYO, default_calories: 100 },
     ];
-    nuPickSaved(0); await nuSave();
+    nuPickSaved(0);
+    assert.equal(nuFavCandidate().calories, 100);
+    await nuSave();
     assert.equal(saves[0].src.usda_fdc_id, GOOD_MAYO);
     assert.equal(saves[0].src.brand, 'Brand');
     nuPickSaved(1); await nuSave();
