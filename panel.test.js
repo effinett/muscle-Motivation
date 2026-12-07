@@ -145,3 +145,43 @@ test('allowances are bounded per serving (worst cases)', () => {
   assert.ok(energyAgrees({ kcal: 255, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }));
   assert.strictEqual(energyAgrees({ kcal: 240, protein: 10, carbs: 50, fat: 10, servingGrams: 100 }), false);
 });
+
+// Representative independently sourced examples, accessed 2026-12-06. Values
+// are per 100 g or 100 ml; labels are scaled without inventing missing data.
+test('manufacturer alcohol labels and USDA high-fiber food remain plausible', () => {
+  // Heineken Original US: 142 kcal, 2 g protein, 11 g carb, 0 g fat per
+  // 12 US fl oz (355 ml rounded). The US label states ABV, not grams.
+  // https://cms2.heineken.com/us/en/our-beers/heineken-original/
+  const beer = { kcal: 142 / 3.55, protein: 2 / 3.55, carbs: 11 / 3.55,
+    fat: 0, servingGrams: 355, liquid: true };
+  assert.ok(panelSane(beer));
+  assert.ok(energyAgrees(beer), 'beer with missing alcohol grams is accepted');
+  // Manufacturer Trinidad/Tobago listing, values already per 100 ml.
+  // https://www.heineken.com/tt/en/our-products/the-can
+  assert.ok(energyAgrees({ kcal: 42, protein: 0, carbs: 3.2, fat: 0, liquid: true }));
+  // Quest label: 190 kcal, 21 g protein, 22 g carbs, 12 g fiber,
+  // 6 g sugar alcohols, 9 g fat per 60 g bar. Scale all values to 100 g.
+  // https://www.questnutrition.com/products/chocolate-chip-cookie-dough-protein-bar/1000
+  const quest = { kcal: 190 / 0.6, protein: 21 / 0.6, carbs: 22 / 0.6,
+    fiber: 12 / 0.6, polyols: 6 / 0.6, fat: 9 / 0.6, servingGrams: 60 };
+  assert.ok(panelSane(quest));
+  assert.ok(energyAgrees(quest));
+  // USDA SR27 cooked black beans (NDB 16015); USDA computed, not a label.
+  // https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg16.pdf
+  const beans = { kcal: 132, protein: 8.86, carbs: 23.71, fat: 0.54, fiber: 8.7 };
+  assert.ok(panelSane(beans));
+  assert.ok(computedEnergyPlausible(beans));
+});
+
+test('missing alcohol is distinct from a reported zero for a high-energy liquid', () => {
+  // USDA, 80-proof spirits: 97 kcal per 1.5 US fl oz; nutrient values
+  // use the reported 42 g edible portion, not an assumed liquid density.
+  // https://www.ars.usda.gov/is/np/NutritiveValueofFoods/NutritiveValueofFoods.pdf
+  const spirits = { kcal: 97 * 100 / 42, protein: 0, carbs: 0, fat: 0,
+    servingGrams: 42, liquid: true };
+  assert.ok(energyAgrees(spirits));
+  assert.strictEqual(energyAgrees({ ...spirits, alcohol: 0 }), false);
+  assert.strictEqual(energyAgrees({ ...spirits, liquid: false }), false);
+  // Alcohol explicitly provided in USDA SR legacy (per 100 g).
+  assert.ok(energyAgrees({ ...spirits, alcohol: 33.4 }));
+});
