@@ -428,6 +428,56 @@ function generate(opts) {
         trim: [{ sets: hip, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== calf))
       } }];
     }
+    if (opts.revision !== 3 && key === 'full_b') {
+      // In the three-day beginner week, Full C supplies the hinge.
+      // Avoid prescribing the same hinge on every full-body session if the
+      // person chooses to train on three consecutive days.
+      const hinge = idOf('Dumbbell Romanian Deadlift');
+      const beginnerPlan = Object.assign({}, hplan, {
+        trim: hplan.trim.filter((t) => t.cut !== hinge && t.sets !== hinge),
+        add: hplan.add.filter((a) => a.sets !== hinge && (!a.exercise || a.exercise.exercise_id !== hinge)),
+        sessionPlans: []
+      });
+      hplan.experiencePlans = { beginner: { trainingDays: 3,
+        routine: homeRows.filter((r) => r.exercise_id !== hinge), plan: beginnerPlan } };
+    }
+    if (opts.revision !== 3 && homeRows.some((r) => r.exercise_id === idOf('Slider Leg Curl'))) {
+      // Separately authored beginner workout: a load-scalable hinge provides
+      // hamstring work without claiming to be the same movement as a curl.
+      // Where the workout already contains the hinge, retain it once; do not
+      // automatically add catch-up sets. No knee-flexion work is promised.
+      const curl = idOf('Slider Leg Curl'), hinge = idOf('Dumbbell Romanian Deadlift');
+      const hasHinge = homeRows.some((r) => r.exercise_id === hinge);
+      const beginnerRoutine = homeRows.flatMap((r) => {
+        if (r.exercise_id !== curl) return [r];
+        if (hasHinge) return [];
+        return [rowFrom(x('Dumbbell Romanian Deadlift', 8, 12,
+          'Start light, push your hips back and lower only as far as you can keep control.'),
+        { sets: r.sets, rest_sec: 90 })];
+      });
+      const beginnerPlanFor = (p, short) => {
+        const q = Object.assign({}, p);
+        delete q.sessionPlans;
+        q.essential = (p.essential || []).filter((id) => id !== curl);
+        q.minSets = Object.assign({}, p.minSets);
+        const curlFloor = q.minSets[curl];
+        delete q.minSets[curl];
+        if (!hasHinge && (p.essential || []).includes(curl)) {
+          if (!q.essential.includes(hinge)) q.essential.push(hinge);
+          if (curlFloor != null) q.minSets[hinge] = curlFloor;
+        }
+        q.trim = (p.trim || []).filter((t) => t.cut !== curl && t.sets !== curl);
+        if (!hasHinge && short) q.trim.unshift({ sets: hinge, to: 2 });
+        q.add = (p.add || []).filter((a) => hasHinge || !a.exercise || a.exercise.exercise_id !== hinge);
+        return q;
+      };
+      const beginnerPlan = beginnerPlanFor(hplan, false);
+      beginnerPlan.sessionPlans = (hplan.sessionPlans || []).map((s) => ({
+        trainingDays: s.trainingDays, lengthMin: s.lengthMin,
+        plan: beginnerPlanFor(Object.assign({}, hplan, s.plan), s.lengthMin === 30)
+      }));
+      hplan.experiencePlans = { beginner: { routine: beginnerRoutine, plan: beginnerPlan } };
+    }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }
   return out;

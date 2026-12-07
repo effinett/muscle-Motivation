@@ -18,6 +18,52 @@ const HOME = H.generate();
 const byId = new Map(C.map((e) => [e.id, e]));
 const KIT_D = PV.normalizeInventory(['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step']);
 
+test('authored beginner hinge sessions survive serialization and respect duration, identity and abilities', () => {
+  const names = new Set(['full_c', 'lower_a', 'lower_b', 'legs_a', 'legs_b']);
+  for (const key of names) {
+    const h = HOME[key], plan = JSON.parse(JSON.stringify(h.plan));
+    assert.ok(plan.experiencePlans.beginner, key);
+    for (const days of [2, 3, 4, 5, 6]) for (const lengthMin of [30, 45, 60, 90]) {
+      if (!M.EXPECTED_SPLITS[days].includes(key)) continue;
+      for (const inventory of M.combos()) for (const completedInProgram of [0, 99]) {
+        for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+          const ctx = { setup: 'home', inventory, slots: h.slots, experience: 'beginner',
+            trainingDays: days, lengthMin, completedInProgram, abilities };
+          const result = PV.adaptSession(h.routine, plan, ctx);
+          assert.ok(result.fits, key + ' ' + days + '/' + lengthMin);
+          assert.ok(!result.exercises.some((r) => r.name === 'Hamstring Walkout'));
+          assert.ok(!result.exercises.some((r) => r.name === 'Slider Leg Curl'));
+          assert.strictEqual(new Set(result.exercises.map((r) => r.exercise_id)).size, result.exercises.length);
+          result.exercises.forEach((r) => {
+            assert.ok(PV.canPerform(r.exercise_id, PV.normalizeInventory(inventory)), r.name);
+            assert.ok(r.weight == null && r.weight_lbs == null, r.name);
+          });
+        }
+      }
+    }
+    const ctx = { setup: 'home', inventory: ['dumbbells'], slots: h.slots,
+      experience: 'intermediate', trainingDays: key === 'full_c' ? 3 : key.startsWith('legs_') ? 6 : 4, lengthMin: 30 };
+    const legacy = Object.assign({}, plan); delete legacy.experiencePlans;
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, ctx), PV.adaptSession(h.routine, legacy, ctx));
+    const gym = Object.assign({}, ctx, { setup: 'gym', experience: 'beginner', policy: { experienceRulesSetups: ['gym'] } });
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, gym), PV.adaptSession(h.routine, legacy, gym));
+  }
+});
+
+test('three-day beginner Full B does not repeat the hinge; two-day and intermediate plans are unchanged', () => {
+  const h = HOME.full_b, plan = JSON.parse(JSON.stringify(h.plan));
+  for (const inventory of M.combos()) for (const lengthMin of [30, 45, 60, 90]) {
+    const ctx = { setup: 'home', inventory, slots: h.slots, experience: 'beginner',
+      trainingDays: 3, lengthMin, completedInProgram: 0 };
+    const r = PV.adaptSession(h.routine, plan, ctx);
+    assert.ok(r.fits);
+    assert.ok(!r.exercises.some((e) => e.name === 'Dumbbell Romanian Deadlift'));
+    const legacy = Object.assign({}, plan); delete legacy.experiencePlans;
+    const two = Object.assign({}, ctx, { trainingDays: 2 });
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, two), PV.adaptSession(h.routine, legacy, two));
+  }
+});
+
 test('short-week plans round-trip through JSON and apply only to their exact frequency and length', () => {
   for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
     const p = JSON.parse(JSON.stringify(HOME[key].plan));

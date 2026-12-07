@@ -623,7 +623,20 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   its `else` alternative or is skipped (`set limit reached`). `ctx.taken` lists ids already in the
   session so an option never duplicates them. A beginner option marked `written_needs_ability` never
   falls back to the written exercise (a full chin-up); the slot's options and fallback decide.
-- **`adaptSession(routine, plan, ctx)`** (Phase 4 revision 2; the home path): beginner options →
+- **`adaptSession(routine, plan, ctx)`** (Phase 4 revision 2; the home path): optional separately
+  authored `experiencePlans[experience] = { routine, plan }` in the length-plan JSON selects a complete
+  workout before the frequency/length plan, equipment, ability and ramp rules. This is a whole-session
+  programming choice, not an exercise substitution: it does not relax shared suitability. It applies
+  only where the existing experience policy applies, never to gym sessions; missing or unknown
+  experience and older plans use the original routine and plan. The selected plan has its own
+  essentials and trim/add rules. It must round-trip through storage and be tested with Phase 6 inputs
+  before activation. An authored variant can specify `trainingDays` to apply only at one frequency;
+  this is a bounded selector for an authored plan, not a generated session. The Muscle Gain beginner plan defaults
+  to a load-scalable Romanian deadlift rather than assuming ability for a Slider Leg Curl; it keeps
+  existing hinges once, and does not promise direct knee-flexion work. Slider ownership alone is not
+  demonstrated ability; trainer review of an individual's ability remains necessary. The three-day alternate omits Full B's nonessential hinge to avoid
+  prescribing it in all three full-body workouts, though scheduling does not guarantee recovery.
+  Then: beginner options →
   equipment over the full Routine and every length-plan addition (an addition that can't be done, or
   would repeat an exercise, is skipped as `length_add_unavailable`) → moved sets give way first if the
   Routine is over the length → `WorkoutDuration.build` with the plan's refs mapped to their stand-ins

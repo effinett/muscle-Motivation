@@ -63,6 +63,10 @@ function allowedIds(h) {
   const ids = new Set();
   const addRow = (r) => { if (!r) return; ids.add(r.exercise_id); if (r.beginner_option) ids.add(r.beginner_option.exercise_id); };
   h.routine.forEach(addRow);
+  Object.values(h.plan.experiencePlans || {}).forEach((v) => {
+    (v.routine || []).forEach(addRow);
+    ((v.plan && v.plan.add) || []).forEach((a) => addRow(a.exercise));
+  });
   h.plan.add.forEach((a) => addRow(a.exercise));
   (h.plan.sessionPlans || []).forEach((p) => (p.plan.routineAdd || []).forEach(addRow));
   Object.values(h.slots).forEach((slot) => {
@@ -134,7 +138,10 @@ function run(opts) {
             // essential that has a stand-in today is still in the session at
             // least at its floor; one with no stand-in (equipment made it
             // impossible) is counted for review, never silently passed.
-            const plan = PV.sessionPlan(home[s.key].plan, { trainingDays: days, lengthMin: len });
+            const basePlan = home[s.key].plan;
+            let authored = basePlan.experiencePlans && basePlan.experiencePlans[exp];
+            if (authored && authored.trainingDays != null && authored.trainingDays !== days) authored = null;
+            const plan = PV.sessionPlan(authored ? authored.plan : basePlan, { trainingDays: days, lengthMin: len });
             plan.essential.forEach((eid) => {
               const now = s.standsFor && s.standsFor[eid];
               const row = now && s.exercises.find((e) => e.exercise_id === now);

@@ -580,7 +580,19 @@
     var setup = ctx.setup || 'home';
     var W = duration();
     var lengthMin = ctx.lengthMin;
-    plan = setup === 'gym' ? (plan || {}) : sessionPlan(plan, ctx);
+    plan = plan || {};
+    // A separately authored experience-specific session is a whole workout,
+    // not a substitute for an exercise with a different movement pattern.
+    // Only select it where experience rules already apply; unknown experience,
+    // gym sessions and legacy plans retain their previous behavior.
+    var authored = setup !== 'gym' && experienceRulesApply(setup, ctx.policy) && plan.experiencePlans &&
+      plan.experiencePlans[normalizeExperience(ctx.experience)];
+    if (authored && authored.trainingDays != null && Number(ctx.trainingDays) !== authored.trainingDays) authored = null;
+    if (authored && Array.isArray(authored.routine) && authored.plan) {
+      routine = authored.routine;
+      plan = authored.plan;
+    }
+    plan = setup === 'gym' ? plan : sessionPlan(plan, ctx);
     if (setup === 'gym' || !W) return adapt(W ? W.build(routine, plan, lengthMin) : routine, ctx);
     var changes = [];
     var useExp = experienceRulesApply(setup, ctx.policy);

@@ -954,7 +954,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     quad/calf trade subject to broader configuration review, mixed-duration calf omissions where static
     fixes compromise essential coverage, and reviewed core-zero weeks with meaningful compound trunk
     stabilization (not equivalent to direct core work). A separately authored beginner dumbbell Romanian
-    deadlift alternative to the walkout is under evaluation; final workout review and p5_4 approval remain open.
+    deadlift alternative is in review; it does not replace knee-flexion work equivalently and the three-day
+    plan avoids a hinge in all three sessions. Final workout review and p5_4 approval remain open.
     Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
     foundations, and #184 Training Experience proposal; their implementation gates remain in force.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.

@@ -23,7 +23,18 @@ function run() {
       for (const inventory of M.combos()) for (const chosen of schedules) {
         const build = (before) => keys.map((key, i) => {
           const h = home[key], plan = Object.assign({}, h.plan);
-          if (before) delete plan.sessionPlans;
+          if (before) {
+            delete plan.sessionPlans;
+            // The beginner whole-session variant has its own authored plans;
+            // remove those too for the same baseline comparison.
+            if (plan.experiencePlans && plan.experiencePlans.beginner) {
+              const beginner = plan.experiencePlans.beginner;
+              const beginnerPlan = Object.assign({}, beginner.plan);
+              delete beginnerPlan.sessionPlans;
+              plan.experiencePlans = Object.assign({}, plan.experiencePlans,
+                { beginner: Object.assign({}, beginner, { plan: beginnerPlan }) });
+            }
+          }
           return Object.assign({ key }, PV.adaptSession(h.routine, plan, {
             setup: 'home', inventory, slots: h.slots, experience, trainingDays: days,
             lengthMin: chosen[i], completedInProgram: ramp ? 0 : 99

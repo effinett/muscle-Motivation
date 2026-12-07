@@ -15,6 +15,12 @@ function run() {
     for (const inventory of M.combos()) for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
       const sessions = M.EXPECTED_SPLITS[days].map((key) => lengths.map((lengthMin) => {
         const h = home[key], old = Object.assign({}, h.plan); delete old.sessionPlans;
+        if (old.experiencePlans && old.experiencePlans.beginner) {
+          const beginner = old.experiencePlans.beginner, beginnerPlan = Object.assign({}, beginner.plan);
+          delete beginnerPlan.sessionPlans;
+          old.experiencePlans = Object.assign({}, old.experiencePlans,
+            { beginner: Object.assign({}, beginner, { plan: beginnerPlan }) });
+        }
         const context = { setup: 'home', inventory, slots: h.slots, experience, completedInProgram: done, trainingDays: days, lengthMin };
         const before = PV.adaptSession(h.routine, old, context), after = PV.adaptSession(h.routine, h.plan, context);
         const be = PV.evaluateWeek([before], META), ae = PV.evaluateWeek([after], META);
