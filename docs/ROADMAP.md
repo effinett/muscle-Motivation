@@ -950,8 +950,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     release requirements from optional optimization. Practical timed-workout observations are a QA
     milestone before making stronger wall-clock duration claims; no universal reserve is imposed. `docs/adaptive-programs-duration-audit.md` records practical
     timing uncertainty and the proposed measurement approach. `docs/muscle-gain-programming-review.md` and the reproducible
-    `docs/muscle-gain-representative-weeks.md` examine complete weeks and identify unresolved calf,
-    mixed-duration and beginner-suitability gaps. Final workout review and p5_4 approval remain open.
+    `docs/muscle-gain-representative-weeks.md` examine complete weeks. The owner accepts the five-day
+    quad/calf trade subject to broader configuration review, mixed-duration calf omissions where static
+    fixes compromise essential coverage, and reviewed core-zero weeks with meaningful compound trunk
+    stabilization (not equivalent to direct core work). A separately authored beginner dumbbell Romanian
+    deadlift alternative to the walkout is under evaluation; final workout review and p5_4 approval remain open.
     Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
     foundations, and #184 Training Experience proposal; their implementation gates remain in force.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
