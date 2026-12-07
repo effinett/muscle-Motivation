@@ -842,3 +842,39 @@ test('glute_builder applied migration 20261130153827 is exactly what the fixture
   const rows = SQL.APPLIED.split('\n').filter((l) => /^    \('[a-z_]+', '\[/.test(l));
   assert.strictEqual(rows.length, 10);
 });
+
+// ── Detailed model (roadmap 4.3.9H phase 4): opt-in per plan ────────────────
+test('detailed estimate: same as MODEL for an 8–12 bilateral set; counts reps, both sides and setup', () => {
+  const W = require('./workout-duration.js');
+  const base = { name: 'A', exercise_id: 'a', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 };
+  assert.strictEqual(W.estimate([base], 60, 'detailed'), W.estimate([base], 60), '8–12 reps → 45 s a set, like MODEL');
+  const high = Object.assign({}, base, { reps_low: 15, reps_high: 20 });
+  assert.ok(W.estimate([high], 60, 'detailed') > W.estimate([high], 60), 'higher reps take longer');
+  assert.strictEqual(W.estimate([high], 60), W.estimate([base], 60), 'MODEL ignores reps (unchanged)');
+  const uni = Object.assign({}, base, { per_side: true });
+  const sec = (r) => W.estimate([r], 60, 'detailed') - W.MODEL.warmupSec[60];
+  // 3 rounds × (45 s × 2 sides + 10 s switch) + 2 × 90 s rest + 75 s changeover
+  assert.strictEqual(sec(uni), 3 * (45 * 2 + 10) + 2 * 90 + 75);
+  assert.strictEqual(sec(Object.assign({}, base, { setup_sec: 30 })), sec(base) + 30);
+  assert.strictEqual(W.estimate([uni], 60), W.estimate([base], 60), 'MODEL ignores per_side (unchanged)');
+  const plank = { name: 'Side Plank', exercise_id: 'p', sets: 2, reps_low: 30, reps_high: 45, rest_sec: 60, tracking: 'time', per_side: true };
+  assert.strictEqual(sec(plank), 2 * (45 * 2 + 10) + 60 + 75);
+});
+
+test('detailed estimate is opt-in: build without durationModel is byte-identical to before', () => {
+  const W = require('./workout-duration.js');
+  const rows = [{ name: 'Split Squat', exercise_id: 's', sets: 4, reps_low: 8, reps_high: 12, rest_sec: 90, per_side: true }];
+  const plain = W.build(rows, { essential: ['s'] }, 30);
+  const detailed = W.build(rows, { essential: ['s'], durationModel: 'detailed' }, 30);
+  assert.strictEqual(plain.estimateSec, W.estimate(rows, 30));
+  assert.ok(detailed.estimateSec > plain.estimateSec);
+});
+
+test('detailed estimate: a tempo exercise (sec_per_rep) is timed by its own rep length', () => {
+  const W = require('./workout-duration.js');
+  const neg = { name: 'Negative Chin-Up', exercise_id: 'n', sets: 3, reps_low: 3, reps_high: 6, rest_sec: 120 };
+  const sec = (r) => W.estimate([r], 60, 'detailed') - W.MODEL.warmupSec[60];
+  assert.strictEqual(sec(neg), Math.round(3 * (10 + 3.5 * 4.5) + 2 * 120 + 75));
+  assert.strictEqual(sec(Object.assign({}, neg, { sec_per_rep: 10 })), 3 * (10 + 10 * 4.5) + 2 * 120 + 75);
+  assert.strictEqual(W.estimate([Object.assign({}, neg, { sec_per_rep: 10 })], 60), W.estimate([neg], 60), 'MODEL ignores tempo');
+});

@@ -331,7 +331,8 @@ test('saving a set is untouched: a blank weight is still stored as "no external 
 /* ── 6 · Program context: only Bodyweight Foundations drops the weight ──── */
 
 // Production (2026-10-29): Reverse Lunge 51/55 logged sets carry load across 5
-// users; Push-Up 32/67. is_bodyweight means "can be done without equipment".
+// users; Push-Up 32/67. is_bodyweight means bodyweight resistance,
+// not "never loaded" (and not "needs no equipment").
 const GYM_LOADED = ['rlunge', 'pushup', 'split', 'bridge', 'plank', 'deadbug', 'hkr', 'pike'];
 
 test('gym programs keep the weight input on every bodyweight-capable exercise', () => {

@@ -152,7 +152,8 @@ test('Swap still offers the valid bodyweight progressions', () => {
 test('Swap with no compatible candidate shows the existing note — never an equipment fallback', () => {
   const r = swapNames(harness({ workout: BWF }), 'Pike Push-Up');
   assert.deepStrictEqual(r.names, []);
-  assert.match(r.html, /class="swap-note">No close alternatives in the library for this one\.</);
+  // The empty-list note says nothing qualifies and points to the manual choice (§10.16).
+  assert.match(r.html, /class="swap-note">Nothing in the library is a genuine replacement for this exercise, so none is suggested\. You can still choose another exercise yourself\.</);
 });
 
 test('a ranked equipment candidate cannot be committed in an equipment-free session', async () => {
@@ -292,6 +293,8 @@ for (const [label, workout] of [['another Program', FAT_LOSS], ['a manual workou
     }
     assert.ok(pick(h, 'workout', 'bench').list.includes('Bench Press'));
     assert.notEqual(pick(h, 'workout', 'brand new thing').add, '', '"+ Add" still offered');
+    // Unrestricted Swap still offers an equipment press (since §10.16 Dumbbell Press
+    // ranks above the reduced-range Dumbbell Floor Press, which no longer makes the top 5).
     assert.ok(swapNames(h, 'Push-Up').names.includes('Dumbbell Press'), 'Swap unrestricted');
     vm.runInContext('pickerMode = "workout";', h.s);
     await h.s.selectExercise('Bench Press', byName('Bench Press').id);
@@ -324,7 +327,9 @@ for (const [label, workout] of [['another Program', FAT_LOSS], ['a manual workou
     assert.notEqual(pick(h, 'workout', 'brand new thing').add, '', '"+ Add" is still offered');
     assert.ok(pick(h, 'workout', 'sled').list.includes('Sled Push'), 'customs are still offered');
     const sw = swapNames(h, 'Push-Up');
-    ['Incline Push-Up', 'Dumbbell Press', 'Cable Fly'].forEach((n) => assert.ok(sw.names.includes(n), n));
+    // Cable Fly is no longer offered for a push-up (§10.16: an isolation fly is not a replacement).
+    ['Incline Push-Up', 'Dumbbell Press', 'Decline Push-Up'].forEach((n) => assert.ok(sw.names.includes(n), n));
+    assert.ok(!sw.names.includes('Cable Fly'));
     assert.ok(swapNames(h, 'Pike Push-Up').names.length > 0, 'equipment presses still offered');
   });
 }
@@ -342,7 +347,7 @@ test('a Routine draft and a history review are never restricted, even mid-sessio
   assert.ok(pick(h, 'template', 'bench press').list.includes('Bench Press'));
   assert.ok(pick(h, 'resolve', 'bench press').list.includes('Bench Press'));
   // A Routine-draft Swap is unrestricted too.
-  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Press'));
+  assert.ok(swapNames(h, 'Push-Up', 'template').names.includes('Dumbbell Press')); // §10.16: full range first
   // A manual pick for a Routine-draft swap is unrestricted.
   const r = pick(h, 'swap', 'bench press', { mode: 'template', exIdx: 0, ref: {} });
   assert.ok(r.list.includes('Bench Press'));

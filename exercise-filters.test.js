@@ -546,13 +546,13 @@ test('CP4b: mobility exercises stay reachable via Mobility, Bodyweight, All and 
     assert.equal(EF.getExerciseEquipment(ex(n)), 'bodyweight');
   });
   assert.equal(all.length, EXERCISE_CATALOG.length + CUSTOMS.length);
-  assert.equal(EXERCISE_CATALOG.length, 160);
+  assert.equal(EXERCISE_CATALOG.length, 177); // 170 + 7 from release 2 (live since 2026-12-05)
 });
 
-test('CP4b: Bodyweight returns all 52 Bodyweight exercises', () => {
+test('CP4b: Bodyweight returns all 59 Bodyweight exercises (56 + 3 from release 2)', () => {
   const r = disc('', { equipment: ['bodyweight'] }, { limit: 500 });
-  assert.equal(r.rows.length, 52);
-  assert.equal(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 52);
+  assert.equal(r.rows.length, 59);
+  assert.equal(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 59);
 });
 
 test('CP4b: conditioning stays on gait — Full Body split, no movement chip', () => {
@@ -574,7 +574,7 @@ test('CP4b: push foundations join their existing push chips and splits', () => {
 
 test('CP4b: every pre-CP4b exercise keeps byte-identical split/movement/equipment membership', () => {
   // Assisted Dip (2026-11-24) was added after CP4b, so it sits outside the snapshot.
-  const prior = EXERCISE_CATALOG.filter((e) => !CP4B_IDS.has(e.id) && e.id !== 'eacdfefa-beb3-4bd5-84af-0ac023adf611').sort((a, b) => (a.id < b.id ? -1 : 1));
+  const prior = EXERCISE_CATALOG.filter((e) => !CP4B_IDS.has(e.id) && e.id !== 'eacdfefa-beb3-4bd5-84af-0ac023adf611' && !H3_IDS.has(e.id)).sort((a, b) => (a.id < b.id ? -1 : 1));
   assert.equal(prior.length, 144);
   const snapshot = prior.map((e) => [e.id, EF.getExerciseSplits(e).slice().sort().join('+'),
     EF.getExerciseMovement(e), EF.getExerciseEquipment(e)].join('|')).join('\n');
@@ -606,27 +606,63 @@ const sqlIds = (name) => {
 };
 const POOL = sqlIds('k_pool');
 const EXCLUDED = sqlIds('k_forbidden');
+// Roadmap 4.3.9H phase 3 (applied 2026-12-04): the catalog migration records
+// which additions join the pool and which bodyweight-resistance addition is a
+// reviewed exclusion. Read from the migration itself.
+const MIGRATION_H3 = require('node:fs').readFileSync(require('node:path').join(__dirname,
+  'supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql'), 'utf8');
+const h3Ids = (name) => {
+  const m = MIGRATION_H3.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
+  assert.ok(m, name + ' is declared in the 4.3.9H migration');
+  return m[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+};
+const H3_FREE = h3Ids('k_equipment_free');
+const H3_NOT_FREE = h3Ids('k_bodyweight_not_free');
+// Catalog release 2 (applied 2026-12-05 as 20261205231336): read the
+// same two lists from the pending migration.
+const MIGRATION_H4 = require('node:fs').readFileSync(require('node:path').join(__dirname,
+  'supabase/migrations/20261205231336_phase_439h_home_catalog_additions_2.sql'), 'utf8');
+const h4Ids = (name) => {
+  const m = MIGRATION_H4.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
+  assert.ok(m, name + ' is declared in the release 2 migration');
+  return m[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+};
+const H4_FREE = h4Ids('k_equipment_free');
+const H4_NOT_FREE = h4Ids('k_bodyweight_not_free');
+const POOL_ALL = POOL.concat(H3_FREE, H4_FREE);
+const EXCLUDED_ALL = EXCLUDED.concat(H3_NOT_FREE, H4_NOT_FREE);
+const H3_IDS = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id)
+  .concat(require('./benchmarks/home-catalog-additions-2.js').ROWS.map((r) => r.id)));
 
-test('4.3.9B: the equipment-free set is exactly the reviewed CP4d pool, in order', () => {
-  assert.deepEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS, POOL);
+test('4.3.9B: the equipment-free set is exactly the reviewed CP4d pool then the 4.3.9H additions, in order', () => {
+  assert.deepEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS, POOL_ALL);
   assert.equal(POOL.length, 38);
+  assert.equal(H3_FREE.length, 3);
+  assert.deepEqual(H3_NOT_FREE, ['2b6979a0-e50b-47ae-92db-a4c0b81d5c1d'], 'Slider Leg Curl is a reviewed exclusion');
+  // Release 2: Hamstring Walkout and Close-Grip Push-Up join; Negative Chin-Up
+  // (needs a bar and a platform) is a reviewed exclusion.
+  assert.deepEqual(H4_FREE, ['c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d']);
+  assert.deepEqual(H4_NOT_FREE, ['6debc9ed-70d0-4bc2-ae12-819d7c1a90de']);
+  assert.ok(!POOL_ALL.some((id) => EXCLUDED_ALL.includes(id)), 'pool and every exclusion are disjoint');
   assert.equal(EXCLUDED.length, 14);
   assert.ok(!POOL.some((id) => EXCLUDED.includes(id)), 'pool and exclusions are disjoint');
   // The exported list is read-only, so it cannot be used to change the rule.
   assert.ok(Object.isFrozen(EF.EQUIPMENT_FREE_EXERCISE_IDS));
   assert.throws(() => { 'use strict'; EF.EQUIPMENT_FREE_EXERCISE_IDS.push('not-an-id'); }, TypeError);
-  assert.equal(EF.EQUIPMENT_FREE_EXERCISE_IDS.length, 38);
+  assert.equal(EF.EQUIPMENT_FREE_EXERCISE_IDS.length, 43);
 });
 
 test('4.3.9B: every Bodyweight-classified catalog row is either in the pool or a reviewed exclusion', () => {
   // So a new Bodyweight exercise cannot slip in unreviewed: it would fail here.
   const bodyweight = EXERCISE_CATALOG.filter((e) => EF.getExerciseEquipment(e) === 'bodyweight').map((e) => e.id);
-  assert.deepEqual(bodyweight.slice().sort(), POOL.concat(EXCLUDED).sort());
+  assert.deepEqual(bodyweight.slice().sort(), POOL_ALL.concat(EXCLUDED_ALL).sort());
 });
 
-test('4.3.9B: isEquipmentFreeExercise admits the 38 and nothing else in the catalog', () => {
+test('4.3.9B: isEquipmentFreeExercise admits the 43 and nothing else in the catalog', () => {
   const admitted = EXERCISE_CATALOG.filter((e) => EF.isEquipmentFreeExercise(e)).map((e) => e.id);
-  assert.deepEqual(admitted.slice().sort(), POOL.slice().sort());
+  assert.deepEqual(admitted.slice().sort(), POOL_ALL.slice().sort());
+  // Bodyweight resistance is not equipment-free: Slider Leg Curl needs sliders.
+  assert.equal(EF.isEquipmentFreeExercise(ex('Slider Leg Curl')), false);
   // Bodyweight-classified but needs a bar, bench or box: never admitted.
   ['Pull-Up', 'Chin-Up', 'Dips', 'Bench Dip', 'Box Jump', 'Inverted Row', 'Hanging Knee Raise',
    'Incline Push-Up', 'Decline Push-Up', 'Back Extension', 'Single-Leg Hip Thrust']
@@ -661,7 +697,7 @@ const efDisc = (o) => EF.runDiscovery(Object.assign({ index: idx, customs: CUSTO
 
 test('4.3.9B discovery: the equipment-free browse list is exactly the pool, no customs', () => {
   const r = efDisc({ equipmentFree: true });
-  assert.deepEqual(r.rows.map((x) => x.id).sort(), POOL.slice().sort());
+  assert.deepEqual(r.rows.map((x) => x.id).sort(), POOL_ALL.slice().sort());
   assert.ok(!r.rows.some((x) => x.isCustom), 'no custom is offered');
 });
 
@@ -692,7 +728,7 @@ test('4.3.9B discovery: an equipment filter cannot reintroduce equipment exercis
   assert.deepEqual(rowNames(efDisc({ query: 'press', filters: barbell, equipmentFree: true })), []);
   const bw = EF.toggleFilter(EF.emptyFilters(), 'equipment', 'bodyweight');
   efDisc({ filters: bw, equipmentFree: true }).rows.forEach((x) =>
-    assert.ok(POOL.includes(x.id), x.name + ' is in the pool'));
+    assert.ok(POOL_ALL.includes(x.id), x.name + ' is in the pool'));
 });
 
 test('4.3.9B discovery: an equipped user is unaffected — the flag defaults off', () => {

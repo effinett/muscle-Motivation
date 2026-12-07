@@ -37,6 +37,21 @@
  * something that has no reps. Rather than invent a conversion (explicitly out
  * of scope), such candidates are filtered out entirely.
  *
+ * ── SUITABILITY (roadmap §10.16, 2026-12-04) ──────────────────────────────
+ * Sharing a muscle is necessary, never sufficient. Each candidate is classified
+ * by exercise-core's classifySuitability — the one definition Swap, the adaptive
+ * engine (program-variants.js) and Coach share:
+ *   direct / close  → "Best matches"
+ *   related         → "Related exercises" (a different movement: the workout's
+ *                     focus may change, so it is listed apart and says so)
+ *   not_replacement → never offered (e.g. a squat → a leg extension); the person
+ *                     can still choose any exercise through the manual picker
+ * A candidate two difficulty levels harder than the source is never offered.
+ * An empty list is a correct answer: nothing unsuitable is added to fill it.
+ * Equipment is a hard gate wherever the person's equipment is known: the caller
+ * passes it as candidateFilter (equipment-free Programs today; the adaptive
+ * engine's canPerform once the person's equipment exists, 4.3.9H phase 6).
+ *
  * Dual runtime, same pattern as its siblings:
  *   • Browser — <script src="exercise-substitution.js"> exposes
  *     `ExerciseSubstitution`. Load AFTER exercise-core.js.
@@ -72,6 +87,23 @@
     }
     return null;
   }
+  // Suitability comes from exercise-core, the ONE definition Swap, the adaptive
+  // engine and Coach share (roadmap §10.16). Without it Swap fails closed: an
+  // empty list is better than an unsuitable replacement (owner, 2026-12-04).
+  function suitabilityOf(source, cand) {
+    if (_EI && typeof _EI.classifySuitability === 'function') {
+      try { return _EI.classifySuitability(source, cand); } catch (e) { /* fall through */ }
+    }
+    return { class: 'not_replacement', basis: 'suitability_unavailable', differences: [] };
+  }
+  function reducedRange(ex) {
+    return !!(_EI && typeof _EI.isReducedRange === 'function' && _EI.isReducedRange(ex));
+  }
+  // Direct and close stay in "Best matches"; related is listed apart, because it
+  // doesn't preserve the original movement or programming intent.
+  var CLASS_RANK = { direct: 0, close: 1, related: 2 };
+  var CLASS_TIER = { direct: 'best', close: 'best', related: 'other' };
+
   // Mirrors ExerciseLog.identityType (canonical > custom > legacy, dual-id invalid).
   function identityType(ref) {
     if (_EL && typeof _EL.identityType === 'function') return _EL.identityType(ref);
@@ -174,8 +206,12 @@
   }
 
   /* ── Eligibility ──────────────────────────────────────────────────────────
-   * The two hard gates plus the structural exclusions. Returns a reason string
-   * when rejected so the decision is inspectable rather than a silent drop. */
+   * The hard gates plus the structural exclusions. Returns a reason string when
+   * rejected so the decision is inspectable rather than a silent drop. Sharing a
+   * muscle group is necessary, never sufficient: the candidate must also be a
+   * direct, close or related exercise (exercise-core's suitability), and never
+   * two difficulty levels harder than the exercise it replaces. */
+  var MAX_DIFFICULTY_STEP = 1;
   function eligibility(source, cand) {
     if (!cand || cand.id == null) return 'no_id';
     if (String(cand.id) === String(source.id)) return 'self';
@@ -183,6 +219,9 @@
     if (!muscleGroup(cand.primary_muscle)) return 'no_muscle';
     if (muscleGroup(cand.primary_muscle) !== muscleGroup(source.primary_muscle)) return 'muscle_mismatch';
     if (trackingClass(cand.tracking_type) !== trackingClass(source.tracking_type)) return 'tracking_mismatch';
+    var sd = DIFFICULTY_RANK[lc(source.difficulty)] || 0, cd = DIFFICULTY_RANK[lc(cand.difficulty)] || 0;
+    if (sd && cd && cd - sd > MAX_DIFFICULTY_STEP) return 'too_difficult';
+    if (!CLASS_TIER[suitabilityOf(source, cand).class]) return 'not_a_replacement';
     return null;
   }
 
@@ -235,12 +274,13 @@
   };
   function equipLabel(eq) { return EQUIP_LABEL[normEquip(eq)] || null; }
 
-  function reasonFor(source, cand, tier) {
-    var parts = [tier === 'best' ? 'Same movement' : 'Same target'];
-    if (tier === 'other') {
-      // Say HOW it differs, so "Other" is never mysterious.
-      parts[0] = 'Same muscle · Different movement';
-    }
+  var CLASS_LABEL = {
+    direct: 'Direct replacement',
+    close: 'Close alternative',
+    related: 'Related · Different movement'
+  };
+  function reasonFor(source, cand, cls) {
+    var parts = [CLASS_LABEL[cls] || CLASS_LABEL.related];
     var el = equipLabel(cand.equipment);
     if (el) parts.push(el);
     return parts.join(' · ');
@@ -268,7 +308,8 @@
     custom: 'Automatic swaps aren’t available for your own exercises — choose a replacement yourself.',
     legacy: 'Automatic swaps aren’t available for this older exercise — choose a replacement yourself.',
     unknown: 'This exercise isn’t in the library, so there are no automatic suggestions.',
-    none: 'No close alternatives in the library for this one.'
+    none: 'Nothing in the library is a genuine replacement for this exercise, so none is suggested. ' +
+      'You can still choose another exercise yourself.'
   };
 
   function findSubstitutions(ref, catalog, options) {
@@ -312,28 +353,38 @@
       if (seen[key]) continue;                 // duplicate ids collapse
       seen[key] = 1;
       var sc = score(source, cand);
+      var suit = suitabilityOf(source, cand);
       scored.push({
         id: cand.id,
         name: cand.name,
         equipment: cand.equipment || null,
         movement_pattern: cand.movement_pattern || null,
-        tier: cand.movement_pattern === source.movement_pattern ? 'best' : 'other',
+        suitability: suit.class,
+        basis: suit.basis,
+        differences: suit.differences || [],
+        tier: CLASS_TIER[suit.class],
         score: sc.score,
-        matched: sc.matched
+        matched: sc.matched,
+        reducedRange: reducedRange(cand)
       });
     }
 
-    // Deterministic ordering: score desc, then name, then id. Same inputs always
-    // produce the same order — no randomness, no Array.sort instability reliance.
+    // Deterministic ordering: suitability class (direct before close), then the
+    // metadata score (equipment, difficulty, laterality…), then full range of
+    // motion before a reduced-range variant, then name, then id. Range of motion
+    // never outranks suitability or the score, and the name is only the final
+    // tie-break. Same inputs always produce the same order.
     scored.sort(function (a, b) {
+      if (CLASS_RANK[a.suitability] !== CLASS_RANK[b.suitability]) return CLASS_RANK[a.suitability] - CLASS_RANK[b.suitability];
       if (b.score !== a.score) return b.score - a.score;
+      if (a.reducedRange !== b.reducedRange) return a.reducedRange ? 1 : -1;
       var an = lc(a.name), bn = lc(b.name);
       if (an !== bn) return an < bn ? -1 : 1;
       return String(a.id) < String(b.id) ? -1 : 1;
     });
 
     scored.forEach(function (c) {
-      c.reason = reasonFor(source, c, c.tier);
+      c.reason = reasonFor(source, c, c.suitability);
       if (c.tier === 'best') { if (out.best.length < bestLimit) out.best.push(c); }
       else if (out.other.length < otherLimit) out.other.push(c);
     });
@@ -347,9 +398,11 @@
   function explain(source, cand) {
     if (!source || !cand) return { eligible: false, rejectedBy: 'missing_input' };
     var rej = eligibility(source, cand);
+    var suit = suitabilityOf(source, cand);
     if (rej) {
       return {
         eligible: false, rejectedBy: rej, score: 0, matched: [],
+        suitability: suit.class, basis: suit.basis, differences: suit.differences || [],
         sourceGroup: muscleGroup(source.primary_muscle),
         candidateGroup: muscleGroup(cand.primary_muscle),
         sourceTracking: trackingClass(source.tracking_type),
@@ -359,7 +412,8 @@
     var sc = score(source, cand);
     return {
       eligible: true, rejectedBy: null,
-      tier: cand.movement_pattern === source.movement_pattern ? 'best' : 'other',
+      tier: CLASS_TIER[suit.class],
+      suitability: suit.class, basis: suit.basis, differences: suit.differences || [],
       score: sc.score, matched: sc.matched,
       sourceGroup: muscleGroup(source.primary_muscle),
       candidateGroup: muscleGroup(cand.primary_muscle),
@@ -382,6 +436,9 @@
     TRACKING_CLASS: TRACKING_CLASS,
     NOTE: NOTE,
     DEFAULTS: DEFAULTS,
+    CLASS_TIER: CLASS_TIER,
+    CLASS_LABEL: CLASS_LABEL,
+    MAX_DIFFICULTY_STEP: MAX_DIFFICULTY_STEP,
     muscleGroup: muscleGroup,
     trackingClass: trackingClass,
     identityType: identityType,

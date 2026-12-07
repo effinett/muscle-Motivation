@@ -714,6 +714,9 @@
       letter-spacing: 0.8px; color: var(--red); margin: 0 0 8px;
     }
     .swap-group + .swap-group { margin-top: 18px; }
+    .swap-group-hint {
+      font-size: 12px; line-height: 1.5; color: var(--text-muted); margin: -4px 0 6px;
+    }
     /* A candidate row is one native button: the whole row IS the choice, so
        there is no ambiguity about what a tap does (unlike the picker, which
        carries a second detail action). */
@@ -1593,6 +1596,7 @@
 <script src="progression.js"></script>
 <script src="bodyweight-progression.js"></script>
 <script src="workout-duration.js"></script>
+<script src="rest-timer.js"></script>
 <!-- Shared exercise-intelligence core (Phase 4.2.1E) — powers the picker's
      normalization/alias/variant-aware search (Phase 4.2.1F). Load before the
      inline consumer below. -->
@@ -2427,8 +2431,10 @@
   /* ── External load (Phase 4.3.9B) ───────────────────────────────────────
      The weight input and weight advice are dropped ONLY inside an
      equipment-free Program session (workoutEquipmentFree(): Bodyweight
-     Foundations, active or optional). `is_bodyweight` means "can be done
-     without equipment", not "never loaded" — gym users load Reverse Lunge and
+     Foundations, active or optional). `is_bodyweight` means the exercise uses
+     bodyweight as its resistance. It does not mean "needs no equipment" (Pull-Up
+     needs a bar; only ExerciseFilters' reviewed equipment-free list means that),
+     and it does not mean "never loaded" — gym users load Reverse Lunge and
      Push-Up — so every other workout keeps its weight input whatever the
      catalog, history or a failed history read says.
 
@@ -2750,6 +2756,7 @@
     document.getElementById('activeWorkoutName').value  = currentWorkout.name;
     renderExercises();
     startTimer();
+    restoreRest();
     registerActiveWorkoutDirty();
   }
 
@@ -2789,22 +2796,42 @@
   }
 
   // ── Rest timer ────────────────────────────────────────────────────
-  function startRest() {
+  // The rest period's start is saved per workout (rest-timer.js, roadmap §10.18)
+  // so leaving the workout, reloading or reopening the app resumes it. Pass a
+  // saved start to resume; with none, a new rest period starts now.
+  function startRest(resumeFromMs) {
     if (restInterval) clearInterval(restInterval);
-    restStart = Date.now();
+    var RT = (typeof RestTimer !== 'undefined') ? RestTimer : null;
+    var wid = currentWorkout && currentWorkout.id;
+    restStart = resumeFromMs != null ? Number(resumeFromMs) : Date.now();
+    if (RT && resumeFromMs == null) RT.save(localStorage, wid, restStart);
     document.getElementById('restStrip').classList.add('show');
-    restInterval = setInterval(function() {
-      var elapsed = Math.floor((Date.now() - restStart) / 1000);
+    var tick = function() {
+      // An expired rest disappears; it is never restarted.
+      if (RT && RT.isExpired(restStart, Date.now())) { stopRest(); return; }
+      var elapsed = RT ? RT.elapsedSec(restStart, Date.now()) : Math.floor((Date.now() - restStart) / 1000);
       var m = Math.floor(elapsed / 60), s = elapsed % 60;
       document.getElementById('restTime').textContent = m + ':' + String(s).padStart(2, '0');
-    }, 1000);
+    };
+    tick();
+    restInterval = setInterval(tick, 1000);
   }
 
   function stopRest() {
     if (restInterval) clearInterval(restInterval);
     restInterval = null; restStart = null;
+    if (typeof RestTimer !== 'undefined' && currentWorkout) RestTimer.clear(localStorage, currentWorkout.id);
     document.getElementById('restStrip').classList.remove('show');
     document.getElementById('restTime').textContent = '0:00';
+  }
+
+  // Resume this workout's rest period, if one is still active (§10.18).
+  function restoreRest() {
+    if (typeof RestTimer === 'undefined' || !currentWorkout) return;
+    var now = Date.now();
+    RestTimer.sweep(localStorage, currentWorkout.id, now);
+    var start = RestTimer.restore(localStorage, currentWorkout.id, now);
+    if (start != null) startRest(start);
   }
 
   // ── Render exercises ──────────────────────────────────────────────
@@ -3230,9 +3257,10 @@
       'Replacing <b>' + esc(result.sourceName || ctx.ref.name || 'this exercise') + '</b>';
 
     var html = '';
-    function group(label, items) {
+    function group(label, items, hint) {
       if (!items.length) return '';
       return '<div class="swap-group"><h3 class="swap-group-label">' + esc(label) + '</h3>' +
+        (hint ? '<p class="swap-group-hint">' + esc(hint) + '</p>' : '') +
         items.map(function (c) {
           return '<button type="button" class="swap-item" data-id="' + esc(c.id) + '"' +
             ' data-name="' + esc(c.name) + '"' +
@@ -3246,7 +3274,10 @@
         }).join('') + '</div>';
     }
     html += group('Best matches', result.best);
-    html += group('Other options', result.other);
+    // Related exercises train similar muscles with a different movement, so they
+    // are kept apart from direct and close replacements (roadmap §10.16).
+    html += group('Related exercises', result.other,
+      'A different movement for similar muscles. It may change the focus of this workout.');
     // The note explains WHY there is nothing to show — custom/legacy sources and
     // genuinely isolated exercises are all honest outcomes, not failures.
     if (result.note) html += '<div class="swap-note">' + esc(result.note) + '</div>';
@@ -3332,6 +3363,9 @@
       // Previous-performance and history belong to the OLD identity — drop them
       // and reload ID-first (Phase 4.2.1J) for the new one.
       ex.last_perf = null; ex.last_weight = null; ex.last_reps = null; ex.history = [];
+      // A programmed weight or reps value belongs to the exercise as written, so it
+      // never carries onto a different exercise either (weights never transfer).
+      ex.programmed_weight = null; ex.programmed_reps = null;
       await Promise.all([loadLastPerf(ex), loadExerciseHistory(ex)]);
 
       // §14/§17 — the set COUNT is the prescription and is preserved, but the
@@ -3347,10 +3381,36 @@
       }));
 
       renderExercises();
-      showToast('Swapped to ' + name + ' — target sets kept, weights reset.');
+      showToast(swapConfirmationText(name, hasOwnHistory(ex), seed, ex.last_weight));
     } finally {
       endAction(lockKey);
     }
+  }
+
+  // Did the replacement's OWN history load (by its identity, never the old one's)?
+  function hasOwnHistory(ex) {
+    return !!ex && ((Array.isArray(ex.history) && ex.history.length > 0) || ex.last_perf != null);
+  }
+
+  // The swap confirmation says what actually happened (roadmap §10.16c, QA-02).
+  // Every number here comes from the replacement's OWN history, loaded by its
+  // identity; weights are never carried between exercises.
+  //   own last weight repeated      → "using your last <X> weight (60 lb)"
+  //   progression moved the weight  → "set to 65 lb from your <X> progression"
+  //   own history, no weight        → "using your <X> history" (bodyweight, timed)
+  //   no history                    → "no history for it yet, so it starts fresh"
+  function swapConfirmationText(name, ownHistory, seedWeight, lastWeight) {
+    var lead = 'Swapped to ' + name + ' — sets kept';
+    var seed = seedWeight != null && isFinite(Number(seedWeight)) ? Number(seedWeight) : null;
+    var last = lastWeight != null && isFinite(Number(lastWeight)) ? Number(lastWeight) : null;
+    if (ownHistory && seed != null && last != null && seed === last) {
+      return lead + ', using your last ' + name + ' weight (' + seed + ' lb).';
+    }
+    if (ownHistory && seed != null) {
+      return lead + ', set to ' + seed + ' lb from your ' + name + ' progression.';
+    }
+    if (ownHistory) return lead + ', using your ' + name + ' history.';
+    return lead + '. No history for it yet, so it starts fresh.';
   }
 
   // Entry point: a Routine/template editor row.

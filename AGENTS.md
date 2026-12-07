@@ -300,13 +300,14 @@ global and in Node via a guarded `module.exports`, and is covered by its own `<m
 | `food-memory.js` (4.2.4) | Correction memory | Reaches ranking only through `options.signals`. Only an explicit chooser correction is captured. Session context header is untrusted; every failure degrades to normal ranking. |
 | `food-meal.js` (4.2.6) | Meal-level reasoning | Only through `options.signals`; bounded tie-breakers (`MEAL_WEIGHTS`, `totalCap`). Disposition changes stay gated OFF (`NU_CONFIDENCE.mealContext`). Never merges or splits foods. |
 | `nutrition-evaluation/` (4.2.9, 4.2.11) | Release measurement | A measurement, not a target: **never change logic just to make a case pass.** `baseline.json` changes only via `--update-baseline`, never in CI. Governance lives in its README. |
-| `exercise-core.js` (4.2.1E–G) | Exercise identity and resolution | Catalog is injected (DB is the source of truth; ids equal `exercises.id`). Hard-modifier variant guard: a missing demanded variant stays `unresolved`. Picker saves canonical id and name, never alias text. |
+| `exercise-core.js` (4.2.1E–G, §10.16) | Exercise identity, resolution and suitability | Catalog is injected (DB is the source of truth; ids equal `exercises.id`). Hard-modifier variant guard: a missing demanded variant stays `unresolved`. Picker saves canonical id and name, never alias text. `classifySuitability` is the ONE "can B replace A?" rule (direct / close / related / not a replacement) for Swap, the adaptive engine and Coach; never add a second one. |
+| `exercise-substitution.js` (4.3.6I, §10.16) | Swap suggestions | Shared muscle is never enough: only direct/close (Best) and related (listed apart) are offered; an empty list beats an unsuitable replacement. Name is only the final tie-break. Equipment is a hard filter wherever known (`candidateFilter`). Weights and progression never transfer on a swap. |
 | `exercise-custom.js` (4.2.1H) | Custom-exercise lifecycle | Customs live outside the resolver; history keeps the snapshot name (edits never rewrite history). Permanent delete only when unreferenced. |
 | `exercise-filters.js` (4.2.1I, 4.3.9B) | Picker discovery filters | Filters constrain eligibility; ranking unchanged. Membership derived from catalog metadata, never name checks. Equipment-free Programs fail closed. Filter state is never persisted. |
 | `exercise-log.js` (4.2.1J–K) | Logged identity, chronology, set sanitization | ID-first identity (canonical > custom > legacy name). Customs never inherit canonical history. PR uniqueness is identity-aware; legacy rows are never guessed. |
 | `personalization-core.js` (4.3.7) | "What did we build for this person?" | Derived, not generated — no AI. Computes **no** nutrition math (reads stored targets). Lexicographic ranking, stable reason codes. Recommendation ≠ access ≠ enrolment; nothing writes. No personalization table. |
 | `analytics-core.js` (4.3.7G) | Onboarding funnel only | No user id, no profile data, by construction. `funnel_events` is write-only from browsers. Adding an event means changing the client allowlist **and** the RLS check. Never awaited; never breaks the product. Not a general analytics platform. |
-| `workout-duration.js` (4.3.9G) | Workout length: estimate and build a session toward 30/45/60/90 min | Essentials are never cut or taken below their minimum sets, and keep full rest; a kept exercise changes only `sets`; added work comes only from the session's `length_plan`; a Train choice applies to one session and never writes `profiles.workout_minutes`; no plan → the session is unchanged. |
+| `workout-duration.js` (4.3.9G) | Workout length: estimate and build a session toward 30/45/60/90 min | Essentials are never cut or taken below their minimum sets, and keep full rest; a kept exercise changes only `sets`; added work comes only from the session's `length_plan`; a Train choice applies to one session and never writes `profiles.workout_minutes`; no plan → the session is unchanged. The detailed estimate (reps, both sides, setup) is opt-in per plan (`durationModel: 'detailed'`); without it the estimate is unchanged. |
 | `metrics.js`, `snapshot.js`, `weight.js`, `progression.js`, `schedules.js`, `workout-history.js` | Dashboard, weight trend, progressive overload, workout support | `progression.js` spec: `docs/progression-spec.md`; `analyze()` keeps exact parity when metadata is omitted. |
 ---
 
@@ -349,9 +350,10 @@ enforced in two independent places. Funnel telemetry (`analytics-core.js` +
 user id and no profile data**, and emits **nothing** for an already-onboarded user. 4.3.8, 4.3.9, 4.4
 and 4.5 are NOT STARTED.
 
-**Locked commercial critical path (reordered 2026-09-02, owner-approved):**
-`4.4 (Coach v1, read-only) → 4.5-I (pre-activation build & certification, flags OFF) →
-4.3.8 (first-run) → 4.5-A (paid-only activation)`,
+**Locked commercial critical path (reordered 2026-09-02; extended 2026-12-06, owner-approved):**
+`4.4 (Coach v1, read-only) → 4.3.9H adaptive Programs (phases 4–8) → Training Experience Redesign →
+offline workout reliability → 4.5-I (pre-activation build & certification, flags OFF, integrated
+validation) → 4.3.8 (first-run, worded for the redesigned experience) → 4.5-A (paid-only activation)`,
 then `4.6 → 4.7 → 4.8 → 4.9 → 4.3.9-X → 5.0 → 5.1`.
 
 Running in **parallel and gated**: **4.3.9-L Recommendation Catalog Coverage**, **5.1.6-L Launch

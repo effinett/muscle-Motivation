@@ -2090,3 +2090,126 @@ member test and a flag-off rollback (D6); the repeated-rotation issues are track
 §10.15 (D7). Detail: `docs/adaptive-programs-plan.md`.
 
 **Planning record only.** No production code, schema, permission, catalog, Program or Stripe change.
+
+## 2026-12-03 — 4.3.9H phases 1–2 merged; owner decisions D8–D13
+
+**Completed repository actions:** PR #158 merged (`c3fdcc9`) after the owner's approval in principle and a
+check of every merge condition: CI `verify` green, Codex review clean with no unresolved findings, no
+migration, no production data change, and no page, service worker, API route or config loading
+`program-variants.js`. It adds the Muscle Gain gym baseline lock (phase 1) and the unwired engine (phase 2).
+
+**Owner decisions (2026-12-03, second round):** Dumbbell Floor Press approved (D8); Slider Leg Curl
+approved with resistance and required equipment kept separate, never equipment-free (D9); Brisk Walk and
+March in Place both approved as optional finishers, Brisk Walk equipment-free (D10); four calf raises
+considered (D11); exercise classification without new columns (D12); the phase 4 review package (D13).
+Detail: `docs/adaptive-programs-plan.md`.
+
+**Not done:** no catalog migration, permission, Program, Stripe or activation change. The 10-exercise
+catalog batch awaits owner approval.
+
+## 2026-12-04 — Swap suitability (§10.16) resolved; 4.3.9H phase 3 catalog approved
+
+**Completed repository actions:** PR #162 (docs: Swap audit and proposal) merged (`794d836`) and PR #163
+(one shared suitability rule for Swap and the adaptive engine, reviewed training intent with a catalog
+validation gate) merged (`df00a74`), each after the owner's approval and a check of CI `verify`, a clean
+Codex review and the final commit. #163 is deployed and was verified against the live 160-exercise
+catalog (validation clean; every Swap list identical to the tested one; no "not a replacement"
+suggestion; equipment-free sessions stay inside the 38-exercise list). §10.16 is resolved; §10.16b
+(prescription intelligence) is recorded, not scheduled.
+
+**Owner decisions (2026-12-04):** the ten catalog additions, their requirements, equipment-free
+classifications and the two-leg → single-leg calf progression approved; the four suitability classes,
+the ranking changes and the ten reviewed Swap lists approved; empty lists allowed where nothing is a
+genuine replacement; training intent must be reviewed for every catalog addition; `reviewSlots` is a
+mandatory phase 4 gate and personal-equipment filtering is required before phase 6 exposes adaptive
+Programs; the Gym Visual bulk-order milestone is tracked under 5.1.6-L.
+
+**Not done:** the 4.3.9H catalog migration is prepared (PR #161) and not applied; it needs the owner's
+explicit approval. No Program, permission, Stripe or activation change.
+
+## 2026-12-04 — 4.3.9H phase 3 released: ten home catalog exercises
+
+**Completed repository and production actions** (owner-approved 2026-12-04, sequential release gates, none
+bypassed):
+1. PR #161 verified at the reviewed commit `7b44ed1` (CI `verify` green, Codex clean), marked ready and
+   merged (`a9f6d43`); the production deployment was READY and the served code was confirmed.
+2. The deployed code was run against the live 160-row catalog: validation clean, every Swap list identical
+   to the tested one, inert until the rows exist.
+3. Migration and recovery fingerprints matched the reviewed values (`47623d2b…`, `c4b7e5b5…`).
+4. Production preflight FRESH at 2026-12-04 14:22:22 UTC; migration applied as `20261204142333`; the
+   recorded text's sha256 equals `47623d2b…`.
+5. Verified at 14:23:51 UTC: 170 rows, 56 Bodyweight, md5 `37a03cea…`; the original 160 rows
+   byte-identical; the ten rows match the reviewed values field for field; 41 equipment-free ids, all
+   active; Programs, Program workouts and routines byte-identical; enrolment, workout, set, PR, favorite
+   and Routine counts unchanged; no dangling exercise id.
+6. Deployed search, resolution, Swap (170/170 lists as tested), equipment-free filtering and the calf
+   progression verified on live data; older cached code was checked against the 170-row catalog and is
+   safe.
+
+**Outstanding:** an end-to-end mobile workout and Swap UI test on a designated test account. The recovery
+script stays unapplied (owner approval only). No Program, enrolment, permission, Stripe or activation
+change; Phase 4 preparation starts as drafts only.
+
+## 2026-12-05 — 4.3.9H catalog release 2 released: seven home exercises and one alias move
+
+**Completed repository and production actions** (owner-approved 2026-12-05, ten sequential release gates,
+none bypassed; record: `docs/adaptive-programs-catalog-release-2.md` §10):
+1. PR #165 verified at the reviewed commit `fc254d5` (CI `verify` green, Codex clean, file fingerprints
+   `15a31cae…` / `1921453…`) and merged (`42f7788`); the production deployment was READY and the served
+   code confirmed; the merged code behaves as before on the 170-row catalog.
+2. Production preflight exact (UTC; 170 / 56; `37a03cea…`; full-row fingerprint `4720d0db…`); migration
+   applied as `20261205231336`; the recorded text's sha256 equals `15a31cae…`.
+3. Verified: 177 rows, 59 Bodyweight, `5b195d9c…`, 43 equipment-free; the seven rows as reviewed; the
+   alias on Dumbbell Bent-Over Row only; the other 169 rows byte-identical; Dumbbell Row changed only in
+   its aliases and timestamp; production content equal to the tested replica and the test fixture.
+4. Search, resolution, Swap and equipment-free filtering verified on that catalog; twelve Program,
+   history and progression tables byte-identical before and after.
+
+**Also on 2026-12-05:** the QA account's complimentary membership inserted (owner-approved, no Stripe
+transaction); revision 3 programming decisions approved, the rear-delt trim priority approved, and the
+calf, chest and core trade-offs accepted for the pilot.
+
+**Outstanding:** Effi's sign-off of the 13 home workouts (phase 4 exit) and the mobile end-to-end test
+on the QA account (in progress). The recovery script stays unapplied. Adaptive Programs stay disabled and
+the home workouts unpublished; no Program, enrolment, permission, Stripe or spending change.
+
+## 2026-12-05 — Mobile QA round 1 recorded; findings QA-01 to QA-12 (planning record)
+
+Owner's mobile QA round 1 on the QA account: **complete with documented exceptions** (offline completion and
+sync, and progression after deleting a workout, still unverified; not a claim that the release is bug-free).
+Twelve findings recorded and classified (§10.16c, §10.17–§10.19): confirmed bugs QA-02 (Swap ranking and
+wording), QA-11 (rest timer after leaving and returning) and QA-12 (offline reopen); UX improvements QA-01,
+03, 04, 05, 06, 07; exploratory QA-04 intro, QA-05 behaviour part, QA-08; expansion QA-09, QA-10.
+**Owner decisions:** the QA-02 fix slot approved (after the 4.3.9H phase 4 sign-off, before phase 6); the
+documents-only redesign audit alongside phase 5 and the redesign coordinated with or right after phase 6,
+approved in principle; preferred direction that adaptive Programs and the foundational training
+experience are ready before the formal paid launch (launch implications recorded, not adopted); Programs
+stay discoverable to users without access as a non-intrusive upgrade path; the Gym Visual order now waits
+for the comprehensive catalog coverage audit. No phase reordered or renumbered; nothing implemented.
+
+## 2026-12-05 — Mobile QA findings and the Training Experience Redesign recorded (planning record, superseded by the entry above)
+
+From the owner's mobile QA on the QA account (in progress, not complete): QA-02 Swap ranking recorded as a
+confirmed defect (§10.16c, reproduced in code); QA-01, QA-03, QA-04 and QA-05 recorded as the Training
+Experience Redesign (§10.17), classified as UX improvements and exploratory ideas, with proposed
+placements awaiting the owner's review; added to the protected commitments; cross-referenced from 4.3.8C,
+4.3.8G, 4.3.9H phase 6 and 4.9.6. Nothing implemented or authorized; no phase reordered or renumbered.
+
+## 2026-12-06 — Critical path extended; QA placements approved (owner decisions)
+
+PR #167 reviewed at `1ad7b74` and the roadmap direction approved with refinements:
+- **Critical path extended (owner-approved):** `4.4 → 4.3.9H (phases 4–8) → Training Experience Redesign →
+  offline workout reliability → 4.5-I (with integrated validation) → 4.3.8 → 4.5-A`. 4.3.8's wording reflects
+  the final redesigned experience; 4.4 keeps its position, coordinating its entry points with the redesign;
+  exploratory and advanced personalization stays off the critical path. Phase numbers unchanged.
+- **§10.17 placements approved** with conditions: QA-11 and the QA-02 wording as independent PRs (both
+  authorized); QA-02 ranking and QA-10 as one movement-similarity model preserving §10.16's safeguards, with
+  every new exercise given relationships and validation; TX-1 with phase 5; TX-2 with phase 6 after separate
+  design approval; entitlement-based Train personalization in the redesign, usage-based later; offline audit
+  with phase 5, implementation before launch; QA-07 and QA-08 remain investigations.
+- **Gym Visual safeguard expanded:** requirements of every planned adaptive Program, the full catalog
+  audit and release 3 before the bulk order; dependency recorded in 5.1.6-L. No spending authorized.
+- **QA record corrected:** manual and automated verification distinguished; the release 2 alias and
+  Close-Grip Swap checks, the Phase 3 search checks, offline completion and sync, progression after
+  deletion and the page cache headers carried to round 2.
+

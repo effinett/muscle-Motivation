@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const Subs = require('./exercise-substitution');
-const { findSubstitutions, explain, canInheritPrescription, muscleGroup, trackingClass } = Subs;
+const { findSubstitutions, explain, canInheritPrescription, muscleGroup, trackingClass, NOTE } = Subs;
 const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
 
 const byName = (n) => {
@@ -169,7 +169,9 @@ test('best matches share the movement pattern; other options do not', () => {
 
 test('a vertical pull keeps pulldowns in best and pushes rows to other', () => {
   const r = findSubstitutions(refFor('Pull-Up'), EXERCISE_CATALOG);
-  assert.ok(names(r.best).includes('Lat Pulldown'), 'pulldown should be a best match');
+  // Release 2's assisted and eccentric chin-ups fill the five best slots ahead of
+  // the gym pulldowns; a pulldown is still a best match.
+  assert.ok(names(r.best).some((n) => /Pulldown/.test(n)), 'a pulldown should be a best match');
   assert.ok(names(r.best).includes('Chin-Up'));
   const otherNames = names(r.other);
   assert.ok(otherNames.some((n) => /Row/i.test(n)), 'rows belong in other options');
@@ -182,7 +184,9 @@ test('suggestion counts are capped so the sheet never dumps the catalog', () => 
     assert.ok(r.best.length <= 5, src.name + ' returned ' + r.best.length + ' best matches');
     assert.ok(r.other.length <= 4, src.name + ' returned ' + r.other.length + ' other options');
   });
-  const custom = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG, { bestLimit: 2, otherLimit: 1 });
+  // Barbell Back Squat has both close and related candidates (Bench Press has no
+  // related ones since §10.16: flyes are not replacements for a press).
+  const custom = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG, { bestLimit: 2, otherLimit: 1 });
   assert.strictEqual(custom.best.length, 2);
   assert.strictEqual(custom.other.length, 1);
 });
@@ -232,14 +236,16 @@ test('ties break on name then id, never on input order', () => {
 /* ── 12 + 36. explainability ──────────────────────────────────────────────── */
 
 test('every suggestion carries a deterministic, metadata-derived reason', () => {
-  const r = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG);
+  const r = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG);
+  assert.ok(r.best.length && r.other.length);
   r.best.forEach((c) => {
-    assert.match(c.reason, /^Same movement/, 'best reason: ' + c.reason);
+    assert.match(c.reason, /^(Direct replacement|Close alternative)( · |$)/, 'best reason: ' + c.reason);
     assert.ok(c.matched.length > 0, c.name + ' matched no field but was suggested');
   });
-  r.other.forEach((c) => assert.match(c.reason, /^Same muscle · Different movement/));
+  // Related exercises say so: they don't preserve the movement (owner, 2026-12-04).
+  r.other.forEach((c) => assert.match(c.reason, /^Related · Different movement/));
   // Reasons are labels, not generated prose: same pairing → same string.
-  const again = findSubstitutions(refFor('Bench Press'), EXERCISE_CATALOG);
+  const again = findSubstitutions(refFor('Barbell Back Squat'), EXERCISE_CATALOG);
   assert.deepStrictEqual(r.best.map((c) => c.reason), again.best.map((c) => c.reason));
 });
 
@@ -338,7 +344,7 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
     if (r.best.length || r.other.length) withAny++;
     else zero.push(src.name);
   });
-  assert.ok(withAny >= 130, 'coverage dropped to ' + withAny + '/' + EXERCISE_CATALOG.length);
+  assert.ok(withAny >= 140, 'coverage dropped to ' + withAny + '/' + EXERCISE_CATALOG.length);
   // These six are genuinely alone in their (muscle × tracking) cell. Returning
   // nothing is the CORRECT answer — the alternative is suggesting something wrong.
   //
@@ -354,15 +360,32 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
   // Shoulders hold (it must never inherit Pike Push-Up's rep prescription), and
   // five mobility drills are alone in their (muscle × timed) cell — offering a
   // strength exercise instead would be the wrong answer.
+  //
+  // Roadmap §10.16 (owner, 2026-12-04: "an empty list rather than an inappropriate
+  // replacement") adds four: Cable Kickback, Front Raise and Upright Row have no
+  // genuine replacement in the catalog, and Leg Extension has none until Band Leg
+  // Extension exists. Box Jump (power) and Mountain Climber (conditioning) have no
+  // exercise of the same training intent and muscle group. Each keeps "Choose
+  // another exercise".
+  //
+  // 4.3.9H phase 3 (this fixture includes the pending additions): Incline Treadmill
+  // Walk gains Brisk Walk and Leg Extension gains Band Leg Extension, so 16 remain.
   assert.deepStrictEqual(zero.sort(), [
-    '90/90 Hip Rotation', 'Diaphragmatic Breathing', 'Farmer Carry', 'Hip Adduction',
-    'Incline Treadmill Walk', 'Kneeling Hip Flexor Stretch', 'Pike Lean',
-    'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Wall Sit'
+    '90/90 Hip Rotation', 'Box Jump', 'Cable Kickback', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
+    'Hip Adduction', 'Kneeling Hip Flexor Stretch', 'Mountain Climber',
+    'Pike Lean', 'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Upright Row', 'Wall Sit'
   ]);
 });
 
 /* ── Phase 4.3.9B CP4b — containment for the fifteen catalog additions ───── */
 
+const H3_NAMES = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.name));
+// Catalog release 2 (live since 2026-12-05): earlier snapshots are taken on the live 170.
+const R2 = require('./benchmarks/home-catalog-additions-2.js');
+const H4_NAMES = new Set(R2.ROWS.map((r) => r.name));
+const CAT170 = R2.withoutRelease2(EXERCISE_CATALOG);
+// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
+const RELEASE2_SWAP_CHANGES = 24;
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
   'Cat-Cow', 'Quadruped Thoracic Rotation', 'Wall Slide', 'Kneeling Hip Flexor Stretch', '90/90 Hip Rotation',
   'Supine Hamstring Stretch', 'Standing Ankle Rock', 'Supine Spinal Twist', 'Diaphragmatic Breathing'];
@@ -384,7 +407,8 @@ test('CP4b: Wall Push-Up joins only the rep-tracked chest/push group', () => {
   const r = swapOf('Wall Push-Up');
   assert.deepStrictEqual(names(r.best),
     ['Incline Push-Up', 'Knee Push-Up', 'Push-Up', 'Decline Push-Up', 'Dumbbell Press']);
-  assert.deepStrictEqual(names(r.other), ['Dumbbell Fly', 'Cable Fly', 'Pec Deck']);
+  // Flyes are no longer offered (§10.16: an isolation fly is not a replacement for a push-up).
+  assert.deepStrictEqual(names(r.other), []);
   r.best.concat(r.other).forEach((c) => {
     const cand = byName(c.name);
     assert.strictEqual(muscleGroup(cand.primary_muscle), 'chest', c.name);
@@ -416,8 +440,9 @@ test('CP4b: mobility never pairs with strength work in either direction', () => 
 
 test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Push-Up additions', () => {
   const added = new Set(CP4B_NAMES);
-  // Rows added after CP4b (Assisted Dip, 2026-11-24) are outside this snapshot.
-  const postCp4b = EXERCISE_CATALOG.filter((e) => e.name !== 'Assisted Dip');
+  // Rows added after CP4b (Assisted Dip, 2026-11-24; the 4.3.9H phase 3
+  // additions) are outside this snapshot.
+  const postCp4b = CAT170.filter((e) => e.name !== 'Assisted Dip' && !H3_NAMES.has(e.name));
   const prior = postCp4b.filter((e) => !added.has(e.name));
   assert.strictEqual(prior.length, 144);
   const changed = [];
@@ -447,7 +472,64 @@ test('CP4b: every pre-CP4b exercise keeps its swaps, except the approved Wall Pu
   });
   assert.deepStrictEqual(changed.sort(), ['Decline Push-Up', 'Incline Push-Up', 'Knee Push-Up', 'Push-Up']);
   ['Plank', 'Wall Sit', 'Mountain Climber', 'Side Plank', 'Treadmill Run', 'Incline Treadmill Walk']
-    .forEach((n) => assert.deepStrictEqual(allNames(swapOf(n)), allNames(swapOf(n, prior)), n));
+    .forEach((n) => assert.deepStrictEqual(allNames(swapOf(n, postCp4b)), allNames(swapOf(n, prior)), n));
+});
+
+/* ── Roadmap 4.3.9H phase 3 — containment for the ten home additions ─────── */
+
+test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
+  const before = CAT170.filter((e) => !H3_NAMES.has(e.name));
+  assert.strictEqual(before.length, 160);
+  const changed = [];
+  before.forEach((e) => {
+    const a = swapOf(e.name, before);
+    const b = swapOf(e.name, CAT170);
+    if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
+    changed.push(e.name);
+    allNames(b).filter((n) => !allNames(a).includes(n))
+      .forEach((n) => assert.ok(H3_NAMES.has(n), e.name + ' gained a non-4.3.9H exercise: ' + n));
+    ['best', 'other'].forEach((tier) => {
+      const kept = names(b[tier]).filter((n) => !H3_NAMES.has(n));
+      assert.deepStrictEqual(kept, names(a[tier]).slice(0, kept.length), e.name + ' ' + tier + ' reordered');
+    });
+    // Nothing changes tier.
+    names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
+  });
+  // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 37 of 160
+  // under the §10.16 suitability rule (61 under the old muscle-only rule).
+  assert.strictEqual(changed.length, 37);
+});
+
+/* ── Roadmap 4.3.9H catalog release 2 — containment for the seven additions ── */
+
+test('release 2: the seven additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
+  assert.strictEqual(CAT170.length, 170);
+  const changed = [];
+  CAT170.forEach((e) => {
+    const a = swapOf(e.name, CAT170);
+    const b = swapOf(e.name, EXERCISE_CATALOG);
+    if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
+    changed.push(e.name);
+    allNames(b).filter((n) => !allNames(a).includes(n))
+      .forEach((n) => assert.ok(H4_NAMES.has(n), e.name + ' gained a non-release-2 exercise: ' + n));
+    ['best', 'other'].forEach((tier) => {
+      const kept = names(b[tier]).filter((n) => !H4_NAMES.has(n));
+      assert.deepStrictEqual(kept, names(a[tier]).slice(0, kept.length), e.name + ' ' + tier + ' reordered');
+    });
+    names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
+  });
+  // The reviewed Swap diff (docs/adaptive-programs-catalog-release-2.md §4).
+  assert.strictEqual(changed.length, RELEASE2_SWAP_CHANGES);
+});
+
+test('release 2: no addition is ever offered as "not a replacement"; the moved alias changes no Swap list', () => {
+  CAT170.forEach((e) => swapOf(e.name, EXERCISE_CATALOG).best.concat(swapOf(e.name, EXERCISE_CATALOG).other)
+    .filter((c) => H4_NAMES.has(c.name)).forEach((c) => assert.notStrictEqual(c.suitability, 'not_replacement', e.name + ' → ' + c.name)));
+  // Swap is keyed by id and metadata, never alias text: Dumbbell Row with and
+  // without the alias gives the same list.
+  const withAlias = CAT170.concat(EXERCISE_CATALOG.filter((e) => H4_NAMES.has(e.name)));
+  ['Dumbbell Row', 'Barbell Row', 'Chest-Supported Dumbbell Row'].forEach((n) =>
+    assert.deepStrictEqual(allNames(swapOf(n, withAlias)), allNames(swapOf(n, EXERCISE_CATALOG)), n));
 });
 
 /* ── Phase 4.3.9B — equipment-free candidates (candidateFilter) ────────────
@@ -476,7 +558,7 @@ test('4.3.9B: Push-Up keeps its equipment-free progressions and loses the bench 
   ['Knee Push-Up', 'Wall Push-Up'].forEach((n) => assert.ok(free.includes(n), n + ' is offered'));
   // Each of these is offered today without the rule, so its absence is real.
   const all = allNames(swapAll('Push-Up'));
-  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Press', 'Cable Fly', 'Pec Deck'].forEach((n) => {
+  ['Incline Push-Up', 'Decline Push-Up', 'Dumbbell Press'].forEach((n) => {
     assert.ok(all.includes(n), n + ' is an unrestricted candidate');
     assert.ok(!free.includes(n), n + ' is not offered');
   });
@@ -507,7 +589,8 @@ test('4.3.9B: nothing compatible means the existing honest note — never an equ
   assert.ok(allNames(swapAll('Pike Push-Up')).length > 0);
   const r = swapFree('Pike Push-Up');
   assert.deepStrictEqual(allNames(r), []);
-  assert.strictEqual(r.note, 'No close alternatives in the library for this one.');
+  assert.strictEqual(r.note, NOTE.none);
+  assert.match(r.note, /choose another exercise yourself/);
 });
 
 test('4.3.9B: no option, an empty option object or a non-function filter changes nothing', () => {

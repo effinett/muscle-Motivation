@@ -34,12 +34,13 @@ test('every path and terminal exercise is a canonical, equipment-free catalog ex
   B.PATHS.forEach((p) => assert.equal(EXERCISE_CATALOG.find((x) => x.id === p.to).name, p.toName));
 });
 
-test('the approved paths are exactly the owner-approved seven, each with room to progress', () => {
+test('the approved paths are exactly the owner-approved eight, each with room to progress', () => {
   const name = (id) => EXERCISE_CATALOG.find((x) => x.id === id).name;
   assert.deepStrictEqual(B.PATHS.map((p) => name(p.from) + ' > ' + name(p.to)), [
     'Wall Push-Up > Knee Push-Up', 'Knee Push-Up > Push-Up', 'Pike Lean > Pike Push-Up',
     'Bodyweight Squat > Split Squat', 'Glute Bridge > Single-Leg Glute Bridge',
     'Reverse Crunch > Lying Leg Raise', 'Crunches > Sit-Up',
+    'Standing Bodyweight Calf Raise > Single-Leg Bodyweight Calf Raise',
   ]);
   B.PATHS.forEach((p) => assert.ok(p.reps_low < p.reps_high, name(p.to) + ' range'));
 });
@@ -48,6 +49,18 @@ test('the nine owner-reviewed exercises are terminal, and no exercise is both on
   [EX.PUSH_UP, EX.SPLIT_SQUAT, EX.SL_GLUTE_BRIDGE, EX.DEAD_BUG, EX.BIRD_DOG, EX.SUPERMAN, EX.PLANK, EX.SIDE_PLANK, EX.WALL_SIT]
     .forEach((id) => assert.ok(B.isTerminal(id), id));
   B.TERMINAL.forEach((id) => assert.equal(B.pathFrom(id), null, id + ' has no next step'));
+});
+
+test('calves: two-leg floor raise → single-leg floor raise is the default equipment-free path (4.3.9H)', () => {
+  const p = B.pathFrom(EX.BW_CALF_RAISE);
+  assert.strictEqual(p.to, EX.SL_BW_CALF_RAISE);
+  assert.ok(B.isTerminal(EX.SL_BW_CALF_RAISE), 'single-leg is the end of the equipment-free path');
+  const dumbbellCalfRaises = EXERCISE_CATALOG.filter((x) => x.primary_muscle === 'Calves' && x.equipment === 'Dumbbell');
+  assert.strictEqual(dumbbellCalfRaises.length, 2);
+  dumbbellCalfRaises.forEach((x) => assert.ok(!B.isEligible(x.id), x.name + ' needs equipment: outside v1'));
+  const d = B.decide({ exerciseId: EX.BW_CALF_RAISE, prescription: rx(12, 20), history: [at(20, 3), at(20, 3)] });
+  assert.strictEqual(d.status, S.STEP_UP);
+  assert.strictEqual(d.next.name, 'Single-Leg Bodyweight Calf Raise');
 });
 
 test('mobility, cardio and equipment exercises are not eligible', () => {

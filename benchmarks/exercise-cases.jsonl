@@ -209,3 +209,33 @@
 {"id":"cp4b-disc-wall-pushup-bodyweight","input":{"query":"wall push up","filters":{"equipment":["bodyweight"]}},"expect":{"discoveryTop":"Wall Push-Up","discoveryEquip":["Bodyweight"]},"tags":["cp4b","discovery","equipment"]}
 {"id":"assisted-dip-canonical","input":{"query":"assisted dip"},"expect":{"name":"Assisted Dip","matchType":"exact_canonical"},"tags":["variant","assisted"]}
 { "id": "logid-dips-vs-assisted", "identity": { "a": "Dips", "b": "Assisted Dip", "sameExercise": false }, "tags": ["logging-identity", "assisted"] }
+{"id":"h3-floor-press","input":{"query":"floor press"},"expect":{"name":"Dumbbell Floor Press"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-db-floor-press","input":{"query":"db floor press"},"expect":{"name":"Dumbbell Floor Press"},"tags":["home-4.3.9h","abbreviation"]}
+{"id":"h3-band-pulldown","input":{"query":"band pulldown"},"expect":{"name":"Band Lat Pulldown"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-pulldown-still-cable","input":{"query":"pulldown"},"expect":{"name":"Lat Pulldown"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-towel-leg-curl","input":{"query":"towel leg curl"},"expect":{"name":"Slider Leg Curl"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-leg-curl-still-machine","input":{"query":"leg curl"},"expect":{"name":"Leg Curl"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-band-leg-extension","input":{"query":"band leg extension"},"expect":{"name":"Band Leg Extension"},"tags":["home-4.3.9h","exact"]}
+{"id":"h3-leg-extension-still-machine","input":{"query":"leg extension"},"expect":{"name":"Leg Extension"},"tags":["home-4.3.9h","regression"]}
+{"id":"h3-bodyweight-calf-raise","input":{"query":"bodyweight calf raise"},"expect":{"name":"Standing Bodyweight Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-single-leg-calf-raise","input":{"query":"single leg calf raise"},"expect":{"name":"Single-Leg Bodyweight Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-dumbbell-calf-raise","input":{"query":"dumbbell calf raise"},"expect":{"name":"Standing Dumbbell Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-single-leg-db-calf-raise","input":{"query":"single leg db calf raise"},"expect":{"name":"Single-Leg Dumbbell Calf Raise"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-db-pullover","input":{"query":"db pullover"},"expect":{"name":"Dumbbell Pullover"},"tags":["home-4.3.9h","abbreviation"]}
+{"id":"h3-walk","input":{"query":"walk"},"expect":{"name":"Brisk Walk"},"tags":["home-4.3.9h","alias"]}
+{"id":"h3-treadmill-walk-still","input":{"query":"treadmill walk"},"expect":{"name":"Incline Treadmill Walk"},"tags":["home-4.3.9h","regression"]}
+{"id":"h4-bent-over-db-row-moved-alias","input":{"query":"bent over dumbbell row"},"expect":{"name":"Dumbbell Bent-Over Row","matchType":"exact_alias","notName":"Dumbbell Row"},"tags":["home-4.3.9h-r2","alias-move"]}
+{"id":"h4-db-bent-over-row-canonical","input":{"query":"dumbbell bent-over row"},"expect":{"name":"Dumbbell Bent-Over Row","matchType":"exact_canonical"},"tags":["home-4.3.9h-r2"]}
+{"id":"h4-two-arm-db-row","input":{"query":"two arm dumbbell row"},"expect":{"name":"Dumbbell Bent-Over Row"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-one-arm-row-stays","input":{"query":"db row"},"expect":{"name":"Dumbbell Row"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-barbell-bent-over-stays","input":{"query":"bent over row"},"expect":{"name":"Barbell Row"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-floor-pullover","input":{"query":"floor pullover"},"expect":{"name":"Floor Dumbbell Pullover"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-db-hip-thrust","input":{"query":"db hip thrust"},"expect":{"name":"Dumbbell Hip Thrust"},"tags":["home-4.3.9h-r2","abbreviation"]}
+{"id":"h4-hip-thrust-stays","input":{"query":"hip thrust"},"expect":{"name":"Hip Thrust"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-walkout","input":{"query":"hamstring walkouts"},"expect":{"name":"Hamstring Walkout"},"tags":["home-4.3.9h-r2","plural"]}
+{"id":"h4-assisted-chin","input":{"query":"assisted chin up"},"expect":{"name":"Band-Assisted Chin-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-assisted-pull-up-stays","input":{"query":"assisted pull up"},"expect":{"name":"Assisted Pull-Up"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-negative-chin","input":{"query":"eccentric chin up"},"expect":{"name":"Negative Chin-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-chin-up-stays","input":{"query":"chin up"},"expect":{"name":"Chin-Up"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h4-narrow-push-up","input":{"query":"narrow push up"},"expect":{"name":"Close-Grip Push-Up"},"tags":["home-4.3.9h-r2","alias"]}
+{"id":"h4-push-up-stays","input":{"query":"push up"},"expect":{"name":"Push-Up"},"tags":["home-4.3.9h-r2","regression"]}

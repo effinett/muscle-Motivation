@@ -1,7 +1,8 @@
 # Adaptive goal Programs — architecture and pilot plan (4.3.9H)
 
 **Status (2026-12-03):** direction and pilot **approved by the owner** (2026-12-02); owner decisions
-D1–D7 of 2026-12-03 incorporated below; nothing built. This is the
+D1–D13 incorporated below. **Phases 0, 1 and 2 are complete and merged** (PR #156, PR #158); the engine
+is not loaded by any page. Phase 3 waits for the owner's catalog batch approval. This is the
 engineering plan for review. Roadmap authority: `docs/ROADMAP.md` §4.3.9-L, item 4.3.9H. The owner's
 proposal (with the gym baseline tab) is the "Proposal: Fewer, Adaptive Programs" doc.
 
@@ -24,6 +25,15 @@ equipment-independent (§3.7) · D4 continuous personalization is an architectur
 but not authorized (§3.8) · D5 the six catalog additions need a full review package before approval
 (§6) · D6 validation scope, a normal paying member and flag-off rollback (§7) · D7 the repeated-rotation
 issues are tracked in the roadmap (`docs/ROADMAP.md` §10.15).
+
+**Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, as a good
+alternative to a bench press, not an equivalent (shorter range of motion) · D9 Slider Leg Curl approved;
+resistance type and required equipment are separate, and it is never equipment-free · D10 Brisk Walk is
+the preferred alternative to the treadmill walk, March in Place the indoor one; both optional, and Brisk
+Walk is equipment-free · D11 calf raises: bodyweight and dumbbell, two-leg and single-leg, considered with
+a progression pathway · D12 exercise classification keeps five questions separate (§3.3a) · D13 phase 4
+review shows the actual workouts, not only test results (§7). Phase 1 and Phase 2 approved and merged
+(PR #158).
 
 ---
 
@@ -137,18 +147,18 @@ today's experience.
 | | A. Dumbbells only | B. + adjustable bench | C. Reference kit | D. Fully equipped home |
 |---|---|---|---|---|
 | Owns | dumbbells | dumbbells, adjustable bench | dumbbells, adjustable bench, bands + door anchor, sliders | C + pull-up bar + step |
-| Flat press | Push-Up (fallback; see §6 open question on Dumbbell Floor Press) | Dumbbell Press | Dumbbell Press | Dumbbell Press |
-| Incline press | sets moved to Push-Up (feet-raised push-ups need a bench or step) | Incline Dumbbell Press | Incline Dumbbell Press | Incline Dumbbell Press |
+| Flat press | Dumbbell Floor Press* | Dumbbell Press | Dumbbell Press | Dumbbell Press |
+| Incline press | sets moved to Dumbbell Floor Press* | Incline Dumbbell Press | Incline Dumbbell Press | Incline Dumbbell Press |
 | Vertical pull | sets moved to Dumbbell Row | sets moved to Dumbbell Row | Band Lat Pulldown* | Chin-Up / Pull-Up (Band Lat Pulldown for beginners*) |
 | Leg curl | sets moved to Dumbbell RDL | sets moved to Dumbbell RDL | Slider Leg Curl* | Slider Leg Curl* |
 | Leg extension | sets moved to Goblet Squat | sets moved to Goblet Squat | Band Leg Extension* | Band Leg Extension* |
 | Split squat | Walking Lunge | Bulgarian Split Squat | Bulgarian Split Squat | Bulgarian Split Squat |
 | Supported row | Dumbbell Row | Chest-Supported Dumbbell Row | Chest-Supported Dumbbell Row | Chest-Supported Dumbbell Row |
 | Lat isolation | sets moved to Dumbbell Row | Dumbbell Pullover* | Dumbbell Pullover* | Dumbbell Pullover* |
-| Calves | Single-Leg Dumbbell Calf Raise* on flat floor | same | same | on a step, full range |
+| Calves | Dumbbell or bodyweight calf raises* on the floor | same | same | on a step, full range |
 
-\* proposed catalog addition (§6), not yet approved; until approved those slots use the fallback. Calves
-have no fallback, so until then they are dropped and raised as a review trigger.
+\* in the catalog batch awaiting owner approval (§6); until it is applied those slots use their fallback.
+With the batch, calves are always covered at home: the bodyweight calf raises need no equipment.
 
 **Per-exercise requirements:** a reviewed table `exercise_id → any-of [all-of [items]]` (Dumbbell Press →
 `[['dumbbells','flat_bench']]`; Dumbbell Row → `[['dumbbells']]`). For the pilot it lives in code, like
@@ -158,6 +168,30 @@ is not available to a non-gym setup.
 **Equipment-free** stays the reviewed allowlist. The rule extends from "this Program is equipment-free"
 to "this Program, or this setup, is equipment-free". `bodyweight_foundations` and `bodyweight_fat_loss`
 behave exactly as today. Sliders, door anchors, steps and bars never join the allowlist.
+
+### 3.3a Exercise classification (D9, D12)
+
+Five questions, answered separately. **No new catalog columns are needed.**
+
+| Question | Answered by | Status |
+|---|---|---|
+| What resistance does it use? | Catalog `equipment` tag, `is_bodyweight`, `tracking_type` | Exists. The tag and `is_bodyweight` already mean bodyweight *resistance*: Pull-Up, Chin-Up, Ab Wheel Rollout, Box Jump, Back Extension and the hanging raises are tagged `Bodyweight` and need equipment |
+| What must you have to do it? | `ProgramVariants.REQUIREMENTS` | Built (phase 2) |
+| What does the person own? | Profile equipment list | Phase 5 |
+| Safe household alternatives? | Defined per equipment item; owning a listed alternative counts as owning the item | Proposed (below); a data change to `ITEMS`, no new structure |
+| Genuinely equipment-free? | The reviewed allowlist in `exercise-filters.js` only, never inferred from the tag or `is_bodyweight` | Exists |
+
+**Household alternatives (proposed):** sliders ← a towel or paper plates on a smooth hard floor, paper
+plates or furniture gliders on carpet · step ← the bottom stair or a sturdy low box (never a chair) ·
+flat bench, door anchor, dumbbells, bands, pull-up bar ← none (pressing and rows need a stable bench; a
+band tied to a handle or furniture is unsafe; improvised loads can't be tracked). An alternative is listed
+only if it is safe for **every** exercise that requires the item.
+
+**Picker note (recorded, not changed):** the picker's Bodyweight equipment filter follows resistance
+(`exercise-filters.js` `getExerciseEquipment`: `is_bodyweight` maps an untagged row to Bodyweight), so it
+already lists Pull-Up and Ab Wheel Rollout and will list Slider Leg Curl. It is not an equipment-free
+filter; equipment-free Programs use the allowlist. A `workout.html` comment that described `is_bodyweight` as
+"can be done without equipment" was corrected in phase 3 (2026-12-03): it means bodyweight resistance.
 
 ### 3.4 Runtime pipeline (flag on only)
 
@@ -301,27 +335,48 @@ Store, publishing, retiring or merging any Program.
 Every cell fits its target length today. Some 90-minute 5- and 6-day sessions end at 68–75 min because
 their add lists run out; that is approved behaviour and the home version is held to the same standard.
 
-## 6. Catalog additions (proposed; owner approval required)
+## 6. Catalog additions (owner-approved; released 2026-12-04 as migration `20261204142333`)
 
-The full review package (exact names, aliases, equipment, classification, primary and secondary muscles,
-instructions, tips, alternatives, progression) is in the proposal's **Catalog review** tab. Summary:
+The full batch, with aliases, instructions, tips, safety, alternatives and progression for each exercise,
+is in the proposal's **Catalog review** tab. Summary:
 
-| Exercise | Fills | Equipment tag · requires | Pattern · primary (secondary) | Fallback when not owned |
-|---|---|---|---|---|
-| Band Lat Pulldown | Vertical pull (5 sessions) | Band · bands + door anchor (high) | vertical_pull · Lats (Biceps) | Pull-up bar: Chin-Up / Pull-Up; else `move_sets` to Dumbbell Row |
-| Slider Leg Curl | Leg curl (5 sessions) | Bodyweight · sliders or towel | isolation · Hamstrings (Glutes) | `move_sets` to Dumbbell RDL |
-| Band Leg Extension | Leg extension (3 sessions) | Band · bands + door anchor (low) | isolation · Quads | `move_sets` to the session's squat exercise |
-| Single-Leg Dumbbell Calf Raise | Calves | Dumbbell · dumbbells (step optional) | isolation · Calves | none needed |
-| Dumbbell Pullover | Lat isolation | Dumbbell · dumbbells + flat bench | isolation · Lats (Chest) | `move_sets` to Dumbbell Row |
-| Brisk Walk | Optional cardio | Bodyweight · nothing | gait · Legs (Calves) | March in Place (existing) |
+| Exercise | Fills | Tag · resistance | Requires | Pattern · primary (secondary) | Equipment-free |
+|---|---|---|---|---|---|
+| Dumbbell Floor Press | Flat press without a bench | Dumbbell · dumbbells | dumbbells | horizontal_push · Chest (Triceps) | No |
+| Band Lat Pulldown | Vertical pull (5 sessions) | Band · band | bands + door anchor (high) | vertical_pull · Lats (Biceps) | No |
+| Dumbbell Pullover | Lat isolation | Dumbbell · dumbbell | dumbbells + flat bench | isolation · Lats (Chest) | No |
+| Slider Leg Curl | Leg curl (5 sessions) | Bodyweight · bodyweight | sliders or a household alternative | isolation · Hamstrings (Glutes) | No |
+| Band Leg Extension | Leg extension (3 sessions) | Band · band | bands + door anchor (low) + a supported seat: flat bench or sturdy chair | isolation · Quads | No |
+| Standing Bodyweight Calf Raise | Calves | Bodyweight · bodyweight | nothing (step optional) | isolation · Calves | **Yes** |
+| Single-Leg Bodyweight Calf Raise | Calves | Bodyweight · bodyweight | nothing (wall for balance) | isolation · Calves | **Yes** |
+| Standing Dumbbell Calf Raise | Calves | Dumbbell · dumbbells | dumbbells | isolation · Calves | No |
+| Single-Leg Dumbbell Calf Raise | Calves | Dumbbell · dumbbell | dumbbells | isolation · Calves | No |
+| Brisk Walk | Optional cardio finisher | Bodyweight · bodyweight | nothing | gait · Legs (Calves) | **Yes** |
 
-None joins the equipment-free allowlist. Each needs a launch demo (gate G7) before it can appear in a
-published Program.
+March in Place (existing) stays as the indoor alternative to Brisk Walk.
 
-**Open questions for the owner:** (1) Configuration A has no bench, so flat pressing falls back to
-Push-Up; a seventh addition, Dumbbell Floor Press, would keep a loaded press. (2) Slider Leg Curl's
-catalog equipment tag: `Bodyweight` (its load) puts it under the picker's Bodyweight equipment filter even
-though it needs sliders; the equipment-free allowlist is unaffected.
+**Calf pathway (owner decision 2026-12-03):** the default equipment-free progression is two-leg floor
+raises → single-leg floor raises (Standing → Single-Leg Bodyweight Calf Raise, 10–15 reps, in
+`bodyweight-progression.js`). A step is an optional range-of-motion variation shown when the person owns
+one, never a path step. With dumbbells, Standing Dumbbell → Single-Leg Dumbbell adds load outside the
+bodyweight path. Load never carries over between them (CP5).
+
+**Seat rule:** a sturdy chair satisfies only Band Leg Extension's seating requirement; it never stands in
+for a bench anywhere else (`sturdy_chair` appears in no other requirement row).
+
+**Released (2026-12-04):** migration `supabase/migrations/20261204142333_phase_439h_home_catalog_additions.sql` (generated
+from `benchmarks/home-catalog-additions.js`), dry-run on PostgreSQL 16 and preflighted read-only against
+production; report: `docs/adaptive-programs-phase3-dry-run.md`. Aliases settled by the dry run: Floor
+Press uses `db floor press`, `floor press`; Single-Leg Dumbbell Calf Raise uses `single leg db calf raise`.
+Each addition also joins the curated family of the movement it performs (`exercise-core.js`). A
+guarded recovery script stays in `supabase/pending/` (owner approval only, never automatic). Applied after
+the Swap suitability fix (roadmap §10.16) with the owner's approval; release record in the dry-run report §10.
+
+**Approving the batch covers:** the 10 rows; adding the 3 equipment-free exercises to the allowlist
+(which also makes them available in Swap and the picker inside Bodyweight Foundations, with no workout
+change); and the household-alternatives list. Applying it is phase 3: a reviewed migration, a dry run and
+a Codex review, then the owner's go-ahead. Each exercise needs its launch demo (gate G7) before it can
+appear in a published Program.
 
 ## 7. Review matrix and validation
 
@@ -333,8 +388,9 @@ Muscle, unchanged.
 = 52 built versions; experience rules give up to 104 versions. All are generated from the 13 written
 workouts.
 
-**Hard checks** (any failure blocks; run for all 40 Foundation cells × the 4 configurations of §3.3 =
-160 runs, beginner and intermediate inside the 40):
+**Hard checks** (any failure blocks; run for all 40 Foundation cells × every home equipment combination,
+i.e. dumbbells plus any subset of the 7 optional items (6 at first; the loop band added in catalog release
+2) = 128 combinations, 5,120 runs (2,560 before the loop band); beginner and intermediate inside the 40; the 4 configurations of §3.3 are the ones shown side by side):
 
 1. Every exercise is supported by the configuration's equipment (R5); no equipment-free violation (R7).
 2. Each day count uses its own split, equal to the gym schedule (R3).
@@ -342,6 +398,14 @@ workouts.
 4. Gym output is byte-identical to the locked baseline (R4, R11).
 5. Progression and Plateau: home exercises behave as gym ones; nothing is transferred between different
    exercises (CP5).
+6. No unresolved exercise: every exercise a session or its length plan can add has a home slot. (The
+   engine already reports an unslotted exercise in `unresolved`; the matrix makes it a failure.)
+
+**Missing equipment, tested 2026-12-03** on the merged engine: all 64 combinations × 4 lengths with a test
+draft of Upper A (256 runs). No exercise was removed without a reported reason; no session had more total
+sets than the gym version or ran over its length. Vertical pull was lost in the 128 runs without a pull-up
+bar and flagged every time (Band Lat Pulldown closes this). 32 runs removed and reported Incline Dumbbell
+Press, which the 90-minute length plan adds and the draft did not slot, which is why check 6 exists.
 
 **Evaluation and review triggers** (D2; a trigger asks for review and a written explanation, it never
 fails the build and never adds volume automatically). Per cell and muscle, compared with the gym baseline:
@@ -367,6 +431,13 @@ is never the only test account. The full test suite and strict benchmarks stay g
 next load. Home workouts already logged stay in history with their exercises and progression; an
 in-progress home workout resumes as saved; enrollment position is unchanged; nothing is deleted.
 
+**Phase 4 review package (D13).** The owner reviews the actual workouts, not only these results. For
+each of the 13 home workouts, beside its gym version: exercise order, sets, rep ranges and rest; estimated
+duration at 30/45/60/90 minutes; equipment each exercise needs and what changes per equipment combination;
+beginner adjustments (options, ramp, effort notes); weekly direct, indirect and effective volume per muscle
+for every day count and length; and every meaningful deviation from the locked gym baseline with its
+reason. The aim is the best workout for each person's circumstances, not a passing matrix.
+
 **Owner review on device:** one beginner and one intermediate week at 2 days/45 min, 3/60, 4/30, 5/45 and
 6/90. Together these cover all 13 workouts and all 4 lengths.
 
@@ -379,17 +450,52 @@ verify` green · Codex finds nothing blocking.
 
 | Phase | Ships | Production data | Gate |
 |---|---|---|---|
-| 0 Direction | Roadmap 4.3.9H, this plan, Codex architecture review | none | owner merges |
-| 1 Baseline lock | Fixture + strict test that fails if gym output changes | none | owner merges |
-| 2 Shared engine | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
-| 3 Catalog additions | Migration for the 6 exercises, review copy + dry run first | inserts 6 `exercises` rows | owner approves applying |
-| 4 Home workouts | 13 slot specs, generated Routines and length plans, 160-run report, side-by-side review | none | owner approves the 13 workouts |
-| 5 Storage | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
-| 6 Wiring | Train / workout load variants, today-only setup switch, Profile equipment checklist, Swap and picker gate; flag off except test account | none | owner merges (deploys) |
-| 7 Validation | 160-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, flag-off rollback, production parity check | read-only | owner signs off |
+| 0 Direction — **done** (PR #156) | Roadmap 4.3.9H, this plan, Codex architecture review | none | owner merges |
+| 1 Baseline lock — **done** (PR #158) | Fixture + strict test that fails if gym output changes | none | owner merges |
+| 2 Shared engine — **done** (PR #158) | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
+| 3 Catalog additions — **done** (released 2026-12-04, migration `20261204142333`; record: `docs/adaptive-programs-phase3-dry-run.md` §10) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
+| 4 Home workouts — **approved in principle with conditions (owner 2026-12-06; `docs/adaptive-programs-phase4-conditions.md`); revision 4 (never over) proposed, `docs/adaptive-programs-phase4-rev4-proposal.md`** (catalog release 2 released 2026-12-05, migration `20261205231336`) | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 5,120-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
+| 5 Storage — **PREPARED, NOT APPLIED (2026-12-06):** `docs/adaptive-programs-phase5-storage.md`; home Routines inserted private; isolated access test 94/94 | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
+| 6 Wiring | Train / workout load variants, today-only setup switch (designed with the length control and session chooser of the Training Experience Redesign, roadmap §10.17, so they are built once), Profile equipment checklist, Swap and picker gate (after the Swap ranking fix, roadmap §10.16c; one shared equipment-requirement source for the engine and the picker, so "Bodyweight" no longer implies no equipment, QA-09b); flag off except test account | none | owner merges (deploys) |
+| 7 Validation | 5,120-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, an end-to-end mobile workout and Swap UI test on a designated test account (outstanding since phase 3; never on a real member's account), flag-off rollback, production parity check | read-only | owner signs off |
 
 Then: owner decides whether to enable for real home users. Bodyweight setup, Advanced level, Fat Loss,
 and any merge or retirement of standalone Programs are separate decisions.
+
+**Shared exercise suitability (roadmap §10.16, approved 2026-12-04).** The engine and Swap use one rule,
+`exercise-core.js` `classifySuitability`. **Mandatory gates (owner, 2026-12-04):**
+- **Phase 4:** every authored slot option and fallback passes `ProgramVariants.reviewSlots` with zero
+  errors, enforced by a CI test over the authored slot data; phase 4 cannot exit otherwise. A related
+  option (a different movement, e.g. a row for a pull-up without a bar) is a restructure listed in the
+  review package for owner approval.
+- **Phase 6:** before any user sees an adaptive Program, Swap and the picker filter by the person's own
+  equipment (`canPerform` through Swap's `candidateFilter`), alongside the existing equipment-free
+  restriction. The flag stays off until this is in place and tested. Prescription-aware swaps (rep range, rest, laterality, duration, progression,
+resistance, intent) are recorded as §10.16b and are not part of this plan's phases until scheduled.
+
+**Phase 4 status (2026-12-04, revision 3):** on the proposed 177-exercise catalog (catalog release 2,
+`docs/adaptive-programs-catalog-release-2.md`, prepared, not applied): the new rows in the home slots,
+chin-up selection by ability with a loop band for the assisted version, demand-based rest defaults,
+tempo-aware durations, 5,120 matrix runs, the essentials-at-floor check, and before/after in the
+review package §2. Revision 2's programming decisions were approved 2026-12-04.
+
+**Phase 4 status (2026-12-04, revision 2 after owner review — see the review package §2–§3 and
+`docs/adaptive-programs-catalog-proposal-2.md`): drafted for owner review, nothing published.** Revision 2
+adds `ProgramVariants.adaptSession` (the length plan applied after equipment adaptation), the opt-in
+detailed duration estimate, home rest periods, a 5-set limit for moved sets, the beginner ability rule for
+chin-ups, and independent split, session-identity, ability, per-exercise and absolute-volume checks.
+Revision 1 notes follow. The 13 home workouts are
+authored in `benchmarks/muscle-gain-home.js` (slot specs → generated Routines, length plans and slot
+maps), validated by `benchmarks/muscle-gain-home-matrix.js` (5,120 runs since catalog release 2; all hard checks pass at full
+volume and with the beginner ramp) and locked by `muscle-gain-home.test.js`, which also enforces the
+`reviewSlots` zero-error gate. The review package is `docs/adaptive-programs-phase4-review.md`
+(generated; the test fails if it is stale). Engine refinements made for it, all inside `adapt` /
+`adaptForEquipment`: a session never lists an exercise twice (a duplicate option moves its sets instead);
+a `move_sets` fallback can carry an authored alternative (`else`) and skip reason (`reason`) for lengths
+where its target lift is absent, and `reviewSlots` classifies that alternative too; a beginner option the
+person can't do falls back to the exercise as written before any other option; and sets the engine moved
+give way first when a session runs long (programmed work is still never cut, only flagged). Phase 4
+exits when Effi approves the 13 workouts and the decisions in the package's §2.
 
 ## 9. Questions for review
 

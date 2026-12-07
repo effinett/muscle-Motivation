@@ -363,8 +363,9 @@ loaded on `workout.html` AFTER `exercise-core.js` (reuses its `normalizeEquipmen
 - **Equipment-free Program sessions (`Live`, Phase 4.3.9B).** `isEquipmentFreeProgram(slug)`
   (Bodyweight Foundations only) and `isEquipmentFreeExercise(row)` are the ONE rule
   Swap and the manual picker share: an exercise qualifies only when it is in the
-  reviewed 38-row pool (`EQUIPMENT_FREE_EXERCISE_IDS`, pinned to migration
-  `20261003000515`'s `k_pool`) AND the catalog classifies it Bodyweight —
+  reviewed pool (`EQUIPMENT_FREE_EXERCISE_IDS`: CP4d's 38, pinned to migration
+  `20261003000515`'s `k_pool`, plus 4.3.9H's 3, pinned to the pending migration's
+  `k_equipment_free`) AND the catalog classifies it Bodyweight —
   classification alone would admit Pull-Up, Dips, Box Jump etc. `runDiscovery({
   equipmentFree })` and `findSubstitutions(ref, catalog, { candidateFilter })`
   consume it; `workout.html` applies it only to picks for the LIVE workout
@@ -374,7 +375,9 @@ loaded on `workout.html` AFTER `exercise-core.js` (reuses its `normalizeEquipmen
   keeps the original fallback picker; the page's one-entry fallback Program map is
   pinned by test to `EQUIPMENT_FREE_PROGRAM_SLUGS`. Covered by
   `exercise-filters.test.js`, `exercise-substitution.test.js` and
-  `equipment-free-picks.test.js`.
+  `equipment-free-picks.test.js`. Inside an equipment-free session `runDiscovery`
+  always lists the whole pool: its row cap is raised to the pool size, so no part
+  of the pool is hidden from the browse list (4.3.9H, pool of 41).
 - **Filter state is session-scoped, never persisted** (no DB, per the phase
   scope): reset each time the picker opens, preserved while it stays open.
 - **UI:** an inline collapsible filter panel beside the picker search (a "Filters"
@@ -395,7 +398,9 @@ fetch, DB or clock. The workout screen, the Completion card and the AI Coach rea
   when it was completed, every prescribed working set was logged, and every working set reached the
   ceiling; warm-ups never count. Two consecutive such sessions → `step_up` (with the next variation and
   its range) or `terminal`. A fixed prescription (`reps_low >= reps_high`) is `not_eligible`.
-- **`PATHS`** (owner-approved, all equipment-free) and **`TERMINAL`** are the only data; an exercise on
+- **`PATHS`** (owner-approved, all equipment-free) and **`TERMINAL`** are the only data (4.3.9H adds
+  Standing → Single-Leg Bodyweight Calf Raise, 10–15 reps; single-leg is terminal; a step is a variation,
+  not a path step); an exercise on
   neither is `not_eligible`, so mobility, cardio and equipment work keep today's behaviour.
 - **`applySteps(entries, steps)`** builds the session a client does from their accepted step-ups
   (latest state per `from` wins; chains follow approved paths only). It returns new objects and never
@@ -687,11 +692,123 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
 
+### Adaptive goal Programs engine — `program-variants.js` (`Planned`; not loaded by any page, roadmap 4.3.9H phase 2)
+
+- Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
+  Reads two shared modules: the equipment-free allowlist from `exercise-filters.js` and `estimate` /
+  `OVER_TOLERANCE_SEC` from `workout-duration.js`. Design: `docs/adaptive-programs-plan.md`.
+- **Equipment as ownership.** `normalizeInventory(items)` → `{ fullGym, items }` (unknown items ignored,
+  `adjustable_bench` implies `flat_bench`, `'full_gym'` means everything). `REFERENCE_KIT` (dumbbells
+  required; adjustable bench, bands + door anchor and sliders in the kit; pull-up bar and step extra),
+  `TEST_CONFIGURATIONS` A–D, `hasHomeMinimum`.
+- **Requirements.** `REQUIREMENTS`: reviewed `exercise_id → any-of [all-of [items]]`. `canPerform(id,
+  inventory)` is true for a full gym, for allowlisted equipment-free exercises, or when one alternative is
+  owned; **anything else is false (fail closed)**. `sturdy_chair` exists only as Band Leg Extension's
+  alternative to `flat_bench`, so a chair never stands in for a bench elsewhere. `OPTIONAL_VARIATIONS`
+  (`exercise_id → { item, note }`): when the person owns the item and the setup is not `'gym'`,
+  `adaptForEquipment` adds `variation_note` (the step for the four calf raises); it never changes the
+  exercise. `HOUSEHOLD_ALTERNATIVES` records safe stand-ins per item as data only. `allowedInSetup(id, setup, inventory)`: `'bodyweight'`
+  accepts only the allowlist whatever the person owns; `'gym'` accepts everything.
+- **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
+  beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
+  (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
+  others −1, never below 2), and an `effort_note`. **Never reads equipment
+  or setup.** Where it runs is `PILOT_POLICY.experienceRulesSetups` (`['home']`), checked by
+  `experienceRulesApply`.
+- **Restructuring.** `adaptForEquipment(exercises, { inventory, slots, setup })`: per written slot, the
+  first allowed option (keeps built `sets`, any `effort_note` and the optional-cardio `optional` flag), else
+  the fallback: `option`, `move_sets` (onto a kept
+  exercise, +2 sets max per target, follows a target that was itself swapped; when the target is not in
+  the session, its authored `else` alternative, otherwise a drop with its `reason`) or `drop` with its
+  written reason. **A session never lists an exercise twice:** an option already in the session is
+  skipped, and when the only usable choice is one the session has, the slot's sets move onto it (capped
+  like any move). An exercise with no slot is removed and listed in `unresolved`. Slots are keyed by the
+  exercise as written; a beginner option carries internal `slot_id` and `slot_written` so its slot still
+  resolves and, when the beginner option needs equipment the person lacks, the exercise as written is
+  tried first (at the beginner's sets and effort). `adapt` strips both from what it returns.
+  `adapt(built, ctx)` runs experience (when the policy covers the setup), then equipment, then
+  re-estimates with the plan's own overrun tolerance (as `build` resolves it). Sets the engine moved use
+  spare time only: on a non-gym session that runs long they give way first, newest first, each listed
+  as `length_moved_sets`. Programmed work is never trimmed: a session that still doesn't fit is flagged
+  `fits: false`. Moved sets never take an exercise past `EXERCISE_SETS_MAX` (5); past it the slot uses
+  its `else` alternative or is skipped (`set limit reached`). `ctx.taken` lists ids already in the
+  session so an option never duplicates them. A beginner option marked `written_needs_ability` never
+  falls back to the written exercise (a full chin-up); the slot's options and fallback decide.
+- **`adaptSession(routine, plan, ctx)`** (Phase 4 revision 2; the home path): beginner options →
+  equipment over the full Routine and every length-plan addition (an addition that can't be done, or
+  would repeat an exercise, is skipped as `length_add_unavailable`) → moved sets give way first if the
+  Routine is over the length → `WorkoutDuration.build` with the plan's refs mapped to their stand-ins
+  (same trim/add rules, essentials and floors as the gym; changes listed as `length_*`) → the beginner
+  ramp. `ctx.setup === 'gym'` is exactly `adapt(build(...))`, so the gym baseline is untouched.
+  Returns `standsFor` (written id → today's stand-in) so callers can check what the length plan kept
+  for each essential.
+- **Abilities (catalog release 2).** `ABILITY_REQUIREMENTS` (exercise id → `{ ability, note }`): such an
+  exercise is chosen only when `ctx.abilities` includes the ability (Negative Chin-Up: `chin_up_top`, hold
+  the top about 5 s with a safe box or stair). Equipment is still checked; nothing records abilities yet.
+  **Every experience level (2026-12-06):** Chin-Up (`chin_up`), Pull-Up (`pull_up`), Dips (`dip`), Hanging
+  Knee Raise (`hang_knee_raise`), Hanging Leg Raise (`hang_leg_raise`) and Pistol Squat (`pistol_squat`)
+  are gated too, for every level: an unknown ability is never a demonstrated one, so the slot's options or
+  fallback are used. The gate applies to every adapted setup except `gym` (trainer-written gym Routines are
+  not adapted by ability; their review is separate).
+  `ITEMS` gains `loop_band` (a pull-up assistance band; ordinary bands never stand in for it).
+- **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
+  (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
+  applies), movement-pattern sets, difficulty mix, and recovery (`maxSessionDirect`, `backToBack` hard
+  sessions, ≥ 6 direct sets, week treated as repeating). Cardio (`gait`) and `mobility` never count.
+  `reviewTriggers(variant, gym)` → volume below 80%, a lost pattern, worse recovery: **review prompts,
+  never failures, never added volume**. `hardChecks(week)` → `split`, `duration` (fail closed: a session
+  without `fits: true` fails), `equipment`, `equipment_free` failures. `adapt` takes the target length from
+  `ctx.lengthMin` or the build result's own `lengthMin`.
+- **Slot suitability (roadmap §10.16).** `reviewSlots(slots, catalog)` classifies every option,
+  `option` fallback and `move_sets` `else` alternative against the exercise its slot replaces with `exercise-core.js`'s `classifySuitability`
+  — the same rule Swap uses: direct/close → `swaps`, related → `restructures` (a different movement the
+  author accepts explicitly, e.g. Pull-Up → Dumbbell Row without a bar), not a replacement or an unknown id
+  → `errors`. Authored home variants (phase 4) must return no errors.
+- **Invariants:** inputs never mutated; gym sessions pass through `adapt` unchanged (locked against the
+  baseline for all 20 cells); the equipment-free allowlist is the only source of "needs nothing".
+- Data: `benchmarks/program-variants-catalog.js` (catalog snapshot 2026-12-03). Baseline lock:
+  `benchmarks/muscle-gain-baseline.js` + `.json`, test `muscle-gain-baseline.test.js`. Tests:
+  `program-variants.test.js`.
+- **Review triggers** also skip a "bigger hard session" when the variant's session has fewer than 6
+  direct sets for the muscle (`HARD_SESSION_SETS`).
+- **Duration estimate:** `WorkoutDuration.estimate(rows, len, model)` and `build` (via
+  `plan.durationModel`) accept `'detailed'`: per rep set `setSetupSec + secPerRep × range midpoint`
+  (8–12 → 45 s, equal to MODEL), `per_side` rows timed per side plus a switch, `setup_sec` once per
+  exercise, and `sec_per_rep` for tempo exercises (it replaces `secPerRep`). Every caller without it
+  gets MODEL exactly (live gym unchanged).
+- **Phase 4 home workouts (DRAFT, not loaded by any page).** Authoring source
+  `benchmarks/muscle-gain-home.js` (`HOME_MAP` gym exercise → home slot, `SESSION_OVERRIDES`,
+  `generate()` → per session `{ routine, plan, slots }`); matrix `benchmarks/muscle-gain-home-matrix.js`
+  (5,120 weekly runs over 128 equipment combinations incl. the loop band; hard checks incl. the
+  independent split, session identity, ability gating at every level, set limit and essentials-at-floor; review
+  triggers + absolute excess); review package generator
+  `benchmarks/muscle-gain-home-report.js` → `docs/adaptive-programs-phase4-review.md`. Locked by
+  `muscle-gain-home.test.js` (reviewSlots zero errors, every replacement direct/close/related, beginner
+  options direct/close, matrix passes incl. the independent split, session identity, beginner ability
+  and per-exercise checks, package current, nothing published). The matrix compares volume with the gym
+  week built under the same detailed estimate (`gymDetailed()`); the package also shows the live gym
+  prescription.
+
+### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
+
+- **What it owns:** saving and restoring the live workout's rest period, so leaving the workout, reloading
+  or reopening the app resumes it. `workout.html` keeps the display (`startRest` / `stopRest`) and calls
+  `restoreRest()` from `showActiveView()`.
+- **Contract:** one saved start per workout under `wkt_rest_<workoutId>` (device-local, like
+  `wkt_start_<id>`); `restore` returns it only while active; a rest expires `EXPIRE_SEC` (15 min) after it
+  started and is then removed, never restarted; a future or unreadable value is discarded; `sweep` removes
+  other workouts' rests only once expired. Cleared on Done Resting, un-ticking a set, finishing and
+  discarding (all through `stopRest`).
+- **Invariants:** a workout never shows another workout's rest; an active rest is never cancelled early;
+  rest stays a default, never a limit. Pure (storage and clock injected). The offline architecture audit
+  (§10.19) may fold it into one local workout-state store. Tests: `rest-timer.test.js` (module, the page's
+  real functions in a VM, wiring).
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.
 - `weight.js`, `weight-history.html` — weight tracking + trend.
-- `progression.js` (spec: `docs/progression-spec.md`) — progressive-overload logic; `schedules.js`, `workout-history.js` — workout support. `analyze()` now accepts optional `equipment`/`mechanics` exercise metadata (Phase 4.2.1E seam), name-regex inference as fallback — exact parity when omitted. **Phase 4.3.9B:** when a caller passes tracking metadata (`unit` or `trackingType`), `coachNote` and the Last/Today displays read in seconds for a timed exercise, and an `equipment: 'bodyweight'` exercise is never told to pick, add or increase weight; numbers and actions are unchanged, and a caller passing neither keeps the historical wording byte-for-byte. `workout.html` (`isNoLoadExercise`) and `workout-complete.html` (`noteMetaFor`) pass `equipment: 'bodyweight'`, and `workout.html` hides the weight input, **only inside an equipment-free Program session** (`workoutEquipmentFree()` / the workout's `program_slug`; Bodyweight Foundations, active or optional) and only for a catalog `is_bodyweight` row tracked as `bodyweight_reps` or `time` with no saved weight. `is_bodyweight` means "can be done without equipment", not "never loaded" (gym users load Reverse Lunge and Push-Up), so gym, manual and routine workouts keep their weight input and weight advice; the seconds wording applies everywhere. Weighted bodyweight, custom and unresolved exercises are unchanged (`bodyweight-logging-units.test.js`). **Load policy (2026-11-03):** both pages also pass `load` (`Progression.loadPolicy`, catalog-derived) and tag each history session `equipmentFree` from its workout's `program_slug`; analyze() then progresses from the newest valid session (`referenceHistory`) so a Bodyweight Foundations session, blank weights or a skipped exercise never replace a weighted baseline, and 0 lb on a bodyweight-capable exercise never earns "+5 lb". When `workout.html`'s 6-session window has no anchor session, one bounded read (`HISTORY_BASELINE_LOOKBACK`, 120) appends the newest older one (`needsDeeperBaseline` / `findBaseline`). Inside Bodyweight Foundations, weighted history no longer brings the weight input back — only a positive weight entered in the current workout does. Spec: `docs/progression-spec.md` §2 (`progression-load-baseline.test.js`). **"Hold the top" note fix (4.3.9-L, 2026-11-17):** both pages also pass `noLoadNote: true` for a catalog `is_bodyweight` row tracked as `bodyweight_reps` or `time` with no weight entered today, in **every** Program. analyze() then uses the no-load wording, but only when the session it reads carried no load; numbers, actions, equipment, load policy and the weight input are unchanged, and a loaded session keeps every piece of weight advice (`progression.test.js`, `bodyweight-logging-units.test.js`). Bodyweight Fat Loss (`bodyweight_fat_loss`) is now an equipment-free Program alongside Bodyweight Foundations (`exercise-filters.js` `EQUIPMENT_FREE_PROGRAMS`, mirrored in both pages). **Schedules (4.3.9-L):** `schedules.js` carries the six catalog Programs' approved 2–6-day lists, which may repeat a session; `advanceProgramSession` advances from `current_index` when the finished session is the one the pointer was on, and falls back to the first copy otherwise, so a repeat never skips later sessions (`schedules.test.js`, `bodyweight-frequency-activation.test.js`). **Assisted machines (2026-11-24):** `exercises.is_assisted` (Assisted Pull-Up, Assisted Dip) marks the logged weight as counterweight. Both pages pass `assisted: true` from the catalog row; analyze() then pins equipment to machine (5 lb step), progresses by LOWERING the assist (never below 0 lb; at 0 lb it points to the unassisted version), deloads by ADDING assist, and does not read a lower-assist session as a regression or plateau. evaluatePRs with `assisted: true` records the LOWEST assist (and reps at it) and leaves volume / est. 1RM untouched. Omitting the flag is byte-identical (`progression.test.js`). **Plateau & lighter session (2026-11-30, owner rule):** Plateau = 4 comparable workouts (same load, working-set count and SAVED rep range) spanning 14+ training days (`workouts.date`) where the 3+ after the baseline don't beat its total working-set reps; shown only on a hold, never with an increase. The optional, exercise-scoped lighter session (`deloadReason: 'decline'`) needs that plateau plus two latest workouts below `repsLow` on ≥ half their sets after an earlier one met it on every set; flat history never suggests one. New exports: `trainingDay`, `orderByTraining`, `selectPlateauHistory` (shared six-week / 40-workout selection both pages use; `workout.html` passes `plateauHistory`), `cutAtMissingTarget`, `targetColumns`, `detectPlateau(history, opts)`. The range a workout displays and its prescribed set count (after any length override; NULL for hand-added exercises) are saved on `workout_exercises.reps_low/reps_high/target_sets` (migration `20261201041040`, applied 2026-12-01); a logged workout with no saved range ends the comparison. Each workout compares at its own prescribed set count (saved `targetSets`: a different count resets, an unfinished workout is skipped; no saved count: a differing count ends the run), and the verdict applies only when the run's load equals the recommendation's load (`detectPlateau().load`). Both pages tolerate the old schema: only `PGRST204`/`42703` naming those columns (incl. `target_sets`) switches a page to the old column set (one insert retry, no duplicate rows). Spec: `docs/progression-spec.md` §2a (`plateau.test.js`, `rep-range-flow.test.js`).
+- `progression.js` (spec: `docs/progression-spec.md`) — progressive-overload logic; `schedules.js`, `workout-history.js` — workout support. `analyze()` now accepts optional `equipment`/`mechanics` exercise metadata (Phase 4.2.1E seam), name-regex inference as fallback — exact parity when omitted. **Phase 4.3.9B:** when a caller passes tracking metadata (`unit` or `trackingType`), `coachNote` and the Last/Today displays read in seconds for a timed exercise, and an `equipment: 'bodyweight'` exercise is never told to pick, add or increase weight; numbers and actions are unchanged, and a caller passing neither keeps the historical wording byte-for-byte. `workout.html` (`isNoLoadExercise`) and `workout-complete.html` (`noteMetaFor`) pass `equipment: 'bodyweight'`, and `workout.html` hides the weight input, **only inside an equipment-free Program session** (`workoutEquipmentFree()` / the workout's `program_slug`; Bodyweight Foundations, active or optional) and only for a catalog `is_bodyweight` row tracked as `bodyweight_reps` or `time` with no saved weight. `is_bodyweight` means bodyweight is the resistance (not "needs no equipment": Pull-Up needs a bar; only the reviewed equipment-free list means that), and not "never loaded" (gym users load Reverse Lunge and Push-Up), so gym, manual and routine workouts keep their weight input and weight advice; the seconds wording applies everywhere. Weighted bodyweight, custom and unresolved exercises are unchanged (`bodyweight-logging-units.test.js`). **Load policy (2026-11-03):** both pages also pass `load` (`Progression.loadPolicy`, catalog-derived) and tag each history session `equipmentFree` from its workout's `program_slug`; analyze() then progresses from the newest valid session (`referenceHistory`) so a Bodyweight Foundations session, blank weights or a skipped exercise never replace a weighted baseline, and 0 lb on a bodyweight-capable exercise never earns "+5 lb". When `workout.html`'s 6-session window has no anchor session, one bounded read (`HISTORY_BASELINE_LOOKBACK`, 120) appends the newest older one (`needsDeeperBaseline` / `findBaseline`). Inside Bodyweight Foundations, weighted history no longer brings the weight input back — only a positive weight entered in the current workout does. Spec: `docs/progression-spec.md` §2 (`progression-load-baseline.test.js`). **"Hold the top" note fix (4.3.9-L, 2026-11-17):** both pages also pass `noLoadNote: true` for a catalog `is_bodyweight` row tracked as `bodyweight_reps` or `time` with no weight entered today, in **every** Program. analyze() then uses the no-load wording, but only when the session it reads carried no load; numbers, actions, equipment, load policy and the weight input are unchanged, and a loaded session keeps every piece of weight advice (`progression.test.js`, `bodyweight-logging-units.test.js`). Bodyweight Fat Loss (`bodyweight_fat_loss`) is now an equipment-free Program alongside Bodyweight Foundations (`exercise-filters.js` `EQUIPMENT_FREE_PROGRAMS`, mirrored in both pages). **Schedules (4.3.9-L):** `schedules.js` carries the six catalog Programs' approved 2–6-day lists, which may repeat a session; `advanceProgramSession` advances from `current_index` when the finished session is the one the pointer was on, and falls back to the first copy otherwise, so a repeat never skips later sessions (`schedules.test.js`, `bodyweight-frequency-activation.test.js`). **Assisted machines (2026-11-24):** `exercises.is_assisted` (Assisted Pull-Up, Assisted Dip) marks the logged weight as counterweight. Both pages pass `assisted: true` from the catalog row; analyze() then pins equipment to machine (5 lb step), progresses by LOWERING the assist (never below 0 lb; at 0 lb it points to the unassisted version), deloads by ADDING assist, and does not read a lower-assist session as a regression or plateau. evaluatePRs with `assisted: true` records the LOWEST assist (and reps at it) and leaves volume / est. 1RM untouched. Omitting the flag is byte-identical (`progression.test.js`). **Plateau & lighter session (2026-11-30, owner rule):** Plateau = 4 comparable workouts (same load, working-set count and SAVED rep range) spanning 14+ training days (`workouts.date`) where the 3+ after the baseline don't beat its total working-set reps; shown only on a hold, never with an increase. The optional, exercise-scoped lighter session (`deloadReason: 'decline'`) needs that plateau plus two latest workouts below `repsLow` on ≥ half their sets after an earlier one met it on every set; flat history never suggests one. New exports: `trainingDay`, `orderByTraining`, `selectPlateauHistory` (shared six-week / 40-workout selection both pages use; `workout.html` passes `plateauHistory`), `cutAtMissingTarget`, `targetColumns`, `detectPlateau(history, opts)`. The range a workout displays and its prescribed set count (after any length override; NULL for hand-added exercises) are saved on `workout_exercises.reps_low/reps_high/target_sets` (migration `20261201041040`, applied 2026-12-01); a logged workout with no saved range ends the comparison. Each workout compares at its own prescribed set count (saved `targetSets`: a different count resets, an unfinished workout is skipped; no saved count: a differing count ends the run), and the verdict applies only when the run's load equals the recommendation's load (`detectPlateau().load`). Both pages tolerate the old schema: only `PGRST204`/`42703` naming those columns (incl. `target_sets`) switches a page to the old column set (one insert retry, no duplicate rows). Spec: `docs/progression-spec.md` §2a (`plateau.test.js`, `rep-range-flow.test.js`).
 
 ### Shared Exercise-Intelligence Core — `exercise-core.js` (`Live`, Phase 4.2.1E)
 
@@ -735,4 +852,43 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   Covered by `exercise-core.test.js`, `exercise-search.test.js`, and
   the `benchmarks/exercise-cases.jsonl` corpus (incl. `picker`-tagged search cases
   and Phase 4.2.1G collision/negative-boundary cases).
+- **Suitability (roadmap §10.16, 2026-12-04).** `classifySuitability(a, b)` → `{ class, basis,
+  differences }` is the ONE answer to "can B stand in for A?", shared by Swap, the adaptive engine
+  (`reviewSlots`) and future Coach recommendations (4.7.5). Pure, symmetric, total. Classes:
+  `direct` (same curated family, no meaningful difference) · `close` (same curated family with a
+  meaningful difference — target region, laterality, difficulty, range of motion, resistance, rep vs
+  timed tracking, position, grip, reviewed leverage or emphasis; or same compound pattern + force + region;
+  or same core/rotation/mobility pattern + force + region; or a reviewed same-action pair) · `related`
+  (squat ↔ lunge or horizontal ↔ vertical pull in the same region, or a reviewed related pair) ·
+  `not_replacement` (everything else, including compound ↔ isolation and a different reviewed training
+  intent: power or conditioning never replaces strength). Name-derived fallback families never establish
+  sameness. Training intent (`getTrainingIntent`: strength, power, conditioning, mobility): a reviewed
+  entry, else Mobility → mobility, else **cardio / plyometric / gait rows have no default** (never a
+  replacement, and `validateExerciseCatalog` errors `training_intent_unreviewed`), else strength.
+  Reviewed data, all in this file: `REDUCED_RANGE_BY_NAME`, `VARIANT_DETAIL_BY_NAME` (leverage,
+  emphasis, implied grip; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
+  related pair tables keyed by curated family or name. The relationship graph stays descriptive; where the
+  two differ (training intent), `classifySuitability` is the authority. Tests: `exercise-suitability.test.js`.
+
+### Shared Exercise-Substitution Engine — `exercise-substitution.js` (`Live`, Phase 4.3.6I; suitability §10.16)
+
+The Swap sheet in `workout.html` (live workout and Routine draft). `findSubstitutions(ref, catalog, options)`
+→ `{ kind, supported, best, other, note }`; never writes, never changes a prescription.
+
+- **Gates:** same primary muscle group (curated `MUSCLE_GROUP`), same tracking class (reps / time /
+  distance), never two difficulty levels harder (`MAX_DIFFICULTY_STEP` 1), and a suitability class other
+  than `not_replacement`. Shared muscle is necessary, never sufficient.
+- **Lists:** `best` = direct + close ("Best matches"); `other` = related ("Related exercises", with a line
+  saying the movement differs and the workout's focus may change). Order: class (direct first), metadata
+  score (`SUB_WEIGHTS`, unchanged), full range of motion before a reduced-range variant, name, id. Range of
+  motion never outranks suitability, equipment or difficulty; the name is only the final tie-break.
+- **Empty is a correct answer:** nothing unsuitable is added to fill a list; `NOTE.none` explains it and
+  the sheet keeps "Choose another exercise".
+- **Equipment:** a hard filter wherever it is known, through `options.candidateFilter` (equipment-free
+  Programs today; `ProgramVariants.canPerform` once the person's equipment exists, 4.3.9H phase 6).
+- **Fails closed:** without `exercise-core.js` no candidate qualifies.
+- Each candidate carries `suitability`, `basis`, `differences`; `explain(source, cand)` reports them.
+  Prescription handling on a swap is the page's (`applySwap`); weights and progression never transfer
+  (roadmap §10.16b). Tests: `exercise-substitution.test.js`, `exercise-suitability.test.js`,
+  `equipment-free-picks.test.js`.
 
