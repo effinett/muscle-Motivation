@@ -184,7 +184,7 @@ async function nuUpsertFood(userId, food, src) {
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
 async function nuSaveLog(userId, entry) {
-  if (!entry.id && nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
+  if (nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
 
@@ -197,14 +197,16 @@ async function nuSaveLog(userId, entry) {
   };
   var total = nuScaleMacros(perUnit, servings);
 
-  // Keep a reusable food definition in sync (best-effort; null is acceptable).
-  var foodId = await nuUpsertFood(userId, {
+  // Editing an identified quarantined entry must not create an identity-free
+  // manual reusable definition. Preserve its existing food_id and let the user
+  // correct the historical log. Also fail safely when checks are unavailable.
+  var preserveFoodId = !!(entry.id && !src && nuQuarantined(entry.existingSource));
+  var foodId = preserveFoodId ? null : await nuUpsertFood(userId, {
     name: entry.name, calories: perUnit.calories, protein: perUnit.protein, carbs: perUnit.carbs, fat: perUnit.fat,
   }, src);
 
   var row = {
     user_id: userId,
-    food_id: foodId,
     name: entry.name,
     date: entry.date,
     meal: entry.meal,
@@ -215,6 +217,8 @@ async function nuSaveLog(userId, entry) {
     fat: total.fat,
     updated_at: new Date().toISOString(),
   };
+
+  if (!preserveFoodId) row.food_id = foodId;
 
   // Source columns: only written for a fresh USDA pick (insert or edit). A plain
   // manual insert relies on the DB default source='manual'; a plain edit omits
@@ -303,6 +307,7 @@ function nuOpenModal(prefill) {
   // Editing a USDA-logged entry: remember its identity for FAVORITES only.
   // nuSave's provenance rules are untouched — a plain edit still never rewrites
   // the log's source columns (nu_pendingSource stays null).
+  if (prefill.id) nu_existingSource = prefill;
   if (prefill.id && prefill.source === 'usda' && prefill.usda_fdc_id != null) {
     nu_editSource = {
       log_id: prefill.id, name: prefill.name || '',
@@ -415,11 +420,11 @@ async function nuSave(opts) {
       protein: isNaN(protein) ? 0 : protein,
       carbs:   isNaN(carbs)   ? 0 : carbs,
       fat:     isNaN(fat)     ? 0 : fat,
-      src: src,
+      src: src, existingSource: nu_existingSource,
     });
     if (res.error) throw res.error;
     if (keepOpen) {
-      nu_pendingSource = null; nu_editSource = null; nu_cardQty = null;
+      nu_pendingSource = null; nu_editSource = null; nu_existingSource = null; nu_cardQty = null;
       nuShowUsdaSearch(nu_usdaIsRoot, false);       // cleared box + Your foods, ready for the next one
       // One tap in, one tap out: the toast carries Undo for the row just written.
       var addedId = res.data && res.data.id;
@@ -1797,6 +1802,7 @@ var nu_favKeys    = {};    // food_key → true, for O(1) star state
 var nu_favBusy    = false; // one toggle in flight at a time
 var nu_favLoad    = null;  // in-flight first load (concurrent callers share it)
 var nu_editSource = null;  // USDA identity of the log being edited — favorites only
+var nu_existingSource = null; // original log identity, regardless of name or favorite eligibility
 
 // Shared modal reset: clear carried state and hide every sub-panel. Used by
 // BOTH modal entry points (nuOpenModal, nuOpenModalWithFood) so they can't drift.
@@ -1805,6 +1811,7 @@ function nuResetModalState() {
   nu_searchQty = null; nu_cardQty = null;
   nu_pendingSource = null;
   nu_editSource = null;
+  nu_existingSource = null;
   nu_formBackTo = null;
   document.getElementById('nuSearchView').style.display = 'none';
   var usdaView = document.getElementById('nuUsdaView');
@@ -1931,6 +1938,11 @@ async function nuToggleFavorite() {
       nu_favorites = nu_favorites.filter(function (x) { return x.food_key !== cand.food_key; });
       showToast('Removed from favorites.');
     } else {
+      // Renaming a known-bad historical item cannot erase its identity and
+      // create a reusable manual favorite. Removing an existing favorite stays allowed.
+      if (nuQuarantined(cand) || nuQuarantined(nu_existingSource)) {
+        showToast(nuQuarantineMessage()); return;
+      }
       // Favorited from an edited log entry — pull the stored USDA payload so the
       // favorite reopens the full serving card. Best effort: null raw_food just
       // means the favorite opens the prefilled manual form instead.

@@ -242,6 +242,100 @@ test('missing quarantine module allows manual insert and historical edit', async
   }
 });
 
+test('editing a quarantined historical log never creates an identity-free reusable food', async () => {
+  const originalFrom = global.supabaseClient.from;
+  const originalClose = global.nuCloseModal;
+  const originalToast = global.showToast;
+  const writes = [];
+  global.supabaseClient.from = (table) => {
+    const q = { upsert(row) { writes.push([table, 'upsert', row]); return q; },
+      update(row) { writes.push([table, 'update', row]); return q; },
+      eq() { return q; }, select() { return q; },
+      async single() { return { data: { id: '1' }, error: null }; } };
+    return q;
+  };
+  global.nuCloseModal = () => {};
+  global.showToast = () => {};
+  try {
+    el('nuFoodId').value = 'existing'; el('nuName').value = 'Mayonnaise';
+    el('nuMeal').value = 'lunch'; el('nuServings').value = '1';
+    el('nuCalories').value = '100'; el('nuProtein').value = '0';
+    el('nuCarbs').value = '0'; el('nuFat').value = '10';
+    nu_pendingSource = null;
+    nu_existingSource = { id: 'existing', name: 'Mayonnaise', usda_fdc_id: BAD_MAYO };
+    await nuSave();
+    assert.deepStrictEqual(writes.map(([table, op]) => [table, op]), [['food_logs', 'update']]);
+    assert.ok(!Object.hasOwn(writes[0][2], 'food_id'), 'preserves stored food link');
+    assert.ok(!Object.hasOwn(writes[0][2], 'source'), 'preserves stored provenance');
+    writes.length = 0;
+    const originalCheck = global.nqIsQuarantined;
+    global.nqIsQuarantined = undefined;
+    try {
+      await nuSave();
+      assert.deepStrictEqual(writes.map(([table, op]) => [table, op]), [['food_logs', 'update']]);
+      assert.ok(!Object.hasOwn(writes[0][2], 'food_id'));
+    } finally { global.nqIsQuarantined = originalCheck; }
+    writes.length = 0;
+    nu_existingSource = null; el('nuName').value = 'Manual shake';
+    await nuSave();
+    assert.deepStrictEqual(writes.map(([table, op]) => [table, op]), [['foods', 'upsert'], ['food_logs', 'update']]);
+  } finally {
+    global.supabaseClient.from = originalFrom;
+    global.nuCloseModal = originalClose;
+    global.showToast = originalToast;
+    nu_existingSource = null;
+  }
+});
+
+test('modal preserves historical identity across rename and reset for safe editing', async () => {
+  const prev = { open: global.nuOpenFoodModal, form: global.nuShowForm,
+    preview: global.nuUpdateTotalPreview, toast: global.showToast, from: global.supabaseClient.from };
+  const notices = [];
+  let writes = 0;
+  global.nuOpenFoodModal = () => {};
+  global.nuShowForm = () => {};
+  global.nuUpdateTotalPreview = () => {};
+  global.showToast = (s) => notices.push(s);
+  global.supabaseClient.from = () => { writes++; throw new Error('must not write'); };
+  try {
+    nu_favorites = []; nu_favKeys = {};
+    nuOpenModal({ id: 'old', source: 'usda', usda_fdc_id: BAD_MAYO,
+      name: 'Bad mayonnaise', meal: 'lunch', servings: 1 });
+    assert.strictEqual(nu_existingSource.usda_fdc_id, BAD_MAYO);
+    el('nuName').value = 'Renamed mayonnaise';
+    await nuToggleFavorite();
+    assert.strictEqual(writes, 0);
+    assert.match(notices[0], /data issue/i);
+    nuOpenModal({ id: 'gtin-only', source: 'manual', gtin_upc: '00123456789012', name: 'Old food' });
+    assert.strictEqual(nu_existingSource.gtin_upc, '00123456789012');
+    assert.strictEqual(nu_editSource, null, 'GTIN-only entries do not acquire a USDA favorite identity');
+    nuResetModalState();
+    assert.strictEqual(nu_existingSource, null);
+  } finally {
+    global.nuOpenFoodModal = prev.open; global.nuShowForm = prev.form;
+    global.nuUpdateTotalPreview = prev.preview; global.showToast = prev.toast;
+    global.supabaseClient.from = prev.from;
+  }
+});
+
+test('safe replacement changes both reusable link and log provenance', async () => {
+  const prevUpsert = global.nuUpsertFood, prevFrom = global.supabaseClient.from;
+  const rows = [];
+  global.nuUpsertFood = async (_uid, _food, src) => { assert.equal(src.usda_fdc_id, GOOD_MAYO); return 'new-food'; };
+  global.supabaseClient.from = () => {
+    const q = { update(row) { rows.push(row); return q; }, eq() { return q; },
+      select() { return q; }, async single() { return { data: { id: '1' }, error: null }; } };
+    return q;
+  };
+  try {
+    const result = await nuSaveLog('u1', { id: 'old', name: 'Replacement', servings: 1,
+      existingSource: { usda_fdc_id: BAD_MAYO }, src: { usda_fdc_id: GOOD_MAYO } });
+    assert.ifError(result.error);
+    assert.strictEqual(rows[0].food_id, 'new-food');
+    assert.strictEqual(rows[0].usda_fdc_id, String(GOOD_MAYO));
+  } finally { global.nuUpsertFood = prevUpsert; global.supabaseClient.from = prevFrom; }
+});
+
 test('AI logging preflights all items before writing any food', async () => {
   const original = global.nuSaveLog;
   let writes = 0;
