@@ -151,11 +151,12 @@ The pure candidate-reranking intelligence behind every food search — extracted
      Unlisted-alcohol tolerance remains a
      bounded plausibility heuristic: it can admit incorrectly reported liquid panels and does
      not verify alcohol content.
-     Community foods currently lose GTIN provenance when newly logged as manual as well as in
-     older reusable definitions. These copies cannot be identified by a later GTIN quarantine.
-     Resolving end-to-end community identity is an open disposition blocker; auditing or
-     correcting already-stored records requires a separately approved data process. No name-based
-     identity is inferred.
+     Older identity-free community copies cannot be identified by a later GTIN quarantine;
+     auditing or correcting stored records requires a separately approved data process. The
+     proposed path retains community GTIN on log/favorite/saved-meal replay and skips the
+     name-only `foods` upsert because that table has no GTIN field; thus it does not create a
+     quick-add chip for that food. Independent review and isolated storage validation remain
+     required. No name-based identity is inferred.
   3. *Reuse paths refuse to re-log it* — favorites, recents, "Your foods", one-tap add, Quick
      Log own-food suggestions (`nuMergeOwnFoods`), quick-add chips (`nuFetchRecentFoods`),
      saved meals and Copy Yesterday (`nuLogSavedMeal`, which logs the rest and names the

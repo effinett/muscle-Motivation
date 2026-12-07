@@ -28,19 +28,32 @@ information; reject or surface uncertainty rather than fabricate it. The
 manufacturer's Quest test exercises only the data supplied to the panel rule,
 not a live provider response.
 
-**Open disposition blocker — newly logged community food:** The normal save
-path deliberately drops Open Food Facts provenance and GTIN before saving it as
-manual, including the name-based reusable food definition. This is ongoing,
-not limited to old records: a later GTIN quarantine cannot reliably identify
-such newly saved copies. `foods` has no GTIN field, so retaining it only in the
-log would not secure every reuse path. Resolve or explicitly accept the gap
-after examining log, reusable-food, favorite and saved-meal identity together;
-do not mislabel community food as USDA. The characterization test documents the
-current behavior and is not evidence that the behavior is acceptable.
+**Community identity change awaiting review:** The previous normal save path
+dropped Open Food Facts provenance and GTIN and created name-based reusable
+foods. This branch instead carries community identity in logs, favorites and
+saved-meal replay, and avoids creating an identity-free `foods` definition.
+This means a new community food does not appear in the `foods`-based quick-add
+chips; it can appear in log-based recents and favorites. Existing identity-free
+copies cannot be reconstructed reliably. The checked-in schema permits the
+columns used; confirm the isolated database's actual source constraints and
+run end-to-end storage validation before release. Independent review must assess
+all persistence and replay paths.
+
+The checked-in `supabase/schema/current-schema.sql` defines `food_logs.source`
+and `user_food_favorites.source` as text and shows no source-value check for
+either; `saved_meals.items` stores JSON and `foods` is not written for these
+entries. The tracked favorites and food-source migrations likewise add no
+source-value check. This is repository evidence, not proof of current production
+schema. Before release, inspect current table columns, check constraints, RLS
+policies and non-internal triggers for `food_logs`, `user_food_favorites` and
+`saved_meals` via read-only metadata queries; verify that `off` is accepted and
+that no trigger rewrites provenance. Reproduce those constraints in disposable
+PostgreSQL and test actual writes/replays under a non-owner authenticated role.
+Do not use production writes for this check.
 
 **Disposition:** Review #159 and #185 together as one integration against
 current main, including a fresh independent review of the final combined commit
-and disposition of the community-food identity blocker above.
+and isolated storage validation of community-food identity handling above.
 Do not merge #159 separately. This evidence does not authorize merging or prove
 any production data or device flow. Full verify and current CI must pass on the
 actual combined PR head.

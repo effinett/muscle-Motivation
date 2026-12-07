@@ -287,7 +287,7 @@ test('editing a quarantined historical log never creates an identity-free reusab
   }
 });
 
-test('characterization: a newly logged community food currently loses GTIN provenance', async () => {
+test('new community food retains GTIN provenance through the normal save path', async () => {
   const originalSave = global.nuSaveLog, originalClose = global.nuCloseModal, originalToast = global.showToast;
   let saved;
   global.nuSaveLog = async (_uid, entry) => { saved = entry; return { data: { id: '1' }, error: null }; };
@@ -299,11 +299,83 @@ test('characterization: a newly logged community food currently loses GTIN prove
     nu_pendingSource = { name: 'Community food', gtin_upc: '123456789012', raw: { source: 'off' } };
     await nuSave();
     assert.ok(saved, 'the normal logging path ran');
-    assert.strictEqual(saved.src, null, 'current code discards OFF identity before persistence');
+    assert.strictEqual(saved.src.gtin_upc, '123456789012');
+    assert.strictEqual(saved.src.raw.source, 'off');
   } finally {
     global.nuSaveLog = originalSave; global.nuCloseModal = originalClose; global.showToast = originalToast;
     nu_pendingSource = null;
   }
+});
+
+test('community log retains provenance without creating a name-only reusable food', async () => {
+  const originalUpsert = global.nuUpsertFood, originalFrom = global.supabaseClient.from;
+  let row, upserts = 0;
+  global.nuUpsertFood = async () => { upserts++; return 'bad'; };
+  global.supabaseClient.from = () => ({ insert(value) { row = value; return this; },
+    select() { return this; }, async single() { return { data: { id: '1' }, error: null }; } });
+  try {
+    const src = { name: 'Community food', gtin_upc: '123456789012', raw: { source: 'off' } };
+    await nuSaveLog('u1', { name: src.name, src, calories: 100, meal: 'lunch', date: '2026-12-07' });
+    assert.equal(upserts, 0);
+    assert.equal(row.food_id, null);
+    assert.equal(row.source, 'off');
+    assert.equal(row.gtin_upc, src.gtin_upc);
+    assert.equal(row.raw_source_data.source, 'off');
+    el('nuCalories').value = '100'; el('nuProtein').value = '0'; el('nuCarbs').value = '25'; el('nuFat').value = '0';
+    nu_pendingSource = src;
+    const favorite = nuFavCandidate();
+    assert.equal(favorite.food_key, 'gtin:123456789012');
+    assert.equal(favorite.source, 'off');
+    assert.equal(nuFavToItem(favorite).gtin_upc, src.gtin_upc);
+    assert.equal(nuFavToItem(favorite).source, 'off');
+  } finally { global.nuUpsertFood = originalUpsert; global.supabaseClient.from = originalFrom; nu_pendingSource = null; }
+});
+
+test('community saved-meal replay keeps GTIN and honors quarantine', async () => {
+  const originalSave = global.nuSaveLog, originalCheck = global.nqIsQuarantined;
+  const writes = [];
+  global.nuSaveLog = async (_uid, entry) => { writes.push(entry); return { data: {}, error: null }; };
+  const item = { name: 'Community food', source: 'off', gtin_upc: '123456789012', calories: 100 };
+  try {
+    await nuLogSavedMeal({ items: [item] }, 'lunch', '2026-12-07');
+    assert.equal(writes[0].src.gtin_upc, item.gtin_upc);
+    assert.equal(writes[0].src.raw.source, 'off');
+    global.nqIsQuarantined = (x) => x && x.gtin_upc === item.gtin_upc;
+    const report = {};
+    await nuLogSavedMeal({ items: [item] }, 'lunch', '2026-12-07', report);
+    assert.equal(writes.length, 1);
+    assert.deepStrictEqual(report.skipped, [item.name]);
+  } finally { global.nuSaveLog = originalSave; global.nqIsQuarantined = originalCheck; }
+});
+
+test('editing a community log preserves its food link and provenance without a name-only upsert', async () => {
+  const originalUpsert = global.nuUpsertFood, originalFrom = global.supabaseClient.from;
+  let row, upserts = 0;
+  global.nuUpsertFood = async () => { upserts++; return 'bad'; };
+  global.supabaseClient.from = () => ({ update(value) { row = value; return this; },
+    eq() { return this; }, select() { return this; }, async single() { return { data: { id: '1' }, error: null }; } });
+  try {
+    await nuSaveLog('u1', { id: '1', name: 'Edited community food', calories: 100,
+      existingSource: { source: 'off', gtin_upc: '123456789012' } });
+    assert.equal(upserts, 0);
+    assert.ok(!Object.hasOwn(row, 'food_id'));
+    assert.ok(!Object.hasOwn(row, 'source'));
+    assert.ok(!Object.hasOwn(row, 'gtin_upc'));
+  } finally { global.nuUpsertFood = originalUpsert; global.supabaseClient.from = originalFrom; }
+});
+
+test('recent community foods with the same name keep distinct GTIN identities', async () => {
+  const originalFrom = global.supabaseClient.from;
+  global.supabaseClient.from = () => ({ select() { return this; }, eq() { return this; },
+    order() { return this; }, async limit() { return { data: [
+      { name: 'Bar', source: 'off', gtin_upc: '00123456789012', servings: 1 },
+      { name: 'Bar', source: 'off', gtin_upc: '00123456789013', servings: 1 },
+    ], error: null }; } });
+  try {
+    const recent = await nuFetchRecentLogged('u1', 10);
+    assert.deepStrictEqual(recent.map((f) => f.food_key), ['gtin:123456789012', 'gtin:123456789013']);
+    assert.ok(recent.every((f) => f.source === 'off'));
+  } finally { global.supabaseClient.from = originalFrom; }
 });
 
 test('modal preserves historical identity across rename and reset for safe editing', async () => {

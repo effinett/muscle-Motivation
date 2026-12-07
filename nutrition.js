@@ -200,8 +200,12 @@ async function nuSaveLog(userId, entry) {
   // Editing an identified quarantined entry must not create an identity-free
   // manual reusable definition. Preserve its existing food_id and let the user
   // correct the historical log. Also fail safely when checks are unavailable.
-  var preserveFoodId = !!(entry.id && !src && nuQuarantined(entry.existingSource));
-  var foodId = preserveFoodId ? null : await nuUpsertFood(userId, {
+  var community = !!(src && nuIsUnverified(src));
+  var preserveFoodId = !!(entry.id && !src && (nuQuarantined(entry.existingSource) ||
+    (entry.existingSource && entry.existingSource.source === 'off')));
+  // `foods` has no GTIN column. A name-only upsert would produce an
+  // unidentifiable copy of a community food, so keep its log snapshot instead.
+  var foodId = (preserveFoodId || community) ? null : await nuUpsertFood(userId, {
     name: entry.name, calories: perUnit.calories, protein: perUnit.protein, carbs: perUnit.carbs, fat: perUnit.fat,
   }, src);
 
@@ -224,7 +228,7 @@ async function nuSaveLog(userId, entry) {
   // manual insert relies on the DB default source='manual'; a plain edit omits
   // them entirely to preserve any existing provenance.
   if (src) {
-    row.source              = 'usda';
+    row.source              = community ? 'off' : 'usda';
     row.usda_fdc_id         = src.usda_fdc_id != null ? String(src.usda_fdc_id) : null;
     row.brand               = src.brand || null;
     row.serving_description = src.serving_description || null;
@@ -308,9 +312,10 @@ function nuOpenModal(prefill) {
   // nuSave's provenance rules are untouched — a plain edit still never rewrites
   // the log's source columns (nu_pendingSource stays null).
   if (prefill.id) nu_existingSource = prefill;
-  if (prefill.id && prefill.source === 'usda' && prefill.usda_fdc_id != null) {
+  if (prefill.id && ((prefill.source === 'usda' && prefill.usda_fdc_id != null) ||
+      (prefill.source === 'off' && prefill.gtin_upc))) {
     nu_editSource = {
-      log_id: prefill.id, name: prefill.name || '',
+      log_id: prefill.id, name: prefill.name || '', source: prefill.source,
       usda_fdc_id: prefill.usda_fdc_id, brand: prefill.brand || null,
       gtin_upc: prefill.gtin_upc || null, serving_unit: prefill.serving_unit || null,
       serving_amount: prefill.serving_amount != null ? prefill.serving_amount : null,
@@ -407,11 +412,9 @@ async function nuSave(opts) {
   try {
     var s = await supabaseClient.auth.getSession();
     var uid = s.data.session.user.id;
-    // Only attach USDA provenance if the picked food's name is still intact —
-    // editing the name means the user is logging something else, so log it manual.
-    // An unverified (Open Food Facts) food is logged as a MANUAL entry: USDA
-    // provenance is only ever stamped on USDA data.
-    var src = (nu_pendingSource && nu_pendingSource.name === name && !nuIsUnverified(nu_pendingSource)) ? nu_pendingSource : null;
+    // Keep community provenance even if the displayed name was edited. USDA
+    // keeps its existing name-intact rule; manual foods have no source object.
+    var src = (nu_pendingSource && (nu_pendingSource.name === name || nuIsUnverified(nu_pendingSource))) ? nu_pendingSource : null;
     var res = await nuSaveLog(uid, {
       id: document.getElementById('nuFoodId').value || null,
       name: name, meal: meal, servings: servings,
@@ -620,7 +623,8 @@ function nuAddButton(kind, i, fullName) {
   if (fid && fid.value) return '';                 // editing → no one-tap add
   // Community (unverified) data always goes through the card, so the user
   // sees the label and the numbers before anything is logged.
-  if (kind === 'usda' && nuIsUnverified(nu_usdaResults[i])) return '';
+  if ((kind === 'usda' && nuIsUnverified(nu_usdaResults[i])) ||
+      (kind === 'own' && nu_ownMatches[i] && nu_ownMatches[i].source === 'off')) return '';
   return '<button type="button" class="nu-usda-add" onclick="nuQuickAdd(\'' + kind + '\',' + i + ')"' +
     ' aria-label="Add ' + nuEsc(fullName) + '" title="Add">' + nuIcon(NU_ICON_PLUS, 20) + '</button>';
 }
@@ -631,6 +635,7 @@ async function nuQuickAdd(kind, i) {
   var item = own ? nu_ownMatches[i] : nu_usdaResults[i];
   if (!item) return;
   if (nuQuarantined(item)) { showToast(nuQuarantineMessage()); return; }
+  if (own && item.source === 'off') { nuPickOwn(i); return; }
   nu_quickAdding = true;
   try {
     var fdcId = own ? (item.raw_food && item.raw_food.fdcId) : item.usda_fdc_id;
@@ -679,7 +684,7 @@ function nuFavToItem(f) {
     name: f.food_name,
     calories: +f.calories  || 0, protein: +f.protein_g || 0,
     carbs:    +f.carbs_g   || 0, fat:     +f.fat_g     || 0,
-    raw_food: f.raw_food || null,
+    raw_food: f.raw_food || null, source: f.source || null,
     // USDA identity — keeps the star on 'usda:<fdcId>' even when the
     // favorite has no raw payload and opens the plain form.
     usda_fdc_id: f.fdc_id != null ? f.fdc_id : null,
@@ -841,7 +846,7 @@ function nuPickOwn(i) {
   if (nu_usdaAbort) { try { nu_usdaAbort.abort(); } catch (e) {} nu_usdaAbort = null; }
   if (nu_usdaTimer) { clearTimeout(nu_usdaTimer); nu_usdaTimer = null; }
   var raw = item.raw_food;
-  if (raw && raw.fdcId != null) {
+  if (raw && (raw.fdcId != null || raw.source === 'off')) {
     if (raw.portions && raw.portions.length && !nu_detailCache[raw.fdcId]) {
       nu_detailCache[raw.fdcId] = raw.portions;
     }
@@ -850,6 +855,9 @@ function nuPickOwn(i) {
   }
   nu_cardQty = null;
   nu_pendingSource = null;
+  if (item.source === 'off' && item.gtin_upc) {
+    nu_pendingSource = nuCommunityReplaySource(item);
+  }
   // Same identity rule as nuOpenModalWithFood: a USDA food without a raw
   // payload keeps its 'usda:<fdcId>' favorite key.
   if (item.usda_fdc_id != null) {
@@ -1441,6 +1449,14 @@ function nuPickUsda(i) {
 function nuIsUnverified(f) {
   return !!(f && f.raw && f.raw.source === 'off');
 }
+// Rebuild community provenance without representing it as a USDA food.
+function nuCommunityReplaySource(item) {
+  return { name: item.name, gtin_upc: item.gtin_upc, brand: item.brand || null,
+    serving_unit: item.serving_unit || null, serving_amount: item.serving_amount,
+    serving_description: item.serving_description || null, grams: item.grams,
+    fiber: item.fiber, sugar: item.sugar,
+    raw: Object.assign({}, item.raw_food || {}, { source: 'off' }) };
+}
 // Card badge: the green USDA mark, or a neutral "Unverified" one that names the
 // source (which is also the attribution Open Food Facts' licence asks for).
 function nuRenderSourceBadge(f) {
@@ -1856,6 +1872,14 @@ async function nuRunFavoritesLoad() {
 function nuFavCandidate() {
   function num(id) { var v = parseFloat(document.getElementById(id).value); return isNaN(v) ? null : v; }
   var f = nu_pendingSource;
+  if (f && nuIsUnverified(f) && f.gtin_upc) {
+    if (typeof nqKey !== 'function') return null;
+    return { food_key: nqKey(f), food_name: f.name, brand_name: f.brand || null,
+      source: 'off', fdc_id: null, gtin_upc: f.gtin_upc,
+      serving_unit: f.serving_unit || null, serving_qty: f.serving_amount != null ? f.serving_amount : null,
+      calories: num('nuCalories'), protein_g: num('nuProtein'), carbs_g: num('nuCarbs'), fat_g: num('nuFat'),
+      raw_food: f.raw || null };
+  }
   if (f && f.usda_fdc_id != null) {
     return {
       food_key: nuFoodKey(f),
@@ -1875,6 +1899,13 @@ function nuFavCandidate() {
   // name is untouched — the SAME rule nuSave uses for provenance. A renamed
   // entry is a different food, so it falls through to the custom key.
   if (nu_editSource && name && name === nu_editSource.name) {
+    if (nu_editSource.source === 'off') {
+      if (typeof nqKey !== 'function') return null;
+      return { food_key: nqKey(nu_editSource), food_name: name, brand_name: nu_editSource.brand,
+        source: 'off', fdc_id: null, gtin_upc: nu_editSource.gtin_upc,
+        serving_unit: nu_editSource.serving_unit, serving_qty: nu_editSource.serving_amount,
+        calories: num('nuCalories'), protein_g: num('nuProtein'), carbs_g: num('nuCarbs'), fat_g: num('nuFat'), raw_food: null };
+    }
     return {
       food_key: nuFoodKey(nu_editSource),
       food_name: name,
@@ -1992,7 +2023,8 @@ async function nuFetchRecentLogged(userId, limit) {
     if (res.error) throw res.error;
     var seen = {}, out = [];
     (res.data || []).forEach(function (l) {
-      var key = nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name });
+      var key = l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
+        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name });
       if (!key || seen[key]) return;
       seen[key] = true;
       var div = (+l.servings > 0) ? +l.servings : 1;
@@ -2003,7 +2035,7 @@ async function nuFetchRecentLogged(userId, limit) {
         protein:  nuRound1((+l.protein  || 0) / div),
         carbs:    nuRound1((+l.carbs    || 0) / div),
         fat:      nuRound1((+l.fat      || 0) / div),
-        raw_food: l.raw_source_data || null,
+        raw_food: l.raw_source_data || null, source: l.source || null,
         // USDA identity — keeps the star on 'usda:<fdcId>' even when the log
         // has no raw payload and reopens as the plain form.
         usda_fdc_id: l.usda_fdc_id != null ? l.usda_fdc_id : null,
@@ -2037,7 +2069,7 @@ function nuOpenModalWithFood(item, opts) {
   nuOpenFoodModal();
 
   var raw = item && item.raw_food;
-  if (raw && raw.fdcId != null) {
+  if (raw && (raw.fdcId != null || raw.source === 'off')) {
     // Stored household portions open the card instantly (and stay consistent
     // with any later fetch, which would return the same trimmed portions).
     if (raw.portions && raw.portions.length && !nu_detailCache[raw.fdcId]) {
@@ -2050,6 +2082,7 @@ function nuOpenModalWithFood(item, opts) {
     nuPickUsda(0);
     return;
   }
+  if (item && item.source === 'off' && item.gtin_upc) nu_pendingSource = nuCommunityReplaySource(item);
   // Manual/custom food → plain form, per-serving macros prefilled, quantity 1.
   // A USDA food without a raw payload can't rebuild the serving card, but its
   // identity still matters: the star must keep the 'usda:<fdcId>' key, or
@@ -2178,7 +2211,7 @@ function nuUpdateTotalPreview() {
 // Clears carried USDA provenance the moment the user hand-edits the food name
 // (manual mode only — the name input is hidden during a USDA pick).
 function nuNameEdited() {
-  if (nu_pendingSource &&
+  if (nu_pendingSource && !nuIsUnverified(nu_pendingSource) &&
       document.getElementById('nuName').value !== nu_pendingSource.name) {
     nu_pendingSource = null;
   }
@@ -2230,7 +2263,8 @@ async function nuSnapshotMealItems(rows) {
     var div = (+l.servings > 0) ? +l.servings : 1;
     var ex = extras[l.id] || {};
     return {
-      food_key: nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }),
+      food_key: l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
+        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }),
       name: l.name,
       servings: div,
       calories: nuRound1((+l.calories || 0) / div),
@@ -2300,7 +2334,9 @@ async function nuLogSavedMeal(savedMeal, meal, date, report) {
     // Shape shared with nuAiLogItems via the core's nuBuildSaveSrc — saved-meal
     // items carry every canonical field flat, with the raw payload as raw_food.
     var src = null;
-    if (it.usda_fdc_id != null) {
+    if (it.source === 'off' && it.gtin_upc) {
+      src = nuCommunityReplaySource(it);
+    } else if (it.usda_fdc_id != null) {
       src = nuBuildSaveSrc({
         name: it.name, usda_fdc_id: it.usda_fdc_id,
         brand: it.brand, gtin_upc: it.gtin_upc,

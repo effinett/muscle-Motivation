@@ -299,7 +299,7 @@ test('client: an Open Food Facts food is labelled Unverified with its source, ne
   assert.strictEqual(nuIsUnverified(nu_pendingSource), false);
 });
 
-test('client: saving an unverified food writes a MANUAL entry — no USDA provenance', async () => {
+test('client: saving an unverified food retains community provenance without USDA identity', async () => {
   nuResetModalState();
   el('nuFoodId').value = ''; el('nuMeal').value = 'snack';
   nu_usdaResults = [nuNormalizeUsdaFood(offToFood(offProduct(), '0123456789012'))];
@@ -310,7 +310,9 @@ test('client: saving an unverified food writes a MANUAL entry — no USDA proven
   nuCloseModal = () => {};
   try { await nuSave(); } finally { nuSaveLog = origLog; nuCloseModal = origClose; }
   assert.ok(entry, 'saved');
-  assert.strictEqual(entry.src, null, 'src is null → nuSaveLog stamps no source=usda, no fdc id, no raw payload');
+  assert.strictEqual(entry.src.usda_fdc_id, null);
+  assert.strictEqual(entry.src.gtin_upc, '0123456789012');
+  assert.strictEqual(entry.src.raw.source, 'off');
   assert.strictEqual(entry.name, 'Almond Protein Bar (Acme Foods)');
   assert.strictEqual(entry.calories, 240);
   assert.strictEqual(entry.meal, 'snack');
