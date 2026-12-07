@@ -133,6 +133,9 @@ test('lookupOpenFoodFacts: one identified request; exact-barcode guard; never th
   offMemo.clear();
   const conflict = world({ off: { code: '123456789012', status: 1, product: offProduct({ code: '9999999999999' }) } });
   assert.strictEqual(await withFetch(conflict.impl, () => lookupOpenFoodFacts('123456789012')), null, 'outer code cannot mask a conflicting product code');
+  offMemo.clear();
+  const noCode = world({ off: { status: 1, product: offProduct({ code: undefined }) } });
+  assert.strictEqual(await withFetch(noCode.impl, () => lookupOpenFoodFacts('123456789012')), null, 'a product with no returned identity is not an exact match');
 
   offMemo.clear();
   for (const o of [{ off: { status: 0, status_verbose: 'product not found' } }, { off: 404 }, { off: 503 }, { offThrow: true }, { off: 'not json' }]) {
