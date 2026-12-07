@@ -28,7 +28,8 @@ information; reject or surface uncertainty rather than fabricate it. The
 manufacturer's Quest test exercises only the data supplied to the panel rule,
 not a live provider response.
 
-**Disposition:** Evidence supports proceeding to final independent review of
-#185 and then integration assessment of #159; it does not authorize merging or
-prove any production data or device flow. Full verify and current CI must still
-pass on the actual PR head.
+**Disposition:** Review #159 and #185 together as one integration against
+current main, including a fresh independent review of the final combined commit.
+Do not merge #159 separately. This evidence does not authorize merging or prove
+any production data or device flow. Full verify and current CI must pass on the
+actual combined PR head.
