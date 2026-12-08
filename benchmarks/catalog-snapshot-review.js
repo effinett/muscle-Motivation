@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Read an approved private reference export locally; print aggregate findings only.
+// Usage: node benchmarks/catalog-snapshot-review.js <private-rows.jsonl> <app-checkpoint-directory>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const [source, appRoot] = process.argv.slice(2);
+if (!source || !appRoot) {
+  console.error('Usage: node benchmarks/catalog-snapshot-review.js <private-rows.jsonl> <app-checkpoint-directory>');
+  process.exit(2);
+}
+const bytes = fs.readFileSync(source);
+const rows = bytes.toString('utf8').split('\n').filter(Boolean).map(JSON.parse);
+const fixture = require(path.resolve(appRoot, 'benchmarks/exercise-fixtures.js')).EXERCISE_CATALOG;
+const core = require(path.resolve(appRoot, 'exercise-core.js'));
+const expected = new Map(fixture.map(row => [row.id, row]));
+const actual = new Map(rows.map(row => [row.id, row]));
+const differences = {};
+for (const row of rows) {
+  const prior = expected.get(row.id);
+  if (!prior) continue;
+  for (const key of Object.keys(prior)) {
+    if (JSON.stringify(row[key]) !== JSON.stringify(prior[key])) differences[key] = (differences[key] || 0) + 1;
+  }
+}
+const lookups = new Map();
+for (const row of rows) for (const alias of [row.name, ...(row.aliases || [])]) {
+  const key = core.buildExerciseLookupKey(alias);
+  if (!key) continue;
+  if (!lookups.has(key)) lookups.set(key, new Set());
+  lookups.get(key).add(row.id);
+}
+const nonempty = key => rows.filter(row => typeof row[key] === 'string' && row[key].trim()).length;
+const result = {
+  export_sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+  row_count: rows.length,
+  duplicate_ids: rows.length - actual.size,
+  absent_from_fixture: rows.filter(row => !expected.has(row.id)).length,
+  absent_from_export: fixture.filter(row => !actual.has(row.id)).length,
+  projection_differences_by_field: differences,
+  cross_identity_lookup_collisions: [...lookups.values()].filter(ids => ids.size > 1).length,
+  nonempty_instructions: nonempty('instructions'),
+  nonempty_tips: nonempty('tips'),
+  // Text markers are review queues, not automatic safety or quality judgments.
+  rows_mentioning_parallel: rows.filter(row => /\bparallel\b/i.test((row.instructions || '') + ' ' + (row.tips || ''))).length,
+  rows_mentioning_cramps: rows.filter(row => /\bcramp/i.test((row.instructions || '') + ' ' + (row.tips || ''))).length
+};
+console.log(JSON.stringify(result, null, 2));

@@ -12,7 +12,7 @@ The 177-row `benchmarks/exercise-fixtures.js` and the current `exercise-core.js`
 with the existing Program requirements survey. The fixture identifies the release-2 catalog as of
 2026-12-05 and reports sorted-ID MD5 `5b195d9cc61eb986463bacab928227c8`; this is an identity-set
 fingerprint, **not** a full-row integrity check or confirmation of today's production state. The fixture
-omits instructions, tips and complete equipment requirements. No production catalog was read.
+omits instructions, tips and complete equipment requirements. No production catalog was read during this initial pass; the separately authorized reference export is assessed below.
 
 The fixture spans 13 movement-pattern labels, 24 primary-muscle labels and eight equipment labels.
 These categories overlap and their counts do not establish movement quality or appropriate coverage.
@@ -71,10 +71,9 @@ or an assumption about every possible swing prescription.
 
 ## Finish the audit
 
-1. Obtain the separately approved, complete customer-free catalog snapshot and manifest described in
-   `docs/adaptive-programs-reference-fixture-recovery.md`; compare schema, identities and full-row
-   fingerprint before claiming current catalog coverage. A fixture-only review cannot check instructions,
-   all equipment alternatives or current production drift.
+1. Use the separately approved, customer-free reference snapshot and manifest described below; re-check
+   its provenance and hashes before further use. It records one time point and cannot establish future
+   production drift or certify every equipment alternative.
 2. Inventory every row's identity, normalized alias collisions across identities, primary/secondary
    muscles, pattern, movement intent, instructions, setup alternatives, progression and ability gates.
    Examine Program needs as well as custom and Quick Session use cases.
@@ -85,3 +84,54 @@ or an assumption about every possible swing prescription.
    after its content and guarded migration have their own review and approval.
 5. Finalize exercise requirements across all planned adaptive Programs and catalog release 3 before Gym
    Visual matching or procurement. No order or spending is authorized.
+
+
+## Authorized full-catalog reference: follow-up evidence
+
+A separately owner-authorized, read-only MM1 export is preserved in private fixture PR #1 at commit
+`d066c0974e59166301bcd73e5d1e4e4b4b4f42c8`. It is a connector-generated snapshot, not a byte-identical
+`pg_dump`. Six independently read-only chunks reported identical full-table fingerprints; that is
+strong consistency evidence, not a single shared transaction. Its manifest records 177 rows, the same
+sorted-ID MD5 as the earlier fixture, and a newly captured rows MD5
+`974c6fb21ff8d6ba0631aaa580d39a96`. No historical full-row digest for 177 rows exists, so no claim is
+made that this is byte-identical to the lost historical reference. It is a point-in-time reference and
+not a guarantee of present or future production contents. The fixture PR's independent review is
+separate from this catalog-content review; do not treat these checks as Phase 5 certification.
+
+Compared with the test fixture at `7350b1b`, all 177 identities are present and every field that the
+fixture actually contains agrees. The export has nonempty instructions and tips for all 177 rows;
+nonempty text does **not** establish that it is accurate or suitable. The shared lookup normalization
+produces zero cross-identity exact-name-or-alias collisions. This does not assess fuzzy ambiguity,
+missing aliases or semantic duplicates. The snapshot does not encode every setup alternative or ability
+prerequisite as structured catalog metadata.
+
+Specific observations for catalog-release-3 and trainer review, without reproducing the private rows:
+
+- Band Chest Press describes only the anchored setup, confirming the documented instruction gap for the
+  approved wrapped-band alternative. The correction needs reviewed wording for both options and its own
+  guarded migration and approval.
+- Hamstring Walkout describes the full bridge walkout and does not itself specify the short-range reset
+  described in the Phase 4 investigation. The beginner Phase 4 candidate uses a separately authored
+  dumbbell hinge; this catalog instruction observation does not reopen that approved programming.
+- The catalog's existing Dumbbell Fly is bench-based. Existing Good Morning is barbell-based, and
+  Single-Leg Romanian Deadlift is dumbbell-based. Whether distinct floor-fly or equipment-free hinge
+  entries are justified remains a coaching and progression decision, not a name-only duplication check.
+- Bodyweight Squat uses a fixed minimum-depth cue, which may not suit every person's range. Flag for
+  trainer review of individualized, controlled range and knee/foot cueing; do not infer that a particular
+  depth is safe or necessary for every customer. A simple text search marks 12 rows mentioning
+  "parallel" and two mentioning cramps for manual review; it does **not** mean all are defective.
+- Kettlebell Swing's own instructions describe a hip-driven, ballistic action. This reinforces the need
+  to review its current shared “close” classification against a controlled dumbbell RDL for slot review;
+  it does not prove the approved plans contain that replacement or prescribe a one-off rules exception.
+
+Reproduce the aggregate checks without publishing catalog content:
+
+```sh
+node benchmarks/catalog-snapshot-review.js /path/to/private/exercises-rows.jsonl /path/to/app-at-7350b1b
+```
+
+For valid input the script prints counts, a file digest and field-difference counts rather than raw rows;
+run it only in a private workspace and inspect logs before sharing. It checks the app's
+actual lookup-key function and test-fixture projection; it is not a full schema, RLS, instruction-quality,
+coaching, or production-drift audit. Independently review the complete catalog's instructions, abilities,
+requirements, substitutions and all seven candidates before marking QA-09 complete.
