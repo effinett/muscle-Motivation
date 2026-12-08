@@ -194,6 +194,7 @@ async function nuSaveLog(userId, entry) {
       rescaled = await nuRescaledServingTotals(entry.id, servings);
     } catch (e) {
       console.error('Unable to read food log for serving edit:', e);
+      if (e && e.code === 'NU_INVALID_STORED_SERVINGS') return { error: e };
       return { error: new Error('Unable to read this food entry. Please try again.') };
     }
   }
@@ -286,7 +287,11 @@ async function nuRescaledServingTotals(id, newServings) {
   if (!res.data) throw new Error('Food log not found');
   var oldQ = +res.data.servings;
   var hasKnownTotals = ['grams', 'fiber', 'sugar'].some(function (k) { return res.data[k] != null; });
-  if (hasKnownTotals && (!(oldQ > 0) || !isFinite(oldQ))) throw new Error('Invalid stored servings');
+  if (hasKnownTotals && (!(oldQ > 0) || !isFinite(oldQ))) {
+    var err = new Error('This entry has an invalid serving count. Search for it again or delete and re-log it.');
+    err.code = 'NU_INVALID_STORED_SERVINGS';
+    throw err;
+  }
   return nuRescaleServingTotals(res.data, newServings);
 }
 
@@ -488,7 +493,8 @@ async function nuSave(opts) {
     if (typeof window.onFoodSaved === 'function') await window.onFoodSaved();
   } catch (err) {
     console.error('nuSave error:', err);
-    showToast('Error saving — try again.');
+    if (err && err.code === 'NU_INVALID_STORED_SERVINGS') showToast(err.message);
+    else showToast('Error saving — try again.');
     return false;
   } finally {
     btn.disabled = false;

@@ -124,8 +124,26 @@ test('an unusable stored serving count with known totals stops the edit', async 
   try {
     const res = await nuSaveLog('u1', { id: 'log1', name: 'Granola Bar', servings: 1, calories: 190 });
     assert.ok(res.error);
+    assert.strictEqual(res.error.code, 'NU_INVALID_STORED_SERVINGS');
+    assert.match(res.error.message, /search.*again.*delete.*re-log/i);
     assert.strictEqual(calls.writes.length, 0);
   } finally { console.error = origErr; }
+});
+
+test('the edit form explains how to recover from invalid stored servings', async () => {
+  fakeLogs({ servings: 0, grams: 80, fiber: null, sugar: null });
+  el('nuFoodId').value = 'log1'; el('nuName').value = 'Granola Bar';
+  el('nuMeal').value = 'breakfast'; el('nuServings').value = '1';
+  el('nuCalories').value = '190'; el('nuProtein').value = '4';
+  el('nuCarbs').value = '29'; el('nuFat').value = '7';
+  nu_pendingSource = null; nu_existingSource = null;
+  const messages = [];
+  const origToast = global.showToast, origErr = console.error;
+  global.showToast = message => messages.push(message); console.error = () => {};
+  try {
+    await nuSave();
+    assert.match(messages[0], /search.*again.*delete.*re-log/i);
+  } finally { global.showToast = origToast; console.error = origErr; }
 });
 
 test('an edit with a fresh source pick uses the source values and skips the read', async () => {
