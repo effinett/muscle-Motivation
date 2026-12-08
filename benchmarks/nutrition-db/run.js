@@ -156,9 +156,14 @@ test('T02 historical edit of the OFF log keeps provenance; reopen returns it', a
   check('provenance after edit', [res.data.source, res.data.gtin_upc, res.data.food_id], ['off', OFF_GTIN, null]);
   check('macros after edit', [+res.data.calories, +res.data.protein], [190, 4]);
   check('payload after edit', res.data.raw_source_data && res.data.raw_source_data.code, OFF_GTIN);
-  // OBSERVED, PRE-EXISTING (same on main): a plain edit (no src) omits grams/fiber/sugar,
-  // so they keep the 2-serving totals while the four macros rescale. Pinned, not endorsed.
-  check('known: grams/fiber/sugar not rescaled on a servings edit', [+res.data.grams, +res.data.fiber, +res.data.sugar], [80, 4, 18]);
+  // Servings edit 2 -> 1. Before the #187 fix a plain edit left grams/fiber/sugar at the
+  // 2-serving totals (pre-existing on main); with the fix they rescale. The branch under
+  // test decides which behaviour is expected, and the evidence records which one ran.
+  if (typeof X.nuRescaleServingTotals === 'function') {
+    check('fix present: grams/fiber/sugar rescaled on a servings edit', [+res.data.grams, +res.data.fiber, +res.data.sugar], [40, 2, 9]);
+  } else {
+    check('known pre-fix behaviour: grams/fiber/sugar not rescaled on a servings edit', [+res.data.grams, +res.data.fiber, +res.data.sugar], [80, 4, 18]);
+  }
   const logs = await X.nuFetchLogs(A, D1);
   const row = logs.find(function (l) { return l.id === ids.off; });
   check('reopen (nuFetchLogs) source/gtin', [row.source, row.gtin_upc], ['off', OFF_GTIN]);

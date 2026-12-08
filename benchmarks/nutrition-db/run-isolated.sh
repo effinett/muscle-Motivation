@@ -2,7 +2,7 @@
 # Disposable, socket-only PostgreSQL for the nutrition persistence + RLS run.
 # Run as a NON-ROOT user with no production credentials and no PG* variables.
 #
-#   APP=/path/to/pr185-checkout PGBIN=/usr/lib/postgresql/17/bin \
+#   APP=/path/to/pr185-checkout PGBIN=/usr/lib/postgresql/17/bin [EXTRA_SQL=file.sql] \
 #     bash benchmarks/nutrition-db/run-isolated.sh [--pg16]
 #
 # Creates $WORK (default ~/mmval-nutrition) with a fresh cluster on a private
@@ -30,6 +30,12 @@ P="psql -X -q -v ON_ERROR_STOP=1 -h $WORK/sock -p $PORT -U mmsuper"
 $P -d postgres -c "CREATE DATABASE nutr_val"
 node "$HERE/extract-schema.js" "$APP/supabase/schema/current-schema.sql" $MODE >"$WORK/evidence/nutrition-schema.sql"
 $P -d nutr_val -f "$WORK/evidence/nutrition-schema.sql"
+# Optional reviewed SQL applied after the schema (e.g. a proposed privilege change),
+# recorded with its hash so the evidence states exactly what ran.
+if [ -n "${EXTRA_SQL:-}" ]; then
+  cp "$EXTRA_SQL" "$WORK/evidence/extra.sql"; sha256sum "$EXTRA_SQL" >"$WORK/evidence/extra.sql.sha256"
+  if [ "$MODE" = --pg16 ]; then $P -d nutr_val -v pg16=1 -f "$EXTRA_SQL"; else $P -d nutr_val -f "$EXTRA_SQL"; fi
+fi
 { echo "app_head=$(git -c safe.directory="$APP" -C "$APP" rev-parse HEAD)"; echo "node=$(node --version)"; $P -d postgres -Atc 'select version()';
   echo "listen_addresses=$($P -d postgres -Atc "show listen_addresses")"; sha256sum "$APP/nutrition.js" "$APP/food-quarantine.js" "$APP/supabase/schema/current-schema.sql"; } >"$WORK/evidence/environment.txt"
 $P -d nutr_val -At -f "$HERE/metadata-fingerprint.sql" >"$WORK/evidence/meta-fp-isolated.json"
