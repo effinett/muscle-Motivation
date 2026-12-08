@@ -51,6 +51,33 @@ function nuScaleMacros(base, qty) {
   };
 }
 
+// Inactive v2 building block: scale explicitly known supplemental nutrients.
+// Both keys are required. A reported zero stays zero; null means unavailable.
+// This does not change v1 payloads or activate v2 on any logging surface.
+function nuScaleSupplementalV2(base, qty) {
+  if (!base || typeof base !== 'object' || Array.isArray(base) ||
+      typeof qty !== 'number' || !Number.isFinite(qty) || qty <= 0) {
+    throw new TypeError('Expected supplemental nutrients and a positive finite quantity');
+  }
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (key) {
+    if (!Object.prototype.hasOwnProperty.call(base, key)) {
+      throw new TypeError('Missing supplemental nutrient: ' + key);
+    }
+    var value = base[key];
+    if (value === null) { out[key] = null; return; }
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new TypeError('Invalid supplemental nutrient: ' + key);
+    }
+    var scaled = value * qty;
+    if (!Number.isFinite(scaled) || !Number.isFinite(scaled * 10)) {
+      throw new RangeError('Supplemental nutrient exceeds supported range');
+    }
+    out[key] = nuRound1(scaled);
+  });
+  return out;
+}
+
 // Per-UNIT macros for `g` grams of a food, from its per-100 g nutrient panel.
 // The single weight-accurate scaling used by every serving option below.
 function nuScalePer100(n, g) {
@@ -1709,6 +1736,7 @@ if (typeof module !== 'undefined' && module.exports) {
     nuRound: nuRound,
     nuRound1: nuRound1,
     nuScaleMacros: nuScaleMacros,
+    nuScaleSupplementalV2: nuScaleSupplementalV2,
     nuScalePer100: nuScalePer100,
     nuNormalizeUsdaFood: nuNormalizeUsdaFood,
     nuBuildServingOptions: nuBuildServingOptions,
