@@ -2,8 +2,9 @@
 
 **Status: preparation, not the comprehensive QA-09/QA-10 audit.** Roadmap §10.17 schedules the
 catalog coverage audit after adaptive Programs phase 4 sign-off and the unified movement-similarity
-implementation after that sign-off and before phase 6. Phase 4 is not signed off. This note does not
-change that gate, propose a production migration, or authorize media matching.
+implementation after that sign-off and before phase 6. The owner approved the Phase 4 programming candidate on 2026-12-07; see `docs/catalog-qa09-first-pass.md`
+for the subsequent fixture-based work. This note does not propose a production migration or authorize
+media matching.
 
 ## Evidence and limits
 
