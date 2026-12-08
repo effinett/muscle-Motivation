@@ -940,8 +940,9 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   phases: `docs/adaptive-programs-plan.md`.
   - **Approved Phase 4 short-week programming:** `docs/adaptive-programs-short-week-correction.md` records
     frequency-specific 30-minute floors and records absolute coverage gaps and pending Phase 6 and
-    isolated-storage validation (`docs/adaptive-programs-phase5-disposable-validation.md`; the
-    independently verified 177-row fixture and manifest are not yet available). Owner direction: initial release uses static authored plans; bounded
+    isolated-storage validation (`docs/adaptive-programs-phase5-disposable-validation.md`; an
+    independently reviewed 177-row reference fixture and manifest are in private fixtures PR #1,
+    pending the owner's separate merge approval and a PostgreSQL 17.6 restore). Owner direction: initial release uses static authored plans; bounded
     history-aware adaptation is an explicitly deferred future capability and input to Muscle AI,
     **not a prerequisite for the initial Adaptive Programs release**. Its design and dependencies are
     in `docs/adaptive-programs-history-aware-design.md`; it does not authorize R14 or activation.
@@ -961,8 +962,9 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     foundations, and #184 Training Experience proposal; their implementation gates remain in force.
     #183's independently reviewed fixture-based QA-09 first pass identifies a shared-classifier
     swing-versus-controlled-hinge concern; complete full-row catalog review and the shared QA-02/QA-10
-    model remain outstanding. Next: obtain the separately approved, verified customer-free fixture,
-    run isolated Phase 5 and nutrition database validation, and complete the catalog audit within its gates.
+    model remain outstanding. Next: finish the private cloud workflow's independently reviewed network and
+    local-broker isolation, obtain the owner's sequential fixtures PR #1 then #2 merge approvals, run
+    isolated Phase 5 and nutrition database validation, and complete the catalog audit within its gates.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
