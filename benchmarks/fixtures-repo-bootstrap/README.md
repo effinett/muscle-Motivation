@@ -28,10 +28,10 @@ development agents (Claude, Codex) and the owner only.
 ## Fixtures
 | Folder | Contents | Status |
 | --- | --- | --- |
-| `phase5-exercises/` | `public.exercises` schema + 177 shared catalog rows from MM1 (catalog release 2) | pending export (approved 2026-12-07, after this repository exists) |
+| `phase5-exercises/` | `public.exercises` schema + 177 shared catalog rows from MM1 (catalog release 2), connector-generated 2026-12-08 | **awaiting independent review** — not to be used until reviewed |
 
 ## Validation workflow
-`.github/workflows/validate-db.yml` builds PostgreSQL 17.6 from checksum-verified source on a standard
+Proposed in a separate pull request and **not run until independently reviewed**. `.github/workflows/validate-db.yml` builds PostgreSQL 17.6 from checksum-verified source on a standard
 GitHub-hosted runner, checks out the public application repository at a pinned commit, then **blocks all
 external network access for the unprivileged test user** before restoring any fixture or running tests.
 No secrets, no exposed ports, no production connection. Standard runners in a private repository draw on

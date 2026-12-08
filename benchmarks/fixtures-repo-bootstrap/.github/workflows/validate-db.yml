@@ -1,4 +1,5 @@
-# Disposable database validation (PostgreSQL 17.6). DRAFT — enable only after owner approval.
+# Disposable database validation (PostgreSQL 17.6). Not to be run until independently reviewed.
+# Standard GitHub-hosted runner only. Actions pinned to full commit SHAs (repository policy).
 # No secrets are used. The application repository is public and is checked out at a pinned commit.
 # The unprivileged user `mmtest` builds PostgreSQL, then loses all external network access BEFORE
 # any fixture is restored or any test runs. No ports are exposed; the server listens on a Unix socket.
@@ -29,7 +30,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout fixtures (this private repository)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: fixtures
           persist-credentials: false
@@ -44,7 +45,7 @@ jobs:
           echo "harness=$HARNESS" >> "$GITHUB_OUTPUT"; echo "nutrition=$NUTR" >> "$GITHUB_OUTPUT"
 
       - name: Checkout application harness at the pinned commit (public repo, no credentials)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: effinett/muscle-Motivation
           ref: ${{ steps.req.outputs.harness }}
@@ -58,7 +59,7 @@ jobs:
           for s in ${{ steps.req.outputs.nutrition }}; do git clone --quiet --no-checkout app "nutr-$s"; git -C "nutr-$s" checkout --quiet --detach "$s"; test "$(git -C "nutr-$s" rev-parse HEAD)" = "$s"; done
           test "$(git -C app rev-parse HEAD)" = "${{ steps.req.outputs.harness }}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -71,6 +72,7 @@ jobs:
           sudo chown -R mmtest:mmtest /home/mmtest
 
       - name: Build PostgreSQL 17.6 from checksum-verified source (as mmtest)
+        timeout-minutes: 20
         run: sudo -u mmtest -H env PATH="$PATH" bash /home/mmtest/app/benchmarks/phase5-catalog/provision-pg17.6.sh
 
       - name: Cut ALL external network access for mmtest
@@ -95,6 +97,7 @@ jobs:
         run: sudo -u mmtest -H env PATH="$PATH" bash -c 'export PATH=$HOME/pg-17.6/bin:$PATH; FIXTURE=$HOME/fixtures/phase5-exercises bash $HOME/app/benchmarks/phase5-catalog/build-d8.sh'
 
       - name: Phase 5 isolated validation
+        timeout-minutes: 10
         run: |
           sudo -u mmtest -H env PATH="$PATH" bash -c 'set -o pipefail; export PATH=$HOME/pg-17.6/bin:$PATH; cd $HOME/app
             git rev-parse HEAD; node --version; (cd supabase/pending && sha256sum phase_439h_p5_*.sql)
@@ -104,6 +107,7 @@ jobs:
           if sudo grep -q "^FAIL" /home/mmtest/phase5-access.log; then echo "FAIL lines present"; exit 1; fi
 
       - name: Nutrition persistence + RLS on 17.6 (each commit, then with the hardening draft)
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           for s in ${{ steps.req.outputs.nutrition }}; do
@@ -122,7 +126,7 @@ jobs:
             n=$(basename "$d"); mkdir -p "evidence/$n"; sudo cp "$d"/evidence/{environment.txt,nutrition-db.log,nutrition-db.jsonl,meta-fp-isolated.json} "evidence/$n/" 2>/dev/null || true; done
           sudo chown -R "$(id -u)" evidence
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: db-validation-evidence
