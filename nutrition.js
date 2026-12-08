@@ -242,9 +242,46 @@ async function nuSaveLog(userId, entry) {
   }
 
   if (entry.id) {
+    // A plain edit (no fresh source pick) changes servings without re-sending the
+    // source's grams/fiber/sugar, so rescale the stored totals to the new servings.
+    if (!src) {
+      var rescaled = await nuRescaledServingTotals(entry.id, servings);
+      if (rescaled) Object.assign(row, rescaled);
+    }
     return await supabaseClient.from('food_logs').update(row).eq('id', entry.id).select().single();
   }
   return await supabaseClient.from('food_logs').insert(row).select().single();
+}
+
+// Rescale a log's stored grams/fiber/sugar TOTALS from its current servings to
+// `newServings`. Pure. Returns only known values that change; unknown (null or
+// non-numeric) values are left out so they stay unknown, and an unusable or
+// unchanged servings count returns null (nothing to write).
+function nuRescaleServingTotals(current, newServings) {
+  if (!current) return null;
+  var oldQ = +current.servings, newQ = +newServings;
+  if (!(oldQ > 0) || !(newQ > 0) || oldQ === newQ) return null;
+  var out = null;
+  ['grams', 'fiber', 'sugar'].forEach(function (k) {
+    var v = current[k];
+    if (v == null || v === '' || !isFinite(+v)) return;
+    out = out || {};
+    out[k] = nuRound1(+v / oldQ * newQ);
+  });
+  return out;
+}
+
+// Read the row being edited and rescale its totals. Best effort: on any failure
+// return null so the edit still saves and those columns are left exactly as stored.
+async function nuRescaledServingTotals(id, newServings) {
+  try {
+    var res = await supabaseClient.from('food_logs').select('servings, grams, fiber, sugar').eq('id', id).maybeSingle();
+    if (res.error || !res.data) return null;
+    return nuRescaleServingTotals(res.data, newServings);
+  } catch (e) {
+    console.error('nuRescaledServingTotals error:', e);
+    return null;
+  }
 }
 
 async function nuDeleteLog(id) {
