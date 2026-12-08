@@ -963,8 +963,12 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     #183's independently reviewed fixture-based QA-09 first pass identifies a shared-classifier
     swing-versus-controlled-hinge concern; complete full-row catalog review and the shared QA-02/QA-10
     model remain outstanding. Next: finish the private cloud workflow's independently reviewed network and
-    local-broker isolation, obtain the owner's sequential fixtures PR #1 then #2 merge approvals, run
+    local-broker isolation, obtain the owner's separate fixtures PR #1 and #2 merge approvals, run
     isolated Phase 5 and nutrition database validation, and complete the catalog audit within its gates.
+    Fixture PR #1 is independently reviewed as a reference and prepared for its own decision. A synthetic-only
+    PostgreSQL 17.6 container rehearsal passed limited socket, seccomp and RLS probes; it does not certify
+    complete isolation or the application harness, and the real-fixture workflow remains blocked. Nutrition
+    stale-edit and nullable-nutrient designs are documented in draft #189; no schema or frozen contract is approved.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
