@@ -1349,6 +1349,9 @@ review, repo-wide in one reviewed change (since 2026-12-07 delivered as the sepa
 record why it stays · **the brittle-test review pass** promoted out of 4.3.7, over older suites whose
 assertions match formatting rather than the property under test.
 
+**Business check before activation (2026-12-08):** milestone **BM-1** (§10.20), the hosting plan's
+commercial-use terms, is decided by Effi before 4.5-A; 4.5.12 confirms the decision is recorded.
+
 ### 4.5.13 — Paid-only production launch
 Activate mandatory subscription/trial access to the protected consumer application. **Executed in stage
 4.5-A.**
@@ -2453,6 +2456,20 @@ required for this.
 the critical path (§13), coordinated with TX-2 where both touch the workout page. Changing the service worker's caching rules
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
+
+## 10.20 Vercel plan vs commercial use — **OPEN, business milestone BM-1, recorded 2026-12-08; owner review**
+
+**Milestone BM-1 — hosting-plan commercial-use compliance (owner-designated 2026-12-08; a separate business
+review, not an engineering task).** While choosing a disposable database-test environment, the Vercel account
+hosting the app was confirmed (read-only, 2026-12-08) to be on the **Hobby** plan. Vercel describes Hobby as
+for personal, non-commercial use; the app already sells programs and membership through Stripe. Vercel Sandbox
+was therefore not used for testing (GitHub Actions standard runners in the private fixtures repository were
+used instead).
+
+**Scope:** confirm from Vercel's current terms whether the production site needs a commercial plan, the cost,
+and the timing. **Nothing changes until Effi decides:** no plan change, purchase, migration or deployment
+change is authorized by this entry (any of these is a spending or deployment action under AGENTS.md §3).
+**Placement:** before 4.5-A paid-only activation at the latest; verified with the 4.5.12 launch checklist.
 
 # 11. PROTECTED FUTURE COMMITMENTS
 
