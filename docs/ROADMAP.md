@@ -959,6 +959,10 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     p5_4 approval, isolated PostgreSQL/RLS validation and Phase 6 integration remain open.
     Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
     foundations, and #184 Training Experience proposal; their implementation gates remain in force.
+    #183's independently reviewed fixture-based QA-09 first pass identifies a shared-classifier
+    swing-versus-controlled-hinge concern; complete full-row catalog review and the shared QA-02/QA-10
+    model remain outstanding. Next: obtain the separately approved, verified customer-free fixture,
+    run isolated Phase 5 and nutrition database validation, and complete the catalog audit within its gates.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
