@@ -135,3 +135,56 @@ run it only in a private workspace and inspect logs before sharing. It checks th
 actual lookup-key function and test-fixture projection; it is not a full schema, RLS, instruction-quality,
 coaching, or production-drift audit. Independently review the complete catalog's instructions, abilities,
 requirements, substitutions and all seven candidates before marking QA-09 complete.
+
+## Next checkpoint: catalog copy, setup and model boundaries
+
+The private 177-row snapshot was screened as a whole for missing fields, exact lookup collisions and
+shared-model behavior. The examples below are focused content checks, **not** a claim that all 177
+instructions have received a qualified trainer's line-by-line review. No private rows are reproduced here.
+
+| Priority | Finding | Recommended review and boundary |
+|---|---|---|
+| High — equipment/copy | The Dumbbell Row catalog text describes bench bracing. The adaptive requirement table accepts dumbbells alone and documents knee bracing. | Confirm the movement and stable knee-supported setup with a trainer, then propose accurate instructions for all intentionally supported setups in release 3. Do not silently infer a bench is optional from its equipment label. This is a catalog-copy/requirement mismatch; it does not establish a defect in the approved Phase 4 workouts. |
+| High — Band Chest Press | The reference describes an anchored band, while the owner approved anchored and wrapped setups. | Review clear instructions for both alternatives and consistent shared requirements. Release 3 requires its own approval; no production write is implied. |
+| Medium — contradictory copy | Upright Row's instruction and tip describe different stopping heights; Front Raise uses different finish-height cues in the instruction and tip. | Have a trainer reconcile each description with its intended movement and a controlled, individual range. These are copy discrepancies, not evidence that one universal finish height is safe. |
+| Medium — generalized coaching claim | Incline Treadmill Walk's tip discourages rail use without mentioning balance support. Trap Bar Deadlift's tip makes an unqualified comparative safety claim. | Review language for individual balance and experience, avoid universal safety claims, and distinguish safe support from relying on the rails as a performance cue. |
+| Medium — knee and hip range | A text marker finds 12 rows mentioning “parallel”; it includes non-squat uses. The Bodyweight Squat wording itself states a fixed minimum depth. | Review actual meaning per row, comfort and control; the marker is a queue, not 12 defects. Avoid presenting one depth as mandatory for every user. |
+| Medium — regression guidance | Hamstring Walkout's general catalog text lacks the short-range reset discussed in the Phase 4 review. | Review the catalog's own coaching text independently. The approved beginner Program uses a separately authored dumbbell hinge; do not reopen its programming on this observation. |
+| Lower — training claim | Bicep Curl uses a broad claim that the lowering phase builds the most muscle. | Remove or qualify unsupported superiority claims during content review rather than inventing an outcome. |
+
+The private snapshot is customer-free but still private. Only counts and brief findings are committed;
+full text, credentials and source rows stay in the private workspace. Qualified review of the complete
+catalog, including precise regression and safety wording, remains open.
+
+### Exhaustive shared-model screen
+
+The aggregate helper now evaluates every unordered pair at the checkpoint: 15,576 pairs (72 direct,
+523 close, 227 related, 14,754 not replacements) with zero asymmetric *class or basis* results. This
+checks class/basis symmetry for these inputs; it does not certify fitness quality, differences in
+explanations, direction-specific difficulty, equipment availability or the accepted program.
+
+For 89 of the 595 direct/close pairs, Swap rejects at least one direction through its additional gates;
+the first reported reasons are 35 difficulty, 35 primary-muscle and 19 tracking. The calculation uses
+`explain(a,b).rejectedBy || explain(b,a).rejectedBy`, so these are **first-reason counts**, not exhaustive
+independent totals, and the pair counts include one-direction-only difficulty rejections. Such rejection
+can be correct and should not be removed to make counts agree. It exposes an architectural distinction:
+`reviewSlots` reads the shared suitability class while Swap also applies its own gates; authoring checks
+must explicitly verify the appropriate consumer-specific tracking, difficulty, inventory and ability
+requirements rather than assuming class alone enforces them. Audit real callers and authored slots before
+claiming a user-visible defect. The swing/RDL case remains a separate intent-classification review.
+
+### Model design for QA-02/QA-10
+
+1. Preserve one shared, deterministic suitability classification, with intent and existing direct/close/
+   related/not-replacement safeguards. Add reviewed, family-applicable variant details with explicit
+   unknowns; do not treat absent metadata as an exact movement match.
+2. For **already eligible** choices, compare reviewed movement variant before equipment, as directed by
+   the roadmap. Define comparison and uncertainty semantics in reviewable data, then use a deterministic
+   tie-break; do not let equipment or numerical weights compensate for a known meaningful mismatch.
+3. Keep tracking, difficulty, equipment and ability checks where each caller has the relevant information.
+   Specify and test the contract between shared classification, Swap eligibility, adaptive slot review,
+   adaptive option ordering and future Coach instead of asserting that all already share the same gates.
+4. Review all current families and candidate additions with positive, negative and unknown metadata cases;
+   preserve reviewed empty results and approved authored plans. Update exercise benchmarks and Swap golden
+   lists with the same PR. The rank-order change, any eligibility change and trainer review need independent
+   review before Phase 6; catalog release 3 and its migration remain separately gated.
