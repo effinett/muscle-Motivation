@@ -38,7 +38,15 @@ NVAR="select count(*) from program_routine_variants"
 GYMFP="select md5(string_agg(row_to_json(pr)::text||'|'||row_to_json(w)::text, '||' order by pr.id::text collate \"C\")) from program_routines pr join workout_templates w on w.id = pr.routine_id"
 
 dropdb -h /tmp -p 5433 --if-exists $DB; createdb -h /tmp -p 5433 $DB
-pg_dump -h /tmp -p 5433 -d d8 -t public.exercises --no-owner --no-acl | $P -d $DB >/dev/null
+# Catalog restore (owner-approved 2026-12-07): create the live catalog's two dependencies
+# first, fail on ANY restore error (no silently dropped trigger or policy), then verify the
+# restored catalog against the reference manifest and exercise its policy and trigger.
+$P -d $DB -f "$REPO/benchmarks/phase5-catalog/prerestore.sql" >/dev/null || { echo "FAIL  catalog pre-restore"; exit 1; }
+set -o pipefail
+pg_dump -h /tmp -p 5433 -d d8 -t public.exercises --no-owner --no-acl | $P -d $DB >/dev/null || { echo "FAIL  catalog restore (pg_dump or psql exited non-zero)"; exit 1; }
+set +o pipefail
+CATALOG_CHECK=$($P -d $DB -f "$REPO/benchmarks/phase5-catalog/postrestore.sql" 2>&1) || { echo "$CATALOG_CHECK"; echo "FAIL  catalog restore checks"; exit 1; }
+echo "$CATALOG_CHECK" | sed -n 's/^.*NOTICE:  //p'
 $P -d $DB -f "$REPO/benchmarks/phase5-test-schema.sql" >/dev/null
 $P -d $DB -f "$REPO/benchmarks/phase5-test-rows.sql" >/dev/null
 echo "== files"; (cd "$PEND" && sha256sum phase_439h_p5_*.sql)
