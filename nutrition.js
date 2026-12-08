@@ -187,6 +187,16 @@ async function nuSaveLog(userId, entry) {
   if (nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
+  var rescaled = null;
+  if (entry.id && !src) {
+    // Read before any reusable-food upsert: a failed edit must not change either table.
+    try {
+      rescaled = await nuRescaledServingTotals(entry.id, servings);
+    } catch (e) {
+      console.error('Unable to read food log for serving edit:', e);
+      return { error: new Error('Unable to read this food entry. Please try again.') };
+    }
+  }
 
   // Per-serving base (fiber/sugar only exist on a USDA source). Scaled with the SAME
   // shared function the live readout uses, so saved values == displayed values.
@@ -244,10 +254,7 @@ async function nuSaveLog(userId, entry) {
   if (entry.id) {
     // A plain edit (no fresh source pick) changes servings without re-sending the
     // source's grams/fiber/sugar, so rescale the stored totals to the new servings.
-    if (!src) {
-      var rescaled = await nuRescaledServingTotals(entry.id, servings);
-      if (rescaled) Object.assign(row, rescaled);
-    }
+    if (rescaled) Object.assign(row, rescaled);
     return await supabaseClient.from('food_logs').update(row).eq('id', entry.id).select().single();
   }
   return await supabaseClient.from('food_logs').insert(row).select().single();
@@ -271,17 +278,16 @@ function nuRescaleServingTotals(current, newServings) {
   return out;
 }
 
-// Read the row being edited and rescale its totals. Best effort: on any failure
-// return null so the edit still saves and those columns are left exactly as stored.
+// Read the current totals before making any writes; a failed or missing read
+// must stop the edit rather than silently saving inconsistent serving totals.
 async function nuRescaledServingTotals(id, newServings) {
-  try {
-    var res = await supabaseClient.from('food_logs').select('servings, grams, fiber, sugar').eq('id', id).maybeSingle();
-    if (res.error || !res.data) return null;
-    return nuRescaleServingTotals(res.data, newServings);
-  } catch (e) {
-    console.error('nuRescaledServingTotals error:', e);
-    return null;
-  }
+  var res = await supabaseClient.from('food_logs').select('servings, grams, fiber, sugar').eq('id', id).maybeSingle();
+  if (res.error) throw res.error;
+  if (!res.data) throw new Error('Food log not found');
+  var oldQ = +res.data.servings;
+  var hasKnownTotals = ['grams', 'fiber', 'sugar'].some(function (k) { return res.data[k] != null; });
+  if (hasKnownTotals && (!(oldQ > 0) || !isFinite(oldQ))) throw new Error('Invalid stored servings');
+  return nuRescaleServingTotals(res.data, newServings);
 }
 
 async function nuDeleteLog(id) {

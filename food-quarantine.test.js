@@ -226,6 +226,7 @@ test('missing quarantine module allows manual insert and historical edit', async
     const q = { insert(row) { writes.push(['insert', row]); return q; },
       update(row) { writes.push(['update', row]); return q; },
       eq() { return q; }, select() { return q; },
+      async maybeSingle() { return { data: { servings: 1, grams: null, fiber: null, sugar: null }, error: null }; },
       async single() { return { data: { id: '1' }, error: null }; } };
     return q;
   };
@@ -251,6 +252,7 @@ test('editing a quarantined historical log never creates an identity-free reusab
     const q = { upsert(row) { writes.push([table, 'upsert', row]); return q; },
       update(row) { writes.push([table, 'update', row]); return q; },
       eq() { return q; }, select() { return q; },
+      async maybeSingle() { return { data: { servings: 1, grams: null, fiber: null, sugar: null }, error: null }; },
       async single() { return { data: { id: '1' }, error: null }; } };
     return q;
   };
@@ -411,7 +413,9 @@ test('editing a community log preserves its food link and provenance without a n
   let row, upserts = 0;
   global.nuUpsertFood = async () => { upserts++; return 'bad'; };
   global.supabaseClient.from = () => ({ update(value) { row = value; return this; },
-    eq() { return this; }, select() { return this; }, async single() { return { data: { id: '1' }, error: null }; } });
+    eq() { return this; }, select() { return this; },
+    async maybeSingle() { return { data: { servings: 1, grams: null, fiber: null, sugar: null }, error: null }; },
+    async single() { return { data: { id: '1' }, error: null }; } });
   try {
     await nuSaveLog('u1', { id: '1', name: 'Edited community food', calories: 100,
       existingSource: { source: 'off', gtin_upc: '123456789012' } });
