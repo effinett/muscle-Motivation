@@ -1,5 +1,11 @@
 # Claude Code Cloud handoff: isolated Adaptive Programs and nutrition validation
 
+> **Update 2026-12-08 (Claude, Cloud) — partly executed; see `docs/cloud-database-validation-2026-12-07.md` and draft #186.**
+> - **Nutrition:** isolated persistence + RLS run done on PostgreSQL 16 (16/16, 121 assertions); MM1 metadata parity exact. Serving-edit bug fixed in draft #187 (into #185's branch). TRUNCATE/TRIGGER grants assessed (`docs/security/table-privilege-hardening.md`); no production change.
+> - **Phase 5:** payload hashes still match the pins below. The runner's catalog restore is now fatal and uses a reviewed test-only pre-restore step (`benchmarks/phase5-catalog/`); mechanics verified on 16. The 17.6 run is **not executed**.
+> - **Owner decisions 2026-12-07/08:** connector-based read-only catalog export of `public.exercises` approved, but **only after an approved private storage location exists**; the Mac mini is **not** to be used (fully cloud workflow; Mac-dependent work deferred); PostgreSQL 17.6 approved for a disposable environment only — Effi chose a **new cloud session with package installs** (`benchmarks/phase5-catalog/provision-pg17.6.sh`). No export has been performed.
+> - **Open gates:** (1) owner approval of an encrypted private cloud store reachable by Claude and Codex; (2) the 17.6 session; (3) then export → `build-d8.sh` → `test-phase5-access.sh` → nutrition rerun on 17.6.
+
 Status 2026-12-07: **prepared, not executed**. This is a task handoff, not permission to export, migrate, merge, deploy, publish, activate or spend. Effi approved the Phase 4 programming candidate at `7350b1b843d9024224abea9c4526df64a85ba05d`, including its documented trade-offs. Preserve that decision unless later validation demonstrates a material deficiency. It is not approval of the generated p5_4 or any production operation.
 
 ## First: establish boundaries and inputs

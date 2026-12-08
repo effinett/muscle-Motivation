@@ -1,7 +1,8 @@
 # Cloud database validation record — 2026-12-07 (Claude Code Cloud)
 
-Status: **nutrition isolated validation executed (PostgreSQL 16, see boundaries); Phase 5 validation
-blocked** on two owner decisions (catalog export, PostgreSQL 17.6 environment). Handoff:
+Status (updated 2026-12-08): **nutrition isolated validation executed (PostgreSQL 16, see boundaries);
+serving-edit fix in draft #187; Phase 5 restore step implemented; Phase 5 17.6 run blocked** on an approved
+private cloud store for the fixture and a 17.6 session (§7). Handoff:
 `docs/cloud-database-validation-handoff.md`. Nothing here authorizes an export, migration, merge,
 deployment, publication, activation or spending. No production write was made; every MM1 query was
 metadata/fingerprint-only inside `BEGIN READ ONLY … ROLLBACK`.
@@ -151,23 +152,52 @@ Every database error observed was the intended one: `42501` ×12, `23514` ×2, `
 Blocked by (a) no approved catalog fixture and (b) no PostgreSQL 17.6 here. Pre-checks done: payload
 hashes match; storage JS tests pass. No `p5test`, no `d8`, nothing applied anywhere.
 
-## 7. Decisions needed from Effi
-1. **Catalog export approval** (source, scope, method, destination) — see the chat summary; the exact
-   source facts are in §4.
-2. **17.6 environment**: allow package installs for a new Cloud session, or run on another approved
-   isolated machine with 17.6.
-3. **Restore dependency** in §4: approve a reviewed test-only pre-restore shim (`auth.role()`,
-   `set_updated_at()`), or accept the partial restore explicitly.
+## 7. Owner decisions and remaining gates (updated 2026-12-08)
+Decided (2026-12-07/08):
+- **Catalog export:** approved as a one-time, read-only, connector-generated export of `public.exercises`
+  (schema + 177 rows), consistent snapshot, full verification against the reference above, documented
+  as *not* a byte-identical `pg_dump` — **conditional on an approved private storage location first.**
+- **Storage:** the Mac mini is withdrawn (fully cloud workflow). An encrypted, private cloud store reachable
+  by both Claude and Codex is required; none is approved yet, so **no export has been performed.**
+  Nothing is to be committed to GitHub without separate approval.
+- **PostgreSQL 17.6:** approved for a disposable environment only, no paid infrastructure. This VM cannot
+  provide it (only GitHub is reachable; building from the `REL_17_6` tag needs `flex`, and no flex release
+  on GitHub ships a pre-generated scanner). Effi chose a **new cloud session with package installs**;
+  `benchmarks/phase5-catalog/provision-pg17.6.sh` builds 17.6 there from the checksum-verified source.
+- **Restore dependencies:** approved and implemented as a reviewed test-only step (§9).
 
-## 8. Noticed, not done
-- **Pre-existing (also on `main`):** a plain servings edit of a logged food (no source re-pick)
-  rescales calories/protein/carbs/fat but leaves `grams`, `fiber` and `sugar` at the old totals; a saved
-  meal snapshotted from that log then carries inflated per-serving grams/fiber/sugar. Pinned in T02.
-- Supabase default grants give `anon`/`authenticated` `TRUNCATE` (which bypasses RLS) on the four
-  nutrition tables and on `exercises`. Not reachable through the Data API; a candidate for a future
-  reviewed hardening migration.
+Still open: storage approval → export + manifest → 17.6 session → `build-d8.sh` → Phase 5 run → nutrition
+rerun on 17.6 (including the hardening probe with `MAINTAIN`).
+
+## 8. Findings and follow-ups
+- **Serving-edit bug (pre-existing, also on `main`) — fixed in draft #187:** a plain servings edit left
+  `grams`/`fiber`/`sugar` at the old totals. The fix rescales known values only (nulls stay null; a failed
+  read leaves them untouched). Unit tests 9/9 (4 fail on `c42a5f0`); this DB harness detects the branch:
+  `c42a5f0` → 80/4/18 (old behaviour pinned), `b1ec3b5` → 40/2/9, both 16/16
+  (`evidence/2026-12-07/pre-fix-c42a5f0`, `fix-b1ec3b5`).
+- **Client-role TRUNCATE/TRIGGER grants:** assessed read-only — 25/28 tables, inherited from default
+  ACLs, no current exploitable path. Narrow revoke drafted (not applied) and proven safe for the nutrition
+  paths on the disposable DB (`evidence/2026-12-07/hardening-b1ec3b5`). Workstream:
+  `docs/security/table-privilege-hardening.md`.
 - The Supabase connector reads as `postgres` (BYPASSRLS). A dedicated read-only role would be the
   safer operator identity for the export.
+
+## 9. Phase 5 catalog restore step (owner-approved 2026-12-07)
+`benchmarks/test-phase5-access.sh` restored the catalog before any of its live dependencies existed and
+ignored the restore's exit status. Reproduced on PostgreSQL 16: without a pre-restore step the
+production-shaped definition stops with `function public.set_updated_at() does not exist` (psql exit 3),
+which the old runner would have swallowed, silently losing the trigger, RLS flag and policy. Now:
+- `benchmarks/phase5-catalog/prerestore.sql` creates only `auth.role()` and `public.set_updated_at()`, both
+  with MM1's exact text; the restore runs under `pipefail` and any failure exits 1.
+- `postrestore.sql` re-applies MM1's client grants and fails unless count, ID and full-row fingerprints,
+  columns (`8875a494…`), constraints (`e665cc89…`), indexes (`ea4451e9…`), RLS flags, policy, trigger and
+  grants equal the reference, and the behaviour holds (authenticated 177, anon 0, insert denied `42501`,
+  update stamps `updated_at`).
+- `build-d8.sh` builds `d8` from the private fixture, refusing on any artifact-hash mismatch (tested by
+  tampering) or an existing `d8`.
+- Mechanics verified on disposable PostgreSQL 16 with a reconstructed definition and synthetic rows:
+  structure and behaviour checks all pass and the content check fails fatally as designed. Note:
+  `phase5-test-schema.sql` later redefines `set_updated_at()` without `search_path`; behaviour is identical.
 
 ## Reproduce
 ```sh
