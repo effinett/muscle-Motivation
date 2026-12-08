@@ -1,0 +1,7 @@
+app_head=c42a5f051e146c391a6e3b903543e42c9d1c54e0
+node=v24.22.3
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+listen_addresses=
+f1e9ce094834a5bdb510075f190af4b01525691a3078c24479b0a0fa779c23bd  /home/claude/mm185/nutrition.js
+6079163eabb27cba915942e192aab3241162ec9f648da1000722eaaf937cd93a  /home/claude/mm185/food-quarantine.js
+52ae9eb21a4b61cccd3cdad208c2c1dad3acf4e1f2f5d8e68104ee6ae1835cdf  /home/claude/mm185/supabase/schema/current-schema.sql

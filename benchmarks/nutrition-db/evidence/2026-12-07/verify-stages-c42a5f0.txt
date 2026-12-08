@@ -1,0 +1,9 @@
+portion 100% (35/35) | meal(item) 100% (56/56) | parsing(field) 100% (19/19) | display 100% (76/76) | clarification P/R 100% (7/7)/100% (7/7)
+failures by stage: display 1 · external-data-ambiguity 1
+report → reports/nutrition-evaluation/latest.md
+cases: 125 | pass: 120 | fail: 0 | known_fail: 0 | skipped (fixture-only): 5
+accuracy (excl. known_fail/skipped): 100.0%
+by tag: 5.4.12 4/4 · alike-retry 2/2 · approx-units 4/4 · beverage 9/9 · bowl 4/4 · brand 1/1 · brand-intent 3/3 · chooser 3/3 · clarify 8/8 · condiment 7/7 · confidence 3/3 · conservative 2/2 · correction-memory 12/12 · cup-table 4/4 · dedupe 4/4 · degradation 1/1 · food-family 2/2 · form 1/1 · generic-subtype 2/2 · handful 8/8 · label-count 2/2 · liquids 9/9 · meal-reasoning 28/28 · mixed-dish 2/2 · modifier 9/9 · piece 2/2 · portions 2/2 · precedence 4/4 · preparation 1/1 · product-form 1/1 · quantity 5/5 · ranking 11/11 · restaurant 1/1 · safety 10/10 · seasoning 2/2 · separation 2/2 · serving-metadata 4/4 · shared-prep 9/9 · slice 3/3 · species 2/2 · spoonful 3/3 · straightforward 3/3 · unit-match 3/3 · unresolved-units 4/4 · unsupported 3/3 · vague-portion 40/40 · volume-conversion 4/4 · weights 4/4
+  fail:        0
+  known_fail:  0
+  score:       100.0%  (241/241 scored)

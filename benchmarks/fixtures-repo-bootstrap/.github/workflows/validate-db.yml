@@ -1,0 +1,197 @@
+# Disposable database validation (PostgreSQL 17.6). Not to be run until independently reviewed.
+# Manual dispatch only. Standard GitHub-hosted runner. Every action pinned to a full commit SHA.
+# No secrets. The application repository is public and is checked out at full commit SHAs.
+# Inputs reach shell code only through environment variables and are validated before any use.
+# The unprivileged user `mmtest` builds PostgreSQL, then loses ALL IP networking (loopback included;
+# every server here listens on a Unix socket only) BEFORE any fixture is restored or any test runs.
+name: Validate DB (disposable)
+
+on:
+  workflow_dispatch:
+    inputs:
+      harness_sha:
+        description: "Full 40-hex application commit holding the harness and the #182 payload (#186 head)"
+        required: true
+        type: string
+      nutrition_shas:
+        description: "1-4 space-separated full 40-hex application commits for the nutrition run (#185 head, #187 head)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-db
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Validate inputs (data only, never executed)
+        id: req
+        env:
+          IN_HARNESS: ${{ inputs.harness_sha }}
+          IN_NUTRITION: ${{ inputs.nutrition_shas }}
+        run: |
+          set -euo pipefail
+          hex='^[0-9a-f]{40}$'
+          [[ "$IN_HARNESS" =~ $hex ]] || { echo "harness_sha must be one full 40-hex commit SHA"; exit 1; }
+          [[ "$IN_NUTRITION" =~ ^[0-9a-f\ ]{40,200}$ ]] || { echo "nutrition_shas: only lowercase hex and spaces"; exit 1; }
+          read -r -a list <<< "$IN_NUTRITION"
+          (( ${#list[@]} >= 1 && ${#list[@]} <= 4 )) || { echo "nutrition_shas: 1 to 4 commits"; exit 1; }
+          for s in "${list[@]}"; do [[ "$s" =~ $hex ]] || { echo "nutrition_shas: each must be a full 40-hex commit SHA"; exit 1; }; done
+          [ "$(printf '%s\n' "${list[@]}" | sort -u | wc -l)" -eq "${#list[@]}" ] || { echo "nutrition_shas: duplicates"; exit 1; }
+          { echo "harness=$IN_HARNESS"; echo "nutrition=${list[*]}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout fixtures (this private repository)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: fixtures
+          persist-credentials: false
+
+      - name: Checkout application harness at the pinned commit (public repo, no credentials)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: effinett/muscle-Motivation
+          ref: ${{ steps.req.outputs.harness }}
+          path: app
+          persist-credentials: false
+
+      - name: Checkout nutrition commits (exact SHAs, self-contained clones)
+        env:
+          HARNESS: ${{ steps.req.outputs.harness }}
+          NUTRITION: ${{ steps.req.outputs.nutrition }}
+        run: |
+          set -euo pipefail
+          test "$(git -C app rev-parse HEAD)" = "$HARNESS"
+          read -r -a list <<< "$NUTRITION"
+          git -C app fetch --quiet origin "${list[@]}"
+          for s in "${list[@]}"; do
+            git clone --quiet --no-checkout app "nutr-$s"
+            git -C "nutr-$s" checkout --quiet --detach "$s"
+            test "$(git -C "nutr-$s" rev-parse HEAD)" = "$s"
+          done
+          # No credentials may travel with the copies handed to the test user.
+          if grep -rIl -i -E 'extraheader|authorization|x-access-token' fixtures/.git/config app/.git/config nutr-*/.git/config; then
+            echo "credential material found in a git config"; exit 1; fi
+
+      - name: Verify the Phase 5 payload against the approved manifest (all eight files, exact)
+        run: |
+          set -euo pipefail
+          cd app/supabase/pending
+          expected=$(cut -c67- ../../../fixtures/validation/phase5-payload.sha256 | sort)
+          actual=$(ls phase_439h_p5_*.sql | sort)
+          [ "$(echo "$expected" | wc -l)" -eq 8 ] || { echo "approved manifest must list exactly 8 files"; exit 1; }
+          [ "$expected" = "$actual" ] || { echo "payload file set differs from the approved manifest"; diff <(echo "$expected") <(echo "$actual") || true; exit 1; }
+          sha256sum --strict -c ../../../fixtures/validation/phase5-payload.sha256
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install build tools and create the unprivileged test user (network still open)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential flex bison libreadline-dev zlib1g-dev
+          sudo useradd --create-home --shell /bin/bash mmtest
+          if sudo -u mmtest sudo -n true 2>/dev/null; then echo "mmtest must not have sudo"; exit 1; fi
+          sudo cp -r fixtures app nutr-* /home/mmtest/
+          sudo chown -R mmtest:mmtest /home/mmtest
+          sudo chmod 700 /home/mmtest
+
+      - name: Build PostgreSQL 17.6 from checksum-verified source (as mmtest)
+        timeout-minutes: 20
+        run: sudo -u mmtest -H env PATH="$PATH" bash /home/mmtest/app/benchmarks/phase5-catalog/provision-pg17.6.sh
+
+      - name: Cut ALL IP networking for mmtest (loopback included) and prove it
+        run: |
+          set -euo pipefail
+          for t in iptables ip6tables; do sudo "$t" -I OUTPUT 1 -m owner --uid-owner mmtest -j REJECT; done
+          for url in https://github.com https://1.1.1.1 http://127.0.0.1 http://[::1]; do
+            if sudo -u mmtest curl -sS --max-time 5 -o /dev/null "$url" 2>/dev/null; then echo "mmtest reached $url"; exit 1; fi
+          done
+          if sudo -u mmtest timeout 5 getent ahosts github.com >/dev/null; then echo "mmtest can resolve DNS"; exit 1; fi
+          sudo iptables -S OUTPUT | head -3; sudo ip6tables -S OUTPUT | head -3
+          echo "all IP networking blocked for mmtest"
+
+      - name: Start isolated cluster on /tmp:5433 (Unix socket only, owner-only socket)
+        run: |
+          set -euo pipefail
+          test ! -e /tmp/.s.PGSQL.5433 || { echo "/tmp:5433 occupied"; exit 1; }
+          sudo -u mmtest -H bash -c 'set -e; export PATH=$HOME/pg-17.6/bin:$PATH
+            initdb -D $HOME/p5data --auth-local=trust --auth-host=reject >/dev/null
+            pg_ctl -D $HOME/p5data -o "-c listen_addresses= -c unix_socket_directories=/tmp -c unix_socket_permissions=0700 -p 5433" -l $HOME/p5.log -w start
+            psql -X -h /tmp -p 5433 -d postgres -Atc "select version()"'
+          la=$(sudo -u mmtest -H /home/mmtest/pg-17.6/bin/psql -X -h /tmp -p 5433 -d postgres -Atc "show listen_addresses")
+          [ -z "$la" ] || { echo "listen_addresses must be empty, got '$la'"; exit 1; }
+          if sudo ss -Hltn | grep -q ':5433\b'; then echo "unexpected TCP listener on 5433"; exit 1; fi
+
+      - name: Build d8 from the fixture and verify it
+        run: sudo -u mmtest -H env PATH="$PATH" bash -c 'export PATH=$HOME/pg-17.6/bin:$PATH; FIXTURE=$HOME/fixtures/phase5-exercises bash $HOME/app/benchmarks/phase5-catalog/build-d8.sh'
+
+      - name: Phase 5 isolated validation
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo -u mmtest -H env PATH="$PATH" bash -c 'set -o pipefail; export PATH=$HOME/pg-17.6/bin:$PATH; cd $HOME/app
+            git rev-parse HEAD; node --version
+            node --test phase5-storage.test.js
+            bash benchmarks/test-phase5-access.sh 2>&1 | tee $HOME/phase5-access.log'
+          sudo grep -q "ALL CHECKS PASSED" /home/mmtest/phase5-access.log
+          if sudo grep -q "^FAIL" /home/mmtest/phase5-access.log; then echo "FAIL lines present"; exit 1; fi
+
+      - name: Nutrition persistence + RLS on 17.6 (each commit, then with the hardening draft)
+        timeout-minutes: 10
+        env:
+          NUTRITION: ${{ steps.req.outputs.nutrition }}
+        run: |
+          set -euo pipefail
+          read -r -a list <<< "$NUTRITION"
+          for s in "${list[@]}"; do
+            sudo -u mmtest -H env PATH="$PATH" WORK="/home/mmtest/nutr-run-$s" APP="/home/mmtest/nutr-$s" PGBIN=/home/mmtest/pg-17.6/bin \
+              bash /home/mmtest/app/benchmarks/nutrition-db/run-isolated.sh
+            sudo -u mmtest -H env PATH="$PATH" WORK="/home/mmtest/nutr-hard-$s" APP="/home/mmtest/nutr-$s" PGBIN=/home/mmtest/pg-17.6/bin \
+              EXTRA_SQL=/home/mmtest/app/benchmarks/nutrition-db/hardening-test.sql bash /home/mmtest/app/benchmarks/nutrition-db/run-isolated.sh
+          done
+
+      - name: Collect evidence and enforce sanitization (allowlisted files; no fixture rows or credentials)
+        id: sanitize
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sudo cp /home/mmtest/phase5-access.log evidence/ 2>/dev/null || true
+          for d in /home/mmtest/nutr-run-* /home/mmtest/nutr-hard-*; do
+            [ -d "$d/evidence" ] || continue
+            n=$(basename "$d"); mkdir -p "evidence/$n"
+            for f in environment.txt nutrition-db.log nutrition-db.jsonl meta-fp-isolated.json; do
+              sudo test -f "$d/evidence/$f" && sudo cp "$d/evidence/$f" "evidence/$n/"
+            done
+          done
+          sudo chown -R "$(id -u)" evidence
+          # 1. Only allowlisted file types, nothing large.
+          if find evidence -type f ! -name '*.log' ! -name '*.txt' ! -name '*.jsonl' ! -name '*.json' | grep -q .; then echo "unexpected file type"; exit 1; fi
+          if find evidence -type f -size +5M | grep -q .; then echo "evidence file over 5 MB"; exit 1; fi
+          # 2. No fixture row content: no catalog id and no row_to_json catalog object.
+          grep -o '"id":"[0-9a-f-]\{36\}"' fixtures/phase5-exercises/exercises-rows.jsonl | cut -d'"' -f4 > /tmp/catalog-ids
+          [ "$(wc -l < /tmp/catalog-ids)" -eq 177 ]
+          if grep -rIl -F -f /tmp/catalog-ids evidence; then echo "catalog ids present in evidence"; exit 1; fi
+          if grep -rIl -E '"(instructions|tips|secondary_muscles)"[[:space:]]*:' evidence; then echo "catalog row content present"; exit 1; fi
+          # 3. No credential-shaped strings.
+          if grep -rIl -E 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|eyJ[A-Za-z0-9_-]{10,}\.eyJ|sk_(live|test)_|whsec_|service_role[^ ]*=|BEGIN [A-Z ]*PRIVATE KEY' evidence; then echo "credential-shaped string present"; exit 1; fi
+          find evidence -type f -exec sha256sum {} + | tee evidence-files.sha256
+          mv evidence-files.sha256 evidence/
+          echo "evidence sanitized"
+
+      - name: Upload sanitized evidence (only if sanitization passed)
+        if: always() && steps.sanitize.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-validation-evidence
+          path: evidence
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,25 @@
+✔ T00 harness: identity, roles and isolation (23.211629ms)
+✔ T01 OFF food log insert keeps source, GTIN and payload; creates no identity-free foods row (32.948213ms)
+✔ T02 historical edit of the OFF log keeps provenance; reopen returns it (29.536483ms)
+✔ T03 USDA log saves provenance and reuses one foods definition per FDC id (68.050658ms)
+✔ T04 manual food saves with default provenance; plain (user_id,name) upsert reuses it (64.769764ms)
+✔ T05 quarantined identities are refused before any write (18.066565ms)
+✔ T06 favorites: OFF favorite created, reused and loaded; quarantined favorite refused (71.316038ms)
+✔ T07 recents and own-foods never offer quarantined history; history itself is untouched (67.429988ms)
+✔ T08 saved meal: snapshot, persist, replay mixed items skipping only quarantined ones (161.996361ms)
+✔ T09 logged values are snapshots: later definition changes never rewrite history (42.924067ms)
+✔ T10 cross-user isolation on all four tables (member B) (242.593989ms)
+✔ T11 anonymous role sees nothing and cannot write (104.735137ms)
+✔ T12 constraint and foreign-key failures surface as errors, nothing written (62.611466ms)
+✔ T13 transaction rollback leaves no partial writes (34.60416ms)
+✔ T14 source=off accepted verbatim; no trigger or default rewrites provenance (27.378787ms)
+✔ T15 missing quarantine module fails safe: no external food is saved or reused (85.80182ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1271.855832
+exit=0
