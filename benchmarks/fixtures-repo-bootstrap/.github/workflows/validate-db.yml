@@ -1,0 +1,130 @@
+# Disposable database validation (PostgreSQL 17.6). DRAFT — enable only after owner approval.
+# No secrets are used. The application repository is public and is checked out at a pinned commit.
+# The unprivileged user `mmtest` builds PostgreSQL, then loses all external network access BEFORE
+# any fixture is restored or any test runs. No ports are exposed; the server listens on a Unix socket.
+name: Validate DB (disposable)
+
+on:
+  workflow_dispatch:
+    inputs:
+      harness_sha:
+        description: "Application commit holding the harness + #182 payload (e.g. #186 head)"
+        required: true
+      nutrition_shas:
+        description: "Space-separated application commits for the nutrition run (e.g. #185 head, #187 head)"
+        required: true
+  push:
+    branches: ["run/**"]          # alternative trigger: a branch whose runs/request.env sets the same values
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-db
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout fixtures (this private repository)
+        uses: actions/checkout@v4
+        with:
+          path: fixtures
+          persist-credentials: false
+
+      - name: Resolve the request
+        id: req
+        run: |
+          set -euo pipefail
+          HARNESS="${{ github.event.inputs.harness_sha }}"; NUTR="${{ github.event.inputs.nutrition_shas }}"
+          if [ -z "$HARNESS" ] && [ -f fixtures/runs/request.env ]; then . fixtures/runs/request.env; HARNESS="$HARNESS_SHA"; NUTR="$NUTRITION_SHAS"; fi
+          for s in $HARNESS $NUTR; do [[ "$s" =~ ^[0-9a-f]{40}$ ]] || { echo "full 40-char commit SHAs only: '$s'"; exit 1; }; done
+          echo "harness=$HARNESS" >> "$GITHUB_OUTPUT"; echo "nutrition=$NUTR" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout application harness at the pinned commit (public repo, no credentials)
+        uses: actions/checkout@v4
+        with:
+          repository: effinett/muscle-Motivation
+          ref: ${{ steps.req.outputs.harness }}
+          path: app
+          persist-credentials: false
+
+      - name: Checkout nutrition commits (fetch exact SHAs, self-contained clones)
+        run: |
+          set -euo pipefail
+          git -C app fetch --quiet origin ${{ steps.req.outputs.nutrition }}
+          for s in ${{ steps.req.outputs.nutrition }}; do git clone --quiet --no-checkout app "nutr-$s"; git -C "nutr-$s" checkout --quiet --detach "$s"; test "$(git -C "nutr-$s" rev-parse HEAD)" = "$s"; done
+          test "$(git -C app rev-parse HEAD)" = "${{ steps.req.outputs.harness }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install build tools (network still open)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential flex bison libreadline-dev zlib1g-dev
+          sudo useradd --create-home --shell /bin/bash mmtest
+          sudo cp -r fixtures app nutr-* /home/mmtest/
+          sudo chown -R mmtest:mmtest /home/mmtest
+
+      - name: Build PostgreSQL 17.6 from checksum-verified source (as mmtest)
+        run: sudo -u mmtest -H env PATH="$PATH" bash /home/mmtest/app/benchmarks/phase5-catalog/provision-pg17.6.sh
+
+      - name: Cut ALL external network access for mmtest
+        run: |
+          set -euo pipefail
+          for t in iptables ip6tables; do
+            sudo $t -A OUTPUT -o lo -j ACCEPT
+            sudo $t -A OUTPUT -m owner --uid-owner mmtest -j REJECT
+          done
+          if sudo -u mmtest curl -sS --max-time 5 -o /dev/null https://github.com; then echo "network still reachable"; exit 1; fi
+          echo "external network blocked for mmtest"
+
+      - name: Start isolated cluster on /tmp:5433 (socket only)
+        run: |
+          set -euo pipefail
+          test ! -e /tmp/.s.PGSQL.5433 || { echo "/tmp:5433 occupied"; exit 1; }
+          sudo -u mmtest -H bash -c 'export PATH=$HOME/pg-17.6/bin:$PATH; initdb -D $HOME/p5data --auth-local=trust --auth-host=reject >/dev/null &&
+            pg_ctl -D $HOME/p5data -o "-c listen_addresses= -c unix_socket_directories=/tmp -p 5433" -l $HOME/p5.log -w start &&
+            psql -X -h /tmp -p 5433 -d postgres -Atc "select version()"'
+
+      - name: Build d8 from the fixture and verify it
+        run: sudo -u mmtest -H env PATH="$PATH" bash -c 'export PATH=$HOME/pg-17.6/bin:$PATH; FIXTURE=$HOME/fixtures/phase5-exercises bash $HOME/app/benchmarks/phase5-catalog/build-d8.sh'
+
+      - name: Phase 5 isolated validation
+        run: |
+          sudo -u mmtest -H env PATH="$PATH" bash -c 'set -o pipefail; export PATH=$HOME/pg-17.6/bin:$PATH; cd $HOME/app
+            git rev-parse HEAD; node --version; (cd supabase/pending && sha256sum phase_439h_p5_*.sql)
+            node --test phase5-storage.test.js
+            bash benchmarks/test-phase5-access.sh 2>&1 | tee $HOME/phase5-access.log'
+          sudo grep -q "ALL CHECKS PASSED" /home/mmtest/phase5-access.log
+          if sudo grep -q "^FAIL" /home/mmtest/phase5-access.log; then echo "FAIL lines present"; exit 1; fi
+
+      - name: Nutrition persistence + RLS on 17.6 (each commit, then with the hardening draft)
+        run: |
+          set -euo pipefail
+          for s in ${{ steps.req.outputs.nutrition }}; do
+            sudo -u mmtest -H env PATH="$PATH" WORK=/home/mmtest/nutr-run-$s APP=/home/mmtest/nutr-$s PGBIN=/home/mmtest/pg-17.6/bin \
+              bash /home/mmtest/app/benchmarks/nutrition-db/run-isolated.sh
+            sudo -u mmtest -H env PATH="$PATH" WORK=/home/mmtest/nutr-hard-$s APP=/home/mmtest/nutr-$s PGBIN=/home/mmtest/pg-17.6/bin \
+              EXTRA_SQL=/home/mmtest/app/benchmarks/nutrition-db/hardening-test.sql bash /home/mmtest/app/benchmarks/nutrition-db/run-isolated.sh
+          done
+
+      - name: Collect sanitized evidence (logs, hashes, fingerprints only — never fixture rows)
+        if: always()
+        run: |
+          mkdir -p evidence
+          sudo cp /home/mmtest/phase5-access.log evidence/ 2>/dev/null || true
+          for d in /home/mmtest/nutr-run-* /home/mmtest/nutr-hard-*; do [ -d "$d/evidence" ] || continue
+            n=$(basename "$d"); mkdir -p "evidence/$n"; sudo cp "$d"/evidence/{environment.txt,nutrition-db.log,nutrition-db.jsonl,meta-fp-isolated.json} "evidence/$n/" 2>/dev/null || true; done
+          sudo chown -R "$(id -u)" evidence
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: db-validation-evidence
+          path: evidence
+          retention-days: 14

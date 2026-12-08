@@ -166,7 +166,24 @@ Decided (2026-12-07/08):
   `benchmarks/phase5-catalog/provision-pg17.6.sh` builds 17.6 there from the checksum-verified source.
 - **Restore dependencies:** approved and implemented as a reviewed test-only step (§9).
 
-Still open: storage approval → export + manifest → 17.6 session → `build-d8.sh` → Phase 5 run → nutrition
+Decided 2026-12-08:
+- **Storage:** a dedicated **private** GitHub repository `muscle-motivation-test-fixtures` (direction
+  approved), containing only approved customer-free fixtures, manifests and documentation. Effi creates it;
+  bootstrap content for review: `benchmarks/fixtures-repo-bootstrap/`.
+- **Vercel Sandbox: not used.** The account is verified on **Hobby** (`get_auth_user`: plan `hobby`,
+  active; no billing charges recorded). Vercel's Terms limit Hobby to personal or non-commercial use, and
+  Muscle Motivation is commercial (live Stripe sales), so validation work for it is not eligible there. The
+  remaining Sandbox allowance was therefore not relevant and no resource was created.
+- **Recommended free isolated environment: GitHub Actions** standard runner in the private fixtures repo.
+  GitHub Free permits commercial use; private repos include 2,000 minutes/month and stop rather than bill
+  when no budget above $0 is set (owner to confirm in GitHub billing settings). The draft workflow uses no
+  secrets, checks out the public application repo at a pinned SHA, builds 17.6 from checksum-verified
+  source, then blocks all external network access for the unprivileged test user before restoring the
+  fixture or running tests. Enabling it needs owner approval.
+- **Note:** `effinett/muscle-Motivation` is a **public** repository, so #186's evidence and docs are public.
+  They contain no credentials or customer data; fixture rows must never be added to it.
+
+Still open: fixtures repository creation → export + manifest → 17.6 session → `build-d8.sh` → Phase 5 run → nutrition
 rerun on 17.6 (including the hardening probe with `MAINTAIN`).
 
 ## 8. Findings and follow-ups
