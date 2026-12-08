@@ -139,8 +139,8 @@ requirements, substitutions and all seven candidates before marking QA-09 comple
 ## Next checkpoint: catalog copy, setup and model boundaries
 
 The private 177-row snapshot was screened as a whole for missing fields, exact lookup collisions and
-shared-model behavior. The examples below are focused content checks, **not** a claim that all 177
-instructions have received a qualified trainer's line-by-line review. No private rows are reproduced here.
+shared-model behavior. A subsequent initial pass read all 177 descriptions and tips; the per-exercise
+coverage ledger is `docs/catalog-coaching-ledger.md`. This is **not** qualified trainer review. No private rows are reproduced here.
 
 | Priority | Finding | Recommended review and boundary |
 |---|---|---|
@@ -153,8 +153,8 @@ instructions have received a qualified trainer's line-by-line review. No private
 | Lower — training claim | Bicep Curl uses a broad claim that the lowering phase builds the most muscle. | Remove or qualify unsupported superiority claims during content review rather than inventing an outcome. |
 
 The private snapshot is customer-free but still private. Only counts and brief findings are committed;
-full text, credentials and source rows stay in the private workspace. Qualified review of the complete
-catalog, including precise regression and safety wording, remains open.
+full text, credentials and source rows stay in the private workspace. A reasoned first pass of all 177 descriptions is now recorded in `docs/catalog-coaching-ledger.md`;
+qualified trainer review of the complete catalog, including precise regression and safety wording, remains open.
 
 ### Exhaustive shared-model screen
 
