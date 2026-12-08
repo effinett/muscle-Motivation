@@ -31,8 +31,11 @@ development agents (Claude, Codex) and the owner only.
 | `phase5-exercises/` | `public.exercises` schema + 177 shared catalog rows from MM1 (catalog release 2), connector-generated 2026-12-08 | **awaiting independent review** — not to be used until reviewed |
 
 ## Validation workflow
-Proposed in a separate pull request and **not run until independently reviewed**. `.github/workflows/validate-db.yml` builds PostgreSQL 17.6 from checksum-verified source on a standard
-GitHub-hosted runner, checks out the public application repository at a pinned commit, then **blocks all
-external network access for the unprivileged test user** before restoring any fixture or running tests.
-No secrets, no exposed ports, no production connection. Standard runners in a private repository draw on
-the account's included minutes; with no budget above $0 usage stops instead of being billed.
+Proposed in a separate pull request and **not run until independently reviewed**. `.github/workflows/validate-db.yml`
+runs **only by manual dispatch** on a standard GitHub-hosted runner. It validates its inputs as data, checks out
+the public application repository at full commit SHAs, verifies the eight Phase 5 payload files against
+`validation/phase5-payload.sha256`, builds PostgreSQL 17.6 from checksum-verified source, then **blocks all IP
+networking for the unprivileged test user (loopback included)** before restoring any fixture or running tests.
+Evidence is uploaded only after a fail-closed sanitization gate. No secrets, no exposed ports, no production
+connection. Standard runners in a private repository draw on the account's included minutes; with no budget
+above $0, usage stops instead of being billed.
