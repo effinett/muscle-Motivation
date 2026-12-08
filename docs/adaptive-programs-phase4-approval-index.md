@@ -1,6 +1,6 @@
-# Phase 4 owner review index — draft, not approved
+# Phase 4 programming approval index
 
-The reusable [fitness acceptance standard](fitness-programming-acceptance-standard.md) is owner-approved. The workouts, p5_4 and release are not yet approved. This index points to the exact candidate and unresolved decisions; it does not replace the underlying evidence. Review it again if any candidate or fingerprint changes.
+The owner approved the Phase 4 fitness programming at commit `7350b1b` on 2026-12-07, including the documented beginner hamstring, knee-flexion, short-duration volume and mixed-duration coverage trade-offs. The reusable [fitness acceptance standard](fitness-programming-acceptance-standard.md) is also owner-approved. Do not reopen those programming decisions unless subsequent validation identifies a material deficiency. This is not approval to merge, apply p5_4, publish or activate; those remain separate gates. This index points to the approved candidate and evidence.
 
 ## Workouts and trade-offs
 

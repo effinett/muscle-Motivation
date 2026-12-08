@@ -137,4 +137,4 @@ exposed schemas (Supabase → API settings). p5_3 is applied only after this rev
   sessions and separately authored beginner plans; it is not the earlier revision 4 file whose historical
   SHA-256 was `ab94510647bbc387c61d7a2bcc476554d22658e39190782b9b365bde5bfd37e7`.
   The earlier 94/94 isolated access result does not validate this regenerated file. The current candidate
-  requires its own disposable PostgreSQL/RLS run and separate approval after final workout review.
+  requires its own disposable PostgreSQL/RLS run and separate approval. The owner approved fitness programming at `7350b1b` on 2026-12-07; that is not approval to apply p5_4.

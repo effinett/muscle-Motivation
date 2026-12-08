@@ -2213,3 +2213,11 @@ PR #167 reviewed at `1ad7b74` and the roadmap direction approved with refinement
   Close-Grip Swap checks, the Phase 3 search checks, offline completion and sync, progression after
   deletion and the page cache headers carried to round 2.
 
+## 2026-12-07 — Adaptive Programs Phase 4 programming approved
+
+The owner approved the fitness programming candidate at `7350b1b`, including the documented beginner
+hamstring and knee-flexion, short-duration volume and mixed-duration coverage trade-offs. The approval
+does not authorize merging, applying p5_4, publication or activation. Reopen programming only if later
+validation identifies a material deficiency. Phase 5 isolated PostgreSQL/RLS validation, separately
+approved migrations, Phase 6 integration and all launch gates remain outstanding.
+
