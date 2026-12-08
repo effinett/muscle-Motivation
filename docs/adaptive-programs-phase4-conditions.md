@@ -96,9 +96,10 @@ for every future Program's length plans. The live **gym** Muscle Gain plans (2-m
 - **Approved 2026-12-06**, subject to the owner's final review of the coverage and volume trade-offs. Revision 4
   is now the default; the Phase 4 package and p5_4 were regenerated the same day (p5_4 sha256
   `c2dba8de0eedd11bf545766922afa54066a94d1dc170b5c5060c87097d885d41`; only `overToleranceSec: 0` changes).
-- **Largest trade-off for that review:** at 3 days × 30 min without sliders the Hamstring Walkout no longer
-  fits and those sessions have no hinge, so the week has no hamstring work (128 of 5,120 weeks). Remedies:
-  sliders, a 45-minute session, or a trim order that keeps the walkout at another muscle's expense.
+- **Correction under review:** the earlier draft had no hamstring work in 128 three-day and 256 two-day
+  30-minute home scenarios. Proposed short-week floors retain it; the exact weekly trade-offs and
+  phase 6 stored-plan integration remain subject to review. The earlier fingerprint above is historical;
+  the current pending p5_4 fingerprint is in the Phase 5 approval package.
 
 ## 4. C3: baseline and later optimization
 

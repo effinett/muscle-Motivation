@@ -51,7 +51,7 @@ const PUSH_UP_NOTE = 'When 15 is easy, slow the lowering or raise your feet on a
 const ROWS = ['Barbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Single-Arm Cable Row', 'Dumbbell Row'];
 const ASSISTED_NOTE = 'Use the band that lets you reach the top of the range with control; a lighter band when 10 is easy.';
 const NEGATIVE_NOTE = 'Step up to the top, then lower over 3–5 seconds. Stop the set when a lowering gets shorter than 2 seconds.';
-const WALKOUT_NOTE = 'Keep your hips up the whole time; small, slow steps.';
+const WALKOUT_NOTE = 'Start with one or two small, controlled steps out and back. Lower your hips and reset between reps if needed; stop when you cannot keep control.';
 const PRESSES = ['Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press'];
 const SQUATS = ['Barbell Back Squat', 'Leg Press', 'Hack Squat'];
 const CURLS = ['Bicep Curl', 'Barbell Curl', 'Hammer Curl', 'Incline Dumbbell Curl'];
@@ -342,6 +342,142 @@ function generate(opts) {
       else if (fb.drop) slots[hid].fallback = { type: 'drop', reason: fb.drop };
       else delete slots[hid].fallback;
     });
+    if (key === 'full_a' && opts.revision !== 3) {
+      // Two short sessions have no other chest press, so retain two sets while
+      // reserving time for the week's hinge and the second day's core work.
+      const ids = ['Dumbbell Squat', 'Dumbbell Press'].map(idOf);
+      const trim = hplan.trim.slice();
+      trim.splice(trim.findIndex((t) => t.cut === idOf('Dumbbell Romanian Deadlift')), 0,
+        ...ids.map((id) => ({ sets: id, to: 2 })));
+      const minSets = Object.assign({}, hplan.minSets);
+      ids.forEach((id) => { minSets[id] = 2; });
+      const row = idOf('Chest-Supported Dumbbell Row'), hinge = idOf('Dumbbell Romanian Deadlift');
+      const calf = hplan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
+      trim.splice(trim.findIndex((t) => t.cut === hinge), 0, { sets: row, to: 2 });
+      Object.assign(minSets, { [row]: 2, [hinge]: 2, [calf.exercise_id]: 2 });
+      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: {
+        minSets, trim, essential: hplan.essential.concat([hinge, calf.exercise_id]),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== calf.exercise_id)
+      } }];
+    }
+    if (key === 'full_b' && opts.revision !== 3) {
+      // The two-day short week needs chest on both days. Shift one shoulder
+      // press and one pull set into a second two-set press without shortening rest.
+      const press = idOf('Incline Dumbbell Press');
+      const add = hplan.add.find((a) => a.exercise && a.exercise.exercise_id === press);
+      if (!add) throw new Error('Full B short plan requires its authored chest press');
+      const ids = ['Dumbbell Shoulder Press', 'Chin-Up'].map(idOf);
+      const trim = hplan.trim.slice();
+      const before = trim.findIndex((t) => t.cut === idOf('Dumbbell Romanian Deadlift'));
+      if (before < 0) throw new Error('Full B short trim anchor missing');
+      trim.splice(before, 0, ...ids.map((id) => ({ sets: id, to: 2 })));
+      const minSets = Object.assign({}, hplan.minSets);
+      ids.forEach((id) => { minSets[id] = 2; });
+      hplan.sessionPlans = [{ trainingDays: 2, lengthMin: 30, plan: {
+        minSets, trim, routineAdd: [Object.assign({}, add.exercise, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== press)
+      } }];
+      // In the two-day longer week, reserve a calf slot rather than relying on
+      // an addition that the trim-only branch never reaches.
+      const calf = hplan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
+      [45, 60].forEach((lengthMin) => hplan.sessionPlans.push({ trainingDays: 2, lengthMin, plan: {
+        essential: hplan.essential.concat([calf.exercise_id]),
+        minSets: Object.assign({}, hplan.minSets, { [calf.exercise_id]: 2 }),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        add: hplan.add.filter((a) => !a.exercise || a.exercise.exercise_id !== calf.exercise_id)
+      } }));
+    }
+    if (key === 'full_c' && opts.revision !== 3) {
+      // The three-day short week retains a squat on Full A and a lunge on Full B.
+      // Reserve room for knee-flexion work by reducing Full C's squat by one set.
+      const squat = idOf('Goblet Squat'), curl = idOf('Slider Leg Curl');
+      const row = idOf('Chest-Supported Dumbbell Row');
+      const calf = out.full_a.plan.add.find((a) => a.exercise && a.exercise.name === 'Standing Dumbbell Calf Raise').exercise;
+      const trim = hplan.trim.slice();
+      trim.splice(trim.findIndex((t) => t.cut === curl), 0, { sets: squat, to: 2 });
+      trim.splice(trim.findIndex((t) => t.cut === curl), 0, { sets: row, to: 2 });
+      hplan.sessionPlans = [{ trainingDays: 3, lengthMin: 30,
+        plan: { minSets: Object.assign({}, hplan.minSets, { [squat]: 2, [row]: 2, [curl]: 2, [calf.exercise_id]: 2 }),
+          essential: hplan.essential.concat([curl, calf.exercise_id]),
+          routineAdd: [Object.assign({}, calf, { sets: 2 })], trim } }];
+      [45, 60].forEach((lengthMin) => hplan.sessionPlans.push({ trainingDays: 3, lengthMin, plan: {
+        minSets: Object.assign({}, hplan.minSets, { [calf.exercise_id]: 2, [row]: 2, [curl]: 3, [idOf('Farmer Carry')]: 2 }),
+        essential: hplan.essential.concat([calf.exercise_id, curl, idOf('Farmer Carry')]),
+        routineAdd: [Object.assign({}, calf, { sets: 2 })],
+        trim: [{ sets: row, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== idOf('Farmer Carry')))
+      } }));
+    }
+    if (key === 'lower_b' && opts.revision !== 3) {
+      // The four- and five-day weeks both include Lower B. Retain its authored
+      // two-set calf raise in the short session; longer plans are unchanged.
+      const calf = idOf('Standing Dumbbell Calf Raise');
+      const plan = { minSets: Object.assign({}, hplan.minSets, { [calf]: 2 }),
+        essential: hplan.essential.concat([calf]), trim: hplan.trim.filter((t) => t.cut !== calf) };
+      hplan.sessionPlans = [4, 5].map((trainingDays) => ({ trainingDays, lengthMin: 30, plan }));
+      [4, 5].forEach((trainingDays) => hplan.sessionPlans.push({ trainingDays, lengthMin: 45, plan }));
+    }
+    if (key === 'legs_b' && opts.revision !== 3) {
+      // Keep calf and knee-flexion work while retaining three squat sets. The
+      // shorter session trades one hip-thrust set for the extra squat set.
+      const calf = idOf('Standing Dumbbell Calf Raise'), curl = idOf('Slider Leg Curl');
+      const squat = idOf('Goblet Squat'), hip = idOf('Dumbbell Hip Thrust');
+      hplan.sessionPlans = [{ trainingDays: 6, lengthMin: 30, plan: {
+        essential: hplan.essential.concat([calf, curl]),
+        minSets: Object.assign({}, hplan.minSets, { [calf]: 2, [curl]: 2, [squat]: 3, [hip]: 2 }),
+        trim: [{ sets: hip, to: 2 }].concat(hplan.trim.filter((t) => t.cut !== calf))
+      } }];
+    }
+    if (opts.revision !== 3 && key === 'full_b') {
+      // In the three-day beginner week, Full C supplies the hinge.
+      // Avoid prescribing the same hinge on every full-body session if the
+      // person chooses to train on three consecutive days.
+      const hinge = idOf('Dumbbell Romanian Deadlift');
+      const beginnerPlan = Object.assign({}, hplan, {
+        trim: hplan.trim.filter((t) => t.cut !== hinge && t.sets !== hinge),
+        add: hplan.add.filter((a) => a.sets !== hinge && (!a.exercise || a.exercise.exercise_id !== hinge)),
+        sessionPlans: []
+      });
+      hplan.experiencePlans = { beginner: { trainingDays: 3,
+        routine: homeRows.filter((r) => r.exercise_id !== hinge), plan: beginnerPlan } };
+    }
+    if (opts.revision !== 3 && homeRows.some((r) => r.exercise_id === idOf('Slider Leg Curl'))) {
+      // Separately authored beginner workout: a load-scalable hinge provides
+      // hamstring work without claiming to be the same movement as a curl.
+      // Where the workout already contains the hinge, retain it once; do not
+      // automatically add catch-up sets. No knee-flexion work is promised.
+      const curl = idOf('Slider Leg Curl'), hinge = idOf('Dumbbell Romanian Deadlift');
+      const hasHinge = homeRows.some((r) => r.exercise_id === hinge);
+      const beginnerRoutine = homeRows.flatMap((r) => {
+        if (r.exercise_id !== curl) return [r];
+        if (hasHinge) return [];
+        return [rowFrom(x('Dumbbell Romanian Deadlift', 8, 12,
+          'Start light, push your hips back and lower only as far as you can keep control.'),
+        { sets: r.sets, rest_sec: 90 })];
+      });
+      const beginnerPlanFor = (p, short) => {
+        const q = Object.assign({}, p);
+        delete q.sessionPlans;
+        q.essential = (p.essential || []).filter((id) => id !== curl);
+        q.minSets = Object.assign({}, p.minSets);
+        const curlFloor = q.minSets[curl];
+        delete q.minSets[curl];
+        if (!hasHinge && (p.essential || []).includes(curl)) {
+          if (!q.essential.includes(hinge)) q.essential.push(hinge);
+          if (curlFloor != null) q.minSets[hinge] = curlFloor;
+        }
+        q.trim = (p.trim || []).filter((t) => t.cut !== curl && t.sets !== curl);
+        if (!hasHinge && short) q.trim.unshift({ sets: hinge, to: 2 });
+        q.add = (p.add || []).filter((a) => hasHinge || !a.exercise || a.exercise.exercise_id !== hinge);
+        return q;
+      };
+      const beginnerPlan = beginnerPlanFor(hplan, false);
+      beginnerPlan.sessionPlans = (hplan.sessionPlans || []).map((s) => ({
+        trainingDays: s.trainingDays, lengthMin: s.lengthMin,
+        plan: beginnerPlanFor(Object.assign({}, hplan, s.plan), s.lengthMin === 30)
+      }));
+      hplan.experiencePlans = { beginner: { routine: beginnerRoutine, plan: beginnerPlan } };
+    }
     out[key] = { routine: homeRows, plan: hplan, slots, sources };
   }
   return out;

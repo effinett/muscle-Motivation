@@ -933,11 +933,46 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 approved in principle with conditions 2026-12-06, `docs/adaptive-programs-phase4-conditions.md`: ability gating at every experience level before activation; duration tolerance under review against the never-over principle; the 13 workouts are the baseline, with targeted optimization allowed after catalog release 3. Option B decided 2026-12-06: never over the selected length, the standard for all future Programs; revision 4 (`docs/adaptive-programs-phase4-rev4-proposal.md`) approved 2026-12-06 subject to the owner's final review of the coverage and volume trade-offs, now the default; ability gating at every level implemented in the engine; a separate review of the live gym Muscle Gain plans' 2-minute tolerance is scheduled, with no change until approved; phase 5 p5_1/p5_2 prepared for individual approval and p5_3 for security review, `docs/adaptive-programs-phase5-approval.md`; p5_4 regenerated from revision 4 and held for that final review).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 done; Phase 4 fitness programming approved 2026-12-07 at `7350b1b`, with the documented trade-offs in `docs/adaptive-programs-phase4-approval-index.md`; Phase 5 isolated validation and separate migration approvals remain open).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
   phases: `docs/adaptive-programs-plan.md`.
+  - **Approved Phase 4 short-week programming:** `docs/adaptive-programs-short-week-correction.md` records
+    frequency-specific 30-minute floors and records absolute coverage gaps and pending Phase 6 and
+    isolated-storage validation (`docs/adaptive-programs-phase5-disposable-validation.md`; an
+    independently reviewed 177-row reference fixture and manifest are in private fixtures PR #1,
+    pending the owner's separate merge approval and a PostgreSQL 17.6 restore). Owner direction: initial release uses static authored plans; bounded
+    history-aware adaptation is an explicitly deferred future capability and input to Muscle AI,
+    **not a prerequisite for the initial Adaptive Programs release**. Its design and dependencies are
+    in `docs/adaptive-programs-history-aware-design.md`; it does not authorize R14 or activation.
+    `docs/fitness-programming-acceptance-standard.md` is the owner-approved reusable Adaptive Programs
+    fitness framework; it defines pilot fitness review and distinguishes
+    release requirements from optional optimization. Practical timed-workout observations are a QA
+    milestone before making stronger wall-clock duration claims; no universal reserve is imposed. `docs/adaptive-programs-duration-audit.md` records practical
+    timing uncertainty and the proposed measurement approach. `docs/muscle-gain-programming-review.md` and the reproducible
+    `docs/muscle-gain-representative-weeks.md` examine complete weeks. The owner accepts the five-day
+    quad/calf trade subject to broader configuration review, mixed-duration calf omissions where static
+    fixes compromise essential coverage, and reviewed core-zero weeks with meaningful compound trunk
+    stabilization (not equivalent to direct core work). A separately authored beginner dumbbell Romanian
+    deadlift alternative is approved at `7350b1b`; it does not replace knee-flexion work equivalently and the three-day
+    plan avoids a hinge in all three sessions. Do not reopen approved programming absent a material validation deficiency.
+    p5_4 approval, isolated PostgreSQL/RLS validation and Phase 6 integration remain open.
+    Independent audits: #180 offline architecture, #181 live gym duration, #183 catalog and movement
+    foundations, and #184 Training Experience proposal; their implementation gates remain in force.
+    #183's independently reviewed fixture-based QA-09 first pass identifies a shared-classifier
+    swing-versus-controlled-hinge concern; complete full-row catalog review and the shared QA-02/QA-10
+    model remain outstanding. Next: finish the private cloud workflow's independently reviewed network and
+    local-broker isolation, obtain the owner's separate fixtures PR #1 and #2 merge approvals, run
+    isolated Phase 5 and nutrition database validation, and complete the catalog audit within its gates.
+    Fixture PR #1 is independently reviewed as a reference and prepared for its own decision. A synthetic-only
+    PostgreSQL 17.6 container rehearsal passed limited socket, seccomp and RLS probes; it does not certify
+    complete isolation or the application harness, and the real-fixture workflow remains blocked. Nutrition
+    stale-edit and nullable-nutrient designs are documented in draft #189. On 2026-12-08 the owner approved
+    separate draft implementation and isolated testing, including concurrency, compatibility, RLS and rollback
+    planning; production migrations, merges, deployment and activation remain separately gated. Nutrition
+    work must not delay Phase 5 validation.
+    `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.
@@ -978,8 +1013,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     verified at 170 exercises with the 160 originals, Programs, enrolments, history and progressions
     unchanged (record: `docs/adaptive-programs-phase3-dry-run.md` §10). **Outstanding:** an end-to-end
     mobile workout and Swap UI test on a designated test account (never on a real member's account), which
-    also checks the HTTP cache headers on the device. Phase 4 (home workout programming) is in preparation
-    for review: drafts, fixtures and validation tests only, nothing published. Phases 5–7 not started.
+    also checks the HTTP cache headers on the device. Phase 4 home programming is owner-approved at `7350b1b`;
+    nothing is published. Phase 5 preparation and isolated-validation planning are in progress; phases 6–7 are not started.
   - **Owner decisions, 2026-12-03, second round (D8–D13):** D8 Dumbbell Floor Press approved, an
     alternative to a bench press, not an equivalent · D9 Slider Leg Curl approved: bodyweight resistance,
     needs sliders or a household alternative, never equipment-free · D10 Brisk Walk preferred over the
@@ -1028,7 +1063,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     rear-delt priority approved; the calf, chest and core trade-offs accepted for the pilot; no exercises
     or sets added merely to fill unused time; the gym baseline stays locked. The chest flag was verified as
     a counting effect (all 64 flagged weeks match the gym exactly when the beginner close-hand push-up is
-    counted as triceps). **Exit still open:** Effi signs off the 13 workouts.
+    counted as triceps). **Owner 2026-12-07:** Effi approved the fitness programming at `7350b1b`, including the
+    documented beginner and mixed-duration trade-offs. This is not permission to merge, migrate, publish or activate.
   - **Mobile QA on the QA account (owner, 2026-12-05): round 1 complete with documented exceptions**
     (record, carry-forward and findings QA-01–QA-12 in §10.16c and §10.17–§10.19; checklist in
     `docs/test-account-mobile-e2e.md`).
@@ -1039,7 +1075,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
     read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
     2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,
-    replay and recovery, 94/94. Each migration needs its own approval; publication is a later step.
+    replay and recovery, 94/94 for an earlier historical payload only. The current p5_4 requires fresh isolated
+    validation on a verified fixture. Each migration needs its own approval; publication is a later step.
   - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
     gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
@@ -1194,7 +1231,9 @@ with unbounded AI unit economics.**
 Goals · body stats · activity · preferences · targets · the plan produced in 4.3.7.
 
 ### 4.4.4 — Training intelligence
-Routines · programs · exercise history · workout history · consistency · relevant performance.
+Routines · programs · exercise history · workout history · consistency · relevant performance. The
+bounded history-aware Program adaptation design is an input to future Muscle AI development, subject to
+its own approval, data reliability and roadmap gates; it is not required for initial Adaptive Programs.
 
 ### 4.4.5 — Nutrition intelligence
 Calorie/protein/macro targets · today's intake · food history · adherence patterns.

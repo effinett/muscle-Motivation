@@ -18,6 +18,201 @@ const HOME = H.generate();
 const byId = new Map(C.map((e) => [e.id, e]));
 const KIT_D = PV.normalizeInventory(['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step']);
 
+test('authored beginner hinge sessions survive serialization and respect duration, identity and abilities', () => {
+  const names = new Set(['full_c', 'lower_a', 'lower_b', 'legs_a', 'legs_b']);
+  for (const key of names) {
+    const h = HOME[key], plan = JSON.parse(JSON.stringify(h.plan));
+    assert.ok(plan.experiencePlans.beginner, key);
+    for (const days of [2, 3, 4, 5, 6]) for (const lengthMin of [30, 45, 60, 90]) {
+      if (!M.EXPECTED_SPLITS[days].includes(key)) continue;
+      for (const inventory of M.combos()) for (const completedInProgram of [0, 99]) {
+        for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+          const ctx = { setup: 'home', inventory, slots: h.slots, experience: 'beginner',
+            trainingDays: days, lengthMin, completedInProgram, abilities };
+          const result = PV.adaptSession(h.routine, plan, ctx);
+          assert.ok(result.fits, key + ' ' + days + '/' + lengthMin);
+          assert.ok(!result.exercises.some((r) => r.name === 'Hamstring Walkout'));
+          assert.ok(!result.exercises.some((r) => r.name === 'Slider Leg Curl'));
+          assert.strictEqual(new Set(result.exercises.map((r) => r.exercise_id)).size, result.exercises.length);
+          result.exercises.forEach((r) => {
+            assert.ok(PV.canPerform(r.exercise_id, PV.normalizeInventory(inventory)), r.name);
+            assert.ok(r.weight == null && r.weight_lbs == null, r.name);
+          });
+        }
+      }
+    }
+    const ctx = { setup: 'home', inventory: ['dumbbells'], slots: h.slots,
+      experience: 'intermediate', trainingDays: key === 'full_c' ? 3 : key.startsWith('legs_') ? 6 : 4, lengthMin: 30 };
+    const legacy = Object.assign({}, plan); delete legacy.experiencePlans;
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, ctx), PV.adaptSession(h.routine, legacy, ctx));
+    const gym = Object.assign({}, ctx, { setup: 'gym', experience: 'beginner', policy: { experienceRulesSetups: ['gym'] } });
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, gym), PV.adaptSession(h.routine, legacy, gym));
+  }
+});
+
+test('three-day beginner Full B does not repeat the hinge; two-day and intermediate plans are unchanged', () => {
+  const h = HOME.full_b, plan = JSON.parse(JSON.stringify(h.plan));
+  for (const inventory of M.combos()) for (const lengthMin of [30, 45, 60, 90]) {
+    const ctx = { setup: 'home', inventory, slots: h.slots, experience: 'beginner',
+      trainingDays: 3, lengthMin, completedInProgram: 0 };
+    const r = PV.adaptSession(h.routine, plan, ctx);
+    assert.ok(r.fits);
+    assert.ok(!r.exercises.some((e) => e.name === 'Dumbbell Romanian Deadlift'));
+    const legacy = Object.assign({}, plan); delete legacy.experiencePlans;
+    const two = Object.assign({}, ctx, { trainingDays: 2 });
+    assert.deepStrictEqual(PV.adaptSession(h.routine, plan, two), PV.adaptSession(h.routine, legacy, two));
+  }
+});
+
+test('short-week plans round-trip through JSON and apply only to their exact frequency and length', () => {
+  for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
+    const p = JSON.parse(JSON.stringify(HOME[key].plan));
+    const chosen = PV.sessionPlan(p, { trainingDays: days, lengthMin: 30 });
+    assert.notDeepStrictEqual(chosen.minSets, p.minSets);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: String(days), lengthMin: 30 }).minSets, chosen.minSets);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days, lengthMin: 90 }), p);
+    assert.deepStrictEqual(PV.sessionPlan(p, { trainingDays: days + 1, lengthMin: 30 }), p);
+    assert.throws(() => PV.sessionPlan(p, { lengthMin: 30 }), /trainingDays is required/);
+  }
+});
+
+test('affected 45- and 60-minute weeks include calves without losing chest or hamstrings', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [2, 3]) for (const lengthMin of [45, 60]) for (const inventory of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+        const build = (previous) => M.EXPECTED_SPLITS[days].map((key) => {
+          const h = HOME[key], plan = Object.assign({}, h.plan);
+          if (previous) delete plan.sessionPlans;
+          return PV.adaptSession(h.routine, plan, { setup: 'home', inventory, slots: h.slots,
+            experience, abilities, completedInProgram: done, trainingDays: days, lengthMin });
+        });
+        const rows = build(false), before = PV.evaluateWeek(build(true), meta).muscles;
+        const muscles = PV.evaluateWeek(rows, meta).muscles;
+        assert.ok(rows.every((s) => s.fits));
+        assert.ok(muscles.Calves.direct >= 2);
+        assert.ok(muscles.Chest.direct >= before.Chest.direct && muscles.Hamstrings.direct >= before.Hamstrings.direct);
+        rows.forEach((s) => assert.strictEqual(new Set(s.exercises.map((e) => e.exercise_id)).size, s.exercises.length));
+      }
+    }
+  }
+});
+
+test('longer frequency-specific plans require a valid frequency', () => {
+  for (const [key, days, lengths] of [['full_b', 2, [45, 60]], ['full_c', 3, [45, 60]], ['lower_b', 4, [45]], ['lower_b', 5, [45]]]) {
+    const plan = HOME[key].plan;
+    for (const lengthMin of lengths) {
+      assert.throws(() => PV.sessionPlan(plan, { lengthMin }), /trainingDays is required/);
+      assert.throws(() => PV.sessionPlan(plan, { lengthMin, trainingDays: 1 }), /trainingDays is required/);
+      assert.notDeepStrictEqual(PV.sessionPlan(plan, { lengthMin, trainingDays: days }), plan);
+    }
+  }
+});
+
+test('short-week plan retains hamstring work after equipment substitution and the beginner ramp', () => {
+  for (const [key, days] of [['full_a', 2], ['full_c', 3]]) {
+    for (const done of [0, 99]) {
+      const h = HOME[key];
+      const result = PV.adaptSession(h.routine, JSON.parse(JSON.stringify(h.plan)), {
+        setup: 'home', inventory: ['dumbbells'], slots: h.slots,
+        experience: 'beginner', completedInProgram: done, trainingDays: days, lengthMin: 30
+      });
+      assert.ok(result.fits);
+      assert.ok(result.exercises.some((e) => byId.get(e.exercise_id).primary_muscle === 'Hamstrings'));
+      assert.ok(result.exercises.find((e) => e.name === 'Goblet Squat').sets >= 2);
+    }
+  }
+});
+
+test('two-day short week retains two chest presses after substitution and beginner ramp', () => {
+  for (const items of M.combos()) for (const done of [0, 99]) {
+    const rows = ['full_a', 'full_b'].map((key) => {
+      const h = HOME[key];
+      return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: items,
+        slots: h.slots, experience: 'beginner', completedInProgram: done, trainingDays: 2, lengthMin: 30 });
+    });
+    assert.ok(rows.every((s) => s.fits));
+    const meta = require('./benchmarks/muscle-gain-programming-review').META;
+    assert.ok(PV.evaluateWeek(rows, meta).muscles.Chest.direct >= 4);
+  }
+});
+
+test('short weeks retain calf and hamstring coverage across inventory and pull abilities', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [2, 3]) for (const items of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      for (const abilities of [[], ['chin_up'], ['chin_up_top'], ['chin_up', 'chin_up_top']]) {
+        const rows = M.EXPECTED_SPLITS[days].map((key) => {
+          const h = HOME[key];
+          return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: items,
+            slots: h.slots, experience, abilities, completedInProgram: done, trainingDays: days, lengthMin: 30 });
+        });
+        const muscles = PV.evaluateWeek(rows, meta).muscles;
+        assert.ok(rows.every((s) => s.fits));
+        assert.ok(muscles.Calves.direct >= 2);
+        assert.ok(muscles.Hamstrings.effective > 0);
+        assert.ok(muscles.Chest.direct > 0 && muscles.Back.direct > 0 && muscles.Quads.direct > 0);
+      }
+    }
+  }
+});
+
+test('four- and five-day short weeks retain calf work without losing other direct sets', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const days of [4, 5]) for (const inventory of M.combos()) {
+    for (const experience of ['beginner', 'intermediate']) for (const done of [0, 99]) {
+      const h = HOME.lower_b, ctx = { setup: 'home', inventory, slots: h.slots, experience,
+        completedInProgram: done, trainingDays: days, lengthMin: 30 };
+      const beforePlan = Object.assign({}, h.plan); delete beforePlan.sessionPlans;
+      const before = PV.evaluateWeek([PV.adaptSession(h.routine, beforePlan, ctx)], meta);
+      const current = PV.adaptSession(h.routine, h.plan, ctx);
+      const after = PV.evaluateWeek([current], meta);
+      assert.ok(current.fits);
+      assert.ok(after.muscles.Calves.direct >= 2);
+      for (const group of PV.GROUPS.filter((g) => g !== 'Calves')) {
+        assert.ok(after.muscles[group].direct >= before.muscles[group].direct, group);
+      }
+    }
+  }
+});
+
+test('six-day short weeks add calf work while retaining hamstrings', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  for (const inventory of M.combos()) for (const experience of ['beginner', 'intermediate']) {
+    for (const done of [0, 99]) {
+      const h = HOME.legs_b;
+      const current = PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory, slots: h.slots,
+        experience, completedInProgram: done, trainingDays: 6, lengthMin: 30 });
+      const muscles = PV.evaluateWeek([current], meta).muscles;
+      assert.ok(current.fits);
+      assert.ok(muscles.Calves.direct >= 2 && muscles.Hamstrings.effective > 0 && muscles.Quads.direct >= 3);
+      assert.ok(muscles.Glutes.direct >= 2);
+    }
+  }
+});
+
+test('representative programming review reflects the current adaptation pipeline', () => {
+  const review = require('./benchmarks/muscle-gain-programming-review');
+  assert.equal(fs.readFileSync('docs/muscle-gain-representative-weeks.md', 'utf8'), review.report() + '\n');
+});
+
+test('weekly coverage totals equal the sum of individual session totals', () => {
+  const review = require('./benchmarks/muscle-gain-programming-review');
+  for (const days of [4, 5, 6]) {
+    const sessions = M.EXPECTED_SPLITS[days].map((key, i) => {
+      const h = HOME[key];
+      return PV.adaptSession(h.routine, h.plan, { setup: 'home', inventory: ['dumbbells'],
+        slots: h.slots, experience: 'beginner', completedInProgram: 0, trainingDays: days,
+        lengthMin: [30, 45, 60, 90][i % 4] });
+    });
+    const whole = PV.evaluateWeek(sessions, review.META).muscles;
+    const parts = sessions.map((s) => PV.evaluateWeek([s], review.META).muscles);
+    for (const group of PV.GROUPS) for (const field of ['direct', 'indirect', 'effective']) {
+      assert.strictEqual(whole[group][field], parts.reduce((sum, p) => sum + p[group][field], 0));
+    }
+  }
+});
+
 test('13 home workouts, one per scheduled session key; legacy push/pull/legs stay gym-only', () => {
   assert.deepStrictEqual(Object.keys(HOME), H.SESSION_KEYS);
   assert.strictEqual(H.SESSION_KEYS.length, 13);

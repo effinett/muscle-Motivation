@@ -132,8 +132,9 @@ exposed schemas (Supabase → API settings). p5_3 is applied only after this rev
   the reviewed text captured locally byte for byte. If 17 printed the new variant policy differently,
   p5_1's own verification would **abort and roll back** (fail-safe), and the pinned text would be
   re-captured and reviewed. It cannot apply a wrong policy.
-- **p5_4 is held.** Regenerated 2026-12-06 from revision 4 (approved that day, subject to the owner's final
-  review of the coverage and volume trade-offs): sha256 `c2dba8de0eedd11bf545766922afa54066a94d1dc170b5c5060c87097d885d41`.
-  The only change from the revision 3 file is `"overToleranceSec": 0` in each of the 13 length plans; the
-  Routines, their exercises and the variant rows are identical. The isolated access test passes 94/94 with
-  it. Its approval is requested once that final review is done.
+- **p5_4 is held.** The current candidate SHA-256 is
+  `1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35`. It includes the frequency-specific
+  sessions and separately authored beginner plans; it is not the earlier revision 4 file whose historical
+  SHA-256 was `ab94510647bbc387c61d7a2bcc476554d22658e39190782b9b365bde5bfd37e7`.
+  The earlier 94/94 isolated access result does not validate this regenerated file. The current candidate
+  requires its own disposable PostgreSQL/RLS run and separate approval. The owner approved fitness programming at `7350b1b` on 2026-12-07; that is not approval to apply p5_4.
