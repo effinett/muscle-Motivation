@@ -968,7 +968,10 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     Fixture PR #1 is independently reviewed as a reference and prepared for its own decision. A synthetic-only
     PostgreSQL 17.6 container rehearsal passed limited socket, seccomp and RLS probes; it does not certify
     complete isolation or the application harness, and the real-fixture workflow remains blocked. Nutrition
-    stale-edit and nullable-nutrient designs are documented in draft #189; no schema or frozen contract is approved.
+    stale-edit and nullable-nutrient designs are documented in draft #189. On 2026-12-08 the owner approved
+    separate draft implementation and isolated testing, including concurrency, compatibility, RLS and rollback
+    planning; production migrations, merges, deployment and activation remain separately gated. Nutrition
+    work must not delay Phase 5 validation.
     `docs/development-workstream-status.md` consolidates the release path and older PR dispositions.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
