@@ -1344,7 +1344,8 @@ public/private route separation. Prior hardening invariants (CSP/SRI, webhook-on
 owner-gated program content) must survive the 4.3.7 auth changes and 4.5.3 enforcement.
 
 **Also owns three previously unscheduled items (2026-09-02):** **§10.10** `TRUNCATE` and default-privilege
-review, repo-wide in one reviewed change · **§10.12** the dead `profiles.tier` column — remove it or
+review, repo-wide in one reviewed change (since 2026-12-07 delivered as the separate milestone **SH-1**;
+4.5.12 verifies it is closed) · **§10.12** the dead `profiles.tier` column — remove it or
 record why it stays · **the brittle-test review pass** promoted out of 4.3.7, over older suites whose
 assertions match formatting rather than the property under test.
 
@@ -2053,7 +2054,7 @@ row is not a licence to sell. Altering the CHECK is a stop-condition action requ
 needs no commercial schema change** — content is authored using the existing `programs.status` and
 `programs.standalone_purchasable` columns, becoming sellable only once 4.5.18 lands.
 
-## 10.10 `TRUNCATE` granted to `anon` / `authenticated` — **LOW, latent**
+## 10.10 `TRUNCATE` granted to `anon` / `authenticated` — **LOW, latent; tracked as milestone SH-1 (2026-12-07)**
 Discovered during Phase 4.3.6 CP1a and verified in CP1b. Every table in the `public` schema grants
 `TRUNCATE` to `anon` and `authenticated` (a Supabase project default — confirmed on `exercises`,
 `profiles`, `program_workouts`, `purchases`, `workout_templates`), and **`TRUNCATE` is not subject to
@@ -2073,6 +2074,22 @@ repo-wide privilege change.
 
 **Assigned to 4.5.12 on 2026-09-02.** That security/privacy launch review is the dedicated checkpoint this
 entry called for, and previously had no scheduled owner.
+
+**Milestone SH-1 — client-role table-privilege hardening (owner-designated 2026-12-07; separate security-
+hardening milestone, not feature work).** Read-only reassessment on 2026-12-08 (record and evidence in draft
+PR #186, `docs/security/table-privilege-hardening.md`):
+- Scope is wider than `TRUNCATE`: `anon`/`authenticated` hold `TRUNCATE` and `TRIGGER` (plus `REFERENCES`
+  and PostgreSQL 17 `MAINTAIN`) on **25 of 28** `public` tables. Root cause: the `public` default ACLs for
+  `postgres` and `supabase_admin` grant all table privileges, so every new table inherits them. Three tables
+  are already narrowed. All 28 have RLS.
+- **No current exploitable path:** both roles are `NOLOGIN`; PostgREST issues only CRUD; `pg_graphql` is not
+  installed; no function executable by these roles contains `TRUNCATE` or dynamic SQL.
+- **Proposed change (draft, not applied):** revoke `TRUNCATE, TRIGGER, REFERENCES, MAINTAIN` on all `public`
+  tables from `anon, authenticated`, and the same in `postgres`'s default privileges; leave CRUD grants, RLS
+  and `service_role` unchanged. Proven safe on a disposable database for the nutrition persistence paths only.
+- **Exit criteria:** probe extended to every client path; rerun on PostgreSQL 17.6; one tracked migration
+  via `apply_migration` with owner approval; assessment re-run before and after. 4.5.12 confirms SH-1 is
+  closed before launch. No production permission change until then.
 
 ---
 
