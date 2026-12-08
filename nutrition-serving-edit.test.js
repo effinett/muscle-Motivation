@@ -102,17 +102,30 @@ test('a plain edit of a manual food (no grams/fiber/sugar stored) writes none of
   ['grams', 'fiber', 'sugar'].forEach((k) => assert.ok(!Object.hasOwn(row, k)));
 });
 
-test('if the current row cannot be read, the edit still saves and leaves those columns untouched', async () => {
-  for (const opts of [{ readError: true }, { readThrows: true }]) {
+test('a failed or missing read stops the edit before any food or log write', async () => {
+  for (const opts of [{ readError: true }, { readThrows: true }, {}]) {
     const calls = fakeLogs(null, opts);
+    let foodWrites = 0;
+    global.nuUpsertFood = async () => { foodWrites++; return null; };
     const origErr = console.error; console.error = () => {};
     try {
       const res = await nuSaveLog('u1', { id: 'log1', name: 'Granola Bar', date: '2026-12-01', meal: 'breakfast', servings: 1, calories: 190 });
-      assert.ifError(res.error);
+      assert.ok(res.error);
+      assert.match(res.error.message, /try again/i);
+      assert.strictEqual(calls.writes.length, 0);
+      assert.strictEqual(foodWrites, 0);
     } finally { console.error = origErr; }
-    const row = calls.writes[0].row;
-    ['grams', 'fiber', 'sugar'].forEach((k) => assert.ok(!Object.hasOwn(row, k)));
   }
+});
+
+test('an unusable stored serving count with known totals stops the edit', async () => {
+  const calls = fakeLogs({ servings: 0, grams: 80, fiber: null, sugar: null });
+  const origErr = console.error; console.error = () => {};
+  try {
+    const res = await nuSaveLog('u1', { id: 'log1', name: 'Granola Bar', servings: 1, calories: 190 });
+    assert.ok(res.error);
+    assert.strictEqual(calls.writes.length, 0);
+  } finally { console.error = origErr; }
 });
 
 test('an edit with a fresh source pick uses the source values and skips the read', async () => {
