@@ -349,3 +349,19 @@ user 999 too (same `umask` lesson); (4) Phase 5 storage approval → Phase 6 int
 draft (#189–#191) and catalog audit (#183) continue as separate workstreams. Gym Visual procurement
 remains the 5.1.6-L milestone after final exercise requirements. Nothing merged, migrated, deployed,
 published, activated, permission-changed or paid for.
+
+### Fixtures #1 merged (owner-approved 2026-12-09)
+
+- Effi approved merging fixtures #1 at exact head `d066c0974e59166301bcd73e5d1e4e4b4b4f42c8`. Merged
+  via the GitHub API with that SHA as a head guard: merge commit
+  **`c029b17530c20f0a255b56699ed65c6ef9908b68`** on `main` (parents `d217395`, `d066c09`). Its tree is
+  byte-identical to `d066c09`. Verified on merged `main`: `manifest.json` `cd6330f7…0a08`,
+  `exercises-schema.sql` `f9b4f1bf…2b5e`, `exercises-rows.jsonl` `ec4bdf25…310e` (177 rows) — each
+  equals both the manifest's recorded artifact hash and fixtures #2's pins.
+- Synthetic rehearsal evidence for run 48410765785 is preserved in fixtures #3 `0b8352d`
+  (`validation/rehearsal-evidence/`: run metadata, pinned inputs, verbatim result lines, full
+  synthetic-only job log, SHA-256 `514c296b…5f36`). The log's only credential-like lines are
+  Actions-masked checkout headers (`basic ***`); the runtime canary occurs 0 times.
+- Fixtures #2 (`5e793c1`) and #3 (`0b8352d`) remain open drafts behind independent review of the
+  Claude-authored commits and their own separate approvals. No real-fixture workflow has run; no
+  other merge, migration, deployment, activation or spending occurred.
