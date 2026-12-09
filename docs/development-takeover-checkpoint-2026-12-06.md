@@ -410,3 +410,22 @@ failure). Recorded in #192 `docs/nutrition-write-boundary-design.md`.
   exercise 241/241. Open owner items: input bounds, "save as your own food" UI, migration/flag/
   permission approvals. Next: slice 4 (source replacement + inserts), 5 (v2 nutrients + labels),
   6 (R3 enforcement).
+
+### Nutrition write-boundary release package (2026-12-09, evening)
+
+Owner approved technical ceilings (as safety limits, separate from nutritional validity), the
+"Save as my own food" flow, and the remaining draft implementation. #192 head `f272e66` (all
+inactive: 6 pending migrations with rollbacks; flags off):
+- "Save as my own food" inline panel (no dialogs; duplicate-safe; version-aware).
+- Inserts (idempotent on client id) and source replacement through the boundary; quarantine and
+  `_panel.js` plausibility re-applied at write time; validators/helpers shared by edit and insert.
+- v2 nullable fiber/sugar: additive `nutrientsV2` at USDA/OFF adapters, #191 `b6e8724`
+  cherry-picked, `nuSupplementalV2`/`nuSumSupplementalV2`/`nuFormatSupplementalV2`, food-card
+  indicator (flag).
+- Provider vs personal: `nuPersonalVersion` for recents/saved meals/favorites (closes a gap where an
+  edited USDA entry merged with and reopened as the provider food); "Your version"/"Your values" labels.
+- R2 monitor + R3 enforcement (+ TRUNCATE/TRIGGER revoke) pending with exact-restore rollbacks;
+  `nutrition-boundary-inventory.test.js` gates R3.
+- Evidence: PG 16.15 35 SQL + 4 concurrency + 7 end-to-end, suite 16/16; node 123/124 files
+  (ai-food-parse dependency), eval exit 0, food 100%, exercise 241/241. Independent review of the
+  final SQL head launched against frozen `a0da384` files.
