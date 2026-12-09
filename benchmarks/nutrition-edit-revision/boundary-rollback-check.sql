@@ -5,6 +5,7 @@ DO $$ BEGIN
      OR to_regprocedure('public.foods_set_edit_revision()') IS NOT NULL
      OR EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'foods_set_edit_revision')
      OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='foods' AND column_name='edit_revision')
+     OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='food_logs' AND column_name='values_modified')
   THEN RAISE EXCEPTION 'R2 slice 2 remains'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'food_logs_set_edit_revision')
      OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('foods','food_logs')) <> 8

@@ -35,7 +35,7 @@ LOG="$OUT/harness/evidence/nutrition-db.log"
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
 grep -oE 'PASS [TRB][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 19 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 20 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"

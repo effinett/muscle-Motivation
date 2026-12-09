@@ -28,7 +28,7 @@ END $$;
 -- B2 saved: values written, supplemental absent = unchanged, explicit null = unknown, new reusable food linked.
 SET ROLE service_role;
 INSERT INTO r SELECT 'b2', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0000-4000-8000-000000000001', 1,
-  '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":2,"calories":300,"protein":10,"carbs":54,"fat":6,"grams":null,"sugar":0,"food_link":"reusable"}',
+  '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":2,"calories":300,"protein":10,"carbs":54,"fat":6,"grams":null,"sugar":0,"values_modified":true,"food_link":"reusable"}',
   '{"name":"Oats","expected_revision":null,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ DECLARE l record; BEGIN
@@ -36,7 +36,7 @@ DO $$ DECLARE l record; BEGIN
      OR (SELECT v->>'food_revision' FROM r WHERE k='b2') <> '1' THEN RAISE EXCEPTION 'B2 result %', (SELECT v FROM r WHERE k='b2'); END IF;
   SELECT * INTO l FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000001';
   IF l.servings <> 2 OR l.calories <> 300 OR l.date <> '2026-12-02' OR l.grams IS NOT NULL OR l.fiber IS NOT NULL
-     OR l.sugar <> 0 OR l.edit_revision <> 2 OR l.source <> 'manual' THEN RAISE EXCEPTION 'B2 log values'; END IF;
+     OR l.sugar <> 0 OR l.edit_revision <> 2 OR l.source <> 'manual' OR l.values_modified IS NOT TRUE THEN RAISE EXCEPTION 'B2 log values'; END IF;
   IF l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE user_id=l.user_id AND name='Oats') THEN RAISE EXCEPTION 'B2 link'; END IF;
   RAISE NOTICE 'PASS B2 saved; absent key unchanged, null unknown, zero kept; reusable food created and linked';
 END $$;
@@ -110,7 +110,8 @@ FROM (VALUES
  ('fiber',     '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"fiber":"2","food_link":"keep"}', NULL),
  ('link',      '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"food_link":"usda"}', NULL),
  ('foodname',  '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"food_link":"reusable"}',
-               '{"name":"Other","expected_revision":2,"default_calories":1,"default_protein":1,"default_carbs":1,"default_fat":1}'),
+               '{"name":" ","expected_revision":2,"default_calories":1,"default_protein":1,"default_carbs":1,"default_fat":1}'),
+ ('modified',  '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"values_modified":null,"food_link":"keep"}', NULL),
  ('foodrev',   '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"food_link":"reusable"}',
                '{"name":"Oats","expected_revision":"2","default_calories":1,"default_protein":1,"default_carbs":1,"default_fat":1}'),
  ('foodkey',   '{"name":"Oats","date":"2026-12-02","meal":"breakfast","servings":1,"calories":1,"protein":1,"carbs":1,"fat":1,"food_link":"reusable"}',
@@ -118,11 +119,11 @@ FROM (VALUES
 ) t(f, l, fd);
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM r WHERE k LIKE 'b7\_%' AND v->>'status' = 'invalid_input') <> 12
+  IF (SELECT count(*) FROM r WHERE k LIKE 'b7\_%' AND v->>'status' = 'invalid_input') <> 13
      OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b7') THEN
     RAISE EXCEPTION 'B7 %', (SELECT jsonb_object_agg(k, v) FROM r WHERE k LIKE 'b7\_%');
   END IF;
-  RAISE NOTICE 'PASS B7 12 invalid inputs rejected without write or exception';
+  RAISE NOTICE 'PASS B7 13 invalid inputs rejected without write or exception';
 END $$;
 
 -- B8 keep link: no reusable write; a same-named USDA definition is never overwritten.
@@ -135,14 +136,31 @@ INSERT INTO r SELECT 'b8u', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"Rice","expected_revision":1,"default_calories":333,"default_protein":3,"default_carbs":30,"default_fat":0.3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b8') <> 'saved' OR (SELECT v->>'status' FROM r WHERE k='b8u') <> 'saved'
-     OR (SELECT v->'food_revision' FROM r WHERE k='b8u') <> 'null'::jsonb
+  IF (SELECT v->>'status' FROM r WHERE k='b8') <> 'saved' OR (SELECT v FROM r WHERE k='b8u') <> '{"status":"name_reserved"}'
+     OR (SELECT edit_revision FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 2
+     OR (SELECT servings FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 2
      OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) <> (SELECT d FROM snap WHERE k='b8f')
      OR (SELECT food_id FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS NOT NULL
      OR (SELECT sugar FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS NOT NULL
      OR (SELECT source FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 'usda'
   THEN RAISE EXCEPTION 'B8 % %', (SELECT v FROM r WHERE k='b8'), (SELECT v FROM r WHERE k='b8u'); END IF;
-  RAISE NOTICE 'PASS B8 keep link writes no definition; same-named USDA definition untouched; provenance kept';
+  RAISE NOTICE 'PASS B8 keep link writes no definition; a provider name is name_reserved with no write; provenance kept';
+END $$;
+
+-- B10 save a personal version as a separate manual food; the provider definition is untouched.
+INSERT INTO snap SELECT 'b10f', md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source <> 'manual'));
+SET ROLE service_role;
+INSERT INTO r SELECT 'b10', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0000-4000-8000-000000000002', 2,
+  '{"name":"Rice (my version)","date":"2026-12-01","meal":"lunch","servings":2,"calories":360,"protein":8,"carbs":80,"fat":0.8,"values_modified":true,"food_link":"reusable"}',
+  '{"name":"Rice (my version)","expected_revision":null,"default_calories":180,"default_protein":4,"default_carbs":40,"default_fat":0.4}');
+RESET ROLE;
+DO $$ DECLARE l record; BEGIN
+  SELECT * INTO l FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002';
+  IF (SELECT v->>'status' FROM r WHERE k='b10') <> 'saved' OR l.source <> 'usda' OR l.values_modified IS NOT TRUE
+     OR l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE name='Rice (my version)' AND source='manual')
+     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source <> 'manual')) <> (SELECT d FROM snap WHERE k='b10f')
+  THEN RAISE EXCEPTION 'B10 %', (SELECT v FROM r WHERE k='b10'); END IF;
+  RAISE NOTICE 'PASS B10 personal version saved as a separate manual food; provider definition and provenance intact; marked modified';
 END $$;
 
 -- B9 the reusable definition is written first; a later failure (here: the log update) must undo it.

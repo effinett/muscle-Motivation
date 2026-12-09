@@ -5,9 +5,15 @@
 --   * public.nutrition_apply_log_edit_v1: the atomic, version-aware edit used ONLY by the trusted
 --     server route (service_role). It never derives nutrition values: the route computes them with
 --     the shared JS core and quarantine rules; this function locks, compares revisions and writes.
+-- Also adds food_logs.values_modified (NULL = unknown/history, never reinterpreted; false = provider
+-- values as picked; true = personally modified), set only by the route, so every surface can tell
+-- original provider nutrition from personal values. Provider definitions are never changed by a
+-- log edit (owner decision 2026-12-09); a personal version is saved as a separate manual food.
 -- Covers edits that keep the log's source. Source replacement and inserts are later slices.
 -- Not conflict-safe against legacy direct writes until the separate enforcement step (rollout R3).
 BEGIN;
+
+ALTER TABLE public.food_logs ADD COLUMN values_modified boolean;
 
 ALTER TABLE public.foods
   ADD COLUMN edit_revision bigint NOT NULL DEFAULT 1
@@ -34,11 +40,13 @@ CREATE TRIGGER foods_set_edit_revision
 
 -- p_log  (closed): name, date, meal, servings, calories, protein, carbs, fat  — required;
 --                  grams, fiber, sugar — optional: key absent = unchanged, JSON null = unknown;
+--                  values_modified — optional JSON boolean: absent = unchanged;
 --                  food_link — 'keep' (leave food_id) | 'reusable' (manual definition in p_food).
--- p_food (closed, only with 'reusable'): name (must equal p_log.name), expected_revision
+-- p_food (closed, only with 'reusable'): name of the personal (manual) food, expected_revision
 --                  (JSON number = the revision the client saw; JSON null = client saw no row),
 --                  default_calories, default_protein, default_carbs, default_fat.
 -- Result: {status: saved, id, revision, food_revision} | {status: conflict, kind: log|food}
+--         | {status: name_reserved} (name belongs to a provider definition; nothing written)
 --         | {status: not_found} | {status: invalid_input, field}. Unexpected errors raise, which
 --         rolls back the whole call.
 CREATE FUNCTION public.nutrition_apply_log_edit_v1(
@@ -64,7 +72,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'request');
   END IF;
   FOR v_key IN SELECT jsonb_object_keys(p_log) LOOP
-    IF v_key NOT IN ('name','date','meal','servings','calories','protein','carbs','fat','grams','fiber','sugar','food_link') THEN
+    IF v_key NOT IN ('name','date','meal','servings','calories','protein','carbs','fat','grams','fiber','sugar','values_modified','food_link') THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'log');
     END IF;
   END LOOP;
@@ -99,6 +107,9 @@ BEGIN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', v_key);
     END IF;
   END LOOP;
+  IF p_log ? 'values_modified' AND jsonb_typeof(p_log->'values_modified') <> 'boolean' THEN
+    RETURN jsonb_build_object('status', 'invalid_input', 'field', 'values_modified');
+  END IF;
   v_link := p_log->>'food_link';
   IF jsonb_typeof(p_log->'food_link') IS DISTINCT FROM 'string' OR v_link NOT IN ('keep','reusable') THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food_link');
@@ -115,7 +126,7 @@ BEGIN
         RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food');
       END IF;
     END LOOP;
-    IF jsonb_typeof(p_food->'name') IS DISTINCT FROM 'string' OR (p_food->>'name') IS DISTINCT FROM (p_log->>'name') THEN
+    IF jsonb_typeof(p_food->'name') IS DISTINCT FROM 'string' OR btrim(p_food->>'name') = '' THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food_name');
     END IF;
     IF NOT (p_food ? 'expected_revision') OR NOT (jsonb_typeof(p_food->'expected_revision') = 'null'
@@ -144,23 +155,24 @@ BEGIN
   IF v_link = 'reusable' THEN
     SELECT f.id, f.edit_revision, f.source INTO v_found
     FROM public.foods f WHERE f.user_id = p_user_id AND f.name = p_food->>'name' FOR UPDATE;
+    IF FOUND AND v_found.source <> 'manual' THEN
+      -- Provider definitions (USDA, OFF, ...) are never changed by a personal log edit. The client
+      -- offers "save as your own food" under another name. Nothing has been written.
+      RETURN jsonb_build_object('status', 'name_reserved');
+    END IF;
     IF FOUND THEN
       IF jsonb_typeof(p_food->'expected_revision') = 'null'
          OR v_found.edit_revision <> (p_food->>'expected_revision')::bigint THEN
         RETURN jsonb_build_object('status', 'conflict', 'kind', 'food');
       END IF;
-      IF v_found.source = 'manual' THEN
-        UPDATE public.foods SET
+      UPDATE public.foods SET
           default_calories = (p_food->>'default_calories')::numeric,
           default_protein  = (p_food->>'default_protein')::numeric,
           default_carbs    = (p_food->>'default_carbs')::numeric,
           default_fat      = (p_food->>'default_fat')::numeric,
           updated_at = now()
         WHERE id = v_found.id RETURNING edit_revision INTO v_food_rev;
-        v_food_id := v_found.id;
-      END IF;
-      -- A same-named non-manual (e.g. USDA) definition is never overwritten with edited macros;
-      -- the log keeps its existing link (deliberate safety deviation, see design doc).
+      v_food_id := v_found.id;
     ELSE
       IF jsonb_typeof(p_food->'expected_revision') <> 'null' THEN
         RETURN jsonb_build_object('status', 'conflict', 'kind', 'food');
@@ -190,6 +202,7 @@ BEGIN
     grams = CASE WHEN p_log ? 'grams' THEN (p_log->>'grams')::numeric ELSE grams END,
     fiber = CASE WHEN p_log ? 'fiber' THEN (p_log->>'fiber')::numeric ELSE fiber END,
     sugar = CASE WHEN p_log ? 'sugar' THEN (p_log->>'sugar')::numeric ELSE sugar END,
+    values_modified = CASE WHEN p_log ? 'values_modified' THEN (p_log->>'values_modified')::boolean ELSE values_modified END,
     food_id = v_food_id,
     updated_at = now()
   WHERE id = p_log_id AND user_id = p_user_id

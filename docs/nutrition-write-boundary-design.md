@@ -24,6 +24,12 @@ Programs critical path.
 5. **Atomicity:** if an applicable reusable-food write fails, the entire edit rolls back, the
    unsaved form is preserved, and the member gets an actionable retry or conflict message.
 
+6. **Provider definitions are protected (2026-12-09).** Original provider-sourced food
+   definitions (USDA, Open Food Facts, future providers) are never changed by personal log edits.
+   Members may modify their own logs and save customized versions as **separate manual foods**;
+   existing manual foods keep version-aware editing. Search, favorites, recents, saved meals and
+   AI Quick Log must distinguish original provider nutrition from personally modified values.
+
 ## Architecture
 
 ```
@@ -59,9 +65,28 @@ server-maintained `edit_revision`. The client captures the target food's revisio
 with the form; on save, a different revision, an unexpected row, or a concurrent insert of the same
 identity is a `food_conflict`. First committed transaction wins.
 
+**Provider vs personal values.** `food_logs.values_modified` records, per log, whether its values
+are the provider's as picked (`false`) or personally modified (`true`); `NULL` means unknown and is
+what every existing row keeps — history is never reinterpreted. The route sets it with the shared
+core (form per-serving values compared with the provider values carried in the log's source); the
+database only stores it. A reusable write aimed at a name owned by a provider definition returns
+`name_reserved` and writes nothing; the client offers "save as your own food" under a different
+name, which creates or version-aware-updates a separate manual food and links the log to it while
+the log keeps its provider provenance (`source`, IDs, raw payload) and `values_modified = true`.
+
+Surface rules (implemented in later slices, each with tests):
+
+| Surface | Provider values | Personally modified values |
+|---|---|---|
+| Search / "Your foods" | provider definition with its source mark (USDA, or "Unverified" for OFF) | the member's manual food, labelled as their own version, never with a provider mark |
+| Recents | a recent from an unmodified log reuses the provider identity | a recent from a modified log re-logs the member's values, labelled "your version"; no provider mark |
+| Favorites / saved meals | snapshot keeps provider identity and `values_modified: false` | snapshot keeps provider provenance for reference plus `values_modified: true`; replay uses the member's values and labels them |
+| AI Quick Log | resolves only to provider data (unchanged rule); never silently substitutes a personal version | may offer the member's own food only as an explicitly labelled choice |
+| Unknown history (`NULL`) | shown as today; no new provider claim is added | — |
+
 **Results** (closed set): `saved` (new log and food revisions as decimal strings), `conflict`
 (`log` or `food`), `not_found` (missing, deleted or another user's row — indistinguishable),
-`invalid_input`, and a generic retryable error. The client keeps the form open on every
+`invalid_input`, `name_reserved`, and a generic retryable error. The client keeps the form open on every
 non-`saved` result; `conflict` offers reload/review, retryable errors offer retry. A retry after a
 lost response with the old revision returns `conflict`, never a double apply.
 

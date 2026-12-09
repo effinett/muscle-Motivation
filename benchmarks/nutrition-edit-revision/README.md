@@ -40,16 +40,17 @@ the atomic, version-aware edit that only the trusted server route (service role)
 (absent key unchanged, explicit null = unknown, zero kept, reusable food created and linked) · B3
 stale log revision → conflict, no write · B4 stale food revision → conflict, log and food unchanged ·
 B5 unexpected existing definition → conflict · B6 foreign and missing logs → identical `not_found` ·
-B7 twelve invalid inputs → `invalid_input`, never an exception · B8 `keep` link writes no definition;
+B7 thirteen invalid inputs → `invalid_input`, never an exception · B8 `keep` link writes no definition;
 a same-named USDA definition is never overwritten; provenance kept · B9 a failure after the reusable
 write rolls back everything (B9c control commits) · R2 slice-2 rollback removes only slice 2 · C3
 concurrent creation of one reusable food: first wins, second conflicts · C4 concurrent edits of one
 log: first wins, second conflicts.
 
-**Evidence (PostgreSQL 16.15, 2026-12-09):** all 19 SQL checks and C1–C4 pass; nutrition suite
+**Evidence (PostgreSQL 16.15, 2026-12-09):** all 20 SQL checks (incl. B10) and C1–C4 pass; nutrition suite
 16/16 with `food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision` as the exact
 expected triggers.
 
-**Deliberate deviation for review:** today an edit upserts a manual definition by name even when a
-same-named USDA definition exists, overwriting its verified defaults with edited numbers. The
-boundary never overwrites a non-manual definition and keeps the log's existing link instead.
+**Provider definitions are protected (owner-approved 2026-12-09):** a reusable write aimed at a
+provider definition's name returns `name_reserved` with no write (B8); a personal version is saved as
+a separate manual food (B10). Logs carry `values_modified` (NULL = unknown history). Today's app
+instead overwrites a same-named USDA definition's defaults; the boundary replaces that behaviour.
