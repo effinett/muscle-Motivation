@@ -86,4 +86,5 @@ grep -q '"status": "saved"' "$W/c4a" && grep -qx '{"kind": "log", "status": "con
   && [ "$($P -Atc "SELECT edit_revision FROM public.food_logs WHERE id='cccccccc-0000-4000-8000-000000000003'")" = 2 ] \
   || { echo "FAIL C4 $(cat "$W/c4a") $(cat "$W/c4b")"; exit 1; }
 echo 'PASS C4 concurrent edits of one log with the same revision: first wins, second conflicts'
+node "$HERE/core-integration.js" "$W/sock" 5435 mmsuper postgres
 echo "server_version=$($P -Atc 'show server_version')"
