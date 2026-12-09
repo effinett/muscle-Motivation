@@ -387,7 +387,11 @@ test('T13 transaction rollback leaves no partial writes', async function () {
 test('T14 source=off accepted verbatim; no trigger or default rewrites provenance', async function () {
   current = 'T14';
   shim.as('authenticated', A);
-  check('no user triggers on nutrition tables', +su("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN ('public.food_logs'::regclass,'public.foods'::regclass,'public.saved_meals'::regclass,'public.user_food_favorites'::regclass)"), 0);
+  // Exact expected user triggers on the nutrition tables. Baseline schema: none. A run that applies
+  // a reviewed pending migration names its triggers explicitly (table.trigger, comma-separated), so
+  // any missing, extra or renamed trigger still fails.
+  const expectedTriggers = (process.env.MM_EXPECTED_USER_TRIGGERS || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean).sort().join(',');
+  check('user triggers on nutrition tables are exactly the expected set', su("SELECT coalesce(string_agg(tgrelid::regclass::text || '.' || tgname, ',' ORDER BY tgrelid::regclass::text || '.' || tgname), '') FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN ('public.food_logs'::regclass,'public.foods'::regclass,'public.saved_meals'::regclass,'public.user_food_favorites'::regclass)").replace(/public\./g, ''), expectedTriggers);
   const odd = await shim.client.from('food_logs').insert({ user_id: A, name: 'src-check', meal: 'snack', source: 'off', gtin_upc: OFF_GTIN, calories: 1.25 }).select('source, gtin_upc, calories');
   check('stored as sent', [odd.data[0].source, odd.data[0].gtin_upc, +odd.data[0].calories], ['off', OFF_GTIN, 1.25]);
   check('no source check constraint exists (documented, not a gap introduced by #185)', +su("SELECT count(*) FROM pg_constraint WHERE conrelid='public.food_logs'::regclass AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%source%'"), 0);
