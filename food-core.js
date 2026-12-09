@@ -78,6 +78,49 @@ function nuScaleSupplementalV2(base, qty) {
   return out;
 }
 
+// v2 per-serving fiber/sugar for a save source: a value the provider did not report stays null
+// (unknown) instead of v1's 0. Unknown is known only from the provider's nutrientsV2 (added at the
+// adapters, 2026-12-09); without it — every older snapshot — the v1 value is kept, so history is
+// never reinterpreted. A reported zero stays zero.
+function nuSupplementalV2(src) {
+  var raw = src && src.raw && typeof src.raw === 'object' ? src.raw : null;
+  var v2 = raw && raw.nutrientsV2 && typeof raw.nutrientsV2 === 'object' ? raw.nutrientsV2 : null;
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (k) {
+    if (v2 && Object.prototype.hasOwnProperty.call(v2, k) && v2[k] === null) { out[k] = null; return; }
+    var v = src ? src[k] : null;
+    out[k] = v == null || v === '' || !isFinite(+v) || +v < 0 ? null : +v;
+  });
+  return out;
+}
+
+// v2 totals across entries (a day, a meal, a saved meal). Values are numbers (known, incl. 0) or
+// null (unknown). state: 'complete' (all known) | 'incomplete' (some unknown: the total covers the
+// known ones only) | 'unavailable' (none known, or no entries). Never fabricates precision.
+function nuSumSupplementalV2(rows) {
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (k) {
+    var sum = 0, known = 0, unknown = 0;
+    (rows || []).forEach(function (r) {
+      var v = r ? r[k] : null;
+      if (v == null || v === '' || !isFinite(+v)) unknown++; else { known++; sum += +v; }
+    });
+    out[k] = { value: known ? nuRound1(sum) : null, known: known, unknown: unknown,
+      state: known === 0 ? 'unavailable' : unknown ? 'incomplete' : 'complete' };
+  });
+  return out;
+}
+
+// Display text for one v2 total: '—' when unavailable; the known value otherwise, with
+// `incomplete` set so the surface can add a subtle marker and explanation.
+function nuFormatSupplementalV2(entry) {
+  if (!entry || entry.state === 'unavailable') {
+    return { text: '\u2014', incomplete: false, title: 'Not reported by the food source' };
+  }
+  return { text: entry.value + 'g', incomplete: entry.state === 'incomplete',
+    title: entry.state === 'incomplete' ? 'Some foods don\u2019t report this, so the total may be higher' : '' };
+}
+
 // Per-UNIT macros for `g` grams of a food, from its per-100 g nutrient panel.
 // The single weight-accurate scaling used by every serving option below.
 function nuScalePer100(n, g) {
@@ -1737,6 +1780,9 @@ if (typeof module !== 'undefined' && module.exports) {
     nuRound1: nuRound1,
     nuScaleMacros: nuScaleMacros,
     nuScaleSupplementalV2: nuScaleSupplementalV2,
+    nuSupplementalV2: nuSupplementalV2,
+    nuSumSupplementalV2: nuSumSupplementalV2,
+    nuFormatSupplementalV2: nuFormatSupplementalV2,
     nuScalePer100: nuScalePer100,
     nuNormalizeUsdaFood: nuNormalizeUsdaFood,
     nuBuildServingOptions: nuBuildServingOptions,

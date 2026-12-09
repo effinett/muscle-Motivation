@@ -301,9 +301,10 @@ function nuBoundaryNewId() {
 function nuBoundarySource(src) {
   var num = function (v) { return v == null || v === '' || !isFinite(+v) ? null : +v; };
   var raw = src.raw && typeof src.raw === 'object' && !Array.isArray(src.raw) ? src.raw : null;
+  var sup = nuSupplementalV2(src);   // shared v2 rule: unreported stays unknown
   var out = {
     source: nuIsUnverified(src) ? 'off' : 'usda',
-    grams: num(src.grams), fiber: num(src.fiber), sugar: num(src.sugar),
+    grams: num(src.grams), fiber: sup.fiber, sugar: sup.sugar,
   };
   if (src.usda_fdc_id != null && out.source === 'usda') out.usda_fdc_id = String(src.usda_fdc_id);
   var gtin = String(src.gtin_upc || '').replace(/\D/g, '');
@@ -2435,7 +2436,17 @@ function nuUpdateTotalPreview() {
   // Second row inside the card: fiber + sugar (USDA only; 0 when USDA has no data).
   var micros = document.getElementById('nuMicros');
   if (micros) {
-    if (src) {
+    if (src && window.NU_WRITE_BOUNDARY === true) {
+      // v2 (draft, flag only): an unreported value shows as unavailable, never as 0g.
+      var v2 = nuScaleSupplementalV2(nuSupplementalV2(src), sv > 0 ? sv : 1);
+      var sums = nuSumSupplementalV2([v2]);
+      [['nuRoFiber', 'fiber'], ['nuRoSugar', 'sugar']].forEach(function (p) {
+        var f = nuFormatSupplementalV2(sums[p[1]]);
+        var e = document.getElementById(p[0]);
+        if (e) { e.textContent = f.text; e.title = f.title; e.classList.toggle('nu-incomplete', f.incomplete); }
+      });
+      micros.style.display = 'block';
+    } else if (src) {
       set('nuRoFiber', t.fiber + 'g'); set('nuRoSugar', t.sugar + 'g');
       micros.style.display = 'block';
     } else {

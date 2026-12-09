@@ -664,6 +664,9 @@
     .nu-own-body { margin-top: 6px; }
     .nu-own-body input { width: 100%; }
     .nu-own-note { font-size: 11px; color: var(--text-2); margin-top: 6px; min-height: 14px; }
+    /* v2 nutrients (draft, flag-gated): a total covering only the foods that report it */
+    .nu-incomplete { text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
+    .nu-incomplete::after { content: '*'; font-size: 0.7em; color: var(--text-muted); margin-left: 1px; }
     .btn-calc {
       width: 100%; margin-top: 8px; padding: 12px;
       background: var(--red); border: none; border-radius: 8px;

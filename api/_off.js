@@ -87,6 +87,11 @@ function offToFood(product, code) {
       fiber: round1(offNumber(n['fiber_100g']) || 0),
       sugar: round1(offNumber(n['sugars_100g']) || 0),
     },
+    // v2 (separately versioned; `nutrients` unchanged): null when the label does not report it.
+    nutrientsV2: {
+      fiber: offNumber(n['fiber_100g']) == null ? null : round1(Math.max(0, offNumber(n['fiber_100g']))),
+      sugar: offNumber(n['sugars_100g']) == null ? null : round1(Math.max(0, offNumber(n['sugars_100g']))),
+    },
     group: 'branded',
     source: 'off',
     unverified: true,
