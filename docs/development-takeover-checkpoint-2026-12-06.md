@@ -395,3 +395,18 @@ failure). Recorded in #192 `docs/nutrition-write-boundary-design.md`.
 - Independent review of #192 slices 1–2 launched (separate reviewer agent); findings to be recorded
   here. **Next slices:** `/api/nutrition-write` + `NQ_RULES_VERSION` + flagged client edit path;
   source replacement and inserts; v2 adapters and incomplete-data display; R3 enforcement trigger.
+
+### Nutrition boundary — review and slice 3 (2026-12-09, later)
+
+- Owner approved protecting provider definitions from personal log edits; personal versions are
+  separate manual foods; surfaces must distinguish provider from personal values
+  (`food_logs.values_modified`, NULL = unknown history).
+- Independent review of slices 1–2 (`b537957`): **no blockers**; all findings addressed (bounds,
+  bigint-safe revision, supplemental totals on servings change, rollback-order guard, INVOKER).
+- #192 now at `c7fb42e`: slice 3 = shared `nutrition-write-core.js`, `nuRescaleServingTotals` moved
+  verbatim into `food-core.js`, `NQ_RULES_VERSION`, flag-gated `api/nutrition-write.js` and client
+  edit path (both off). Evidence: PG 16.15 22 SQL + 4 concurrency + 4 end-to-end checks, suite 16/16;
+  node 120/121 files (ai-food-parse needs a dependency not installable here), eval exit 0, food 100%,
+  exercise 241/241. Open owner items: input bounds, "save as your own food" UI, migration/flag/
+  permission approvals. Next: slice 4 (source replacement + inserts), 5 (v2 nutrients + labels),
+  6 (R3 enforcement).
