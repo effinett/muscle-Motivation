@@ -310,3 +310,42 @@ Draft #182 head `aa9b3e2` adds reproducible `--timing-sensitivity` analysis. All
 - Owner approved nutrition draft implementation and isolated tests only, separately from Adaptive Programs. Draft #190 `cfb0617` characterizes existing v1 unknown-to-zero behavior; #191 `b6e8724` adds inactive shared null-aware scaling with v1 unchanged. Both received independent reviews with no material findings and full verify passed locally. Neither establishes end-to-end unknown preservation or atomic persistence. Old clients' unguarded direct writes and shared-food concurrency require an explicit enforceable rollout boundary; migration/rollback planning, authorization and disposable database tests remain open. No production migration, merge, deployment or activation is authorized.
 - #182 `c934efc` records the nutrition draft authorization and its continuing production gates in the roadmap. Fixtures #1 `d066c09` is still awaiting its separate merge decision.
 - **Critical runner finding:** guarded fixtures #2 `95d3df7` and its synthetic variant wrapped a command block in a Bash `||` context, suppressing `errexit` inside the block. Reaching later stages in synthetic runs does not prove earlier checks passed. Correct fail-stop behavior in both scripts, add an intentional intermediate-failure regression, independently review, and repeat the full synthetic rehearsal. The real-fixture gate remains closed. No production or fixture validation has been performed.
+
+## Claude takeover checkpoint — 2026-12-09 (Codex at usage limit until 2026-12-10 04:07 ET)
+
+All listed heads were refreshed from GitHub and matched the stated checkpoints (MM #179 `31d0fa6`,
+#182 `c934efc`, #183 `967c870`, #185 `a20d572`, #186 `bc59141`, #189 `ad14ab9`, #190 `cfb0617`,
+#191 `b6e8724`; fixtures #1 `d066c09`, #2 `e3a20f4`). No MM PR newer than #191 exists. Fixtures
+**#3** (`ci/synthetic-isolation`, the synthetic rehearsal) was not in the handed-over list; its last
+five full-orchestration runs (`50003b6`…`45bcd05`) had all **failed**.
+
+- **Runner fail-stop blocker resolved.** The synthetic workload still wrapped its block in
+  `{ ... } || { ... }` and also used `! grep`, an `&&` list, an SIGPIPE-prone `env | grep` and the old
+  fail-open mount check. Both synthetic scripts are regenerated from the reviewed real runner; they
+  now differ only by synthetic pins and fixed stage markers. New `validation/test-errexit-guard.py`
+  injects six intermediate-failure kinds into each real guarded block and proves it detects the old form.
+- **Independent review of fixtures #2 `e3a20f4`** (by Claude, not its author): the `docker inspect`
+  gate was a bare `assert`, accepting a privileged host-network container under inherited
+  `PYTHONOPTIMIZE` (reproduced) — fixed with an explicit exit and `python3 -I`; in-container
+  `CapEff`/`NoNewPrivs` and `PG*` removal checks added (`5507838`). The rehearsal confirmed the
+  pinned PostgreSQL image has **no git**, so the real runner could never pass; a pinned read-only
+  `git-head-shim.sh` now answers only the two exact `rev-parse` calls (`5e793c1`). Findings are in
+  `validation/container-isolation-design.md`.
+- **Synthetic rehearsal PASSED**: Actions run 48410765785, fixtures #3 `82a79aa`, ~80 s, standard
+  runner: regressions 262 + 9, fake-fixture rejection, broker/loopback denial, capabilities, canary,
+  PostgreSQL 17.6 RLS smoke and full synthetic orchestration to a complete sanitized summary. The
+  first fail-stop run exposed the real orchestration fault (stage extracted under `umask 077`, so
+  user 999 could not read the app); now read-only accessible. Not real-catalog fidelity, exhaustive
+  isolation or production readiness. `synthetic-git.sh` is superseded and unused (removal needs approval).
+- **Fixtures #1 `d066c09`**: open, ready, mergeable `clean`; manifest/schema/rows hashes equal the
+  pins in #2; 177 rows. Awaiting Effi's **separate** merge decision. Provenance and an actual 17.6
+  restore of the real fixture remain unverified until #2 runs.
+
+**Next (in order):** (1) Codex independently reviews Claude-authored fixtures #2 `5507838` + `5e793c1`
+and #3 `637ac51`…`82a79aa`; (2) Effi decides #1, then #2, separately; (3) only after both merges and
+explicit execution approval, remove the unconditional gate in a reviewed change and run the real
+PostgreSQL 17.6 validation of #186 `bc59141` + #185 `a20d57` — note #2 must be staged readable by
+user 999 too (same `umask` lesson); (4) Phase 5 storage approval → Phase 6 integration; (5) nutrition
+draft (#189–#191) and catalog audit (#183) continue as separate workstreams. Gym Visual procurement
+remains the 5.1.6-L milestone after final exercise requirements. Nothing merged, migrated, deployed,
+published, activated, permission-changed or paid for.
