@@ -23,8 +23,14 @@ MIG="$ROOT/supabase/pending/nutrition_food_logs_edit_revision.sql"
 REC="$ROOT/supabase/pending/nutrition_food_logs_edit_revision_recovery.sql"
 MIG2="$ROOT/supabase/pending/nutrition_write_boundary_v1.sql"
 REC2="$ROOT/supabase/pending/nutrition_write_boundary_v1_recovery.sql"
+MON="$ROOT/supabase/pending/nutrition_legacy_write_monitor.sql"
+MONREC="$ROOT/supabase/pending/nutrition_legacy_write_monitor_recovery.sql"
+ENF="$ROOT/supabase/pending/nutrition_write_boundary_enforce.sql"
+ENFREC="$ROOT/supabase/pending/nutrition_write_boundary_enforce_recovery.sql"
 cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" \
-  "$MIG2" "$HERE/boundary-tests.sql" "$HERE/order-guard-pre.sql" "$REC" "$HERE/order-guard-post.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" >"$OUT/combined.sql"
+  "$MIG2" "$HERE/boundary-tests.sql" "$HERE/order-guard-pre.sql" "$REC" "$HERE/order-guard-post.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" \
+  "$MON" "$HERE/rollout-monitor-tests.sql" "$ENF" "$HERE/rollout-enforce-tests.sql" "$ENFREC" \
+  "$HERE/rollout-recovery-tests.sql" "$MONREC" "$HERE/rollout-final-check.sql" >"$OUT/combined.sql"
 echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
 echo "boundary_migration_sha256=$(sha256sum "$MIG2" | cut -d' ' -f1)"
@@ -33,9 +39,9 @@ MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision,foods.foods_set_
 LOG="$OUT/harness/evidence/nutrition-db.log"
 [ -f "$LOG" ] || { tail -20 "$OUT/harness.out"; echo 'FAIL harness did not reach the nutrition suite'; exit 1; }
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
-grep -oE 'PASS [TRBNE][0-9][^"]*' "$OUT/harness.out" | sort -u
+grep -oE 'PASS [TRBNEMF][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRBNE][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 30 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRBNEMF][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 35 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"

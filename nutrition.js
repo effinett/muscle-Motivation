@@ -76,7 +76,9 @@ async function nuFetchLogs(userId, date) {
       // USDA food's identity for favorites — cheap text columns, no raw payload.
       // serving_description rides along (Phase 4.2.8) so the compact daily-log
       // row can show the portion and keep an ESTIMATED portion visibly estimated.
-      .select('id, food_id, name, date, meal, servings, calories, protein, carbs, fat, source, usda_fdc_id, brand, gtin_upc, serving_amount, serving_unit, serving_description')
+      .select('id, food_id, name, date, meal, servings, calories, protein, carbs, fat, source, usda_fdc_id, brand, gtin_upc, serving_amount, serving_unit, serving_description' +
+        // Write-boundary columns exist only after its (pending) migrations; requested only with its flag.
+        (typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true ? ', edit_revision, values_modified, grams, fiber, sugar' : ''))
       .eq('user_id', userId)
       .eq('date', date)
       .order('created_at', { ascending: true });
