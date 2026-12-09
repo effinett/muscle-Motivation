@@ -377,3 +377,21 @@ published, activated, permission-changed or paid for.
   policy, quarantine location and v2 null semantics remain owner decisions; nothing chosen here.
 - Exercise catalog (#183) untouched this session — Codex's workstream; remaining item is qualified
   coaching review of the 36 flagged exercises and the QA-02/QA-10 shared model.
+
+### Nutrition write boundary (owner directions approved 2026-12-09)
+
+Effi approved five directions for draft implementation and isolated testing (trusted server
+boundary with forced refresh for legacy clients; version-aware reusable foods, first commit wins;
+server-side shared versioned quarantine; v2 nullable fiber/sugar; full rollback on reusable-food
+failure). Recorded in #192 `docs/nutrition-write-boundary-design.md`.
+
+- **#193** (draft, stacked on #186, `33c670e`): harness T14 now checks the exact expected set of user
+  triggers (`MM_EXPECTED_USER_TRIGGERS`, default none). #186 `bc59141` — pinned by fixtures #2 — is
+  unchanged. Baseline 16/16; migrated + expectation 16/16; migrated without it 15/16 (negative control).
+- **#192** (`b537957`): slices 1–2 pending, not applied — `food_logs`/`foods` revisions and
+  service-role-only `nutrition_apply_log_edit_v1`. PostgreSQL 16.15: 19 SQL + 4 concurrency checks and
+  nutrition suite 16/16 pass. Open for owner review: the boundary no longer overwrites a same-named
+  USDA definition's defaults (today's behaviour does).
+- Independent review of #192 slices 1–2 launched (separate reviewer agent); findings to be recorded
+  here. **Next slices:** `/api/nutrition-write` + `NQ_RULES_VERSION` + flagged client edit path;
+  source replacement and inserts; v2 adapters and incomplete-data display; R3 enforcement trigger.
