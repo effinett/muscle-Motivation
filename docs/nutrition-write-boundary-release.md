@@ -1,0 +1,118 @@
+# Nutrition write boundary — release readiness (draft, inactive)
+
+**Status 2026-12-09.** Feature scope is frozen (owner). Nothing here is applied, merged, deployed or
+activated. This document records the verification done before the package is presented for
+approval, the exact staged release sequence, and which remaining items block release versus which
+are optional later improvements. Design and decisions: `docs/nutrition-write-boundary-design.md`.
+
+## 1. Provider-value authenticity (analysis only — no implementation without approval)
+
+**The limitation.** For a provider pick (USDA / Open Food Facts) the browser sends the per-serving
+values it displayed. The boundary re-checks the food's *identity* against quarantine and the values'
+*plausibility* with the shared panel rule, but it does not prove the numbers are the provider's. A
+modified or malicious client could store believable but wrong numbers labelled as USDA.
+
+**Scope of harm.** Every row is scoped to the member who wrote it (`food_logs`, `foods` and
+favorites are per user; the boundary filters every statement by the verified user id). A forged
+value can only mislabel the forger's own data; it cannot reach another member, a shared catalog or
+ranking. Future aggregate uses (Coach, analytics) must treat stored provider values as
+member-supplied unless authenticated.
+
+**Options compared (no new external request per save in any of A–C):**
+
+| Option | How | Performance | Costs / risks |
+|---|---|---|---|
+| **A. Signed provider snapshots** (recommended if pursued) | Search/barcode/detail routes attach an HMAC over the canonical provider record they already return (id, per-100 g nutrients incl. `nutrientsV2`, serving/portion grams, data type, issued-at). The boundary verifies the signature and recomputes per-serving values with the shared core. | Microseconds; no network, no table | New server secret (env var = approval) with rotation; larger stored payloads; old snapshots unsigned (accept as "unverified" or legacy); portions must be signed too; signature expiry policy when providers update. |
+| **B. Durable server-side provider cache** | Routes upsert each returned provider record into a service-role table; the boundary looks it up by FDC id / GTIN and recomputes. | One indexed read per save | New table + migration, storage growth, cache misses (reject, or fall back to an external fetch), OFF records change over time, retention policy. |
+| **C. Existing warm in-memory pool cache** | — | — | Not usable: per-instance, short-lived, not shared between functions. |
+| **D. Re-fetch on every save** | — | Adds latency and an external dependency to every save | Rejected (owner): slower app, more failures. |
+| **E. Current: identity + plausibility, labelled** | As built | None | Residual risk above; acceptable for release because harm is self-scoped. |
+
+**Recommendation.** Not a release blocker. Release with E; if provenance must be provable (for
+example before Coach uses provider values across members), pursue A as a separate, approved change.
+
+## 2. Personal values are never represented as provider nutrition — verification
+
+Every path that shows a provider mark or reuses provider identity was traced:
+
+| Path | Result | Proof |
+|---|---|---|
+| Edit of a provider log with changed values (boundary) | Log keeps provenance, `values_modified = true`; provider definition never changed | SQL B8/B10/B12, I3; core tests |
+| "Save as my own food" | Separate manual food; provider name refused | B10, client "duplicates"/"database food name" tests |
+| Daily log row | No provider badge exists in the row model; edited rows show "Your values" | `buildLogDisplay` has no badge; client "labels" test |
+| Recents / Your foods | Edited entry becomes the member's own food (own key, no provider id/payload, "Your version") | client "recents" test |
+| Saved meals and Copy Yesterday (same snapshot path) | Edited items replay as the member's values, no provider payload | client "saved meals" test |
+| Favorite starred from an edited provider entry | Saved as a custom food | client "favorites" test |
+| Community food reopened without payload, values changed | **Found and fixed:** previously saved as OFF data (also in today's app); now the member's own food (flag) | client "community food reopened" test |
+| Provider pick card | Values are read-only provider values; not editable before adding | `nuSetMode` hides macro inputs |
+| AI Quick Log | Provider data only; never a personal version | client "labels" test |
+| Source replacement with a fresh pick | New provider values, `values_modified = false` (correct) | E1, I7 |
+
+Pre-existing, unchanged with the flag off: today's app has no `values_modified` marker; legacy edits
+are indistinguishable until the boundary is active. History is never reinterpreted (NULL = unknown).
+
+## 3. User flows and mobile design — verification
+
+Rendered with the real `nutrition.html` stylesheet and scripts at 390 px (screenshots in
+`docs/nutrition-write-boundary-ux/`):
+
+1. Edit, values unchanged — no extra UI.
+2. Values changed — one quiet line ("Your changes apply to this entry only. The original USDA food
+   stays unchanged.") and an unticked "Also save as my own food"; 44 px target; existing card, label
+   and button styles.
+3. Ticked — name prefilled "‹name› (my version)", standard input.
+4. Existing own food of that name — inline note; one more tap updates it (no dialog).
+5. Database food's name — inline note asking for another name; nothing saved.
+
+**Found and fixed:** the name input was unstyled. Real-device checks (iOS Safari, Android Chrome,
+installed PWA, keyboard overlap, screen readers) are part of the customer-experience release gate
+below; the harness is not a substitute.
+
+## 4. Compatibility, history, conflicts, rollback — confirmation
+
+| Property | Confirmed by |
+|---|---|
+| Flag off: no behaviour change for any member; new columns never requested | inventory + client tests; `nuFetchLogs`/recents/snapshot select lists gated |
+| Legacy apps keep working until R3 | nutrition suite 16/16 on migrated schema pre-R3; M1 |
+| v1 API shapes unchanged (`nutrients`); `nutrientsV2` additive | nutrients-v2, usda-search, off-search, usda-barcode tests |
+| History preserved: no backfill, no value rewrites, NULL ≠ 0, old zeros not reinterpreted | T1, B2, nutrients-v2 |
+| Conflicts: stale log/food revision refused with no write; first commit wins; idempotent inserts | B3–B5, C1–C4, N2, I4 |
+| Atomic rollback on any failure | B9/B9c, N7 |
+| Rollback scripts restore prior state exactly; order enforced | R1–R3, F3, F4 |
+
+## 5. Staged release sequence (each stage needs its own explicit approval)
+
+| # | Stage | Prerequisites | Action | Verification | Recovery |
+|---|---|---|---|---|---|
+| 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green once rebased onto `main` | — |
+| 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #2 approved and merged; a reviewed nutrition test configuration (the #2 allowlist covers #186/#185 only) | Run `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) with the #193 harness | 35 SQL + 4 concurrency + 7 end-to-end checks; suite 16/16 | n/a (disposable) |
+| 2 | Merge code to `main` (flags off) | Stage 1 green | Merge #189 → #192 stack (+#193) | CI green; production unchanged (flags off, columns not requested) | Revert merge |
+| 3 | Migration 1 — `nutrition_food_logs_edit_revision.sql` | Stage 2; backup/PITR confirmed | `apply_migration` | Column + trigger exist; sample legacy edit advances revision; app unchanged | `..._recovery.sql` |
+| 4 | Migration 2 — `nutrition_write_boundary_v1.sql` | Stage 3 | `apply_migration` | Functions exist, EXECUTE only service_role, no client grants; `values_modified` NULL on all rows | `nutrition_write_boundary_v1_recovery.sql` (before migration-1 recovery) |
+| 5 | Test account | Stages 3–4 | Set `NUTRITION_WRITE_BOUNDARY=on` (env var approval) and enable the client flag for the test account only | Scripted edit / insert / conflict / save-as / v2 / labels on the test account; no errors in logs | Unset flags |
+| 6 | Customer-experience gate | Stage 5 | Real-device run of every flow | Sign-off | Unset flags |
+| 7 | Everyone | Stage 6 | Client flag on for all | Error rate, conflict rate, save latency | Flag off |
+| 8 | R2 monitor — `nutrition_legacy_write_monitor.sql` | Stage 7 | `apply_migration` | Counts appear; no save failures | Monitor recovery |
+| 9 | R3 enforcement — `nutrition_write_boundary_enforce.sql` (permission change) | R2 counts zero for an agreed period; inventory test green | `apply_migration` | Legacy write refused with refresh message; boundary saves pass | Enforcement recovery (restores grants exactly) |
+
+Recovery order is the reverse of application. Migration-1 recovery refuses while migration 2 is
+applied. Disabling a flag does not undo data.
+
+## 6. Remaining items
+
+**Release blockers (must be done before stage 7):**
+- Independent review of the final SQL head resolved (section 7).
+- PostgreSQL 17.6 validation (stage 1) — blocked on fixtures #2 approval and a reviewed nutrition test configuration.
+- Codex review of the complete package.
+- CI `verify` on `main`-based branches (local 123/124: `ai-food-parse` needs a dependency not installable here).
+- Real-device customer-experience testing (stage 6).
+
+**Optional future improvements (not blockers; each needs approval):**
+- Provider-value authenticity via signed snapshots (option A).
+- A product decision on whether reused personal versions should also keep a provider reference in new logs.
+- Daily fiber/sugar totals UI (the shared totals and indicator rule exist; no surface asked for it yet).
+- Re-labelling legacy edits made before activation (not possible without provenance; left unknown by design).
+
+## 7. Independent review of the final SQL head
+
+Pending at the time of writing; findings and dispositions are recorded here when received.
