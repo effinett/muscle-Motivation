@@ -183,7 +183,44 @@ async function nuUpsertFood(userId, food, src) {
 // When present we stamp source provenance (fdc id, brand, fiber/sugar, raw payload);
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
+// DRAFT trusted write boundary (docs/nutrition-write-boundary-design.md), OFF unless
+// window.NU_WRITE_BOUNDARY === true (set nowhere today). A plain edit of an existing log goes
+// through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
+// outcome returns { error } so the caller keeps the form open with an actionable message.
+async function nuSaveLogViaBoundary(userId, entry) {
+  var existing = entry.existingSource || {};
+  if (existing.edit_revision == null) return { error: new Error('Refresh to edit this entry.') };
+  var body = {
+    protocol: 1, log_id: entry.id, revision: String(existing.edit_revision),
+    name: entry.name, date: entry.date, meal: entry.meal, servings: entry.servings != null ? +entry.servings : 1,
+    per_serving: { calories: +entry.calories || 0, protein: +entry.protein || 0, carbs: +entry.carbs || 0, fat: +entry.fat || 0 },
+  };
+  if ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)) {
+    // Revision of the same-named manual definition this save would update (or 'absent').
+    var f = await supabaseClient.from('foods').select('edit_revision').eq('user_id', userId).eq('name', entry.name).maybeSingle();
+    if (f.error) return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+    body.food_revision = f.data && f.data.edit_revision != null ? String(f.data.edit_revision) : 'absent';
+  }
+  var token = null;
+  try { var s = await supabaseClient.auth.getSession(); token = s.data.session.access_token; } catch (e) { token = null; }
+  var r, out = null;
+  try {
+    r = await fetch('/api/nutrition-write', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+    out = await r.json();
+  } catch (e) {
+    return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+  }
+  if (out && out.status === 'saved') return { data: { id: entry.id, edit_revision: out.revision }, error: null };
+  var err = new Error((out && out.message) || "Couldn't save right now. Your changes are still in the form — try again.");
+  err.code = 'NU_BOUNDARY_' + String((out && out.status) || 'unavailable').toUpperCase();
+  return { error: err };
+}
+
 async function nuSaveLog(userId, entry) {
+  if (entry.id && !entry.src && typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true) {
+    return nuSaveLogViaBoundary(userId, entry);
+  }
   if (nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
@@ -477,7 +514,7 @@ async function nuSave(opts) {
     if (typeof window.onFoodSaved === 'function') await window.onFoodSaved();
   } catch (err) {
     console.error('nuSave error:', err);
-    if (err && err.code === 'NU_INVALID_STORED_SERVINGS') showToast(err.message);
+    if (err && (err.code === 'NU_INVALID_STORED_SERVINGS' || /^NU_BOUNDARY_/.test(err.code || ''))) showToast(err.message);
     else showToast('Error saving — try again.');
     return false;
   } finally {
