@@ -1,4 +1,4 @@
-# Draft: `food_logs.edit_revision` (atomic serving edits, slice 1)
+# Draft: nutrition write boundary — slices 1–2 (revisions + atomic edit)
 
 **Draft and isolated testing only** (owner authorization 2026-12-08). The migration in
 `supabase/pending/nutrition_food_logs_edit_revision.sql` is **not approved and not applied**; its
@@ -31,3 +31,25 @@ workflow after fixtures #2 is approved.
 legacy clients' unguarded direct writes (this slice does not stop them overwriting a newer edit),
 shared `foods` conflict behaviour, quarantine enforcement location, v2 null semantics, and the
 edit RPC itself.
+
+## Slice 2 — `supabase/pending/nutrition_write_boundary_v1.sql` (owner directions 2026-12-09)
+
+Pending, **not applied**. Adds `foods.edit_revision` and `public.nutrition_apply_log_edit_v1`,
+the atomic, version-aware edit that only the trusted server route (service role) may call. Design:
+`docs/nutrition-write-boundary-design.md`. Checks: B1 only service_role may execute · B2 saved
+(absent key unchanged, explicit null = unknown, zero kept, reusable food created and linked) · B3
+stale log revision → conflict, no write · B4 stale food revision → conflict, log and food unchanged ·
+B5 unexpected existing definition → conflict · B6 foreign and missing logs → identical `not_found` ·
+B7 twelve invalid inputs → `invalid_input`, never an exception · B8 `keep` link writes no definition;
+a same-named USDA definition is never overwritten; provenance kept · B9 a failure after the reusable
+write rolls back everything (B9c control commits) · R2 slice-2 rollback removes only slice 2 · C3
+concurrent creation of one reusable food: first wins, second conflicts · C4 concurrent edits of one
+log: first wins, second conflicts.
+
+**Evidence (PostgreSQL 16.15, 2026-12-09):** all 19 SQL checks and C1–C4 pass; nutrition suite
+16/16 with `food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision` as the exact
+expected triggers.
+
+**Deliberate deviation for review:** today an edit upserts a manual definition by name even when a
+same-named USDA definition exists, overwriting its verified defaults with edited numbers. The
+boundary never overwrites a non-manual definition and keeps the log's existing link instead.

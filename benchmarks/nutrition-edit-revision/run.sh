@@ -21,17 +21,21 @@ MODE=${1:-}
 OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 MIG="$ROOT/supabase/pending/nutrition_food_logs_edit_revision.sql"
 REC="$ROOT/supabase/pending/nutrition_food_logs_edit_revision_recovery.sql"
-cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" >"$OUT/combined.sql"
+MIG2="$ROOT/supabase/pending/nutrition_write_boundary_v1.sql"
+REC2="$ROOT/supabase/pending/nutrition_write_boundary_v1_recovery.sql"
+cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" \
+  "$MIG2" "$HERE/boundary-tests.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" >"$OUT/combined.sql"
 echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
-MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision WORK="$OUT/harness" APP="$APP" PGBIN="$PGBIN" EXTRA_SQL="$OUT/combined.sql" \
+echo "boundary_migration_sha256=$(sha256sum "$MIG2" | cut -d' ' -f1)"
+MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision WORK="$OUT/harness" APP="$APP" PGBIN="$PGBIN" EXTRA_SQL="$OUT/combined.sql" \
   bash "$HARNESS/run-isolated.sh" $MODE >"$OUT/harness.out" 2>&1 || true
 LOG="$OUT/harness/evidence/nutrition-db.log"
 [ -f "$LOG" ] || { tail -20 "$OUT/harness.out"; echo 'FAIL harness did not reach the nutrition suite'; exit 1; }
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
-grep -oE 'PASS [TR][0-9][^"]*' "$OUT/harness.out" | sort -u
+grep -oE 'PASS [TRB][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TR][0-9]' "$OUT/harness.out" | sort -u | wc -l)" = 8 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 19 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"
@@ -58,4 +62,28 @@ stale=$($P -Atc "BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request
   SELECT count(*) FROM u; COMMIT;" | grep -E '^[0-9]+$')
 [ "$stale" = 0 ] || { echo "FAIL C2 stale token updated $stale rows"; exit 1; }
 echo 'PASS C2 an update conditioned on the stale revision changes nothing'
+$P -f "$MIG2" >/dev/null
+$P -c "INSERT INTO public.food_logs (id,user_id,name,meal,date) VALUES
+  ('cccccccc-0000-4000-8000-000000000002','a0000000-0000-4000-8000-00000000000a','Shake','snack','2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000003','a0000000-0000-4000-8000-00000000000a','Shake','snack','2026-12-01');" >/dev/null
+edit() {  # $1 log id, $2 expected log revision, $3 sleep after the call (inside the transaction), $4 output file
+  $P -Atc "BEGIN; SET LOCAL ROLE service_role;
+    SELECT public.nutrition_apply_log_edit_v1('a0000000-0000-4000-8000-00000000000a', '$1', $2,
+      '{\"name\":\"Shake\",\"date\":\"2026-12-01\",\"meal\":\"snack\",\"servings\":1,\"calories\":200,\"protein\":30,\"carbs\":5,\"fat\":3,\"food_link\":\"reusable\"}',
+      '{\"name\":\"Shake\",\"expected_revision\":null,\"default_calories\":200,\"default_protein\":30,\"default_carbs\":5,\"default_fat\":3}');
+    SELECT pg_sleep($3); COMMIT;" | grep -E '^[{]' >"$4"; }
+edit cccccccc-0000-4000-8000-000000000002 1 2 "$W/c3a" & a=$!; sleep 0.5
+edit cccccccc-0000-4000-8000-000000000003 1 0 "$W/c3b" & b=$!; wait "$a"; wait "$b"
+c3b_rev=$($P -Atc "SELECT edit_revision FROM public.food_logs WHERE id='cccccccc-0000-4000-8000-000000000003'")
+grep -q '"status": "saved"' "$W/c3a" && grep -qx '{"kind": "food", "status": "conflict"}' "$W/c3b" && [ "$c3b_rev" = 1 ] \
+  && [ "$($P -Atc "SELECT count(*) FROM public.foods WHERE name='Shake'")" = 1 ] \
+  || { echo "FAIL C3 $(cat "$W/c3a") $(cat "$W/c3b") rev=$c3b_rev"; exit 1; }
+echo 'PASS C3 concurrent creation of one reusable food: first wins, second conflicts with no write'
+$P -c "DELETE FROM public.foods WHERE name='Shake'" >/dev/null
+edit cccccccc-0000-4000-8000-000000000003 1 2 "$W/c4a" & a=$!; sleep 0.5
+edit cccccccc-0000-4000-8000-000000000003 1 0 "$W/c4b" & b=$!; wait "$a"; wait "$b"
+grep -q '"status": "saved"' "$W/c4a" && grep -qx '{"kind": "log", "status": "conflict"}' "$W/c4b" \
+  && [ "$($P -Atc "SELECT edit_revision FROM public.food_logs WHERE id='cccccccc-0000-4000-8000-000000000003'")" = 2 ] \
+  || { echo "FAIL C4 $(cat "$W/c4a") $(cat "$W/c4b")"; exit 1; }
+echo 'PASS C4 concurrent edits of one log with the same revision: first wins, second conflicts'
 echo "server_version=$($P -Atc 'show server_version')"
