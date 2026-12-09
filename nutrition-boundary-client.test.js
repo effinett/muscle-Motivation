@@ -201,3 +201,69 @@ test('a database food name is never reused for a personal version', async () => 
   assert.strictEqual(calls, 0);
   assert.strictEqual(el('nuOwnNote').textContent, NU_OWN_TEXT.provider);
 });
+
+/* ── provider vs personal values across surfaces ─────────────────────────── */
+function logsTable(rows, seen) {
+  supabaseClient.from = (t) => {
+    assert.strictEqual(t, 'food_logs');
+    const q = { select(cols) { seen.cols = cols; return q; }, eq() { return q; }, in() { return q; }, order() { return q; },
+      limit() { return Promise.resolve({ data: rows, error: null }); }, then(r) { return Promise.resolve({ data: rows, error: null }).then(r); } };
+    return q;
+  };
+}
+const providerRow = { name: 'Rice', brand: null, source: 'usda', usda_fdc_id: '169756', gtin_upc: null, serving_amount: 1,
+  serving_unit: 'cup', servings: 1, calories: 200, protein: 4, carbs: 45, fat: 0.4, raw_source_data: { fdcId: 169756 } };
+
+test('recents: an edited entry is the member\'s own food, separate from the untouched provider food', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const seen = {};
+  logsTable([Object.assign({}, providerRow, { calories: 180, values_modified: true }), Object.assign({}, providerRow, { values_modified: false })], seen);
+  const out = await nuFetchRecentLogged('u1', 10);
+  assert.match(seen.cols, /values_modified/);
+  assert.strictEqual(out.length, 2, 'never merged with the provider food');
+  const mine = out.find((r) => r.own_version);
+  assert.deepStrictEqual([mine.calories, mine.usda_fdc_id, mine.raw_food, mine.source, mine.provider_ref],
+    [180, null, null, 'manual', { source: 'usda', usda_fdc_id: '169756' }]);
+  const orig = out.find((r) => !r.own_version);
+  assert.deepStrictEqual([orig.calories, orig.usda_fdc_id], [200, '169756']);
+  delete global.NU_WRITE_BOUNDARY;
+  logsTable([providerRow], seen);
+  await nuFetchRecentLogged('u1', 10);
+  assert.doesNotMatch(seen.cols, /values_modified/, 'flag off: the (not yet existing) column is never requested');
+});
+
+test('saved meals: an edited item replays as the member\'s values, with no provider payload or mark', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const seen = {};
+  logsTable([{ id: 'l1', fiber: 2, sugar: null, grams: 158, serving_description: '1 cup', raw_source_data: { fdcId: 169756 }, values_modified: true },
+    { id: 'l2', fiber: 1, sugar: 0, grams: 100, serving_description: null, raw_source_data: { fdcId: 1 }, values_modified: false }], seen);
+  const items = await nuSnapshotMealItems([Object.assign({ id: 'l1' }, providerRow, { calories: 180 }),
+    Object.assign({ id: 'l2' }, providerRow, { name: 'Oats', usda_fdc_id: '1' })]);
+  assert.deepStrictEqual([items[0].own_version, items[0].usda_fdc_id, items[0].raw_food, items[0].calories, items[0].source],
+    [true, null, null, 180, 'manual']);
+  assert.ok(!('raw_source_data' in items[0]) && !('raw' in items[0]));
+  assert.deepStrictEqual([items[1].own_version, items[1].usda_fdc_id, 'values_modified' in items[1]], [undefined, '1', false]);
+});
+
+test('favorites: starring an edited provider entry saves the member\'s own food, not the provider food', () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.nu_pendingSource = null;
+  global.nu_editSource = { log_id: LOG, name: 'Rice', source: 'usda', usda_fdc_id: '169756' };
+  el('nuName').value = 'Rice';
+  openEdit(usdaRow, [200, 4, 45, 0.4]);
+  el('nuName').value = 'Rice';
+  assert.strictEqual(nuFavCandidate().source, 'usda', 'unedited: the provider food');
+  el('nuCalories').value = '180';
+  const fav = nuFavCandidate();
+  assert.deepStrictEqual([fav.source, fav.fdc_id, fav.calories], ['custom', null, 180]);
+  global.nu_editSource = null;
+});
+
+test('labels: "Your version" in Your foods and "Your values" on edited daily entries; AI Quick Log unaffected', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'nutrition.html'), 'utf8');
+  assert.match(html, /if \(l\.values_modified === true\) sub\.push\('<span class="ai-est-badge" title="You edited these values — the original database food is unchanged">Your values<\/span>'\)/);
+  const js = fs.readFileSync(path.join(__dirname, 'nutrition.js'), 'utf8');
+  assert.match(js, /it\.own_version \? \['Your version'\] : \[\]/);
+  const ai = js.slice(js.indexOf('async function nuAiLogItems'), js.indexOf('async function nuAiLogItems') + 2500);
+  assert.doesNotMatch(ai, /own_version|nuPersonalVersion|from\('foods'\)/, 'AI Quick Log resolves provider data only');
+});

@@ -94,6 +94,25 @@ function nuSupplementalV2(src) {
   return out;
 }
 
+// Provider vs personal values (owner decision 2026-12-09). A log the member personally modified
+// (values_modified === true) is reused — recents, saved meals, favorites — as the member's OWN food:
+// its own identity key (never merged with, or shown as, the provider food), no provider payload,
+// so it reopens with the member's values and never carries a provider mark. `provider_ref` keeps
+// the original source for the label only. Unmodified and unknown-history (null) items are unchanged.
+function nuPersonalVersion(item) {
+  if (!item || item.values_modified !== true) return item;
+  var ref = item.source === 'off' ? { source: 'off', gtin_upc: item.gtin_upc || null }
+    : (item.usda_fdc_id != null ? { source: 'usda', usda_fdc_id: String(item.usda_fdc_id) } : null);
+  var out = {};
+  Object.keys(item).forEach(function (k) { out[k] = item[k]; });
+  out.food_key = 'mine:' + (ref ? ref.source + ':' + (ref.usda_fdc_id || ref.gtin_upc || '') + ':' : '') +
+    String(item.name || '').trim().toLowerCase();
+  out.source = 'manual'; out.usda_fdc_id = null; out.gtin_upc = null;
+  out.raw_food = null; out.raw_source_data = null; out.raw = null;
+  out.own_version = true; out.provider_ref = ref;
+  return out;
+}
+
 // v2 totals across entries (a day, a meal, a saved meal). Values are numbers (known, incl. 0) or
 // null (unknown). state: 'complete' (all known) | 'incomplete' (some unknown: the total covers the
 // known ones only) | 'unavailable' (none known, or no entries). Never fabricates precision.
@@ -1781,6 +1800,7 @@ if (typeof module !== 'undefined' && module.exports) {
     nuScaleMacros: nuScaleMacros,
     nuScaleSupplementalV2: nuScaleSupplementalV2,
     nuSupplementalV2: nuSupplementalV2,
+    nuPersonalVersion: nuPersonalVersion,
     nuSumSupplementalV2: nuSumSupplementalV2,
     nuFormatSupplementalV2: nuFormatSupplementalV2,
     nuScalePer100: nuScalePer100,

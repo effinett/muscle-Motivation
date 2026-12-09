@@ -1053,7 +1053,8 @@ function nuRenderOwnResults(q) {
     '<div class="nu-usda-group">Your foods</div>' +
     nu_ownMatches.map(function (it, i) {
       var dm = FoodDisplay.buildFoodDisplay(it);
-      var meta = [it.own === 'favorite' ? 'Favorite' : 'Recent'].concat(dm.secondaryParts.map(nuEsc));
+      var meta = [it.own === 'favorite' ? 'Favorite' : 'Recent'].concat(it.own_version ? ['Your version'] : [])
+        .concat(dm.secondaryParts.map(nuEsc));
       return '<div class="nu-usda-row">' +
           '<button type="button" class="nu-usda-open" onclick="nuPickOwn(' + i + ')" title="' + nuEsc(dm.fullName) + '">' +
             '<span class="nu-usda-main">' +
@@ -2134,7 +2135,11 @@ function nuFavCandidate() {
   // Editing a USDA-logged entry: keep the food's USDA identity as long as the
   // name is untouched — the SAME rule nuSave uses for provenance. A renamed
   // entry is a different food, so it falls through to the custom key.
-  if (nu_editSource && name && (name === nu_editSource.name || nu_editSource.source === 'off')) {
+  // Personal values (draft boundary flag): an edited provider entry is favorited as the member's
+  // own food, never as the provider food carrying edited numbers.
+  var personal = window.NU_WRITE_BOUNDARY === true && ((typeof nuOwnCustomized === 'function' && nuOwnCustomized()) ||
+    (nu_existingSource && nu_existingSource.values_modified === true));
+  if (nu_editSource && name && !personal && (name === nu_editSource.name || nu_editSource.source === 'off')) {
     if (nu_editSource.source === 'off') {
       if (typeof nqKey !== 'function') return null;
       return { food_key: nqKey(nu_editSource), food_name: name, brand_name: nu_editSource.brand,
@@ -2252,15 +2257,17 @@ async function nuFetchRecentLogged(userId, limit) {
   try {
     var res = await supabaseClient
       .from('food_logs')
-      .select('name, brand, source, usda_fdc_id, gtin_upc, serving_amount, serving_unit, servings, calories, protein, carbs, fat, raw_source_data')
+      .select('name, brand, source, usda_fdc_id, gtin_upc, serving_amount, serving_unit, servings, calories, protein, carbs, fat, raw_source_data' +
+        (window.NU_WRITE_BOUNDARY === true ? ', values_modified' : ''))   // draft boundary column (flag only)
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(60);
     if (res.error) throw res.error;
     var seen = {}, out = [];
     (res.data || []).forEach(function (l) {
-      var key = l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
-        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name });
+      l = nuPersonalVersion(l);   // a personally modified entry is reused as the member's own food
+      var key = l.food_key || (l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
+        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }));
       if (!key || seen[key]) return;
       seen[key] = true;
       var div = (+l.servings > 0) ? +l.servings : 1;
@@ -2278,6 +2285,7 @@ async function nuFetchRecentLogged(userId, limit) {
         brand: l.brand || null, gtin_upc: l.gtin_upc || null,
         serving_unit: l.serving_unit || null,
         serving_amount: l.serving_amount != null ? l.serving_amount : null,
+        own_version: !!l.own_version, provider_ref: l.provider_ref || null,
       });
     });
     return out.slice(0, limit || 10);
@@ -2502,7 +2510,8 @@ async function nuSnapshotMealItems(rows) {
   try {
     var res = await supabaseClient
       .from('food_logs')
-      .select('id, fiber, sugar, grams, serving_description, raw_source_data')
+      .select('id, fiber, sugar, grams, serving_description, raw_source_data' +
+        (window.NU_WRITE_BOUNDARY === true ? ', values_modified' : ''))   // draft boundary column (flag only)
       .in('id', rows.map(function (r) { return r.id; }));
     if (!res.error) (res.data || []).forEach(function (x) { extras[x.id] = x; });
   } catch (e) { console.error('nuSnapshotMealItems extras error:', e); }
@@ -2529,7 +2538,13 @@ async function nuSnapshotMealItems(rows) {
       fiber: ex.fiber != null ? nuRound1((+ex.fiber || 0) / div) : null,
       sugar: ex.sugar != null ? nuRound1((+ex.sugar || 0) / div) : null,
       raw_food: ex.raw_source_data || null,
+      values_modified: ex.values_modified === true ? true : undefined,
     };
+  }).map(function (item) {
+    var mine = nuPersonalVersion(item);   // personal values replay as the member's own food
+    if (mine !== item) delete mine.raw_source_data, delete mine.raw;
+    else delete item.values_modified;
+    return mine;
   });
 }
 
