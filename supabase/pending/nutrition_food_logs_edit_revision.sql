@@ -10,6 +10,9 @@
 --     the enforcement-boundary decision in docs/nutrition-atomic-serving-edit-design.md.
 --   * Existing rows start at 1. No nutrition value is read, interpreted or changed.
 --   * updated_at stays display metadata; it is not the concurrency token.
+--   * Deleting a reusable food sets linked logs' food_id to NULL (FK ON DELETE SET NULL), which is an
+--     update: it advances those logs' revisions, so an open edit of such a log gets a conflict.
+--     Intended — the link the editor saw has changed.
 --   * Superusers and table owners can disable triggers; those writers are governed separately.
 BEGIN;
 

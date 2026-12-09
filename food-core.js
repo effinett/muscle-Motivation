@@ -1683,8 +1683,29 @@ function nuMatchOwnFoods(query, items, limit) {
 
 /* ── Node exports (guarded — browsers ignore this block) ───────────────── */
 // Pure resolution logic only: no UI, no persistence, no fetch wrappers.
+// Moved verbatim from nutrition.js (2026-12-09) so the trusted nutrition write boundary
+// and the browser rescale serving totals with one implementation.
+// Rescale a log's stored grams/fiber/sugar TOTALS from its current servings to
+// `newServings`. Pure. Returns only known values that change; unknown (null or
+// non-numeric) values are left out so they stay unknown, and an unusable or
+// unchanged servings count returns null (nothing to write).
+function nuRescaleServingTotals(current, newServings) {
+  if (!current) return null;
+  var oldQ = +current.servings, newQ = +newServings;
+  if (!(oldQ > 0) || !(newQ > 0) || oldQ === newQ) return null;
+  var out = null;
+  ['grams', 'fiber', 'sugar'].forEach(function (k) {
+    var v = current[k];
+    if (v == null || v === '' || !isFinite(+v)) return;
+    out = out || {};
+    out[k] = nuRound1(+v / oldQ * newQ);
+  });
+  return out;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    nuRescaleServingTotals: nuRescaleServingTotals,
     nuRound: nuRound,
     nuRound1: nuRound1,
     nuScaleMacros: nuScaleMacros,

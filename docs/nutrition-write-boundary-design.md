@@ -40,7 +40,7 @@ browser (new client) ──Bearer JWT──▶ /api/nutrition-write  (Vercel, No
                                      • food-core.js scaling (same shared math the client displays)
                                      │  service role
                                      ▼
-                        public.nutrition_apply_log_edit_v1(...)   SECURITY DEFINER, service_role only
+                        public.nutrition_apply_log_edit_v1(...)   SECURITY INVOKER, service_role only
                         • lock log row (owner-checked), compare log revision
                         • lock/insert reusable food, compare food revision
                         • write; any conflict or error ⇒ nothing written
@@ -108,6 +108,32 @@ this boundary until migrated; their quarantine stays client-side and must be des
 **Rollback:** remove enforcement first (legacy writes resume), then disable the flag, then the
 function/route. Revision columns can stay (harmless) or be dropped by their recovery scripts.
 Disabling a flag does not undo data. No rollback rewrites nutrition values.
+
+## Independent review (2026-12-09) and dispositions
+
+A separate reviewer examined slices 1–2 at `b537957` and ran its own attacks: **no blockers**; every
+write is scoped to `p_user_id`, `search_path` is empty, only `service_role` can execute, and every
+conflict/not-found/invalid path returns before writing. Findings and dispositions:
+
+1. *Important — no size/precision bounds.* Fixed: proposed generous bounds enforced in SQL
+   (`nutrition_number_ok`: 0..1,000,000, ≤ 6 decimals; servings ≤ 10,000; name 1–200 chars with a
+   visible character; date 2000-01-01..today+366; request ≤ 4 KB) and mirrored in
+   `nutrition-write-core.js` for immediate feedback. Product may tighten them.
+2. *19-digit food revision raised instead of `invalid_input`.* Fixed (range-checked).
+3. *Spurious conflicts against provider rows.* Resolved by `name_reserved` before any comparison.
+4. *Deleting a reusable food advances linked logs' revisions* (FK `SET NULL` is an update). Kept and
+   documented: the link the editor saw has changed, so a conflict is correct.
+5. *Possible deadlock with direct food deletes.* No partial write is possible; the route maps
+   `40P01`/`40001` to the retryable error.
+6. *Rollback order.* Slice-1 recovery now refuses while slice 2 is applied (test R3).
+7. *Servings change without known supplemental totals.* The database now rejects it
+   (`field: supplemental`); renaming a provider/community/quarantined log keeps its link (`keep`).
+8. *Test gaps.* B7 asserts the exact field for 23 invalid inputs; B11 proves another member's
+   same-named food is ignored; overflow, precision, whitespace and JSON-null cases added.
+9. *Definer trusted only its ACL.* The function is now `SECURITY INVOKER` (service_role already has
+   the needed privileges), so a mistaken grant to client roles would still be bound by RLS. At R3,
+   also revoke client `TRUNCATE`/`TRIGGER` on `food_logs` and `foods` (row triggers do not fire on
+   `TRUNCATE`); that is a permission change requiring its own approval.
 
 ## v2 nutrients (decision 4)
 

@@ -261,23 +261,7 @@ async function nuSaveLog(userId, entry) {
   return await supabaseClient.from('food_logs').insert(row).select().single();
 }
 
-// Rescale a log's stored grams/fiber/sugar TOTALS from its current servings to
-// `newServings`. Pure. Returns only known values that change; unknown (null or
-// non-numeric) values are left out so they stay unknown, and an unusable or
-// unchanged servings count returns null (nothing to write).
-function nuRescaleServingTotals(current, newServings) {
-  if (!current) return null;
-  var oldQ = +current.servings, newQ = +newServings;
-  if (!(oldQ > 0) || !(newQ > 0) || oldQ === newQ) return null;
-  var out = null;
-  ['grams', 'fiber', 'sugar'].forEach(function (k) {
-    var v = current[k];
-    if (v == null || v === '' || !isFinite(+v)) return;
-    out = out || {};
-    out[k] = nuRound1(+v / oldQ * newQ);
-  });
-  return out;
-}
+// nuRescaleServingTotals lives in food-core.js (shared with the server write boundary).
 
 // Read the current totals before making any writes; a failed or missing read
 // must stop the edit rather than silently saving inconsistent serving totals.

@@ -3,7 +3,8 @@
 -- nutrition_food_logs_edit_revision.sql first. Adds:
 --   * foods.edit_revision (same server-maintained rule as food_logs);
 --   * public.nutrition_apply_log_edit_v1: the atomic, version-aware edit used ONLY by the trusted
---     server route (service_role). It never derives nutrition values: the route computes them with
+--     server route (service_role). SECURITY INVOKER: it runs with service_role's own privileges, so
+--     a future ACL mistake granting EXECUTE to client roles would still leave them bound by RLS. It never derives nutrition values: the route computes them with
 --     the shared JS core and quarantine rules; this function locks, compares revisions and writes.
 -- Also adds food_logs.values_modified (NULL = unknown/history, never reinterpreted; false = provider
 -- values as picked; true = personally modified), set only by the route, so every surface can tell
@@ -38,6 +39,13 @@ CREATE TRIGGER foods_set_edit_revision
   BEFORE INSERT OR UPDATE ON public.foods
   FOR EACH ROW EXECUTE FUNCTION public.foods_set_edit_revision();
 
+-- Finite, non-negative, at most 1,000,000 and at most 6 decimal places.
+CREATE FUNCTION public.nutrition_number_ok(v numeric)
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT v >= 0 AND v <= 1000000 AND v = round(v, 6) $$;
+REVOKE ALL ON FUNCTION public.nutrition_number_ok(numeric) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nutrition_number_ok(numeric) TO service_role;
+
 -- p_log  (closed): name, date, meal, servings, calories, protein, carbs, fat  — required;
 --                  grams, fiber, sugar — optional: key absent = unchanged, JSON null = unknown;
 --                  values_modified — optional JSON boolean: absent = unchanged;
@@ -53,7 +61,7 @@ CREATE FUNCTION public.nutrition_apply_log_edit_v1(
   p_user_id uuid, p_log_id uuid, p_expected_revision bigint, p_log jsonb, p_food jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
@@ -64,11 +72,12 @@ DECLARE
   v_new_rev bigint;
   v_link text;
   v_key text;
-  v_num numeric;
+  v_old record;
 BEGIN
   -- Closed, typed input. JSON numbers are always finite (no NaN/Infinity in JSON).
   IF p_user_id IS NULL OR p_log_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision < 1
-     OR p_log IS NULL OR jsonb_typeof(p_log) <> 'object' THEN
+     OR p_log IS NULL OR jsonb_typeof(p_log) <> 'object'
+     OR pg_column_size(p_log) + coalesce(pg_column_size(p_food), 0) > 4096 THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'request');
   END IF;
   FOR v_key IN SELECT jsonb_object_keys(p_log) LOOP
@@ -76,14 +85,19 @@ BEGIN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'log');
     END IF;
   END LOOP;
-  IF jsonb_typeof(p_log->'name') IS DISTINCT FROM 'string' OR btrim(p_log->>'name') = '' THEN
+  -- Proposed bounds (generous; product may tighten): name 1-200 chars with a visible character;
+  -- numbers 0..1,000,000 with at most 6 decimals; servings 0 < x <= 10,000; date 2000-01-01..today+366.
+  IF jsonb_typeof(p_log->'name') IS DISTINCT FROM 'string' OR (p_log->>'name') !~ '[^[:space:]]'
+     OR length(p_log->>'name') > 200 THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'name');
   END IF;
   IF jsonb_typeof(p_log->'date') IS DISTINCT FROM 'string' OR (p_log->>'date') !~ '^\d{4}-\d{2}-\d{2}$' THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'date');
   END IF;
   BEGIN
-    PERFORM (p_log->>'date')::date;
+    IF (p_log->>'date')::date NOT BETWEEN date '2000-01-01' AND current_date + 366 THEN
+      RETURN jsonb_build_object('status', 'invalid_input', 'field', 'date');
+    END IF;
   EXCEPTION WHEN others THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'date');
   END;
@@ -91,18 +105,21 @@ BEGIN
      OR (p_log->>'meal') NOT IN ('breakfast','lunch','dinner','snack') THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'meal');
   END IF;
-  IF (CASE WHEN jsonb_typeof(p_log->'servings') = 'number' THEN (p_log->>'servings')::numeric <= 0 ELSE true END) THEN
+  IF (CASE WHEN jsonb_typeof(p_log->'servings') = 'number'
+          THEN NOT public.nutrition_number_ok((p_log->>'servings')::numeric) OR (p_log->>'servings')::numeric <= 0
+               OR (p_log->>'servings')::numeric > 10000
+          ELSE true END) THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'servings');
   END IF;
   FOREACH v_key IN ARRAY ARRAY['calories','protein','carbs','fat'] LOOP
-    IF (CASE WHEN jsonb_typeof(p_log->v_key) = 'number' THEN (p_log->>v_key)::numeric < 0 ELSE true END) THEN
+    IF (CASE WHEN jsonb_typeof(p_log->v_key) = 'number' THEN NOT public.nutrition_number_ok((p_log->>v_key)::numeric) ELSE true END) THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', v_key);
     END IF;
   END LOOP;
   FOREACH v_key IN ARRAY ARRAY['grams','fiber','sugar'] LOOP
     IF p_log ? v_key AND (CASE jsonb_typeof(p_log->v_key)
                              WHEN 'null' THEN false
-                             WHEN 'number' THEN (p_log->>v_key)::numeric < 0
+                             WHEN 'number' THEN NOT public.nutrition_number_ok((p_log->>v_key)::numeric)
                              ELSE true END) THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', v_key);
     END IF;
@@ -126,29 +143,41 @@ BEGIN
         RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food');
       END IF;
     END LOOP;
-    IF jsonb_typeof(p_food->'name') IS DISTINCT FROM 'string' OR btrim(p_food->>'name') = '' THEN
+    IF jsonb_typeof(p_food->'name') IS DISTINCT FROM 'string' OR (p_food->>'name') !~ '[^[:space:]]'
+       OR length(p_food->>'name') > 200 THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food_name');
     END IF;
     IF NOT (p_food ? 'expected_revision') OR NOT (jsonb_typeof(p_food->'expected_revision') = 'null'
         OR (jsonb_typeof(p_food->'expected_revision') = 'number'
-            AND (p_food->>'expected_revision') ~ '^[1-9][0-9]{0,18}$')) THEN
+            AND (p_food->>'expected_revision') ~ '^[1-9][0-9]{0,18}$'
+            AND (p_food->>'expected_revision')::numeric <= 9223372036854775807)) THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food_revision');
     END IF;
     FOREACH v_key IN ARRAY ARRAY['default_calories','default_protein','default_carbs','default_fat'] LOOP
-      IF (CASE WHEN jsonb_typeof(p_food->v_key) = 'number' THEN (p_food->>v_key)::numeric < 0 ELSE true END) THEN
+      IF (CASE WHEN jsonb_typeof(p_food->v_key) = 'number' THEN NOT public.nutrition_number_ok((p_food->>v_key)::numeric) ELSE true END) THEN
         RETURN jsonb_build_object('status', 'invalid_input', 'field', v_key);
       END IF;
     END LOOP;
   END IF;
 
   -- Lock the owned log. Missing, deleted and other users' rows are indistinguishable.
-  SELECT l.edit_revision, l.food_id INTO v_rev, v_food_id
+  SELECT l.edit_revision, l.food_id, l.servings, l.grams, l.fiber, l.sugar INTO v_old
   FROM public.food_logs l WHERE l.id = p_log_id AND l.user_id = p_user_id FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status', 'not_found');
   END IF;
+  v_rev := v_old.edit_revision;
+  v_food_id := v_old.food_id;
   IF v_rev <> p_expected_revision THEN
     RETURN jsonb_build_object('status', 'conflict', 'kind', 'log');
+  END IF;
+  -- A servings change must carry every KNOWN supplemental total (rescaled by the shared core);
+  -- otherwise stale grams/fiber/sugar would survive. Unknown (NULL) values may stay absent.
+  IF v_old.servings IS DISTINCT FROM (p_log->>'servings')::numeric AND (
+       (v_old.grams IS NOT NULL AND NOT p_log ? 'grams') OR
+       (v_old.fiber IS NOT NULL AND NOT p_log ? 'fiber') OR
+       (v_old.sugar IS NOT NULL AND NOT p_log ? 'sugar')) THEN
+    RETURN jsonb_build_object('status', 'invalid_input', 'field', 'supplemental');
   END IF;
 
   -- Version-aware reusable definition (manual identity: user_id + name). First commit wins.

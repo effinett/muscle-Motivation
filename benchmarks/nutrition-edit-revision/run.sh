@@ -24,7 +24,7 @@ REC="$ROOT/supabase/pending/nutrition_food_logs_edit_revision_recovery.sql"
 MIG2="$ROOT/supabase/pending/nutrition_write_boundary_v1.sql"
 REC2="$ROOT/supabase/pending/nutrition_write_boundary_v1_recovery.sql"
 cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" \
-  "$MIG2" "$HERE/boundary-tests.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" >"$OUT/combined.sql"
+  "$MIG2" "$HERE/boundary-tests.sql" "$HERE/order-guard-pre.sql" "$REC" "$HERE/order-guard-post.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" >"$OUT/combined.sql"
 echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
 echo "boundary_migration_sha256=$(sha256sum "$MIG2" | cut -d' ' -f1)"
@@ -35,7 +35,7 @@ LOG="$OUT/harness/evidence/nutrition-db.log"
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
 grep -oE 'PASS [TRB][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 20 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 22 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"
