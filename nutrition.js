@@ -189,6 +189,22 @@ async function nuUpsertFood(userId, food, src) {
  * Editing a provider-sourced entry (USDA / Open Food Facts) never changes the provider food.
  * When the member changes its nutrition values, a quiet panel explains that and offers to keep
  * the edited values as a separate reusable manual food under a distinct name. No dialogs. */
+// A community (Open Food Facts) source reopened WITHOUT its payload opens the editable form. If the
+// member changes the values, they are the member's own (draft boundary flag): saved without the
+// provider source, so personal values are never stored as Open Food Facts data.
+var nu_pendingBaseline = null;
+function nuPendingBaselineCapture() {
+  nu_pendingBaseline = nu_pendingSource ? ['nuCalories', 'nuProtein', 'nuCarbs', 'nuFat'].map(function (id) {
+    return +document.getElementById(id).value || 0;
+  }) : null;
+}
+function nuPendingCustomized() {
+  if (!nu_pendingBaseline) return false;
+  return ['nuCalories', 'nuProtein', 'nuCarbs', 'nuFat'].some(function (id, i) {
+    return (+document.getElementById(id).value || 0) !== nu_pendingBaseline[i];
+  });
+}
+
 var NU_OWN_TEXT = {
   manual: 'You already have a food with this name — saving will update it with these values.',
   provider: 'That name belongs to a database food. Choose another name for your version.',
@@ -639,6 +655,7 @@ async function nuSave(opts) {
     // Keep community provenance even if the displayed name was edited. USDA
     // keeps its existing name-intact rule; manual foods have no source object.
     var src = (nu_pendingSource && (nu_pendingSource.name === name || nuIsUnverified(nu_pendingSource))) ? nu_pendingSource : null;
+    if (src && window.NU_WRITE_BOUNDARY === true && nuPendingCustomized()) src = null;   // personal values
     var res = await nuSaveLog(uid, {
       id: document.getElementById('nuFoodId').value || null,
       name: name, meal: meal, servings: servings,
@@ -1108,6 +1125,7 @@ function nuPickOwn(i) {
   document.getElementById('nuProtein').value  = item.protein  != null ? item.protein  : '';
   document.getElementById('nuCarbs').value    = item.carbs    != null ? item.carbs    : '';
   document.getElementById('nuFat').value       = item.fat      != null ? item.fat      : '';
+  nuPendingBaselineCapture();   // a community source reopened in the editable form
   // A custom food has one saved serving, so only a bare count applies ("2 shakes").
   document.getElementById('nuServings').value =
     (nu_searchQty && !nu_searchQty.unit && +nu_searchQty.quantity > 0) ? +nu_searchQty.quantity : 1;
@@ -2059,6 +2077,7 @@ var nu_existingSource = null; // original log identity, regardless of name or fa
 // BOTH modal entry points (nuOpenModal, nuOpenModalWithFood) so they can't drift.
 function nuResetModalState() {
   nuOwnReset(null);
+  nu_pendingBaseline = null;
   nu_boundaryInsertId = null;
   nuCancelZeroTelemetry();
   nu_searchQty = null; nu_cardQty = null;
@@ -2345,6 +2364,7 @@ function nuOpenModalWithFood(item, opts) {
   document.getElementById('nuProtein').value  = item.protein  != null ? item.protein  : '';
   document.getElementById('nuCarbs').value    = item.carbs    != null ? item.carbs    : '';
   document.getElementById('nuFat').value       = item.fat      != null ? item.fat      : '';
+  nuPendingBaselineCapture();   // a community source reopened in the editable form
   document.getElementById('nuServings').value = 1;
   nuShowForm(false);
   setTimeout(function () { document.getElementById('nuServings').focus(); }, 60);
@@ -2719,8 +2739,10 @@ function nuModalMarkup() {
             '<label class="nu-own-toggle"><input type="checkbox" id="nuOwnSave" onchange="nuOwnToggle()">' +
               '<span>Also save as my own food</span></label>' +
             '<div class="nu-own-body" id="nuOwnBody" style="display:none;">' +
-              '<label class="field-label" for="nuOwnName">Name for your food</label>' +
-              '<input type="text" id="nuOwnName" maxlength="200" autocomplete="off" oninput="nuOwnNameChanged()" onblur="nuOwnCheckName()">' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="nuOwnName">Name for your food</label>' +
+                '<input type="text" id="nuOwnName" maxlength="200" autocomplete="off" oninput="nuOwnNameChanged()" onblur="nuOwnCheckName()">' +
+              '</div>' +
               '<div class="nu-own-note" id="nuOwnNote" aria-live="polite"></div>' +
             '</div>' +
           '</div>' +

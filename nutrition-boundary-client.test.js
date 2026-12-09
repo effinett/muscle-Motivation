@@ -267,3 +267,18 @@ test('labels: "Your version" in Your foods and "Your values" on edited daily ent
   const ai = js.slice(js.indexOf('async function nuAiLogItems'), js.indexOf('async function nuAiLogItems') + 2500);
   assert.doesNotMatch(ai, /own_version|nuPersonalVersion|from\('foods'\)/, 'AI Quick Log resolves provider data only');
 });
+
+test('a community food reopened in the editable form saves changed values as the member\'s own, never as Open Food Facts', () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.nu_pendingSource = { name: 'Granola bar', source: 'off', gtin_upc: '00731234500015' };
+  ['nuCalories', 'nuProtein', 'nuCarbs', 'nuFat'].forEach((id, i) => { el(id).value = String([190, 4, 29, 7][i]); });
+  nuPendingBaselineCapture();
+  assert.strictEqual(nuPendingCustomized(), false, 'unchanged: still the community food');
+  el('nuCalories').value = '150';
+  assert.strictEqual(nuPendingCustomized(), true);
+  const js = fs.readFileSync(path.join(__dirname, 'nutrition.js'), 'utf8');
+  assert.match(js, /if \(src && window\.NU_WRITE_BOUNDARY === true && nuPendingCustomized\(\)\) src = null;/);
+  assert.strictEqual((js.match(/nuPendingBaselineCapture\(\);/g) || []).length, 2, 'both editable reopen paths capture a baseline');
+  global.nu_pendingSource = null; nuPendingBaselineCapture();
+  assert.strictEqual(nuPendingCustomized(), false);
+});
