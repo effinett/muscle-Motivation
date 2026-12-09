@@ -2,17 +2,19 @@
 # Disposable, synthetic-only validation of the DRAFT food_logs edit-revision migration.
 # Never point this at production or a shared database. Run as a NON-ROOT user with no PG* variables.
 #
-#   HARNESS=<#186 checkout>/benchmarks/nutrition-db APP=<nutrition checkout> \
+#   HARNESS=<#193 checkout>/benchmarks/nutrition-db APP=<nutrition checkout> \
 #     PGBIN=/usr/lib/postgresql/17/bin bash benchmarks/nutrition-edit-revision/run.sh [--pg16]
 #
 # 1) Through the #186 harness: preseed -> migration -> tests -> rollback -> rollback check ->
-#    migration again, then the harness's full nutrition persistence/RLS suite on the migrated table.
+#    migration again, then the harness's full nutrition persistence/RLS suite on the migrated table,
+#    which must pass completely with the migration's trigger named as the exact expected set.
 # 2) A separate disposable cluster: two concurrent sessions on one row, plus a stale-token check.
 set -euo pipefail
 [ "$(id -u)" != 0 ] || { echo 'run as a non-root user'; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-HARNESS=${HARNESS:?set HARNESS to the #186 benchmarks/nutrition-db directory}
+HARNESS=${HARNESS:?set HARNESS to the #193 benchmarks/nutrition-db directory}
+grep -q MM_EXPECTED_USER_TRIGGERS "$HARNESS/run.js" || { echo 'harness lacks explicit trigger expectations (#193)'; exit 2; }
 APP=${APP:?set APP to the nutrition checkout}
 PGBIN=${PGBIN:?set PGBIN}
 MODE=${1:-}
@@ -22,18 +24,11 @@ REC="$ROOT/supabase/pending/nutrition_food_logs_edit_revision_recovery.sql"
 cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" >"$OUT/combined.sql"
 echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
-WORK="$OUT/harness" APP="$APP" PGBIN="$PGBIN" EXTRA_SQL="$OUT/combined.sql" \
+MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision WORK="$OUT/harness" APP="$APP" PGBIN="$PGBIN" EXTRA_SQL="$OUT/combined.sql" \
   bash "$HARNESS/run-isolated.sh" $MODE >"$OUT/harness.out" 2>&1 || true
 LOG="$OUT/harness/evidence/nutrition-db.log"
 [ -f "$LOG" ] || { tail -20 "$OUT/harness.out"; echo 'FAIL harness did not reach the nutrition suite'; exit 1; }
-# Exactly one expected difference: #186 T14 asserts the baseline has no user triggers on the
-# nutrition tables, which this migration deliberately adds. Anything else is a real failure.
-fails=$(grep -c '^not ok ' "$LOG" || true)
-if [ "$fails" != 0 ]; then
-  [ "$fails" = 1 ] && grep -q '^not ok [0-9]* - T14 ' "$LOG" && grep -q 'no user triggers on nutrition tables' "$LOG" \
-    || { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL unexpected nutrition suite failure'; exit 1; }
-  echo 'EXPECTED #186 T14 baseline "no user triggers" assertion differs (trigger added); provenance covered by T7'
-fi
+grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
 grep -oE 'PASS [TR][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
 [ "$(grep -oE 'PASS [TR][0-9]' "$OUT/harness.out" | sort -u | wc -l)" = 8 ] || { echo 'FAIL missing SQL checks'; exit 1; }
