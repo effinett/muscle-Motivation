@@ -41,7 +41,8 @@ function nwRefuse(status, field) {
 
 function nwFinite(v) { return typeof v === 'number' && isFinite(v); }
 
-function nwNonBlank(v) { return typeof v === 'string' && /\S/.test(v) && v.length <= NW_MAX_NAME; }
+// Control characters (incl. NUL, which PostgreSQL text cannot hold) are refused, never passed on.
+function nwNonBlank(v) { return typeof v === 'string' && /\S/.test(v) && v.length <= NW_MAX_NAME && !/[\u0000-\u001f\u007f]/.test(v); }
 
 // Finite, 0..1,000,000, at most 6 decimal places (same rule as public.nutrition_number_ok).
 function nwBounded(v) {
@@ -58,7 +59,9 @@ function nwFoodRevision(v) {
 
 function nwKnown(v) { return v != null && v !== '' && isFinite(+v); }
 
-function nwOptText(v, max) { return v == null || (typeof v === 'string' && v.length >= 1 && v.length <= max); }
+function nwOptText(v, max) {
+  return v == null || (typeof v === 'string' && v.length >= 1 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v));
+}
 
 // A fresh provider pick (per-serving values) → { ok, pSource, supplemental } | refusal.
 // Quarantine identity and the existing plausibility rule are enforced here with the shared modules.
@@ -75,7 +78,7 @@ function nwPlanSource(src, per, servings, deps) {
   }
   if (!nwOptText(src.brand, 200) || !nwOptText(src.serving_description, 200) || !nwOptText(src.serving_unit, 40) ||
       !nwOptText(src.data_type, 40) || (src.gtin_upc != null && !/^[0-9]{8,14}$/.test(String(src.gtin_upc))) ||
-      (src.serving_amount != null && !nwBounded(src.serving_amount)) ||
+      (src.serving_amount != null && (!nwBounded(src.serving_amount) || src.serving_amount <= 0)) ||
       (src.raw != null && (typeof src.raw !== 'object' || Array.isArray(src.raw)))) {
     return nwRefuse('invalid_input', 'source');
   }

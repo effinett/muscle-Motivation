@@ -5,6 +5,6 @@ DO $$ BEGIN
   THEN RAISE EXCEPTION 'R1 column remains'; END IF;
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='food_logs_set_edit_revision') THEN RAISE EXCEPTION 'R1 trigger remains'; END IF;
   IF to_regprocedure('public.food_logs_set_edit_revision()') IS NOT NULL THEN RAISE EXCEPTION 'R1 function remains'; END IF;
-  IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='food_logs') <> 4 THEN RAISE EXCEPTION 'R1 policies changed'; END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='food_logs') IS DISTINCT FROM 4 THEN RAISE EXCEPTION 'R1 policies changed'; END IF;
   RAISE NOTICE 'PASS R1 rollback removes only the revision mechanism';
 END $$;

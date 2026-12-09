@@ -29,7 +29,8 @@ ENF="$ROOT/supabase/pending/nutrition_write_boundary_enforce.sql"
 ENFREC="$ROOT/supabase/pending/nutrition_write_boundary_enforce_recovery.sql"
 cat "$HERE/preseed.sql" "$MIG" "$HERE/tests.sql" "$REC" "$HERE/rollback-check.sql" "$MIG" \
   "$MIG2" "$HERE/boundary-tests.sql" "$HERE/order-guard-pre.sql" "$REC" "$HERE/order-guard-post.sql" "$REC2" "$HERE/boundary-rollback-check.sql" "$MIG2" \
-  "$MON" "$HERE/rollout-monitor-tests.sql" "$ENF" "$HERE/rollout-enforce-tests.sql" "$ENFREC" \
+  "$MON" "$HERE/rollout-monitor-tests.sql" "$ENF" "$HERE/rollout-enforce-tests.sql" \
+  "$HERE/order-guard-pre.sql" "$REC2" "$HERE/order-guard-enforce-post.sql" "$ENFREC" \
   "$HERE/rollout-recovery-tests.sql" "$MONREC" "$HERE/rollout-final-check.sql" >"$OUT/combined.sql"
 echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
@@ -41,7 +42,7 @@ LOG="$OUT/harness/evidence/nutrition-db.log"
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
 grep -oE 'PASS [TRBNEMF][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRBNEMF][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 35 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRBNEMF][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 37 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"
@@ -68,6 +69,8 @@ stale=$($P -Atc "BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request
   SELECT count(*) FROM u; COMMIT;" | grep -E '^[0-9]+$')
 [ "$stale" = 0 ] || { echo "FAIL C2 stale token updated $stale rows"; exit 1; }
 echo 'PASS C2 an update conditioned on the stale revision changes nothing'
+if $P -f "$ENF" >/dev/null 2>&1; then echo 'FAIL C0 enforcement applied without the boundary'; exit 1; fi
+echo 'PASS C0 enforcement refuses to apply before the boundary exists'
 $P -f "$MIG2" >/dev/null
 $P -c "INSERT INTO public.food_logs (id,user_id,name,meal,date) VALUES
   ('cccccccc-0000-4000-8000-000000000002','a0000000-0000-4000-8000-00000000000a','Shake','snack','2026-12-01'),
@@ -92,5 +95,18 @@ grep -q '"status": "saved"' "$W/c4a" && grep -qx '{"kind": "log", "status": "con
   && [ "$($P -Atc "SELECT edit_revision FROM public.food_logs WHERE id='cccccccc-0000-4000-8000-000000000003'")" = 2 ] \
   || { echo "FAIL C4 $(cat "$W/c4a") $(cat "$W/c4b")"; exit 1; }
 echo 'PASS C4 concurrent edits of one log with the same revision: first wins, second conflicts'
+ins() {  # concurrent retries of ONE new entry (same client id)
+  $P -Atc "BEGIN; SET LOCAL ROLE service_role;
+    SELECT public.nutrition_insert_log_v1('a0000000-0000-4000-8000-00000000000a', 'cccccccc-0000-4000-8000-0000000000c5',
+      '{\"name\":\"Bar\",\"date\":\"2026-12-01\",\"meal\":\"snack\",\"servings\":1,\"calories\":200,\"protein\":10,\"carbs\":20,\"fat\":8}',
+      '{\"name\":\"Bar\",\"mode\":\"same_name\",\"expected_revision\":null,\"default_calories\":200,\"default_protein\":10,\"default_carbs\":20,\"default_fat\":8}',
+      '{\"source\":\"manual\"}');
+    SELECT pg_sleep($1); COMMIT;" | grep -E '^[{]' >"$2"; }
+ins 2 "$W/c5a" & a=$!; sleep 0.5; ins 0 "$W/c5b" & b=$!; wait "$a"; wait "$b"
+grep -q '"status": "saved"' "$W/c5a" && grep -q '"status": "already_saved"' "$W/c5b" \
+  && [ "$($P -Atc "SELECT count(*) FROM public.food_logs WHERE id='cccccccc-0000-4000-8000-0000000000c5'")" = 1 ] \
+  && [ "$($P -Atc "SELECT count(*) FROM public.foods WHERE name='Bar'")" = 1 ] \
+  || { echo "FAIL C5 $(cat "$W/c5a") $(cat "$W/c5b")"; exit 1; }
+echo 'PASS C5 concurrent retries of one new entry: one saved, the other already_saved, nothing duplicated'
 node "$HERE/core-integration.js" "$W/sock" 5435 mmsuper postgres
 echo "server_version=$($P -Atc 'show server_version')"

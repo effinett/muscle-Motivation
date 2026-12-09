@@ -8,7 +8,7 @@ DO $$ BEGIN
      OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='food_logs' AND column_name='values_modified')
   THEN RAISE EXCEPTION 'R2 slice 2 remains'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'food_logs_set_edit_revision')
-     OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('foods','food_logs')) <> 8
+     OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('foods','food_logs')) IS DISTINCT FROM 8
   THEN RAISE EXCEPTION 'R2 removed more than slice 2'; END IF;
   RAISE NOTICE 'PASS R2 slice-2 rollback removes only slice 2';
 END $$;

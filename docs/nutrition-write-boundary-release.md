@@ -115,4 +115,25 @@ applied. Disabling a flag does not undo data.
 
 ## 7. Independent review of the final SQL head
 
-Pending at the time of writing; findings and dispositions are recorded here when received.
+Reviewer: an independent agent given only the frozen head `a0da384`, with no access to the implementation
+discussion. Result: 1 blocker, 3 important, 4 minor, 3 notes. All material findings are fixed and tested;
+authorization, the service-role-only boundary and enforcement were confirmed sound.
+
+| # | Severity | Finding | Disposition | Test |
+|---|---|---|---|---|
+| 1 | Blocker | R2 monitor never counted: inside a DEFINER function `current_user` is the owner. Its test passed vacuously (NULL `<>`). | Fixed — reads `current_setting('role', true)`. Every nullable test comparison now uses `IS DISTINCT FROM`. | M1 (fails on an empty table) |
+| 2 | Important | USDA refresh renamed the reusable food; a clash with another food's name made every retry fail. | Fixed — refresh never renames. | N8 |
+| 3 | Important | Rolling back v1 while R3 is live would block every save. | Fixed — v1 recovery refuses while R3 exists; R3 refuses to apply without v1. | F5, C0 |
+| 4 | Important | Personal values (`values_modified`) could be stored under a provider source. | Fixed — rejected on provider replacement edits and on every insert; inserts store NULL (manual) or false (provider). | E4, N6 |
+| 5 | Minor | Another member's log id gave a retryable error, so clients looped. | Fixed — `invalid_input` field `log_id`, nothing revealed. | N7 |
+| 6 | Minor | Two concurrent retries of one new entry: second got a conflict. | Fixed — transaction advisory lock on the id; second answers `already_saved`. | C5 |
+| 7 | Minor | Monitor table granted service_role more than SELECT. | Fixed — SELECT only. | M1 |
+| 8 | Minor | `serving_amount` 0 accepted; control characters passed to the database. | Fixed in SQL and core. | N6, core test |
+| 9 | Note | F3 compared grants loosely. | Fixed — full `relacl` compared before/after. | F3 |
+| 10 | Note | Deadlock possible between edit and insert touching the same reusable food. | Accepted — Postgres aborts one with 40P01; the route maps it to a retryable 503 and the retry succeeds. No data risk. | — |
+| 11 | Note | Provider values are client-asserted; plausibility checks are skipped when grams are unknown. | Accepted, documented in §1 (authenticity options) and §6 as optional hardening. | — |
+
+Re-verification after fixes (PostgreSQL 16.15, non-root): 37 SQL checks + C0–C5 concurrency + I1–I7
+end-to-end, all pass; 123/124 Node test files pass (`ai-food-parse` skipped: `@anthropic-ai/sdk` not
+installable here — CI installs it); nutrition eval exit 0; food benchmark 100%; exercise 241/241.
+PostgreSQL 17.6 and CI `verify` remain open blockers (§6).

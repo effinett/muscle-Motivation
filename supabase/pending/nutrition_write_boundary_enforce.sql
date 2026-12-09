@@ -8,6 +8,13 @@
 -- passes. Deletes stay direct. Referential actions run as the table owner and pass.
 BEGIN;
 
+DO $$ BEGIN
+  IF to_regprocedure('public.nutrition_insert_log_v1(uuid,uuid,jsonb,jsonb,jsonb)') IS NULL
+     OR to_regprocedure('public.nutrition_apply_log_edit_v1(uuid,uuid,bigint,jsonb,jsonb,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'Apply nutrition_write_boundary_v1 before enforcement';
+  END IF;
+END $$;
+
 CREATE FUNCTION public.nutrition_require_boundary()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN

@@ -191,3 +191,10 @@ test('edit with a fresh pick replaces provenance (food_link keep), checked like 
   const mayo = Object.assign({}, banana, { usda_fdc_id: '2758986' });
   assert.strictEqual(nwPlanEdit(row(), req({ source: mayo, food_revision: undefined }), fullDeps).status, 'quarantined');
 });
+
+test('review fixes: control characters and a zero serving amount are refused, never passed on', () => {
+  assert.strictEqual(nwPlanInsert(ins({ name: 'Bar\u0000' }), fullDeps).field, 'name');
+  assert.strictEqual(nwPlanInsert(ins({ source: Object.assign({}, banana, { brand: 'A\u0007' }) }), fullDeps).field, 'source');
+  assert.strictEqual(nwPlanInsert(ins({ source: Object.assign({}, banana, { serving_amount: 0 }) }), fullDeps).field, 'source');
+  assert.strictEqual('values_modified' in nwPlanInsert(ins(), fullDeps).rpc.p_log, false, 'inserts never claim a marker');
+});

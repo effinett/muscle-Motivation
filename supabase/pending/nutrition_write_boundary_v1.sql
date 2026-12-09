@@ -122,7 +122,8 @@ BEGIN
   IF NOT public.nutrition_text_ok(p, 'brand', 200) OR NOT public.nutrition_text_ok(p, 'serving_description', 200)
      OR NOT public.nutrition_text_ok(p, 'serving_unit', 40) THEN RETURN 'source'; END IF;
   IF p ? 'serving_amount' AND (CASE jsonb_typeof(p->'serving_amount') WHEN 'null' THEN false
-       WHEN 'number' THEN NOT public.nutrition_number_ok((p->>'serving_amount')::numeric) ELSE true END) THEN RETURN 'source'; END IF;
+       WHEN 'number' THEN NOT public.nutrition_number_ok((p->>'serving_amount')::numeric) OR (p->>'serving_amount')::numeric <= 0
+       ELSE true END) THEN RETURN 'source'; END IF;
   IF p ? 'raw' AND jsonb_typeof(p->'raw') NOT IN ('object','null') THEN RETURN 'source'; END IF;
   RETURN NULL;
 END $$;
@@ -176,7 +177,9 @@ BEGIN
     SELECT f.id INTO v FROM public.foods f
     WHERE f.user_id = p_user_id AND f.source = 'usda' AND f.usda_fdc_id = p_source->>'usda_fdc_id' FOR UPDATE;
     IF FOUND THEN
-      UPDATE public.foods SET name = p_log->>'name', brand = p_source->>'brand',
+      -- Refresh provider values only; the definition keeps its name (renaming could collide with
+      -- another of the member's foods and is not provider data).
+      UPDATE public.foods SET brand = p_source->>'brand',
         serving_description = p_source->>'serving_description',
         default_calories = (p_log->>'calories')::numeric / (p_log->>'servings')::numeric,
         default_protein  = (p_log->>'protein')::numeric / (p_log->>'servings')::numeric,
@@ -275,6 +278,10 @@ BEGIN
     IF p_source->>'source' <> 'manual' AND v_link = 'reusable' AND p_food->>'mode' = 'same_name' THEN
       RETURN jsonb_build_object('status', 'invalid_input', 'field', 'food_mode');
     END IF;
+    -- A fresh source pick carries that source's values; personal values are never stored as provider data.
+    IF p_log ? 'values_modified' THEN
+      RETURN jsonb_build_object('status', 'invalid_input', 'field', 'values_modified');
+    END IF;
   END IF;
 
   -- Lock the owned log. Missing, deleted and other members' rows are indistinguishable.
@@ -370,11 +377,18 @@ BEGIN
   IF p_source->>'source' <> 'manual' AND NOT (p_log ? 'grams' AND p_log ? 'fiber' AND p_log ? 'sugar') THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'field', 'supplemental');
   END IF;
+  -- New provider entries store the provider's values (never "modified"); manual entries have no marker.
+  IF p_log ? 'values_modified' THEN
+    RETURN jsonb_build_object('status', 'invalid_input', 'field', 'values_modified');
+  END IF;
 
-  -- Idempotency: the same id already saved for this member.
-  SELECT l.edit_revision INTO v_existing FROM public.food_logs l WHERE l.id = p_log_id AND l.user_id = p_user_id;
-  IF FOUND THEN
+  -- Serialize concurrent retries of the same new entry, then answer idempotently.
+  PERFORM pg_advisory_xact_lock(hashtextextended('nutrition_insert_log_v1:' || p_log_id::text, 0));
+  SELECT l.user_id, l.edit_revision INTO v_existing FROM public.food_logs l WHERE l.id = p_log_id;
+  IF FOUND AND v_existing.user_id = p_user_id THEN
     RETURN jsonb_build_object('status', 'already_saved', 'id', p_log_id, 'revision', v_existing.edit_revision::text);
+  ELSIF FOUND THEN
+    RETURN jsonb_build_object('status', 'invalid_input', 'field', 'log_id');   -- reveals nothing about the other row
   END IF;
 
   SELECT * INTO v_food FROM public.nutrition_reusable_food_v1(p_user_id, p_food,
@@ -390,15 +404,13 @@ BEGIN
       p_log->>'name', (p_log->>'date')::date, p_log->>'meal', (p_log->>'servings')::numeric,
       (p_log->>'calories')::numeric, (p_log->>'protein')::numeric, (p_log->>'carbs')::numeric, (p_log->>'fat')::numeric,
       (p_log->>'grams')::numeric, (p_log->>'fiber')::numeric, (p_log->>'sugar')::numeric,
-      CASE WHEN p_log ? 'values_modified' THEN (p_log->>'values_modified')::boolean
-           WHEN p_source->>'source' = 'manual' THEN NULL ELSE false END,
+      CASE WHEN p_source->>'source' = 'manual' THEN NULL ELSE false END,
       p_source->>'source', p_source->>'usda_fdc_id', p_source->>'gtin_upc', p_source->>'brand',
       p_source->>'serving_description', (p_source->>'serving_amount')::numeric, p_source->>'serving_unit', p_source->'raw')
     RETURNING edit_revision INTO v_rev;
   EXCEPTION WHEN unique_violation THEN
-    -- The same id exists: ours via a concurrent retry (already saved), or another member's (never revealed).
-    -- Raise so the reusable-food write above is rolled back too; the route maps it to a retryable error,
-    -- and the retry then answers already_saved or invalid_input.
+    -- Only a race the advisory lock cannot cover (a non-boundary writer inserting the same id). Raise so
+    -- the reusable-food write above is rolled back too; the retry then answers already_saved or invalid_input.
     RAISE EXCEPTION 'food_logs id collision' USING ERRCODE = '40001';
   END;
 

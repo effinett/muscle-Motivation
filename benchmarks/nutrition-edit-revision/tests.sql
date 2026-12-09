@@ -6,7 +6,7 @@
 
 -- 1. Backfill: pre-existing rows get revision 1 and their other values are unchanged.
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.food_logs WHERE edit_revision <> 1) <> 0 THEN RAISE EXCEPTION 'T1 backfill revision'; END IF;
+  IF (SELECT count(*) FROM public.food_logs WHERE edit_revision IS DISTINCT FROM 1) IS DISTINCT FROM 0 THEN RAISE EXCEPTION 'T1 backfill revision'; END IF;
   IF (SELECT md5(string_agg(row_to_json(t)::text, '|' ORDER BY id)) FROM
        (SELECT id, user_id, food_id, name, date, meal, servings, calories, protein, carbs, fat, created_at, updated_at,
                brand, source, usda_fdc_id, serving_description, serving_amount, grams, fiber, sugar, raw_source_data,
@@ -32,7 +32,7 @@ SELECT set_config('request.jwt.claims', json_build_object('sub', :'A', 'role', '
 INSERT INTO public.food_logs (id, user_id, name, meal, edit_revision)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000003', :'A', 'New eggs', 'breakfast', 999);
 DO $$ BEGIN
-  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') <> 1
+  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') IS DISTINCT FROM 1
   THEN RAISE EXCEPTION 'T3 client-supplied revision accepted on insert'; END IF;
   RAISE NOTICE 'PASS T3 insert starts at 1';
 END $$;
@@ -42,7 +42,7 @@ UPDATE public.food_logs SET edit_revision = 50 WHERE id = 'aaaaaaaa-0000-4000-80
 UPDATE public.food_logs SET edit_revision = 1 WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003';
 UPDATE public.food_logs SET name = name WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003';
 DO $$ BEGIN
-  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') <> 5
+  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') IS DISTINCT FROM 5
   THEN RAISE EXCEPTION 'T4 revision not 5 after four updates'; END IF;
   RAISE NOTICE 'PASS T4 every update advances; client values ignored';
 END $$;
@@ -54,7 +54,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'B', 'role', 'authenticated')::text, true);
 UPDATE public.food_logs SET servings = 9 WHERE user_id = :'A';
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.food_logs) <> 0 THEN RAISE EXCEPTION 'T5 user B sees A rows'; END IF;
+  IF (SELECT count(*) FROM public.food_logs) IS DISTINCT FROM 0 THEN RAISE EXCEPTION 'T5 user B sees A rows'; END IF;
 END $$;
 COMMIT;
 BEGIN;
@@ -63,8 +63,8 @@ SELECT set_config('request.jwt.claims', '{"role":"anon"}', true);
 UPDATE public.food_logs SET servings = 9;
 COMMIT;
 DO $$ BEGIN
-  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') <> 5
-     OR (SELECT count(*) FROM public.food_logs WHERE servings = 9) <> 0
+  IF (SELECT edit_revision FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000003') IS DISTINCT FROM 5
+     OR (SELECT count(*) FROM public.food_logs WHERE servings = 9) IS DISTINCT FROM 0
   THEN RAISE EXCEPTION 'T5 foreign or anon update changed A rows'; END IF;
   RAISE NOTICE 'PASS T5 cross-user and anon updates change nothing';
 END $$;
@@ -79,7 +79,7 @@ DO $$ BEGIN
     RAISE EXCEPTION 'T6 exhausted revision accepted';
   EXCEPTION WHEN numeric_value_out_of_range THEN NULL;
   END;
-  IF (SELECT servings FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000002') <> 2
+  IF (SELECT servings FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000002') IS DISTINCT FROM 2
   THEN RAISE EXCEPTION 'T6 row changed on exhaustion'; END IF;
   RAISE NOTICE 'PASS T6 exhaustion rejected without change';
 END $$;
@@ -93,7 +93,7 @@ INSERT INTO public.food_logs (id, user_id, name, meal, source, gtin_upc, calorie
 VALUES ('aaaaaaaa-0000-4000-8000-000000000004', :'A', 'src-check', 'snack', 'off', '0000000000017', 1.25, NULL, 0);
 DO $$ BEGIN
   IF (SELECT source || '|' || gtin_upc || '|' || calories::text || '|' || coalesce(fiber::text, 'null') || '|' || sugar::text
-      FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000004') <> 'off|0000000000017|1.25|null|0'
+      FROM public.food_logs WHERE id = 'aaaaaaaa-0000-4000-8000-000000000004') IS DISTINCT FROM 'off|0000000000017|1.25|null|0'
   THEN RAISE EXCEPTION 'T7 trigger altered provenance or nutrient values'; END IF;
   RAISE NOTICE 'PASS T7 provenance, NULL and zero stored verbatim';
 END $$;

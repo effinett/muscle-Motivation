@@ -1,6 +1,12 @@
 -- PENDING DRAFT — rollback for nutrition_write_boundary_v1.sql. NOT APPROVED, NOT APPLIED.
 -- Disable the route/flag first. Removes only this slice; no nutrition value is touched.
 BEGIN;
+-- Order: roll back enforcement (R3) first; with its triggers live and no boundary, every save would fail.
+DO $$ BEGIN
+  IF to_regprocedure('public.nutrition_require_boundary()') IS NOT NULL THEN
+    RAISE EXCEPTION 'Roll back nutrition_write_boundary_enforce before nutrition_write_boundary_v1';
+  END IF;
+END $$;
 DROP FUNCTION IF EXISTS public.nutrition_insert_log_v1(uuid, uuid, jsonb, jsonb, jsonb);
 DROP FUNCTION IF EXISTS public.nutrition_apply_log_edit_v1(uuid, uuid, bigint, jsonb, jsonb, jsonb);
 DROP FUNCTION IF EXISTS public.nutrition_reusable_food_v1(uuid, jsonb, jsonb, jsonb);

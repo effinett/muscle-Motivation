@@ -12,7 +12,7 @@ CREATE TABLE public.nutrition_legacy_write_counts (
   PRIMARY KEY (day, table_name, op)
 );
 ALTER TABLE public.nutrition_legacy_write_counts ENABLE ROW LEVEL SECURITY;   -- no policies: no client access
-REVOKE ALL ON TABLE public.nutrition_legacy_write_counts FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.nutrition_legacy_write_counts FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.nutrition_legacy_write_counts TO service_role;
 
 -- The only SECURITY DEFINER function in this package: it must write a table clients cannot touch.
@@ -20,7 +20,9 @@ GRANT SELECT ON TABLE public.nutrition_legacy_write_counts TO service_role;
 CREATE FUNCTION public.nutrition_count_legacy_write()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  IF current_user IN ('anon', 'authenticated') THEN
+  -- Inside a SECURITY DEFINER function current_user is the owner, so the caller's role is read from
+  -- the session's role setting (PostgREST sets it per request with SET LOCAL ROLE).
+  IF current_setting('role', true) IN ('anon', 'authenticated') THEN
     BEGIN
       INSERT INTO public.nutrition_legacy_write_counts AS c (day, table_name, op, n)
       VALUES ((now() AT TIME ZONE 'utc')::date, TG_TABLE_NAME, TG_OP, 1)

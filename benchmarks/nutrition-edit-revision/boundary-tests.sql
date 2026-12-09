@@ -36,11 +36,11 @@ INSERT INTO r SELECT 'b2', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-00
   '{"name":"Oats","mode":"same_name","expected_revision":null,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ DECLARE l record; BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b2') <> 'saved' OR (SELECT v->>'revision' FROM r WHERE k='b2') <> '2'
-     OR (SELECT v->>'food_revision' FROM r WHERE k='b2') <> '1' THEN RAISE EXCEPTION 'B2 result %', (SELECT v FROM r WHERE k='b2'); END IF;
+  IF (SELECT v->>'status' FROM r WHERE k='b2') IS DISTINCT FROM 'saved' OR (SELECT v->>'revision' FROM r WHERE k='b2') IS DISTINCT FROM '2'
+     OR (SELECT v->>'food_revision' FROM r WHERE k='b2') IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'B2 result %', (SELECT v FROM r WHERE k='b2'); END IF;
   SELECT * INTO l FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000001';
-  IF l.servings <> 2 OR l.calories <> 300 OR l.date <> '2026-12-02' OR l.grams IS NOT NULL OR l.fiber IS NOT NULL
-     OR l.sugar <> 0 OR l.edit_revision <> 2 OR l.source <> 'manual' OR l.values_modified IS NOT TRUE THEN RAISE EXCEPTION 'B2 log values'; END IF;
+  IF l.servings IS DISTINCT FROM 2 OR l.calories IS DISTINCT FROM 300 OR l.date IS DISTINCT FROM '2026-12-02' OR l.grams IS NOT NULL OR l.fiber IS NOT NULL
+     OR l.sugar IS DISTINCT FROM 0 OR l.edit_revision IS DISTINCT FROM 2 OR l.source IS DISTINCT FROM 'manual' OR l.values_modified IS NOT TRUE THEN RAISE EXCEPTION 'B2 log values'; END IF;
   IF l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE user_id=l.user_id AND name='Oats') THEN RAISE EXCEPTION 'B2 link'; END IF;
   RAISE NOTICE 'PASS B2 saved; absent key unchanged, null unknown, zero kept; reusable food created and linked';
 END $$;
@@ -53,7 +53,7 @@ INSERT INTO r SELECT 'b3', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-00
   '{"name":"Oats","mode":"same_name","expected_revision":1,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v FROM r WHERE k='b3') <> '{"status":"conflict","kind":"log"}' OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b3')
+  IF (SELECT v FROM r WHERE k='b3') IS DISTINCT FROM '{"status":"conflict","kind":"log"}' OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b3')
   THEN RAISE EXCEPTION 'B3'; END IF;
   RAISE NOTICE 'PASS B3 stale log revision: conflict, no write';
 END $$;
@@ -67,7 +67,7 @@ INSERT INTO r SELECT 'b4', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-00
   '{"name":"Oats","mode":"same_name","expected_revision":1,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v FROM r WHERE k='b4') <> '{"status":"conflict","kind":"food"}' OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b4')
+  IF (SELECT v FROM r WHERE k='b4') IS DISTINCT FROM '{"status":"conflict","kind":"food"}' OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b4')
   THEN RAISE EXCEPTION 'B4'; END IF;
   RAISE NOTICE 'PASS B4 stale food revision: conflict, log and food unchanged';
 END $$;
@@ -80,7 +80,7 @@ INSERT INTO r SELECT 'b5', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-00
   '{"name":"Oats","mode":"same_name","expected_revision":null,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v FROM r WHERE k='b5') <> '{"status":"conflict","kind":"food"}' OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b5')
+  IF (SELECT v FROM r WHERE k='b5') IS DISTINCT FROM '{"status":"conflict","kind":"food"}' OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b5')
   THEN RAISE EXCEPTION 'B5'; END IF;
   RAISE NOTICE 'PASS B5 unexpected existing definition: conflict, no write';
 END $$;
@@ -94,8 +94,8 @@ INSERT INTO r SELECT 'b6b', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"x","date":"2026-12-02","meal":"snack","servings":1,"calories":1,"protein":0,"carbs":0,"fat":0,"food_link":"keep"}', NULL);
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v FROM r WHERE k='b6a') <> '{"status":"not_found"}' OR (SELECT v FROM r WHERE k='b6b') <> '{"status":"not_found"}'
-     OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b6') THEN RAISE EXCEPTION 'B6'; END IF;
+  IF (SELECT v FROM r WHERE k='b6a') IS DISTINCT FROM '{"status":"not_found"}' OR (SELECT v FROM r WHERE k='b6b') IS DISTINCT FROM '{"status":"not_found"}'
+     OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b6') THEN RAISE EXCEPTION 'B6'; END IF;
   RAISE NOTICE 'PASS B6 foreign and missing logs: identical not_found, no write';
 END $$;
 
@@ -140,7 +140,7 @@ DO $$ BEGIN
        "b7_foodkey":"food","b7_modified":"values_modified","b7_tabname":"name","b7_longname":"name","b7_hugecal":"calories",
        "b7_tinyserv":"servings","b7_bigserv":"servings","b7_precision":"calories","b7_farfuture":"date","b7_nullfood":"food",
        "b7_revover":"food_revision","b7_supp":"supplemental"}'::jsonb
-     OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='b7') THEN
+     OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b7') THEN
     RAISE EXCEPTION 'B7 %', (SELECT jsonb_object_agg(k, v) FROM r WHERE k LIKE 'b7\_%');
   END IF;
   RAISE NOTICE 'PASS B7 23 invalid inputs, each with its exact field, rejected without write or exception';
@@ -156,13 +156,13 @@ INSERT INTO r SELECT 'b8u', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"Rice","mode":"save_as","expected_revision":1,"default_calories":333,"default_protein":3,"default_carbs":30,"default_fat":0.3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b8') <> 'saved' OR (SELECT v FROM r WHERE k='b8u') <> '{"status":"name_reserved"}'
-     OR (SELECT edit_revision FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 2
-     OR (SELECT servings FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 2
-     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) <> (SELECT d FROM snap WHERE k='b8f')
+  IF (SELECT v->>'status' FROM r WHERE k='b8') IS DISTINCT FROM 'saved' OR (SELECT v FROM r WHERE k='b8u') IS DISTINCT FROM '{"status":"name_reserved"}'
+     OR (SELECT edit_revision FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS DISTINCT FROM 2
+     OR (SELECT servings FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS DISTINCT FROM 2
+     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) IS DISTINCT FROM (SELECT d FROM snap WHERE k='b8f')
      OR (SELECT food_id FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS NOT NULL
      OR (SELECT sugar FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS NOT NULL
-     OR (SELECT source FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') <> 'usda'
+     OR (SELECT source FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002') IS DISTINCT FROM 'usda'
   THEN RAISE EXCEPTION 'B8 % %', (SELECT v FROM r WHERE k='b8'), (SELECT v FROM r WHERE k='b8u'); END IF;
   RAISE NOTICE 'PASS B8 keep link writes no definition; a provider name is name_reserved with no write; provenance kept';
 END $$;
@@ -177,15 +177,15 @@ INSERT INTO r SELECT 'b11', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"Toast","mode":"same_name","expected_revision":null,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b11') <> 'saved'
-     OR (SELECT row_to_json(f)::text FROM public.foods f WHERE id='eeeeeeee-0000-4000-8000-0000000000b1') <> (SELECT d FROM snap WHERE k='b11')
-     OR (SELECT count(*) FROM public.foods WHERE name='Toast' AND user_id='a0000000-0000-4000-8000-00000000000a') <> 1
+  IF (SELECT v->>'status' FROM r WHERE k='b11') IS DISTINCT FROM 'saved'
+     OR (SELECT row_to_json(f)::text FROM public.foods f WHERE id='eeeeeeee-0000-4000-8000-0000000000b1') IS DISTINCT FROM (SELECT d FROM snap WHERE k='b11')
+     OR (SELECT count(*) FROM public.foods WHERE name='Toast' AND user_id='a0000000-0000-4000-8000-00000000000a') IS DISTINCT FROM 1
   THEN RAISE EXCEPTION 'B11 %', (SELECT v FROM r WHERE k='b11'); END IF;
   RAISE NOTICE 'PASS B11 another member''s same-named food is ignored; a separate one is created for this member';
 END $$;
 
 -- B10 save a personal version as a separate manual food; the provider definition is untouched.
-INSERT INTO snap SELECT 'b10f', md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source <> 'manual'));
+INSERT INTO snap SELECT 'b10f', md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source IS DISTINCT FROM 'manual'));
 SET ROLE service_role;
 INSERT INTO r SELECT 'b10', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0000-4000-8000-000000000002', 2,
   '{"name":"Rice (my version)","date":"2026-12-01","meal":"lunch","servings":2,"calories":360,"protein":8,"carbs":80,"fat":0.8,"values_modified":true,"food_link":"reusable"}',
@@ -193,9 +193,9 @@ INSERT INTO r SELECT 'b10', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
 RESET ROLE;
 DO $$ DECLARE l record; BEGIN
   SELECT * INTO l FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000002';
-  IF (SELECT v->>'status' FROM r WHERE k='b10') <> 'saved' OR l.source <> 'usda' OR l.values_modified IS NOT TRUE
+  IF (SELECT v->>'status' FROM r WHERE k='b10') IS DISTINCT FROM 'saved' OR l.source IS DISTINCT FROM 'usda' OR l.values_modified IS NOT TRUE
      OR l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE name='Rice (my version)' AND source='manual')
-     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source <> 'manual')) <> (SELECT d FROM snap WHERE k='b10f')
+     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f WHERE source IS DISTINCT FROM 'manual')) IS DISTINCT FROM (SELECT d FROM snap WHERE k='b10f')
   THEN RAISE EXCEPTION 'B10 %', (SELECT v FROM r WHERE k='b10'); END IF;
   RAISE NOTICE 'PASS B10 personal version saved as a separate manual food; provider definition and provenance intact; marked modified';
 END $$;
@@ -214,7 +214,7 @@ RESET ROLE;
 \set ON_ERROR_STOP 1
 DROP TRIGGER zz_boom ON public.food_logs;
 DO $$ BEGIN
-  IF pg_temp.digest() <> (SELECT d FROM snap WHERE k='b9') THEN RAISE EXCEPTION 'B9 partial write'; END IF;
+  IF pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='b9') THEN RAISE EXCEPTION 'B9 partial write'; END IF;
   RAISE NOTICE 'PASS B9 failure after the reusable write rolls back the whole edit';
 END $$;
 -- Control: the same call without the failure succeeds (so B9 really exercised a write).
@@ -224,8 +224,8 @@ INSERT INTO r SELECT 'b9c', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"Oats","mode":"same_name","expected_revision":2,"default_calories":999,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b9c') <> 'saved'
-     OR (SELECT default_calories FROM public.foods WHERE name='Oats') <> 999 THEN RAISE EXCEPTION 'B9 control'; END IF;
+  IF (SELECT v->>'status' FROM r WHERE k='b9c') IS DISTINCT FROM 'saved'
+     OR (SELECT default_calories FROM public.foods WHERE name='Oats') IS DISTINCT FROM 999 THEN RAISE EXCEPTION 'B9 control'; END IF;
   RAISE NOTICE 'PASS B9c control: the same edit commits both writes when nothing fails';
 END $$;
 
@@ -237,8 +237,8 @@ INSERT INTO r SELECT 'b12', public.nutrition_apply_log_edit_v1(:'A', 'dddddddd-0
   '{"name":"Rice","mode":"same_name","expected_revision":null,"default_calories":150,"default_protein":5,"default_carbs":27,"default_fat":3}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='b12') <> 'saved' OR (SELECT v->>'food_status' FROM r WHERE k='b12') <> 'skipped'
-     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) <> (SELECT d FROM snap WHERE k='b12')
+  IF (SELECT v->>'status' FROM r WHERE k='b12') IS DISTINCT FROM 'saved' OR (SELECT v->>'food_status' FROM r WHERE k='b12') IS DISTINCT FROM 'skipped'
+     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) IS DISTINCT FROM (SELECT d FROM snap WHERE k='b12')
      OR (SELECT food_id FROM public.food_logs WHERE id='dddddddd-0000-4000-8000-000000000001')
         IS DISTINCT FROM (SELECT id FROM public.foods WHERE name='Oats')
   THEN RAISE EXCEPTION 'B12 %', (SELECT v FROM r WHERE k='b12'); END IF;
@@ -261,11 +261,11 @@ INSERT INTO r SELECT 'n2', public.nutrition_insert_log_v1(:'A', '99999999-0000-4
 RESET ROLE;
 DO $$ DECLARE l record; BEGIN
   SELECT * INTO l FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000001';
-  IF (SELECT v->>'status' FROM r WHERE k='n1') <> 'saved' OR l.source <> 'manual' OR l.values_modified IS NOT NULL
-     OR l.edit_revision <> 1 OR l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE name='Protein shake' AND source='manual')
+  IF (SELECT v->>'status' FROM r WHERE k='n1') IS DISTINCT FROM 'saved' OR l.source IS DISTINCT FROM 'manual' OR l.values_modified IS NOT NULL
+     OR l.edit_revision IS DISTINCT FROM 1 OR l.food_id IS DISTINCT FROM (SELECT id FROM public.foods WHERE name='Protein shake' AND source='manual')
   THEN RAISE EXCEPTION 'N1 %', (SELECT v FROM r WHERE k='n1'); END IF;
-  IF (SELECT v FROM r WHERE k='n2') <> '{"id":"99999999-0000-4000-8000-000000000001","status":"already_saved","revision":"1"}'
-     OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='n2') THEN RAISE EXCEPTION 'N2 %', (SELECT v FROM r WHERE k='n2'); END IF;
+  IF (SELECT v FROM r WHERE k='n2') IS DISTINCT FROM '{"id":"99999999-0000-4000-8000-000000000001","status":"already_saved","revision":"1"}'
+     OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='n2') THEN RAISE EXCEPTION 'N2 %', (SELECT v FROM r WHERE k='n2'); END IF;
   RAISE NOTICE 'PASS N1 manual insert links a personal food; N2 retry with the same id is already_saved, no write';
 END $$;
 
@@ -282,9 +282,9 @@ RESET ROLE;
 DO $$ DECLARE f record; BEGIN
   SELECT count(*) AS n, min(default_calories) AS c, max(edit_revision) AS rev FROM public.foods
   WHERE user_id='a0000000-0000-4000-8000-00000000000a' AND source='usda' AND usda_fdc_id='173944' INTO f;
-  IF (SELECT v->>'status' FROM r WHERE k='n3a') <> 'saved' OR (SELECT v->>'status' FROM r WHERE k='n3b') <> 'saved'
-     OR f.n <> 1 OR f.c <> 105 OR f.rev <> 2
-     OR (SELECT count(DISTINCT food_id) FROM public.food_logs WHERE id IN ('99999999-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000004')) <> 1
+  IF (SELECT v->>'status' FROM r WHERE k='n3a') IS DISTINCT FROM 'saved' OR (SELECT v->>'status' FROM r WHERE k='n3b') IS DISTINCT FROM 'saved'
+     OR f.n IS DISTINCT FROM 1 OR f.c IS DISTINCT FROM 105 OR f.rev IS DISTINCT FROM 2
+     OR (SELECT count(DISTINCT food_id) FROM public.food_logs WHERE id IN ('99999999-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000004')) IS DISTINCT FROM 1
      OR (SELECT values_modified FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000003') IS DISTINCT FROM false
      OR (SELECT sugar FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000003') IS NOT NULL
   THEN RAISE EXCEPTION 'N3 % %', (SELECT v FROM r WHERE k='n3a'), f; END IF;
@@ -298,7 +298,7 @@ INSERT INTO r SELECT 'n4', public.nutrition_insert_log_v1(:'A', '99999999-0000-4
   NULL, '{"source":"off","gtin_upc":"00731234500015"}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='n4') <> 'saved' OR (SELECT v->>'food_status' FROM r WHERE k='n4') <> 'skipped'
+  IF (SELECT v->>'status' FROM r WHERE k='n4') IS DISTINCT FROM 'saved' OR (SELECT v->>'food_status' FROM r WHERE k='n4') IS DISTINCT FROM 'skipped'
      OR (SELECT food_id FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000005') IS NOT NULL
      OR EXISTS (SELECT 1 FROM public.foods WHERE name='Granola bar')
   THEN RAISE EXCEPTION 'N4 %', (SELECT v FROM r WHERE k='n4'); END IF;
@@ -314,8 +314,8 @@ INSERT INTO r SELECT 'n5', public.nutrition_insert_log_v1(:'A', '99999999-0000-4
   '{"source":"manual"}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='n5') <> 'saved' OR (SELECT food_id FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000006') IS NOT NULL
-     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) <> (SELECT d FROM snap WHERE k='n5')
+  IF (SELECT v->>'status' FROM r WHERE k='n5') IS DISTINCT FROM 'saved' OR (SELECT food_id FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000006') IS NOT NULL
+     OR md5((SELECT string_agg(row_to_json(f)::text, '|' ORDER BY id) FROM public.foods f)) IS DISTINCT FROM (SELECT d FROM snap WHERE k='n5')
   THEN RAISE EXCEPTION 'N5 %', (SELECT v FROM r WHERE k='n5'); END IF;
   RAISE NOTICE 'PASS N5 manual entry named like a database food is logged; the database food is untouched';
 END $$;
@@ -336,31 +336,50 @@ FROM (VALUES
    '{"source":"usda","usda_fdc_id":"1","raw":{"pad":"' || repeat(md5('x'), 2000) || '"}}'),
  ('provsame','99999999-0000-4000-8000-0000000000a8', '{"name":"x","date":"2026-12-04","meal":"snack","servings":1,"calories":1,"protein":0,"carbs":0,"fat":0,"grams":1,"fiber":0,"sugar":0}',
    '{"name":"x","mode":"same_name","expected_revision":null,"default_calories":1,"default_protein":0,"default_carbs":0,"default_fat":0}', '{"source":"usda","usda_fdc_id":"1"}'),
+ ('servamt','99999999-0000-4000-8000-0000000000aa', '{"name":"x","date":"2026-12-04","meal":"snack","servings":1,"calories":1,"protein":0,"carbs":0,"fat":0,"grams":1,"fiber":0,"sugar":0}', NULL, '{"source":"usda","usda_fdc_id":"1","serving_amount":0}'),
+ ('provmod','99999999-0000-4000-8000-0000000000ab', '{"name":"x","date":"2026-12-04","meal":"snack","servings":1,"calories":999,"protein":0,"carbs":0,"fat":0,"grams":1,"fiber":0,"sugar":0,"values_modified":true}', NULL, '{"source":"usda","usda_fdc_id":"111"}'),
+ ('manmod','99999999-0000-4000-8000-0000000000ac', '{"name":"x","date":"2026-12-04","meal":"snack","servings":1,"calories":1,"protein":0,"carbs":0,"fat":0,"values_modified":false}',
+   '{"name":"x","mode":"same_name","expected_revision":null,"default_calories":1,"default_protein":0,"default_carbs":0,"default_fat":0}', '{"source":"manual"}'),
  ('logkey', '99999999-0000-4000-8000-0000000000a9', '{"name":"x","date":"2026-12-04","meal":"snack","servings":1,"calories":1,"protein":0,"carbs":0,"fat":0,"food_link":"keep"}', NULL, '{"source":"manual"}')
 ) t(f, id, l, fd, src);
 RESET ROLE;
 DO $$ BEGIN
   IF (SELECT jsonb_object_agg(k, v->>'field' ORDER BY k) FROM r WHERE k LIKE 'n6\_%' AND v->>'status' = 'invalid_input') <>
      '{"n6_nosupp":"supplemental","n6_nofood":"food","n6_offgtin":"source","n6_usdaid":"source","n6_manextra":"source",
-       "n6_rawarr":"source","n6_rawbig":"source","n6_provsame":"food_mode","n6_logkey":"log"}'::jsonb
-     OR pg_temp.digest() <> (SELECT d FROM snap WHERE k='n6')
+       "n6_rawarr":"source","n6_rawbig":"source","n6_provsame":"food_mode","n6_logkey":"log",
+       "n6_servamt":"source","n6_provmod":"values_modified","n6_manmod":"values_modified"}'::jsonb
+     OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='n6')
   THEN RAISE EXCEPTION 'N6 %', (SELECT jsonb_object_agg(k, v) FROM r WHERE k LIKE 'n6\_%'); END IF;
-  RAISE NOTICE 'PASS N6 9 invalid inserts rejected with the exact field, no write';
+  RAISE NOTICE 'PASS N6 12 invalid inserts rejected with the exact field, no write';
 END $$;
 
--- N7 reusing another member's log id never reveals or touches their row and writes nothing.
+-- N7 reusing another member's log id: invalid_input (nothing revealed), their row untouched, no write.
 INSERT INTO snap SELECT 'n7', pg_temp.digest();
-\set ON_ERROR_STOP 0
 SET ROLE service_role;
-SELECT public.nutrition_insert_log_v1(:'A', 'dddddddd-0000-4000-8000-000000000003',
+INSERT INTO r SELECT 'n7', public.nutrition_insert_log_v1(:'A', 'dddddddd-0000-4000-8000-000000000003',
   '{"name":"Shake","date":"2026-12-04","meal":"snack","servings":1,"calories":160,"protein":30,"carbs":4,"fat":3}',
   '{"name":"Shake N7","mode":"same_name","expected_revision":null,"default_calories":160,"default_protein":30,"default_carbs":4,"default_fat":3}',
   '{"source":"manual"}');
 RESET ROLE;
-\set ON_ERROR_STOP 1
 DO $$ BEGIN
-  IF pg_temp.digest() <> (SELECT d FROM snap WHERE k='n7') THEN RAISE EXCEPTION 'N7 partial write or foreign change'; END IF;
-  RAISE NOTICE 'PASS N7 another member''s id: retryable error, their row untouched, no partial write';
+  IF (SELECT v FROM r WHERE k='n7') IS DISTINCT FROM '{"field":"log_id","status":"invalid_input"}'::jsonb
+     OR pg_temp.digest() IS DISTINCT FROM (SELECT d FROM snap WHERE k='n7') THEN RAISE EXCEPTION 'N7 %', (SELECT v FROM r WHERE k='n7'); END IF;
+  RAISE NOTICE 'PASS N7 another member''s id: invalid_input, their row untouched, no write, no retry loop';
+END $$;
+
+-- N8 a USDA pick whose name matches another of the member's foods refreshes the provider definition
+--    without renaming it (no unique-name collision, no error).
+SET ROLE service_role;
+INSERT INTO r SELECT 'n8', public.nutrition_insert_log_v1(:'A', '99999999-0000-4000-8000-000000000008',
+  '{"name":"Rice","date":"2026-12-06","meal":"snack","servings":1,"calories":105,"protein":1.3,"carbs":27,"fat":0.4,"grams":118,"fiber":3.1,"sugar":null}',
+  NULL, '{"source":"usda","usda_fdc_id":"173944"}');
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT v->>'status' FROM r WHERE k='n8') IS DISTINCT FROM 'saved'
+     OR (SELECT name FROM public.foods WHERE user_id='a0000000-0000-4000-8000-00000000000a' AND source='usda' AND usda_fdc_id='173944')
+        IS DISTINCT FROM 'Banana, raw'
+  THEN RAISE EXCEPTION 'N8 %', (SELECT v FROM r WHERE k='n8'); END IF;
+  RAISE NOTICE 'PASS N8 provider refresh never renames the definition; no name collision';
 END $$;
 
 -- E1 source replacement: a manual log replaced by a USDA pick gets provider provenance, values_modified=false,
@@ -372,17 +391,21 @@ INSERT INTO r SELECT 'e1', public.nutrition_apply_log_edit_v1(:'A', '99999999-00
 INSERT INTO r SELECT 'e2', public.nutrition_apply_log_edit_v1(:'A', '99999999-0000-4000-8000-000000000001', 2,
   '{"name":"Granola bar","date":"2026-12-04","meal":"snack","servings":1,"calories":190,"protein":4,"carbs":29,"fat":7,"grams":42,"fiber":2,"sugar":12,"food_link":"keep"}',
   NULL, '{"source":"off","gtin_upc":"00731234500015"}');
+INSERT INTO r SELECT 'e4', public.nutrition_apply_log_edit_v1(:'A', '99999999-0000-4000-8000-000000000001', 3,
+  '{"name":"Granola bar","date":"2026-12-04","meal":"snack","servings":1,"calories":999,"protein":4,"carbs":29,"fat":7,"grams":42,"fiber":2,"sugar":12,"values_modified":true,"food_link":"keep"}',
+  NULL, '{"source":"usda","usda_fdc_id":"173944"}');
 INSERT INTO r SELECT 'e3', public.nutrition_apply_log_edit_v1(:'A', '99999999-0000-4000-8000-000000000001', 3,
   '{"name":"Granola bar","date":"2026-12-04","meal":"snack","servings":1,"calories":190,"protein":4,"carbs":29,"fat":7,"food_link":"keep"}',
   NULL, '{"source":"usda","usda_fdc_id":"173944"}');
 RESET ROLE;
 DO $$ BEGIN
-  IF (SELECT v->>'status' FROM r WHERE k='e1') <> 'saved' OR (SELECT v->>'status' FROM r WHERE k='e2') <> 'saved'
-     OR (SELECT v FROM r WHERE k='e3') <> '{"field":"supplemental","status":"invalid_input"}'
+  IF (SELECT v->>'status' FROM r WHERE k='e1') IS DISTINCT FROM 'saved' OR (SELECT v->>'status' FROM r WHERE k='e2') IS DISTINCT FROM 'saved'
+     OR (SELECT v FROM r WHERE k='e3') IS DISTINCT FROM '{"field":"supplemental","status":"invalid_input"}'
+     OR (SELECT v FROM r WHERE k='e4') IS DISTINCT FROM '{"field":"values_modified","status":"invalid_input"}'
      OR (SELECT source || '|' || gtin_upc || '|' || coalesce(usda_fdc_id,'-') || '|' || coalesce(food_id::text,'none') || '|' || values_modified::text
-         FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000001') <> 'off|00731234500015|-|none|false'
+         FROM public.food_logs WHERE id='99999999-0000-4000-8000-000000000001') IS DISTINCT FROM 'off|00731234500015|-|none|false'
   THEN RAISE EXCEPTION 'E1-3 % % %', (SELECT v FROM r WHERE k='e1'), (SELECT v FROM r WHERE k='e2'), (SELECT v FROM r WHERE k='e3'); END IF;
-  RAISE NOTICE 'PASS E1 replacement by a USDA pick; E2 by a community pick (unlinked, provenance replaced); E3 totals required';
+  RAISE NOTICE 'PASS E1 replacement by a USDA pick; E2 by a community pick (unlinked, provenance replaced); E3 totals required; E4 personal values never stored under a provider source';
 END $$;
 
 -- Leave the edit-ready rows for the concurrency checks in run.sh; temp objects vanish with the session.
