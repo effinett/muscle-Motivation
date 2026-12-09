@@ -183,6 +183,103 @@ async function nuUpsertFood(userId, food, src) {
 // When present we stamp source provenance (fdc id, brand, fiber/sugar, raw payload);
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
+/* ── "Save as my own food" (DRAFT, write-boundary flag only) ───────────────────
+ * Editing a provider-sourced entry (USDA / Open Food Facts) never changes the provider food.
+ * When the member changes its nutrition values, a quiet panel explains that and offers to keep
+ * the edited values as a separate reusable manual food under a distinct name. No dialogs. */
+var NU_OWN_TEXT = {
+  manual: 'You already have a food with this name — saving will update it with these values.',
+  provider: 'That name belongs to a database food. Choose another name for your version.',
+};
+var nu_ownBaseline = null;   // per-serving values as loaded for the entry being edited
+var nu_ownNoticed = null;    // name whose "already exists" note the member has seen
+
+function nuOwnProviderLabel(src) {
+  if (!src) return null;
+  if (src.source === 'usda') return 'USDA';
+  if (src.source === 'off') return 'Open Food Facts';
+  return null;
+}
+
+function nuOwnReset(baseline) {
+  nu_ownBaseline = baseline;
+  nu_ownNoticed = null;
+  var box = document.getElementById('nuOwnFood');
+  if (!box) return;
+  box.style.display = 'none';
+  document.getElementById('nuOwnSave').checked = false;
+  document.getElementById('nuOwnBody').style.display = 'none';
+  document.getElementById('nuOwnName').value = '';
+  document.getElementById('nuOwnNote').textContent = '';
+}
+
+function nuOwnCustomized() {
+  if (!nu_ownBaseline) return false;
+  return ['calories', 'protein', 'carbs', 'fat'].some(function (k) {
+    var id = { calories: 'nuCalories', protein: 'nuProtein', carbs: 'nuCarbs', fat: 'nuFat' }[k];
+    return (+document.getElementById(id).value || 0) !== (+nu_ownBaseline[k] || 0);
+  });
+}
+
+// Show the panel only for an edited provider entry whose values were changed, with the flag on.
+function nuOwnRefresh() {
+  var box = document.getElementById('nuOwnFood');
+  if (!box) return;
+  var label = nuOwnProviderLabel(nu_existingSource);
+  var show = window.NU_WRITE_BOUNDARY === true && !!label && !nu_pendingSource && nuOwnCustomized();
+  box.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  document.getElementById('nuOwnMsg').textContent =
+    'Your changes apply to this entry only. The original ' + label + ' food stays unchanged.';
+}
+
+function nuOwnToggle() {
+  var on = document.getElementById('nuOwnSave').checked;
+  document.getElementById('nuOwnBody').style.display = on ? 'block' : 'none';
+  var nameEl = document.getElementById('nuOwnName');
+  if (on && !nameEl.value.trim()) nameEl.value = (document.getElementById('nuName').value.trim() || 'My food') + ' (my version)';
+  if (on) nuOwnCheckName();
+}
+
+function nuOwnNameChanged() {
+  nu_ownNoticed = null;
+  document.getElementById('nuOwnNote').textContent = '';
+}
+
+function nuOwnShowNote(name, own) {
+  var note = document.getElementById('nuOwnNote');
+  if (!note) return;
+  note.textContent = own.kind === 'provider' ? NU_OWN_TEXT.provider : own.kind === 'manual' ? NU_OWN_TEXT.manual : '';
+  if (own.kind === 'manual') nu_ownNoticed = name;
+}
+
+// Look up the member's food by exact name: none | manual (with revision) | provider | error.
+async function nuOwnLookup(userId, name) {
+  var r = await supabaseClient.from('foods').select('source, edit_revision').eq('user_id', userId).eq('name', name).maybeSingle();
+  if (r.error) return { kind: 'error' };
+  if (!r.data) return { kind: 'none' };
+  return r.data.source === 'manual' ? { kind: 'manual', revision: r.data.edit_revision } : { kind: 'provider' };
+}
+
+async function nuOwnCheckName() {
+  var nameEl = document.getElementById('nuOwnName');
+  var name = nameEl ? nameEl.value.trim() : '';
+  if (!name || !document.getElementById('nuOwnSave').checked) return;
+  try {
+    var s = await supabaseClient.auth.getSession();
+    var own = await nuOwnLookup(s.data.session.user.id, name);
+    if (nameEl.value.trim() === name) nuOwnShowNote(name, own);
+  } catch (e) { /* the save re-checks */ }
+}
+
+// → { name } when the member asked to keep their version, else null.
+function nuOwnSaveAs() {
+  var box = document.getElementById('nuOwnFood');
+  if (!box || box.style.display === 'none' || !document.getElementById('nuOwnSave').checked) return null;
+  var name = document.getElementById('nuOwnName').value.trim();
+  return name ? { name: name } : null;
+}
+
 // DRAFT trusted write boundary (docs/nutrition-write-boundary-design.md), OFF unless
 // window.NU_WRITE_BOUNDARY === true (set nowhere today). A plain edit of an existing log goes
 // through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
@@ -195,7 +292,18 @@ async function nuSaveLogViaBoundary(userId, entry) {
     name: entry.name, date: entry.date, meal: entry.meal, servings: entry.servings != null ? +entry.servings : 1,
     per_serving: { calories: +entry.calories || 0, protein: +entry.protein || 0, carbs: +entry.carbs || 0, fat: +entry.fat || 0 },
   };
-  if ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)) {
+  if (entry.saveAs) {
+    // "Save as my own food": a separate manual food under the member's chosen name.
+    var own = await nuOwnLookup(userId, entry.saveAs.name);
+    if (own.kind === 'error') return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+    if (own.kind === 'provider') { nuOwnShowNote(entry.saveAs.name, own); return { error: Object.assign(new Error(NU_OWN_TEXT.provider), { code: 'NU_OWN_NAME_NOTICE' }) }; }
+    if (own.kind === 'manual' && nu_ownNoticed !== entry.saveAs.name) {
+      // Existing food of theirs with this name: say so once, inline, before updating it.
+      nuOwnShowNote(entry.saveAs.name, own);
+      return { error: Object.assign(new Error(NU_OWN_TEXT.manual), { code: 'NU_OWN_NAME_NOTICE' }) };
+    }
+    body.save_as = { name: entry.saveAs.name, food_revision: own.kind === 'manual' ? String(own.revision) : 'absent' };
+  } else if ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)) {
     // Revision of the same-named manual definition this save would update (or 'absent').
     var f = await supabaseClient.from('foods').select('edit_revision').eq('user_id', userId).eq('name', entry.name).maybeSingle();
     if (f.error) return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
@@ -381,6 +489,10 @@ function nuOpenModal(prefill) {
   // nuSave's provenance rules are untouched — a plain edit still never rewrites
   // the log's source columns (nu_pendingSource stays null).
   if (prefill.id) nu_existingSource = prefill;
+  nuOwnReset(prefill.id ? {
+    calories: document.getElementById('nuCalories').value, protein: document.getElementById('nuProtein').value,
+    carbs: document.getElementById('nuCarbs').value, fat: document.getElementById('nuFat').value,
+  } : null);
   if (prefill.id && ((prefill.source === 'usda' && prefill.usda_fdc_id != null) ||
       (prefill.source === 'off' && prefill.gtin_upc))) {
     nu_editSource = {
@@ -493,7 +605,9 @@ async function nuSave(opts) {
       carbs:   isNaN(carbs)   ? 0 : carbs,
       fat:     isNaN(fat)     ? 0 : fat,
       src: src, existingSource: nu_existingSource,
+      saveAs: nuOwnSaveAs(),
     });
+    if (res.error && res.error.code === 'NU_OWN_NAME_NOTICE') return false;   // inline note already shown
     if (res.error) throw res.error;
     if (keepOpen) {
       nu_pendingSource = null; nu_editSource = null; nu_existingSource = null; nu_cardQty = null;
@@ -1900,6 +2014,7 @@ var nu_existingSource = null; // original log identity, regardless of name or fa
 // Shared modal reset: clear carried state and hide every sub-panel. Used by
 // BOTH modal entry points (nuOpenModal, nuOpenModalWithFood) so they can't drift.
 function nuResetModalState() {
+  nuOwnReset(null);
   nuCancelZeroTelemetry();
   nu_searchQty = null; nu_cardQty = null;
   nu_pendingSource = null;
@@ -2266,6 +2381,7 @@ function nuUpdateTotalPreview() {
   };
   var t = nuScaleMacros(base, sv);
 
+  if (typeof nuOwnRefresh === 'function') nuOwnRefresh();
   var prev = document.getElementById('nuTotalPreview');
   if (prev) prev.innerHTML = 'Total: <strong>' + t.calories + ' kcal</strong>' +
     ' · P ' + t.protein + ' · C ' + t.carbs + ' · F ' + t.fat;
@@ -2528,6 +2644,17 @@ function nuModalMarkup() {
             '</div>' +
           '</div>' +
           '<div class="nu-total-preview" id="nuTotalPreview"></div>' +
+          // DRAFT (write boundary flag only): personal changes to a provider-sourced entry.
+          '<div class="nu-own" id="nuOwnFood" style="display:none;">' +
+            '<div class="nu-own-msg" id="nuOwnMsg"></div>' +
+            '<label class="nu-own-toggle"><input type="checkbox" id="nuOwnSave" onchange="nuOwnToggle()">' +
+              '<span>Also save as my own food</span></label>' +
+            '<div class="nu-own-body" id="nuOwnBody" style="display:none;">' +
+              '<label class="field-label" for="nuOwnName">Name for your food</label>' +
+              '<input type="text" id="nuOwnName" maxlength="200" autocomplete="off" oninput="nuOwnNameChanged()" onblur="nuOwnCheckName()">' +
+              '<div class="nu-own-note" id="nuOwnNote" aria-live="polite"></div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
         // USDA pick only — live nutrition card (chosen serving × quantity).
         // Primary macros up top; fiber + sugar on a quieter second row inside the card.

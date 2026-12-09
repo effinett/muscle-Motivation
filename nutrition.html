@@ -650,6 +650,20 @@
       text-align: center; margin: 4px 0 4px; min-height: 18px;
     }
     .nu-total-preview strong { color: var(--green); font-weight: 700; }
+    /* Personal changes to a provider-sourced entry (draft, flag-gated): quiet, inline, no dialog */
+    .nu-own {
+      margin: 8px 0 4px; padding: 12px 14px; background: var(--surface-2);
+      border: 1px solid var(--border-2); border-radius: 12px;
+    }
+    .nu-own-msg { font-size: 12px; line-height: 1.45; color: var(--text-2); }
+    .nu-own-toggle {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px;
+      font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer;
+    }
+    .nu-own-toggle input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+    .nu-own-body { margin-top: 6px; }
+    .nu-own-body input { width: 100%; }
+    .nu-own-note { font-size: 11px; color: var(--text-2); margin-top: 6px; min-height: 14px; }
     .btn-calc {
       width: 100%; margin-top: 8px; padding: 12px;
       background: var(--red); border: none; border-radius: 8px;
