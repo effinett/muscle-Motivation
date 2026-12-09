@@ -429,3 +429,11 @@ inactive: 6 pending migrations with rollbacks; flags off):
 - Evidence: PG 16.15 35 SQL + 4 concurrency + 7 end-to-end, suite 16/16; node 123/124 files
   (ai-food-parse dependency), eval exit 0, food 100%, exercise 241/241. Independent review of the
   final SQL head launched against frozen `a0da384` files.
+
+## Checkpoint 2026-12-09 — nutrition write boundary: final review closed (MM #192 @ `7d232ba`)
+
+- Nutrition feature scope is **frozen**. No new features.
+- Independent review of SQL head `a0da384`: 1 blocker (R2 monitor never counted — DEFINER `current_user`), 3 important (refresh rename collision, v1-rollback-under-R3, personal values under a provider source), 4 minor. All fixed with tests; table in `docs/nutrition-write-boundary-release.md` §7.
+- Re-verified (PG16.15, non-root runner): `benchmarks/nutrition-edit-revision/run.sh --pg16` → 37 PASS + C0–C5 + I1–I7; Node 123/124 (ai-food-parse: SDK not installable in this sandbox); eval 0; food strict 100%; exercise strict 241/241.
+- Release package: `docs/nutrition-write-boundary-release.md` (authenticity options §1, representation §2, UX §3, compatibility §4, 10-stage release §5, blockers vs optional §6, review §7).
+- **For Codex:** independent review of #192 at `7d232ba`, then the PG17.6 run of the same harness. Nothing is merged, migrated, deployed or activated. Migrations stay in `supabase/pending/`; `NUTRITION_WRITE_BOUNDARY` and `window.NU_WRITE_BOUNDARY` stay off.
