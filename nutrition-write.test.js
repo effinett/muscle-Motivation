@@ -30,7 +30,7 @@ function setup(opts) {
       if (opts.readFails) return { ok: false, status: 500, json: async () => ({}) };
       return { ok: true, json: async () => (opts.row === null ? [] : [opts.row || ROW]) };
     }
-    if (url.endsWith('/rest/v1/rpc/nutrition_apply_log_edit_v1')) {
+    if (url.endsWith('/rest/v1/rpc/nutrition_apply_log_edit_v1') || url.endsWith('/rest/v1/rpc/nutrition_insert_log_v1')) {
       if (opts.rpcError) return { ok: false, status: 500, json: async () => ({ code: opts.rpcError }) };
       return { ok: true, json: async () => (opts.rpc || { status: 'saved', id: LOG, revision: '5', food_revision: '1' }) };
     }
@@ -110,4 +110,25 @@ test('no food payload or personal content reaches the logs on failure', async ()
   assert.strictEqual(res.statusCode, 503);
   assert.strictEqual(res.logged.join('\n').includes('Secret Snack'), false);
   assert.strictEqual(res.logged.join('\n').includes('150'), false);
+});
+
+test('insert: no row read, insert function called with the planned provider source; retries are already_saved', async () => {
+  const calls = setup({ rpc: { status: 'already_saved', id: LOG, revision: '1' } });
+  const res = await call({ protocol: 1, action: 'insert', log_id: LOG, name: 'Banana, raw', date: '2026-12-04', meal: 'snack',
+    servings: 1, per_serving: { calories: 105, protein: 1.3, carbs: 27, fat: 0.4 },
+    source: { source: 'usda', usda_fdc_id: '173944', grams: 118, fiber: 3.1, sugar: null } });
+  assert.deepStrictEqual([res.statusCode, res.body.status, res.body.revision], [200, 'already_saved', '1']);
+  assert.strictEqual(calls.some((c) => c.url.includes('/rest/v1/food_logs?')), false);
+  const rpc = calls.find((c) => c.url.endsWith('/rpc/nutrition_insert_log_v1'));
+  const sent = JSON.parse(rpc.init.body);
+  assert.deepStrictEqual([sent.p_user_id, sent.p_log_id, sent.p_source.source, sent.p_log.sugar, sent.p_food], [USER, LOG, 'usda', null, null]);
+});
+
+test('integrity refusals never reach the database and explain what to do', async () => {
+  const calls = setup();
+  const res = await call({ protocol: 1, action: 'insert', log_id: LOG, name: 'Mayo', date: '2026-12-04', meal: 'snack',
+    servings: 1, per_serving: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    source: { source: 'usda', usda_fdc_id: '2758986', grams: 15, fiber: 0, sugar: 0 } });
+  assert.deepStrictEqual([res.statusCode, res.body.status, res.body.message], [422, 'quarantined', 'This food has a data issue. Search for another food.']);
+  assert.strictEqual(calls.some((c) => c.url.includes('/rpc/')), false);
 });

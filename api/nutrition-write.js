@@ -1,4 +1,5 @@
-// /api/nutrition-write.js — trusted nutrition write boundary (edit). DRAFT, behind a flag.
+// /api/nutrition-write.js — trusted nutrition write boundary (edits, source replacement, new entries).
+// DRAFT, behind a flag.
 //
 // Off unless NUTRITION_WRITE_BOUNDARY === 'on' (unset everywhere today → 404). Requires the pending
 // migrations nutrition_food_logs_edit_revision.sql + nutrition_write_boundary_v1.sql, which are NOT
@@ -14,7 +15,8 @@
 
 const core = require('../food-core.js');
 const quarantine = require('../food-quarantine.js');
-const { nwPlanEdit } = require('../nutrition-write-core.js');
+const panel = require('./_panel.js');
+const { nwPlanEdit, nwPlanInsert } = require('../nutrition-write-core.js');
 
 const LOG_COLUMNS = 'id,servings,calories,protein,carbs,fat,grams,fiber,sugar,source,usda_fdc_id,gtin_upc,' +
   'raw_source_data,food_id,edit_revision,values_modified';
@@ -26,11 +28,13 @@ const MESSAGES = {
   invalid_input: 'Check the highlighted value and try again.',
   name_reserved: 'That name belongs to a database food. Save your version under a different name.',
   refresh_required: 'This version of the app is out of date. Refresh to save food changes.',
+  quarantined: 'This food has a data issue. Search for another food.',
+  implausible: "This food's nutrition data doesn't add up, so it wasn't saved. Search for another food or enter it manually.",
   retry: "Couldn't save right now. Your changes are still in the form — try again.",
 };
 
-const HTTP = { saved: 200, conflict: 409, name_reserved: 409, not_found: 404, invalid_input: 422,
-  invalid_stored_servings: 422, refresh_required: 426 };
+const HTTP = { saved: 200, already_saved: 200, conflict: 409, name_reserved: 409, not_found: 404, invalid_input: 422,
+  invalid_stored_servings: 422, quarantined: 422, implausible: 422, refresh_required: 426 };
 
 function env() {
   return { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, service: process.env.SUPABASE_SERVICE_ROLE_KEY };
@@ -90,14 +94,16 @@ module.exports = async (req, res) => {
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.log_id !== 'string' || !UUID_RE.test(body.log_id)) {
       return reply(res, { status: 'invalid_input', field: 'request' });
     }
-    const current = await readOwnedLog(e, user.id, body.log_id);
-    const plan = nwPlanEdit(current, body, { core, quarantine });
+    const deps = { core, quarantine, panel };
+    const insert = body.action === 'insert';
+    const plan = insert ? nwPlanInsert(body, deps) : nwPlanEdit(await readOwnedLog(e, user.id, body.log_id), body, deps);
     if (!plan.ok) {
       if (plan.status === 'unavailable') return res.status(503).json({ status: 'unavailable', message: MESSAGES.retry });
       return reply(res, plan);
     }
 
-    const r = await fetch(`${e.url}/rest/v1/rpc/nutrition_apply_log_edit_v1`, {
+    const fn = insert ? 'nutrition_insert_log_v1' : 'nutrition_apply_log_edit_v1';
+    const r = await fetch(`${e.url}/rest/v1/rpc/${fn}`, {
       method: 'POST', headers: serviceHeaders(e),
       body: JSON.stringify(Object.assign({ p_user_id: user.id }, plan.rpc)),
     });
@@ -113,7 +119,7 @@ module.exports = async (req, res) => {
       console.error('nutrition-write: unexpected rpc result');
       return res.status(503).json({ status: 'unavailable', message: MESSAGES.retry });
     }
-    if (result.status === 'saved') {
+    if (result.status === 'saved' || result.status === 'already_saved') {
       return reply(res, result, { revision: result.revision, food_revision: result.food_revision || null,
         rules_version: plan.rules_version });
     }

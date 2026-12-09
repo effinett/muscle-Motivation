@@ -39,7 +39,8 @@ test('manual log: shared math, known totals rescale, unknown stays unknown, vers
     p_log_id: LOG, p_expected_revision: 4,
     p_log: { name: 'Oats', date: '2026-12-02', meal: 'breakfast', servings: 2, calories: 300, protein: 10, carbs: 54,
       fat: 6, grams: 80, sugar: 0, food_link: 'reusable' },
-    p_food: { name: 'Oats', expected_revision: null, default_calories: 150, default_protein: 5, default_carbs: 27, default_fat: 3 },
+    p_food: { name: 'Oats', mode: 'same_name', expected_revision: null, default_calories: 150, default_protein: 5, default_carbs: 27, default_fat: 3 },
+    p_source: null,
   });
   assert.strictEqual('fiber' in out.rpc.p_log, false, 'unknown fiber must not be sent');
   assert.strictEqual('values_modified' in out.rpc.p_log, false, 'manual logs carry no provider comparison');
@@ -68,7 +69,7 @@ test('save as your own food: separate manual definition for provider and manual 
   assert.strictEqual(out.ok, true);
   assert.strictEqual(out.rpc.p_log.food_link, 'reusable');
   assert.strictEqual(out.rpc.p_log.values_modified, true);
-  assert.deepStrictEqual(out.rpc.p_food, { name: 'Rice (my version)', expected_revision: null, default_calories: 180,
+  assert.deepStrictEqual(out.rpc.p_food, { name: 'Rice (my version)', mode: 'save_as', expected_revision: null, default_calories: 180,
     default_protein: 4, default_carbs: 40, default_fat: 0.4 });
   for (const bad of [{ name: ' ', food_revision: 'absent' }, { name: 'x', food_revision: '0' }, { name: 'x' },
     { name: 'x', food_revision: 'absent', extra: 1 }, 'x']) {
@@ -121,4 +122,72 @@ test('every malformed field is refused, never coerced', () => {
   }
   assert.strictEqual(nwPlanEdit(row(), null, deps).field, 'request');
   assert.strictEqual(nwPlanEdit(row(), [], deps).field, 'request');
+});
+
+/* ── inserts and source replacement (provider picks) ─────────────────────── */
+const panel = require('./api/_panel.js');
+const { nwPlanInsert } = require('./nutrition-write-core.js');
+const fullDeps = { core, quarantine, panel };
+const NEW = '22222222-2222-4222-8222-222222222222';
+const banana = { source: 'usda', usda_fdc_id: '173944', brand: null, serving_description: '1 medium', serving_amount: 1,
+  serving_unit: 'medium', grams: 118, fiber: 3.1, sugar: null, data_type: 'SR Legacy', raw: { fdcId: 173944 } };
+function ins(over) {
+  return Object.assign({ protocol: 1, action: 'insert', log_id: NEW, name: 'Banana, raw', date: '2026-12-04', meal: 'snack',
+    servings: 2, per_serving: { calories: 105, protein: 1.3, carbs: 27, fat: 0.4 }, source: banana }, over);
+}
+
+test('insert, provider pick: shared math, null-aware fiber/sugar, provenance, no personal food', () => {
+  const out = nwPlanInsert(ins(), fullDeps);
+  assert.strictEqual(out.ok, true);
+  assert.deepStrictEqual(out.rpc.p_log, { name: 'Banana, raw', date: '2026-12-04', meal: 'snack', servings: 2, calories: 210,
+    protein: 2.6, carbs: 54, fat: 0.8, grams: 236, fiber: 6.2, sugar: null });
+  assert.deepStrictEqual(out.rpc.p_source, { source: 'usda', usda_fdc_id: '173944', serving_description: '1 medium',
+    serving_amount: 1, serving_unit: 'medium', raw: { fdcId: 173944 } });
+  assert.strictEqual(out.rpc.p_food, null);
+  assert.strictEqual(nwPlanInsert(ins({ source: Object.assign({}, banana, { sugar: 0 }) }), fullDeps).rpc.p_log.sugar, 0,
+    'a reported zero stays zero');
+});
+
+test('insert, manual entry: unknown supplemental values are not invented; same-name personal food', () => {
+  const out = nwPlanInsert(ins({ name: 'Shake', source: null, food_revision: 'absent',
+    per_serving: { calories: 160, protein: 30, carbs: 4, fat: 3 } }), fullDeps);
+  assert.deepStrictEqual(out.rpc.p_source, { source: 'manual' });
+  assert.deepStrictEqual(['grams', 'fiber', 'sugar'].filter((k) => k in out.rpc.p_log), []);
+  assert.deepStrictEqual([out.rpc.p_food.mode, out.rpc.p_food.expected_revision], ['same_name', null]);
+  assert.strictEqual(nwPlanInsert(ins({ source: null }), fullDeps).field, 'food_revision');
+});
+
+test('integrity: quarantined identities and implausible provider panels are refused; manual entries never are', () => {
+  const mayo = Object.assign({}, banana, { usda_fdc_id: '2758986', grams: 15, fiber: 0, sugar: 0 });
+  assert.deepStrictEqual(nwPlanInsert(ins({ source: mayo, per_serving: { calories: 0, protein: 0, carbs: 0, fat: 0 } }), fullDeps),
+    { ok: false, status: 'quarantined' });
+  const zeroKcalLabel = { source: 'off', gtin_upc: '00731234500015', grams: 90, fiber: 0, sugar: 20, data_type: null };
+  assert.deepStrictEqual(nwPlanInsert(ins({ source: zeroKcalLabel, per_serving: { calories: 0, protein: 3, carbs: 26, fat: 13 } }), fullDeps),
+    { ok: false, status: 'implausible' });
+  assert.strictEqual(nwPlanInsert(ins({ source: null, food_revision: 'absent', per_serving: { calories: 0, protein: 3, carbs: 26, fat: 13 } }),
+    fullDeps).ok, true, 'manual values are the member\'s own');
+  assert.strictEqual(nwPlanInsert(ins(), { core, quarantine }).status, 'unavailable', 'no plausibility rules → fail closed');
+});
+
+test('provider source objects are closed and explicit (v2: every supplemental value present)', () => {
+  const bad = [Object.assign({}, banana, { sugar: undefined }), Object.assign({}, banana, { usda_fdc_id: '12;drop' }),
+    Object.assign({}, banana, { extra: 1 }), Object.assign({}, banana, { source: 'manual' }), { source: 'off', grams: null, fiber: null, sugar: null },
+    Object.assign({}, banana, { raw: [1] })];
+  for (const src of bad) {
+    const s = JSON.parse(JSON.stringify(src));
+    if ('sugar' in src && src.sugar === undefined) delete s.sugar;
+    assert.strictEqual(nwPlanInsert(ins({ source: s }), fullDeps).field, 'source', JSON.stringify(s));
+  }
+  assert.strictEqual(nwPlanInsert(ins({ action: 'edit' }), fullDeps).field, 'action');
+});
+
+test('edit with a fresh pick replaces provenance (food_link keep), checked like an insert', () => {
+  const out = nwPlanEdit(row(), req({ source: banana, food_revision: undefined, name: 'Banana, raw', servings: 1,
+    per_serving: { calories: 105, protein: 1.3, carbs: 27, fat: 0.4 } }), fullDeps);
+  assert.strictEqual(out.ok, true);
+  assert.deepStrictEqual([out.rpc.p_log.food_link, out.rpc.p_log.grams, out.rpc.p_log.fiber, out.rpc.p_log.sugar, out.rpc.p_source.source, out.rpc.p_food],
+    ['keep', 118, 3.1, null, 'usda', null]);
+  assert.strictEqual('values_modified' in out.rpc.p_log, false, 'the database marks fresh provider values as not modified');
+  const mayo = Object.assign({}, banana, { usda_fdc_id: '2758986' });
+  assert.strictEqual(nwPlanEdit(row(), req({ source: mayo, food_revision: undefined }), fullDeps).status, 'quarantined');
 });

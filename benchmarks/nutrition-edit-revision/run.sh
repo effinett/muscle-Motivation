@@ -33,9 +33,9 @@ MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision,foods.foods_set_
 LOG="$OUT/harness/evidence/nutrition-db.log"
 [ -f "$LOG" ] || { tail -20 "$OUT/harness.out"; echo 'FAIL harness did not reach the nutrition suite'; exit 1; }
 grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
-grep -oE 'PASS [TRB][0-9][^"]*' "$OUT/harness.out" | sort -u
+grep -oE 'PASS [TRBNE][0-9][^"]*' "$OUT/harness.out" | sort -u
 grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRB][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 22 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+[ "$(grep -oE 'PASS [TRBNE][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 30 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"
@@ -70,7 +70,7 @@ edit() {  # $1 log id, $2 expected log revision, $3 sleep after the call (inside
   $P -Atc "BEGIN; SET LOCAL ROLE service_role;
     SELECT public.nutrition_apply_log_edit_v1('a0000000-0000-4000-8000-00000000000a', '$1', $2,
       '{\"name\":\"Shake\",\"date\":\"2026-12-01\",\"meal\":\"snack\",\"servings\":1,\"calories\":200,\"protein\":30,\"carbs\":5,\"fat\":3,\"food_link\":\"reusable\"}',
-      '{\"name\":\"Shake\",\"expected_revision\":null,\"default_calories\":200,\"default_protein\":30,\"default_carbs\":5,\"default_fat\":3}');
+      '{\"name\":\"Shake\",\"mode\":\"same_name\",\"expected_revision\":null,\"default_calories\":200,\"default_protein\":30,\"default_carbs\":5,\"default_fat\":3}');
     SELECT pg_sleep($3); COMMIT;" | grep -E '^[{]' >"$4"; }
 edit cccccccc-0000-4000-8000-000000000002 1 2 "$W/c3a" & a=$!; sleep 0.5
 edit cccccccc-0000-4000-8000-000000000003 1 0 "$W/c3b" & b=$!; wait "$a"; wait "$b"

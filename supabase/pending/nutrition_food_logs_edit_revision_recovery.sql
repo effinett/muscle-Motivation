@@ -4,7 +4,7 @@
 BEGIN;
 -- Order: roll back nutrition_write_boundary_v1 first; its function depends on this column.
 DO $$ BEGIN
-  IF to_regprocedure('public.nutrition_apply_log_edit_v1(uuid,uuid,bigint,jsonb,jsonb)') IS NOT NULL THEN
+  IF to_regprocedure('public.nutrition_apply_log_edit_v1(uuid,uuid,bigint,jsonb,jsonb,jsonb)') IS NOT NULL THEN
     RAISE EXCEPTION 'Roll back nutrition_write_boundary_v1 before this migration';
   END IF;
 END $$;

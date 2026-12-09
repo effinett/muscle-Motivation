@@ -81,13 +81,38 @@ test('flag on: conflicts and failures return an actionable error (the form stays
   assert.match(res.error.message, /Refresh/);
 });
 
-test('flag on: a fresh source pick and new logs keep the existing path (later slice)', async () => {
+test('flag on: new manual entry is an idempotent insert — the same id is reused after a lost response', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  let fetched = false;
-  global.fetch = async () => { fetched = true; return { json: async () => ({}) }; };
-  supabaseClient.from = () => { throw new Error('legacy path reached'); };
-  await assert.rejects(() => nuSaveLog('u1', entry({ id: null })), /legacy path reached/);
-  assert.strictEqual(fetched, false);
+  global.nu_boundaryInsertId = null;
+  foodsTable(null);
+  const bodies = [];
+  let n = 0;
+  global.fetch = async (url, init) => { bodies.push(JSON.parse(init.body)); n++;
+    if (n === 1) throw new Error('response lost'); return { json: async () => ({ status: 'already_saved', revision: '1' }) }; };
+  const e = entry({ id: null, existingSource: null, name: 'Shake' });
+  const first = await nuSaveLog('u1', e);
+  assert.match(first.error.message, /still in the form/);
+  const second = await nuSaveLog('u1', e);
+  assert.strictEqual(second.error, null);
+  assert.strictEqual(bodies[0].log_id, bodies[1].log_id, 'retry reuses the id');
+  assert.match(bodies[0].log_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.deepStrictEqual([bodies[0].action, bodies[0].food_revision, 'revision' in bodies[0], 'source' in bodies[0]],
+    ['insert', 'absent', false, false]);
+  assert.strictEqual(nu_boundaryInsertId, null, 'a new id after success');
+});
+
+test('flag on: provider pick insert carries an explicit source; unknown sugar stays null, zero stays zero', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.nu_boundaryInsertId = null;
+  let body;
+  global.fetch = async (u, init) => { body = JSON.parse(init.body); return { json: async () => ({ status: 'saved', revision: '1' }) }; };
+  const src = { name: 'Banana, raw', usda_fdc_id: 173944, brand: null, serving_description: '1 medium', serving_amount: 1,
+    serving_unit: 'medium', grams: 118, fiber: 0, sugar: null, raw: { fdcId: 173944, dataType: 'SR Legacy' } };
+  const res = await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Banana, raw', src }));
+  assert.strictEqual(res.error, null);
+  assert.deepStrictEqual(body.source, { source: 'usda', grams: 118, fiber: 0, sugar: null, usda_fdc_id: '173944',
+    serving_description: '1 medium', serving_amount: 1, serving_unit: 'medium', data_type: 'SR Legacy', raw: src.raw });
+  assert.strictEqual('food_revision' in body, false);
 });
 
 /* ── "Save as my own food" panel and flow ─────────────────────────────────── */

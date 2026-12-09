@@ -284,18 +284,55 @@ function nuOwnSaveAs() {
 // window.NU_WRITE_BOUNDARY === true (set nowhere today). A plain edit of an existing log goes
 // through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
 // outcome returns { error } so the caller keeps the form open with an actionable message.
+var NU_BOUNDARY_RETRY = "Couldn't save right now. Your changes are still in the form — try again.";
+var nu_boundaryInsertId = null;   // one id per add session, reused on retry → a lost response never duplicates
+
+function nuBoundaryNewId() {
+  if (!nu_boundaryInsertId) {
+    nu_boundaryInsertId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); });
+  }
+  return nu_boundaryInsertId;
+}
+
+// Per-serving provider pick → the boundary's closed source object. Explicit null = unknown (v2).
+function nuBoundarySource(src) {
+  var num = function (v) { return v == null || v === '' || !isFinite(+v) ? null : +v; };
+  var raw = src.raw && typeof src.raw === 'object' && !Array.isArray(src.raw) ? src.raw : null;
+  var out = {
+    source: nuIsUnverified(src) ? 'off' : 'usda',
+    grams: num(src.grams), fiber: num(src.fiber), sugar: num(src.sugar),
+  };
+  if (src.usda_fdc_id != null && out.source === 'usda') out.usda_fdc_id = String(src.usda_fdc_id);
+  var gtin = String(src.gtin_upc || '').replace(/\D/g, '');
+  if (gtin) out.gtin_upc = gtin;
+  if (src.brand) out.brand = String(src.brand);
+  if (src.serving_description) out.serving_description = String(src.serving_description);
+  if (num(src.serving_amount) != null) out.serving_amount = num(src.serving_amount);
+  if (src.serving_unit) out.serving_unit = String(src.serving_unit);
+  if (raw && raw.dataType) out.data_type = String(raw.dataType);
+  if (raw) out.raw = raw;
+  return out;
+}
+
+// DRAFT trusted write boundary: edits, source replacement and new entries → /api/nutrition-write.
+// Atomic, version-aware, server-enforced rules. Every non-saved outcome returns { error } so the
+// caller keeps the form open with an actionable message.
 async function nuSaveLogViaBoundary(userId, entry) {
   var existing = entry.existingSource || {};
-  if (existing.edit_revision == null) return { error: new Error('Refresh to edit this entry.') };
+  var insert = !entry.id;
+  if (!insert && existing.edit_revision == null) return { error: new Error('Refresh to edit this entry.') };
   var body = {
-    protocol: 1, log_id: entry.id, revision: String(existing.edit_revision),
+    protocol: 1, log_id: insert ? nuBoundaryNewId() : entry.id,
     name: entry.name, date: entry.date, meal: entry.meal, servings: entry.servings != null ? +entry.servings : 1,
     per_serving: { calories: +entry.calories || 0, protein: +entry.protein || 0, carbs: +entry.carbs || 0, fat: +entry.fat || 0 },
   };
+  if (insert) body.action = 'insert'; else body.revision = String(existing.edit_revision);
+  if (entry.src) body.source = nuBoundarySource(entry.src);
   if (entry.saveAs) {
     // "Save as my own food": a separate manual food under the member's chosen name.
     var own = await nuOwnLookup(userId, entry.saveAs.name);
-    if (own.kind === 'error') return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+    if (own.kind === 'error') return { error: new Error(NU_BOUNDARY_RETRY) };
     if (own.kind === 'provider') { nuOwnShowNote(entry.saveAs.name, own); return { error: Object.assign(new Error(NU_OWN_TEXT.provider), { code: 'NU_OWN_NAME_NOTICE' }) }; }
     if (own.kind === 'manual' && nu_ownNoticed !== entry.saveAs.name) {
       // Existing food of theirs with this name: say so once, inline, before updating it.
@@ -303,30 +340,33 @@ async function nuSaveLogViaBoundary(userId, entry) {
       return { error: Object.assign(new Error(NU_OWN_TEXT.manual), { code: 'NU_OWN_NAME_NOTICE' }) };
     }
     body.save_as = { name: entry.saveAs.name, food_revision: own.kind === 'manual' ? String(own.revision) : 'absent' };
-  } else if ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)) {
+  } else if (!entry.src && (insert || ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)))) {
     // Revision of the same-named manual definition this save would update (or 'absent').
     var f = await supabaseClient.from('foods').select('edit_revision').eq('user_id', userId).eq('name', entry.name).maybeSingle();
-    if (f.error) return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+    if (f.error) return { error: new Error(NU_BOUNDARY_RETRY) };
     body.food_revision = f.data && f.data.edit_revision != null ? String(f.data.edit_revision) : 'absent';
   }
   var token = null;
   try { var s = await supabaseClient.auth.getSession(); token = s.data.session.access_token; } catch (e) { token = null; }
-  var r, out = null;
+  var out = null;
   try {
-    r = await fetch('/api/nutrition-write', { method: 'POST',
+    var r = await fetch('/api/nutrition-write', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
     out = await r.json();
   } catch (e) {
-    return { error: new Error("Couldn't save right now. Your changes are still in the form — try again.") };
+    return { error: new Error(NU_BOUNDARY_RETRY) };   // the same insert id is reused on retry
   }
-  if (out && out.status === 'saved') return { data: { id: entry.id, edit_revision: out.revision }, error: null };
-  var err = new Error((out && out.message) || "Couldn't save right now. Your changes are still in the form — try again.");
+  if (out && (out.status === 'saved' || out.status === 'already_saved')) {
+    if (insert) nu_boundaryInsertId = null;
+    return { data: { id: body.log_id, edit_revision: out.revision }, error: null };
+  }
+  var err = new Error((out && out.message) || NU_BOUNDARY_RETRY);
   err.code = 'NU_BOUNDARY_' + String((out && out.status) || 'unavailable').toUpperCase();
   return { error: err };
 }
 
 async function nuSaveLog(userId, entry) {
-  if (entry.id && !entry.src && typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true) {
+  if (typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true) {
     return nuSaveLogViaBoundary(userId, entry);
   }
   if (nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
@@ -2015,6 +2055,7 @@ var nu_existingSource = null; // original log identity, regardless of name or fa
 // BOTH modal entry points (nuOpenModal, nuOpenModalWithFood) so they can't drift.
 function nuResetModalState() {
   nuOwnReset(null);
+  nu_boundaryInsertId = null;
   nuCancelZeroTelemetry();
   nu_searchQty = null; nu_cardQty = null;
   nu_pendingSource = null;
