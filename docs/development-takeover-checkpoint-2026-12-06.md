@@ -365,3 +365,15 @@ published, activated, permission-changed or paid for.
 - Fixtures #2 (`5e793c1`) and #3 (`0b8352d`) remain open drafts behind independent review of the
   Claude-authored commits and their own separate approvals. No real-fixture workflow has run; no
   other merge, migration, deployment, activation or spending occurred.
+
+### Nutrition draft slice (authorized draft/isolated testing only)
+
+- Draft **#192** (`a885043`, stacked on #189) implements only the #189 *Schema* paragraph: pending,
+  **not applied** `food_logs.edit_revision` (1 on insert, +1 on every update, client values ignored)
+  with rollback and `benchmarks/nutrition-edit-revision/run.sh` (reuses the #186 harness). Local
+  PostgreSQL **16.15**: T1–T7, R1, C1–C2 pass; #186 suite 15/16, the single expected difference being
+  its "no user triggers on nutrition tables" baseline assertion (T7 covers its provenance checks).
+  17.6 not yet run. The RPC, enforcement boundary for legacy direct writes, shared-`foods` conflict
+  policy, quarantine location and v2 null semantics remain owner decisions; nothing chosen here.
+- Exercise catalog (#183) untouched this session — Codex's workstream; remaining item is qualified
+  coaching review of the 36 flagged exercises and the QA-02/QA-10 shared model.
