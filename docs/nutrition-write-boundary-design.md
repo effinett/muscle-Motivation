@@ -143,13 +143,36 @@ null, totals mark partial data. The boundary function stores exactly what the ro
 present key with `null` stores NULL, an absent key leaves the column unchanged. Old clients keep
 v1 zero-coercion until R3 forces a refresh; their historical zeros are not reinterpreted.
 
-## Slices
+## Release package status (2026-12-09) — everything inactive
 
-1. `food_logs.edit_revision` (#192, pending migration).
-2. `foods.edit_revision` + `nutrition_apply_log_edit_v1` for edits that keep the log's source,
-   with version-aware manual reusable-food write or link preservation; disposable DB tests
-   (this change).
-3. Route `/api/nutrition-write` (edit), `NQ_RULES_VERSION`, client edit path behind a flag.
-4. Source replacement (USDA/OFF/manual) and the insert path through the boundary.
-5. v2 nutrient adapters, display indicator, saved-meal/favorite/recent paths.
-6. Enforcement trigger (R3) and old-client refresh messaging; full compatibility matrix.
+| Slice | What | State |
+|---|---|---|
+| 1 | `food_logs.edit_revision` | Pending migration + rollback; tested |
+| 2 | `foods.edit_revision`, `values_modified`, validators, reusable-food helper, edit and insert functions (idempotent inserts, source replacement) | Pending migration + rollback; tested |
+| 3 | `nutrition-write-core.js`, `api/nutrition-write.js`, client paths incl. "Save as my own food" | Code behind default-off flags |
+| 4 | Inserts and source replacement through the boundary; quarantine + panel plausibility re-applied at write time | Code behind flags; tested |
+| 5 | v2 nullable fiber/sugar (`nutrientsV2` at the adapters, `nuSupplementalV2`, totals/indicator), provider-vs-personal reuse (`nuPersonalVersion`) and labels | Code; adapters additive; UI behind flag |
+| 6 | R2 legacy-write monitor, R3 enforcement (+ client TRUNCATE/TRIGGER revoke), inventory gate test | Pending migrations + rollbacks; tested |
+
+**Technical ceilings vs nutritional validity (owner, 2026-12-09):** the bounds (name ≤ 200 chars,
+numbers ≤ 1,000,000 with ≤ 6 decimals, servings ≤ 10,000, dates 2000..today+366, request size) are
+safety limits only. Nutritional validity stays with the existing rules, now also applied at the
+write boundary: quarantine (`food-quarantine.js`) and the panel plausibility rule (`api/_panel.js`:
+`panelSane` for every provider panel, `energyAgrees` for label-derived panels, `computedEnergyPlausible`
+for USDA-computed ones) whenever the serving weight is known. Manual entries and personal versions are
+the member's own values and are never blocked by plausibility.
+
+**Residual limits (documented, not hidden):**
+- Provider values arrive from the client; the boundary re-checks identity and plausibility but does
+  not re-fetch the provider record. Re-fetching by FDC id/GTIN is a possible later hardening.
+- Provider adapters before this change stored unreported fiber/sugar as 0; those historical zeros are
+  never reinterpreted (`nuSupplementalV2` treats only `nutrientsV2` nulls as unknown).
+- A personal version reused from recents/saved meals/favorites is logged as the member's own food; the
+  provider reference is kept for labelling only.
+- With the flag off nothing changes for any member; the boundary columns are requested only with it.
+
+**Activation sequence (each step needs its own approval):** apply slice-1 then slice-2 migrations in a
+disposable environment and PostgreSQL 17.6 (fixtures #2 workflow) → apply to production → enable the
+route and client flag for the test account → everyone → apply R2 monitor → when counts stay at zero,
+apply R3 enforcement (includes the permission change). Rollbacks run in reverse order; slice-1 recovery
+refuses while slice 2 is applied.
