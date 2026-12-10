@@ -714,7 +714,7 @@ async function nuSave(opts) {
   // This call takes the add's intent. A second save started while this one is in flight finds none and
   // mints its own, so two simultaneous independent entries never share an id; a failed save hands the
   // intent back so the member's retry re-sends the same request.
-  var addIntent = nuAddIntentKey(); nu_addIntent = null;
+  var addIntent = nuAddIntentKey(); nu_addIntent = null; var intentSpent = false;
   try {
     var s = await supabaseClient.auth.getSession();
     var uid = s.data.session.user.id;
@@ -736,7 +736,7 @@ async function nuSave(opts) {
     });
     if (res.error && res.error.code === 'NU_OWN_NAME_NOTICE') return false;   // inline note already shown
     if (res.error) throw res.error;
-    // saved: the intent is spent, so the next add (identical or not) is a new one
+    intentSpent = true;   // saved: the next add (identical or not) is a new one
     if (keepOpen) {
       nu_pendingSource = null; nu_editSource = null; nu_existingSource = null; nu_cardQty = null;
       nuShowUsdaSearch(nu_usdaIsRoot, false);       // cleared box + Your foods, ready for the next one
@@ -756,11 +756,11 @@ async function nuSave(opts) {
     if (typeof window.onFoodSaved === 'function') await window.onFoodSaved();
   } catch (err) {
     console.error('nuSave error:', err);
-    if (!nu_addIntent) nu_addIntent = addIntent;   // not saved (or unknown): a retry is the same add
     if (err && (err.code === 'NU_INVALID_STORED_SERVINGS' || /^NU_BOUNDARY_/.test(err.code || ''))) showToast(err.message);
     else showToast('Error saving — try again.');
     return false;
   } finally {
+    if (!intentSpent && !nu_addIntent) nu_addIntent = addIntent;   // not saved: a retry is the same add
     btn.disabled = false;
   }
 }
