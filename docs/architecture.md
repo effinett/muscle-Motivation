@@ -24,6 +24,15 @@ future one (voice, photo, AI Coach). It runs in two runtimes:
 **Rule:** no feature should contain its own food logic. New food behavior goes into `food-core.js`,
 is covered by `nutrition-resolve.test.js` and the benchmark corpus, and is consumed by every surface.
 
+**Draft v2 supplemental scaling (not activated).** `nuScaleSupplementalV2` is an additive, pure
+building block accepting explicit `fiber` and `sugar` values as finite nonnegative numbers or null,
+and a positive finite numeric quantity. It preserves null, scales known numbers to one decimal place,
+and rejects missing/invalid inputs. It has no production consumer; provider normalization, storage,
+replay, old-client compatibility and partial-total display remain unresolved. Existing v1 contracts and
+`nuScaleMacros` are unchanged. `food-core-supplemental-v2.test.js` checks
+`benchmarks/supplemental-v2-cases.jsonl` plus invalid inputs; these are isolated cases, not evidence of
+end-to-end preservation or acceptance of a future API contract.
+
 ### Shared Food-Ranking Core — `food-ranking.js` (`Live`, Phase 4.2.2)
 
 The pure candidate-reranking intelligence behind every food search — extracted from
