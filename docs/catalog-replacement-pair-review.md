@@ -40,29 +40,28 @@ difficulty jump) are prompts from names and metadata. Most flagged pairs are int
 offer the same movement with other equipment. All 22 difficulty jumps go from harder to easier, which
 is the intended direction.
 
-## Recommendations (for owner/trainer decision)
+## Decided (owner, 2026-12-09) — implemented in PR #194
 
-**R** = demote from Best to Related (still listed, apart). **A** = agree. **N** = agree, with a note
-in the swap explanation. Each change must land in the shared model with benchmark and golden-list
-updates in the same PR, and needs independent review before Phase 6 (roadmap §10.16c).
+1. Crunches and leg raises are not Best substitutes for one another.
+2. Seated and standing calf raises stay distinct (listed as Related).
+3. Heavy floor deadlifts are not Best substitutes for single-leg Romanian deadlifts.
+4. Slider Leg Curl ranks above Hamstring Walkout for leg curls.
 
-| # | Pairs (both directions unless noted) | Today | Rec. | Coaching reason |
-|---|---|---|---|---|
-| 1 | Crunches, Sit-Up, Cable Crunch ↔ Lying Leg Raise, Hanging Leg/Knee Raise, Reverse Crunch | Best (22–37) | **R** | Upper-trunk spinal flexion versus hip flexion with posterior pelvic tilt. Keep Best within each group: crunch/sit-up/cable crunch; leg raise/knee raise/reverse crunch. |
-| 2 | Bicycle Crunch ↔ non-rotational core; Russian Twist ↔ Cable Woodchopper | Best (16–37) | **R** | Rotation differs from flexion; seated twist and standing cable chop differ in stance, loading and intent. |
-| 3 | Plank ↔ Side Plank | Best | **R** | Anti-extension versus anti-lateral-flexion. |
-| 4 | Seated Calf Raise ↔ any straight-knee calf raise (standing, donkey, leg-press, single-leg) | Best | **R** | Bent knee shifts work to the soleus; straight knee trains the gastrocnemius. Keep Best within each knee position. (Ledger MODEL-2.) |
-| 5 | Single-Leg Romanian Deadlift → Conventional Deadlift, Trap Bar Deadlift (one direction) | Best | **R** | Balance-limited unilateral hinge versus heavy floor pull. Romanian, Dumbbell Romanian and Stiff-Leg Deadlift stay Best. |
-| 6 | Good Morning → Conventional, Sumo, Romanian Deadlift; Back Extension → Trap Bar Deadlift | Best (26–39) | **R** for the floor pulls and Trap Bar; **A** for Romanian | Light, hamstring/erector hinge versus heavy floor pulls with more knee bend. |
-| 7 | Lateral Lunge ↔ Bulgarian Split Squat, Step-Up, Forward/Reverse/Walking Lunge | Best | **R** | Frontal-plane adductor-loaded lunge versus sagittal split stance. |
-| 8 | Cat-Cow ↔ Supine Spinal Twist; Wall Slide ↔ Quadruped Thoracic Rotation | Best (31) | **R** | Different mobility targets (spinal flexion/extension versus rotation; scapular upward rotation versus thoracic rotation). |
-| 9 | Jumping Jack, High Knees ↔ March in Place, Step Jack | Best (39) | **N** | Impact versus low-impact. Fine as regressions; say "no-jump option" / "adds impact". |
-| 10 | Kettlebell Swing ↔ Cable Pull-Through | Best (27) | **N** | Same hip-extension pattern; the pull-through loses the ballistic, power intent. Fine for hypertrophy and strength slots; not as a power slot. (Ledger MODEL-1.) |
-| 11 | Leg Curl, Seated/Lying Leg Curl → Hamstring Walkout | Best | **N** | Machine knee flexion versus a hip-extended bridge walkout. Acceptable home option; much lower load. Slider Leg Curl is the closer home option and should rank first. (Ledger REGRESSION-1.) |
-| 12 | Leg Press → Band Squat | Best (33) | **N** | Band load is far below a leg press for most members; reasonable only when equipment limits options (the equipment filter already applies). |
-| 13 | Ab Wheel Rollout → Dead Bug, Bird Dog | Best (27–33) | **A** | Same anti-extension intent; large regressions. Plank is not offered because its tracking type (time) differs, which is a correct gate. |
-| 14 | Push-Up variants ↔ chest presses; Pike Push-Up ↔ shoulder presses; Pull-Up/Chin-Up ↔ pulldowns and assisted variants; Straight-Arm Pulldown ↔ Pullovers; Close-Grip Bench ↔ Close-Grip Push-Up | Best | **A** | Same movement and muscles with a different load source. |
-| 15 | Flat/incline/decline press variants; seated/lying leg curls; curl variants; row variants | Best (60–80) | **A**, ordering per QA-02 | Same family; compare angle or position before equipment within the eligible class (roadmap §10.16c). |
+These do not approve the other pairs. Everything not listed below stays as Swap shows it today.
+
+## Remaining decisions — one package (approve, change or reject each group)
+
+| Group | Proposal | Pairs affected |
+|---|---|---|
+| A. Rotation core | Rotation (Bicycle Crunch, Russian Twist, Cable Woodchopper) is Related, not Best, to non-rotational core; Russian Twist ↔ Woodchopper Related | ~14 |
+| B. Plank family | Plank ↔ Side Plank Related (anti-extension vs anti-lateral flexion) | 2 |
+| C. Light hinges → floor pulls | Good Morning and Back Extension → Conventional, Sumo, Trap Bar Deadlift Related (Romanian deadlifts stay Best) | ~8 |
+| D. Lunge planes | Lateral Lunge ↔ sagittal lunges, split squats and step-ups Related (PR #194 already ranks it last) | ~12 |
+| E. Mobility drills | Cat-Cow ↔ Supine Spinal Twist; Wall Slide ↔ Quadruped Thoracic Rotation Related | 4 |
+| F. Explanation notes, no class change | Impact (jumping jack ↔ march/step jack); swing ↔ pull-through loses power intent; band squat ≪ leg press load | ~10 |
+| G. Catalog release 3 gaps | Suitcase carry; band/cable hip adduction; no-jump step-up for box jump; bent-knee home calf raise (new: Seated Calf Raise now has no Best at home); plus the seven survey candidates | additions |
+
+Recommendation: approve A–F as proposed; G feeds release 3 and the Gym Visual list.
 
 ## Exercises with no suggestion (16)
 
