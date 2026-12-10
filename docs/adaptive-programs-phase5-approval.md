@@ -130,7 +130,8 @@ exposed schemas (Supabase → API settings). p5_3 is applied only after this rev
 
 ## 4. Residual risks recorded
 
-- **PostgreSQL 17 vs 16.** The isolated test ran on 16.15; production is 17.6. Each guard compares
+- **PostgreSQL 17 vs 16 — closed 2026-12-10.** The real-catalog run on PostgreSQL 17.6 passed (Actions run
+  48472983963, harness `bc59141`; every fail count 0). Original note: the isolated test ran on 16.15; production is 17.6. Each guard compares
   PostgreSQL's own normalised text (`pg_get_expr`), and production's current policy text already equals
   the reviewed text captured locally byte for byte. If 17 printed the new variant policy differently,
   p5_1's own verification would **abort and roll back** (fail-safe), and the pinned text would be
