@@ -298,14 +298,14 @@ function generate(opts) {
       }
     }
     // Never over the selected length (owner decision 2026-12-06, PR #173
-    // option B): the engine trims each session to fit the chosen length.
-    // PROPOSED (revision 4): applied only with generate({ revision: 4 }) until
-    // the owner approves the revised plans; revision 3 stays the default (and
-    // what p5_4 embeds) until then.
+    // option B; revision 4 approved 2026-12-06): the engine trims each session
+    // to fit the chosen length. Revision 4 is the default and what p5_4 embeds;
+    // generate({ revision: 3 }) reproduces the superseded 2-minute tolerance for
+    // the proposal's before/after comparison only.
     // The authored trim order is kept: reordering it was evaluated session by
     // session and each candidate traded one muscle's weekly volume for another
     // movement pattern (docs/adaptive-programs-phase4-rev4-proposal.md §3).
-    if (opts.revision === 4) hplan.overToleranceSec = 0;
+    if (opts.revision !== 3) hplan.overToleranceSec = 0;
     (plan.add || []).forEach((a) => {
       if (a.exercise) {
         const gname = nameOf(a.exercise.exercise_id);

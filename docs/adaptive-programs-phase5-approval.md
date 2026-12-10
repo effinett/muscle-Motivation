@@ -132,5 +132,8 @@ exposed schemas (Supabase → API settings). p5_3 is applied only after this rev
   the reviewed text captured locally byte for byte. If 17 printed the new variant policy differently,
   p5_1's own verification would **abort and roll back** (fail-safe), and the pinned text would be
   re-captured and reviewed. It cannot apply a wrong policy.
-- **p5_4 is held.** It must be regenerated from the revised length plans (owner decision 2026-12-06,
-  never over the selected duration) and re-reviewed before its approval is requested.
+- **p5_4 is held.** Regenerated 2026-12-06 from revision 4 (approved that day, subject to the owner's final
+  review of the coverage and volume trade-offs): sha256 `c2dba8de0eedd11bf545766922afa54066a94d1dc170b5c5060c87097d885d41`.
+  The only change from the revision 3 file is `"overToleranceSec": 0` in each of the 13 length plans; the
+  Routines, their exercises and the variant rows are identical. The isolated access test passes 94/94 with
+  it. Its approval is requested once that final review is done.
