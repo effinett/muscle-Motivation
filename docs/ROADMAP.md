@@ -2130,15 +2130,15 @@ activation.** **4.5-A cannot be recorded complete while any item below lacks an 
 disposition** — measured, waived with a named accepted risk, or launch held. "Non-blocking" never means
 "unrecorded".
 
-**Disposable database validation status (recorded 2026-12-09; nothing applied or activated):**
+**Disposable database validation status (updated 2026-12-10; nothing applied or activated):**
 - Production exercise catalog (MM1) fingerprints equal the approved reference fixture (owner-approved
   read-only check, aggregates only).
-- Phase 5 real-fixture validation workflow: fixtures #2 `4327f8c`, independently reviewed, ready for
-  exact-head merge approval **with its stop step intact**; integrated synthetic rehearsal (fixtures #3
-  `49166c3`, run 48467620643) passed with negative cases. Lifting the stop step needs separate owner
-  approval after hardening R1–R5 and a fresh review. Trust boundary: trusted-writer model (owner, 2026-12-09).
-- Nutrition write boundary PG 17.6 workflow: fixtures #4 `c32d909`, pending independent review; not merged
-  or dispatched.
+- Phase 5 real-catalog validation on PostgreSQL 17.6 **passed** (2026-12-10, owner-approved single run
+  48472983963; fixtures main `34ec921`, harness `bc59141`, nutrition `a20d572`): every fail count 0,
+  every pass count > 0, summary complete. Closes the PG 16-vs-17 residual risk in the Phase 5 approval package.
+- Nutrition write boundary on PostgreSQL 17.6 **passed** (2026-12-10, owner-approved single run
+  48473083324; fixtures #4 merged, harness `33c670e`, package `f726411`): 38 SQL + 6 concurrency +
+  7 end-to-end, suite 16/16/0. Release stage 1 evidence; nothing migrated or activated.
 
 **4.3.5 stays OPEN throughout.** The 2026-09-02 exception (§4) lets its debt run in parallel with 4.4,
 4.3.9-L, 4.5-I and 4.3.8; it closes nothing and weakens no requirement. **VD-C in particular remains open
