@@ -30,9 +30,8 @@ const fs = require('fs');
 const path = require('path');
 const PV = require('../program-variants.js');
 const EX = require('../exercise-core.js');
-// The survey describes the LIVE catalog (177 rows). Release 3 is a draft until its migration is applied;
-// when it is, drop withoutRelease3 here and regenerate the committed survey (--write).
-const EXERCISE_CATALOG = require('./home-catalog-additions-3.js').withoutRelease3(require('./exercise-fixtures.js').EXERCISE_CATALOG);
+// The survey describes the LIVE catalog: 187 rows since release 3 was applied (2026-12-10).
+const EXERCISE_CATALOG = require('./exercise-fixtures.js').EXERCISE_CATALOG;
 const PROGRAMS = require('./program-exercises-2026-12-06.json');
 
 const BY_ID = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
@@ -114,7 +113,7 @@ function report() {
   p();
   p('> **Generated** by `node benchmarks/program-requirements-survey.js --write` from the Programs\' current');
   p('> Routines (`benchmarks/program-exercises-2026-12-06.json`, read from production 2026-12-06) and the');
-  p('> live 177-exercise catalog, using only the shared rules (`program-variants.js` equipment requirements,');
+  p('> live 187-exercise catalog, using only the shared rules (`program-variants.js` equipment requirements,');
   p('> `exercise-core.js` suitability). **For trainer review; nothing is decided by it.** Owner direction');
   p('> (2026-12-06): finish the requirements early so the Gym Visual bulk order can be finalised without');
   p('> waiting for every adaptive Program to be built and without duplicate purchases.');
@@ -198,7 +197,7 @@ function report() {
   p();
   p('If the owner changes these expectations, rerun the survey: the gap list follows.');
   p();
-  p('## 5. Catalog coverage today (177 exercises)');
+  p('## 5. Catalog coverage today (187 exercises)');
   p();
   const eqs = Array.from(new Set(EXERCISE_CATALOG.map((e) => e.equipment))).sort();
   const pats = Array.from(new Set(EXERCISE_CATALOG.map((e) => e.movement_pattern || '—'))).sort();
