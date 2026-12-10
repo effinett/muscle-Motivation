@@ -874,6 +874,12 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   emphasis, implied grip; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
   related pair tables keyed by curated family or name. The relationship graph stays descriptive; where the
   two differ (training intent), `classifySuitability` is the authority. Tests: `exercise-suitability.test.js`.
+  **Reviewed actions (owner, 2026-12-09):** `ACTION_BY_NAME` caps a direct/close pair at `related`
+  (basis `reviewed_different_action`) when both exercises have a reviewed action and they differ —
+  crunch-type spinal flexion vs leg-raise hip flexion, bent-knee vs straight-knee calf raises, a
+  single-leg Romanian deadlift vs floor pulls. Never upgrades a pair. Swap ordering: within one class,
+  between two same-family candidates, an emphasis match ranks before an emphasis difference, then the
+  metadata score (movement before equipment, roadmap §10.16c).
 
 ### Shared Exercise-Substitution Engine — `exercise-substitution.js` (`Live`, Phase 4.3.6I; suitability §10.16)
 

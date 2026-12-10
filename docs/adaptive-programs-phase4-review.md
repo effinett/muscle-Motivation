@@ -323,7 +323,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells + f
 | 6 | Standing Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | direct |  |  |  |
 | 7 | Dead Bug 3×10–15, 60s | Dead Bug | 10–15 | 60s | same |  |  |  |
 | +1 | Hip Thrust 3×10–15, 90s | Dumbbell Hip Thrust | 10–15 | 90s | close | Single-Leg Glute Bridge | Glute Bridge 12–20 |  |
-| +2 | Seated Calf Raise 3×12–20, 60s | Single-Leg Dumbbell Calf Raise (each side) | 10–15 | 60s | close |  |  |  |
+| +2 | Seated Calf Raise 3×12–20, 60s | Single-Leg Dumbbell Calf Raise (each side) | 10–15 | 60s | related |  |  |  |
 | +3 | Hanging Knee Raise 3×10–15, 60s | Hanging Knee Raise | 10–15 | 60s | same | Lying Leg Raise | Lying Leg Raise 10–15 |  |
 
 Rows marked + are added only at longer lengths. Written equipment: dumbbells; sliders; bands + door anchor + flat bench or bands + door anchor + sturdy_chair; dumbbells + flat bench; pull-up bar.
@@ -376,7 +376,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells + b
 | 3 | Bulgarian Split Squat 3×8–10, 120s | Bulgarian Split Squat (each side) | 8–12 | 90s | same | Walking Lunge |  |  |
 | 4 | Hip Thrust 3×10–15, 90s | Dumbbell Hip Thrust | 10–15 | 90s | close | Single-Leg Glute Bridge | Glute Bridge 12–20 |  |
 | 5 | Leg Curl 3×10–15, 60s | Slider Leg Curl | 8–12 | 60s | close | Hamstring Walkout |  | sets move to Dumbbell Romanian Deadlift (+2, max 5 total); else skipped |
-| 6 | Seated Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | close | Single-Leg Dumbbell Calf Raise |  |  |
+| 6 | Seated Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | related | Single-Leg Dumbbell Calf Raise |  |  |
 | 7 | Hanging Knee Raise 3×10–15, 60s | Hanging Knee Raise | 10–15 | 60s | same | Lying Leg Raise | Lying Leg Raise 10–15 |  |
 | +1 | Leg Extension 3×12–15, 60s | Band Leg Extension (each side) | 12–20 | 60s | close |  |  | sets move to Goblet Squat (+2, max 5 total) |
 | +2 | Standing Calf Raise 2×12–20, 60s | Single-Leg Dumbbell Calf Raise (each side) | 10–15 | 60s | close |  |  |  |
@@ -463,7 +463,7 @@ Rows marked + are added only at longer lengths. Written equipment: pull-up bar; 
 | 6 | Standing Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | direct |  |  |  |
 | 7 | Dead Bug 3×10–15, 60s | Dead Bug | 10–15 | 60s | same |  |  |  |
 | +1 | Hip Thrust 3×10–15, 90s | Dumbbell Hip Thrust | 10–15 | 90s | close | Single-Leg Glute Bridge | Glute Bridge 12–20 |  |
-| +2 | Seated Calf Raise 3×12–20, 60s | Single-Leg Dumbbell Calf Raise (each side) | 10–15 | 60s | close |  |  |  |
+| +2 | Seated Calf Raise 3×12–20, 60s | Single-Leg Dumbbell Calf Raise (each side) | 10–15 | 60s | related |  |  |  |
 | +3 | Hanging Knee Raise 3×10–15, 60s | Hanging Knee Raise | 10–15 | 60s | same | Lying Leg Raise | Lying Leg Raise 10–15 |  |
 
 Rows marked + are added only at longer lengths. Written equipment: dumbbells; dumbbells + flat bench or dumbbells + step; sliders; bands + door anchor + flat bench or bands + door anchor + sturdy_chair; dumbbells + flat bench; pull-up bar.
@@ -542,7 +542,7 @@ Rows marked + are added only at longer lengths. Written equipment: pull-up bar; 
 | 3 | Walking Lunge 3×10–12, 90s | Walking Lunge (each side) | 10–12 | 60s | same |  |  |  |
 | 4 | Seated Leg Curl 3×10–15, 60s | Slider Leg Curl | 8–12 | 60s | close | Hamstring Walkout |  | skipped: No sliders (or a towel on a smooth floor): the hamstring curl is skipped in this session. |
 | 5 | Leg Extension 3×12–15, 60s | Band Leg Extension (each side) | 12–20 | 60s | close |  |  | sets move to Goblet Squat (+2, max 5 total) |
-| 6 | Seated Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | close | Single-Leg Dumbbell Calf Raise |  |  |
+| 6 | Seated Calf Raise 4×12–20, 60s | Standing Dumbbell Calf Raise | 12–20 | 60s | related | Single-Leg Dumbbell Calf Raise |  |  |
 | 7 | Hanging Knee Raise 3×10–15, 60s | Hanging Knee Raise | 10–15 | 60s | same | Lying Leg Raise | Lying Leg Raise 10–15 |  |
 | +1 | Leg Press 3×10–15, 120s | Dumbbell Squat | 10–15 | 120s | close |  |  |  |
 | +2 | Dead Bug 3×10–15, 60s | Dead Bug | 10–15 | 60s | same |  |  |  |
@@ -872,8 +872,8 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | Rope Pushdown → Band Triceps Extension | direct (same_family) |
 | Seated Cable Row → Band Row | close (same_family_with_differences) |
 | Seated Cable Row → Chest-Supported Dumbbell Row | close (same_family_with_differences) |
-| Seated Calf Raise → Single-Leg Dumbbell Calf Raise | close (same_family_with_differences) |
-| Seated Calf Raise → Standing Dumbbell Calf Raise | close (same_family_with_differences) |
+| Seated Calf Raise → Single-Leg Dumbbell Calf Raise | related (reviewed_different_action) |
+| Seated Calf Raise → Standing Dumbbell Calf Raise | related (reviewed_different_action) |
 | Seated Leg Curl → Slider Leg Curl | close (same_family_with_differences) |
 | Single-Arm Cable Row → Dumbbell Row | close (same_family_with_differences) |
 | Standing Calf Raise → Single-Leg Dumbbell Calf Raise | close (same_family_with_differences) |

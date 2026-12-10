@@ -209,6 +209,23 @@ Default (every task) — short, plain language, in chat and as the PR body:
 files modified and why · architecture rationale · behavioral-parity assessment · tests added or
 changed · full verify result · unrelated findings · risks and follow-ups.
 
+### 8.3 Incremental checkpoints (both agents)
+
+Either agent's usage can run out mid-task. Work must survive that at every moment, at minimal cost:
+
+- **Commit and push after each meaningful step** (a passing slice, a finished review, a validation
+  result). Unfinished work lives on a clearly labelled draft branch/PR, never only on local disk.
+- **One shared handoff record:** the checkpoint file on the handoff branch (currently PR #179,
+  `docs/development-takeover-checkpoint-2026-12-06.md`). Each entry is short: branch(es) and heads,
+  completed work, test/validation results, unfinished work, blockers, next action.
+- **Update the checkpoint before starting another substantial step**, not only at the end.
+- **On resuming** (fresh session, or another agent's work): read the latest checkpoint entry and the
+  latest remote commits of the branches it names before writing code. Never rebuild or re-review
+  completed work without new material evidence.
+- **One agent per branch at a time.** The checkpoint names which agent owns each active branch; the
+  other agent does not push to it until the owner hands it over in a checkpoint entry.
+- Keep it light: a few lines per entry, no new tooling or automation.
+
 ---
 
 ## 9. TECH STACK & REPOSITORY OPERATIONS
