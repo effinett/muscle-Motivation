@@ -437,3 +437,16 @@ inactive: 6 pending migrations with rollbacks; flags off):
 - Re-verified (PG16.15, non-root runner): `benchmarks/nutrition-edit-revision/run.sh --pg16` → 37 PASS + C0–C5 + I1–I7; Node 123/124 (ai-food-parse: SDK not installable in this sandbox); eval 0; food strict 100%; exercise strict 241/241.
 - Release package: `docs/nutrition-write-boundary-release.md` (authenticity options §1, representation §2, UX §3, compatibility §4, 10-stage release §5, blockers vs optional §6, review §7).
 - **For Codex:** independent review of #192 at `7d232ba`, then the PG17.6 run of the same harness. Nothing is merged, migrated, deployed or activated. Migrations stay in `supabase/pending/`; `NUTRITION_WRITE_BOUNDARY` and `window.NU_WRITE_BOUNDARY` stay off.
+
+## Checkpoint 2026-12-09 (late) — second nutrition review closed; separate PG 17.6 workflow drafted
+
+- **ChatGPT static review of #192 @ `7d232ba`:** 6 findings, all confirmed with code evidence and closed at `65e329a` (docs `705d155`). Detail: `docs/nutrition-write-boundary-release.md` §7b.
+  1. R2 monitor swallowed errors → failures recorded by error code + WARNING, `nutrition_legacy_monitor_health` view, R3 gate now needs health + zero failures + opening/closing canaries. New test M2 injects a fault; it caught a real bug (column `sqlstate` vs PL/pgSQL `SQLSTATE`, 42702) — fixed.
+  2. Inventory test widened: recursive scan of all shipped code, SQL function writers (a DEFINER writer would pass R3's `current_user` check), RPCs, dynamic paths, SW replay; 13 negative controls.
+  3. Unknown serving weight: weight-free panel checks now always run; `grams` NULL = weight-free checks only.
+  4. Client-asserted provider values: binding consumer rule in release doc §1, `docs/architecture.md`, and a 4.4 dependency note in `docs/ROADMAP.md` §10.5.
+  5. Release doc gates on exactly 38 SQL + 6 concurrency + 7 end-to-end.
+  6. CI: required workflow run manually (run 48461994148) on `65e329a` (contains current main) — green incl. ai-food-parse. Re-run on the finally approved head.
+- **Fixtures #4 (draft, `ci/validate-nutrition-boundary`):** separate PG 17.6 workflow for the nutrition boundary only — no fixture checkout, no secrets, allowlisted #193 `33c670e` + #192 `705d155`, exact count gate. Kept apart from #2's Adaptive Programs pin. Needs review + approval to merge and to run.
+- **Fixtures #2/#3:** independent security review in progress (frozen heads `5e793c1`, `0b8352d`). #2 still contains its hard "blocked until broker isolation verified" step; Phase 5 validation stays gated on this chain.
+- **For Codex:** review #192 @ `705d155` and fixtures #4. Nothing merged, migrated, deployed or activated.
