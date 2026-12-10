@@ -60,12 +60,14 @@
 
   function validSetup(s) { return typeof s === 'string' && SETUPS.indexOf(s) !== -1; }
 
-  // Setup from an explicit equipment answer. The home setup applies only when the required kit
-  // (dumbbells) is owned (hasHomeMinimum); any other answer, including "nothing", is equipment-free.
+  // Setup from an explicit equipment answer. Choosing WHICH Program variant to build (the dumbbell
+  // minimum, hasHomeMinimum) is a different question from what one exercise needs, so it is not asked
+  // here: a person who owns anything keeps every exercise their own kit can perform (canPerform), a
+  // bands-only home included. An explicit empty answer means "I own nothing" and stays equipment-free.
   function fromInventory(list) {
     var inv = PV.normalizeInventory(list);
     if (inv.fullGym) return { setup: 'gym', inventory: inv };
-    if (PV.hasHomeMinimum(inv)) return { setup: 'home', inventory: inv };
+    if (inv.items.length > 0) return { setup: 'home', inventory: inv };
     return { setup: 'bodyweight', inventory: inv };
   }
 
@@ -98,11 +100,12 @@
       if (!base) return blocked('equipment_not_set', 'legacy_gym_access');
       return build(base.setup, base.inventory, base.source);
     }
-    // Today-only switch: gym and bodyweight need no inventory; home needs an explicit one with dumbbells.
+    // Today-only switch: gym and bodyweight need no inventory; home needs the person's own explicit list
+    // (a gym answer or no list cannot stand in for it). Nothing owned stays equipment-free.
     if (override === 'home') {
       var inv = base && base.inventory;
-      if (!inv) return blocked('equipment_not_set', 'today_override');
-      return build(PV.hasHomeMinimum(inv) ? 'home' : 'bodyweight', inv, 'today_override');
+      if (!inv || inv.fullGym) return blocked('equipment_not_set', 'today_override');
+      return build(inv.items.length > 0 ? 'home' : 'bodyweight', inv, 'today_override');
     }
     return build(override, base && base.inventory, 'today_override');
   }

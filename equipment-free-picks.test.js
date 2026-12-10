@@ -50,6 +50,7 @@ const PAGE_FNS = [
 ];
 const BLOCKED_DECL = (PAGE.match(/var EQUIPMENT_FREE_BLOCKED = [^\n]*;/) || [])[0];
 const UNLOADED_DECL = (PAGE.match(/var EQUIPMENT_FREE_PROGRAMS_IF_UNLOADED = [^\n]*;/) || [])[0];
+const GATE_UNAVAILABLE_DECL = (PAGE.match(/var GATE_UNAVAILABLE = Object\.freeze\(\{[\s\S]*?\}\);/) || [])[0];
 const GATE_DECL = (PAGE.match(/var ADAPTIVE_EQUIPMENT_GATE = [^\n]*;\n\s*var sessionProfile = [^\n]*;/) || [])[0];
 
 const CUSTOMS = [{ id: 'u-1', name: 'Sled Push', category: 'Custom', equipment: null, user_created: true }];
@@ -99,7 +100,7 @@ function harness(o) {
     console: { error() {}, warn() {} },
     ExerciseFilters: o.noFilters ? undefined : EF,
     // The no-module case models a page where the shared scripts did not load at all.
-    SessionEquipment: o.noFilters ? undefined : SE,
+    SessionEquipment: (o.noFilters || o.noSession) ? undefined : SE,
     ExerciseSubstitution: ES,
     ExercisePrefs: EP,
     exerciseLibrary: EXERCISE_CATALOG.map((e) => Object.assign({}, e)).concat(CUSTOMS),
@@ -110,7 +111,7 @@ function harness(o) {
   };
   if (o.noFilters) delete sandbox.ExerciseFilters;
   vm.createContext(sandbox);
-  vm.runInContext(STUBS + '\n' + BLOCKED_DECL + '\n' + UNLOADED_DECL + '\n' + GATE_DECL + '\n' + PAGE_FNS.map((n) => extractFn(PAGE, n)).join('\n'), sandbox);
+  vm.runInContext(STUBS + '\n' + BLOCKED_DECL + '\n' + UNLOADED_DECL + '\n' + GATE_DECL + '\n' + GATE_UNAVAILABLE_DECL + '\n' + PAGE_FNS.map((n) => extractFn(PAGE, n)).join('\n'), sandbox);
   vm.runInContext('currentWorkout = ' + JSON.stringify(o.workout === undefined ? null : o.workout) + ';', sandbox);
   return { s: sandbox, el: (id) => els[id] || { innerHTML: '', value: '' } };
 }
@@ -404,7 +405,7 @@ const canDo = (e) => PV.canPerform(e.id, PV.normalizeInventory(DUMBBELLS));
 
 function gated(o) {
   o = o || {};
-  const h = harness({ workout: o.workout || ADAPTIVE });
+  const h = harness({ workout: o.workout || ADAPTIVE, noSession: o.noSession });
   vm.runInContext('ADAPTIVE_EQUIPMENT_GATE = ' + (o.on === false ? 'false' : 'true') + '; sessionProfile = ' +
     JSON.stringify(o.profile || { equipment: DUMBBELLS, gym_access: 'home_basic' }) + ';', h.s);
   return h;
@@ -501,4 +502,57 @@ test('gate ON: an equipment-free Program is unchanged by the adaptive profile, a
   const gym = gated({ profile: { equipment: ['full_gym'] } });
   assert.equal(gym.s.gateRestricts(), false);
   assert.ok(pick(gym, 'workout', '').list.length >= 40, 'the unrestricted picker fills its 40-row page');
+});
+
+test('gate ON, bands only: a home without dumbbells keeps every compatible band exercise (Band Bicep Curl) and loses the rest', async () => {
+  const BANDS = ['resistance_bands', 'door_anchor'];
+  const h = gated({ profile: { equipment: BANDS, gym_access: 'home_basic' } });
+  assert.equal(h.s.gateRestricts(), true);
+  const can = (e) => PV.canPerform(e.id, PV.normalizeInventory(BANDS));
+  const curl = byName('Band Bicep Curl');
+  assert.ok(can(curl), 'the fixture premise: bands are enough for it');
+  const names = pick(h, 'workout', '').list;
+  names.forEach((n) => assert.ok(can(byName(n)), n));
+  assert.ok(pick(h, 'workout', 'band bicep curl').list.includes('Band Bicep Curl'), 'search finds it');
+  assert.ok(!names.includes('Chin-Up'));
+  vm.runInContext('pickerMode = "workout";', h.s);
+  await h.s.selectExercise('Band Bicep Curl', curl.id);
+  assert.ok(h.s.writes.some((w) => w[0] === 'insert'), 'and it can be added');
+  h.s.toasts.forEach((m) => assert.notEqual(m, SE.MESSAGES.home));
+  await h.s.selectExercise('Chin-Up', byName('Chin-Up').id);
+  assert.equal(h.s.toasts[h.s.toasts.length - 1], SE.MESSAGES.home, 'what bands cannot do is still refused');
+});
+
+test('gate ON, explicit empty list: equipment-free only, even though the page also carries a gym answer elsewhere', () => {
+  const h = gated({ profile: { equipment: [], gym_access: 'full_gym' } });
+  assert.deepStrictEqual(pick(h, 'workout', '').list.slice().sort(),
+    EF.EQUIPMENT_FREE_EXERCISE_IDS.map((id) => EXERCISE_CATALOG.find((e) => e.id === id).name).sort());
+});
+
+test('dependency failure: an enabled adaptive session fails closed with a clear message; flag off and other workouts keep the old behavior', async () => {
+  const h = gated({ noSession: true });
+  assert.equal(h.s.gateRestricts(), true, 'blocked, not unrestricted');
+  assert.deepStrictEqual(pick(h, 'workout', '').list, []);
+  assert.deepStrictEqual(pick(h, 'workout', 'chin').list, []);
+  assert.deepStrictEqual(swapNames(h, 'Barbell Back Squat').names, []);
+  assert.equal(h.s.gateMessage(), 'Exercise choices aren’t available right now — try again in a moment.');
+  vm.runInContext('pickerMode = "workout";', h.s);
+  await h.s.selectExercise('Chin-Up', byName('Chin-Up').id);
+  await h.s.selectExercise('Push-Up', byName('Push-Up').id);
+  assert.deepStrictEqual(plain(h.s.writes), [], 'nothing was added');
+  assert.equal(h.s.toasts.length, 2);
+  h.s.toasts.forEach((m) => assert.equal(m, h.s.gateMessage()));
+  // Favorites and Recent offer nothing either.
+  vm.runInContext('favoriteRows = ' + JSON.stringify([{ exercise_id: byName('Chin-Up').id, user_exercise_id: null, created_at: '2026-10-01T00:00:00Z' }]) + '; pickerMode = "workout";', h.s);
+  assert.deepStrictEqual(offered(h.s.shortcutsHtml()), []);
+  // Retained fallbacks: flag off (as shipped), a plain workout, and an equipment-free Program.
+  const off = gated({ noSession: true, on: false });
+  assert.equal(off.s.gateRestricts(), false);
+  assert.ok(pick(off, 'workout', '').list.length >= 40);
+  const plain_ = gated({ noSession: true, workout: { id: 'w', program_slug: null } });
+  assert.equal(plain_.s.gateRestricts(), false);
+  const free = gated({ noSession: true, workout: Object.assign({}, ADAPTIVE, { program_slug: 'bodyweight_foundations' }) });
+  assert.equal(free.s.gateRestricts(), true);
+  assert.deepStrictEqual(pick(free, 'workout', '').list.slice().sort(),
+    EF.EQUIPMENT_FREE_EXERCISE_IDS.map((id) => EXERCISE_CATALOG.find((e) => e.id === id).name).sort());
 });

@@ -106,7 +106,9 @@ test('an explicit empty list is an answer ("I own nothing"), never the same as N
 
 test('the home setup applies only with the required kit; full_gym in the list means a gym; corrupt values block', () => {
   assert.strictEqual(adaptive({ profile: { equipment: ['dumbbells'] } }).kind, 'home');
-  assert.strictEqual(adaptive({ profile: { equipment: ['resistance_bands', 'door_anchor'] } }).kind, 'bodyweight');
+  // Variant selection (the dumbbell minimum) is not exercise eligibility: any owned kit is a home.
+  assert.strictEqual(adaptive({ profile: { equipment: ['resistance_bands', 'door_anchor'] } }).kind, 'home');
+  assert.strictEqual(adaptive({ profile: { equipment: ['resistance_bands'] } }).kind, 'home');
   assert.strictEqual(adaptive({ profile: { equipment: ['full_gym'] } }).kind, 'gym');
   [{}, 'dumbbells', 5, true].forEach((equipment) => {
     const c = adaptive({ profile: { equipment } });
@@ -124,6 +126,8 @@ test('today-only switch: applies to this session only, never writes, and cannot 
   assert.strictEqual(adaptive({ setup: 'home', profile }).kind, 'home');
   // Home needs an explicit inventory with dumbbells: otherwise the equipment-free setup or a block.
   assert.strictEqual(adaptive({ setup: 'home', profile: { equipment: [] } }).kind, 'bodyweight');
+  assert.strictEqual(adaptive({ setup: 'home', profile: { equipment: ['full_gym'] } }).reason, 'equipment_not_set', 'a gym answer cannot stand in for a home kit');
+  assert.strictEqual(adaptive({ setup: 'home', profile: { equipment: ['resistance_bands'] } }).kind, 'home');
   assert.strictEqual(adaptive({ setup: 'home', profile: { equipment: null, gym_access: 'home_basic' } }).reason, 'equipment_not_set');
   assert.strictEqual(adaptive({ setup: 'bodyweight', profile: { equipment: null, gym_access: 'home_basic' } }).kind, 'bodyweight');
   // A corrupt equipment value is not rescued by an override.
@@ -268,4 +272,19 @@ test('module loaded without its dependencies fails closed: equipment-free denies
   const a = lone.resolveContext({ enabled: true, adaptive: true, entitled: true, profile: { equipment: ['dumbbells'] } });
   assert.deepStrictEqual([a.kind, a.reason], ['blocked', 'engine_unavailable']);
   assert.strictEqual(lone.resolveContext({}).kind, 'off');
+});
+
+test('bands-only home: variant selection does not remove exercises the kit can perform', () => {
+  const bands = adaptive({ profile: { equipment: ['resistance_bands'] } });
+  assert.strictEqual(bands.kind, 'home');
+  assert.strictEqual(PV.hasHomeMinimum(bands.inventory), false, 'no dumbbells — the Program variant would not be the dumbbell one');
+  const curl = byName('Band Bicep Curl');
+  assert.strictEqual(SE.canUseRow(bands, curl), true);
+  assert.strictEqual(SE.canUseRow(bands, byName('Chin-Up')), false);
+  CATALOG.forEach((e) => assert.strictEqual(SE.canUseRow(bands, e), PV.canPerform(e.id, bands.inventory), e.name));
+  // A designated equipment-free Program and an explicit Bodyweight setup stay a strict allowlist with a gym kit.
+  const kit = ['full_gym'];
+  const freeProgram = SE.resolveContext({ enabled: true, adaptive: true, entitled: true, equipmentFreeProgram: true, profile: { equipment: kit } });
+  const bodyweight = adaptive({ setup: 'bodyweight', profile: { equipment: kit } });
+  [freeProgram, bodyweight].forEach((c) => CATALOG.forEach((e) => assert.strictEqual(SE.canUseRow(c, e), EF.isEquipmentFreeExercise(e), c.kind + ' ' + e.name)));
 });

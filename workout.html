@@ -3211,9 +3211,16 @@
   // loader that arrives with profiles.equipment (never read before that column exists).
   var ADAPTIVE_EQUIPMENT_GATE = false;
   var sessionProfile = { equipment: undefined, gym_access: null };
+  // If SessionEquipment alone failed to load, an enabled adaptive session cannot prove any pick, so it is
+  // blocked with a clear message (never "offer everything"). With the flag off, or outside an adaptive
+  // session, only today's equipment-free rule applies, exactly as before.
+  var GATE_UNAVAILABLE = Object.freeze({ kind: 'blocked', restricted: true, reason: 'engine_unavailable', unavailable: true,
+    message: 'Exercise choices aren’t available right now — try again in a moment.' });
   function sessionGate() {
-    if (typeof SessionEquipment === 'undefined') return null;
     var w = currentWorkout || {};
+    if (typeof SessionEquipment === 'undefined') {
+      return (ADAPTIVE_EQUIPMENT_GATE === true && w.adaptive_variant === true && !equipmentFreeSlug(w.program_slug)) ? GATE_UNAVAILABLE : null;
+    }
     return SessionEquipment.resolveContext({
       enabled: ADAPTIVE_EQUIPMENT_GATE === true,
       adaptive: w.adaptive_variant === true,
@@ -3231,16 +3238,19 @@
   }
   function gateAllowsRow(row) {
     var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return false;
     return g ? SessionEquipment.canUseRow(g, row) : equipmentFreeRow(row);
   }
   function gateAllowsId(canonicalId) {
     var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return false;
     return g ? SessionEquipment.canUseId(g, canonicalId, gateCatalogRow) : equipmentFreeId(canonicalId);
   }
   function gateMessage() { var g = sessionGate(); return (g && g.message) || EQUIPMENT_FREE_BLOCKED; }
   function gateDiscoveryOptions() {
     if (!pickerGateActive()) return {};
     var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return { candidateFilter: function () { return false; } };
     return g ? SessionEquipment.discoveryOptions(g) : { equipmentFree: true };
   }
 
