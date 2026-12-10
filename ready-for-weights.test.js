@@ -217,7 +217,12 @@ test('the card reads only: no writes, no enrolment, no purchase', () => {
 
 test('Profile’s equipment sheet writes gym_access and nothing else', () => {
   const body = fnBody(PROFILE, 'saveEquip');
-  assert.match(body, /\.update\(\{ gym_access: value \}\)/);
+  // gym_access always; the Phase 6 checklist adds `equipment` only behind its flag (off) AND a changed list.
+  assert.match(body, /var patch = \{ gym_access: value \};/);
+  assert.match(body, /\.update\(patch\)/);
+  assert.match(body, /if \(writeEq\) patch\.equipment = /);
+  assert.match(body, /eqChecklistOn\(\) && EquipmentChecklist\.isDirty/);
+  assert.match(PROFILE, /var PROFILE_EQUIPMENT_CHECKLIST = false;/);
   assert.equal((body.match(/\.update\(/g) || []).length, 1);
   assert.doesNotMatch(body, /insert|upsert|user_programs|target_calories|pgRemap/);
   assert.doesNotMatch(fnBody(PROFILE, 'showEquipMatch'), /\.(insert|update|upsert|delete)\(/);

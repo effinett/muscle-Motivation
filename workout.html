@@ -1628,6 +1628,7 @@
 <!-- Phase 6 draft (4.3.9H): the equipment gate every pick shares. Inert while ADAPTIVE_EQUIPMENT_GATE is off. -->
 <script src="program-variants.js"></script>
 <script src="session-equipment.js"></script>
+<script src="session-loader.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -2175,6 +2176,7 @@
     if (data) {
       currentWorkout = data;
       await loadExercisesForWorkout(data.id);
+      restoreTodaySetup(currentWorkout);   // Phase 6 draft: a resumed workout keeps the setup it started with
       showActiveView();
     }
   }
@@ -3252,6 +3254,41 @@
     var g = sessionGate();
     if (g === GATE_UNAVAILABLE) return { candidateFilter: function () { return false; } };
     return g ? SessionEquipment.discoveryOptions(g) : { equipmentFree: true };
+  }
+
+  // Phase 6 draft (4.3.9H) — today-only setup. The choice rides in the URL for ONE workout, is remembered
+  // for a resume of that workout, and is never written to the profile. A workout that has started never
+  // changes it: the Train chips exist only before Start. OFF with the gate; nothing renders until the
+  // variant loader (after the owner approves p5_1–p5_4) fills recommendedLaunch.variants.
+  var chosenTodaySetup = null;
+  var TODAY_SETUP_LABELS = { gym: 'Gym', home: 'Home' };
+  function readTodaySetupParam() {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true) return null;
+    try { var v = new URLSearchParams(window.location.search).get('setup'); return v ? v : null; } catch (e) { return null; }
+  }
+  function restoreTodaySetup(w) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || !w || w.today_setup !== undefined) return;
+    try { var v = localStorage.getItem('wkt_setup_' + w.id); if (v) w.today_setup = v; } catch (e) { /* no storage */ }
+  }
+  function todaySetupOptions() {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof SessionLoader === 'undefined') return [];
+    var L = recommendedLaunch;
+    return (L && L.variants) ? SessionLoader.setupOptions(L.variants, L.programRoutineId) : [];
+  }
+  function todaySetupHtml() {
+    var opts = todaySetupOptions();
+    if (opts.length < 2) return '';
+    return '<div class="len-row" role="group" aria-label="Where are you training today">' +
+      opts.map(function (o) {
+        var on = chosenTodaySetup === o;
+        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" aria-pressed="' + on +
+          '" onclick="pickTodaySetup(\'' + esc(o) + '\')">' + esc(TODAY_SETUP_LABELS[o] || o) + '</button>';
+      }).join('') + '</div><div class="len-note">Today only — your profile stays the same.</div>';
+  }
+  function pickTodaySetup(setup) {
+    chosenTodaySetup = (chosenTodaySetup === setup) ? null : setup;
+    var wrap = document.getElementById('todaySetupWrap');
+    if (wrap) wrap.innerHTML = todaySetupHtml();
   }
 
   // §16 — completed work is never silently reattributed to a different exercise.
@@ -4646,6 +4683,12 @@
     localStorage.setItem('wkt_start_' + workout.id, Date.now());
     localStorage.setItem('wkt_prog_' + workout.id, programSlug);
     localStorage.setItem('wkt_sess_' + workout.id, sessionKey);
+    // Phase 6 draft: today's setup is fixed for THIS workout at Start (flag off: nothing happens).
+    var todaySetup = readTodaySetupParam();
+    if (todaySetup) {
+      currentWorkout.today_setup = todaySetup;
+      try { localStorage.setItem('wkt_setup_' + workout.id, todaySetup); } catch (e) { /* no storage */ }
+    }
 
     // The authorization gate guarantees sessData; the guard stays as a cheap
     // defensive check so a future caller cannot reintroduce a blank launch.
@@ -5233,7 +5276,8 @@
         '<div class="tpl-actions">' +
           '<button class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
         '</div>' +
-      '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '');
+      '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '') +
+      '<div id="todaySetupWrap">' + (typeof todaySetupHtml === 'function' ? todaySetupHtml() : '') + '</div>';
     document.getElementById('recommendedSection').style.display = '';
     if (typeof renderLengthPreview === 'function') renderLengthPreview();
   }
@@ -5311,8 +5355,9 @@
     // Phase 4.3.9G: the chosen length rides along for this session only.
     var L = recommendedLaunch;
     var len = (L && L.sess && L.sess.lengthPlan && chosenWorkoutMinutes) ? '&length=' + chosenWorkoutMinutes : '';
+    var su = (ADAPTIVE_EQUIPMENT_GATE === true && chosenTodaySetup) ? '&setup=' + encodeURIComponent(chosenTodaySetup) : '';
     window.location.href = 'workout.html?program=' + encodeURIComponent(slug) +
-      '&session=' + encodeURIComponent(key) + '&mode=progression' + len;
+      '&session=' + encodeURIComponent(key) + '&mode=progression' + len + su;
   }
 
   async function loadTemplates() {

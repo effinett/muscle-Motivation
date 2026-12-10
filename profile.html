@@ -151,6 +151,16 @@
     .modal-close:hover { color: var(--text); }
     .modal-close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 6px; }
     .field-group { margin-bottom: 14px; }
+    /* Phase 6 draft (4.3.9H): the "items you own" checklist. Hidden unless PROFILE_EQUIPMENT_CHECKLIST is on. */
+    .eq-checklist { margin-top: 14px; }
+    .eq-group-title { font-family: 'Barlow', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--text-muted); margin: 14px 0 6px; }
+    .eq-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; min-height: 44px;
+      border: 1px solid var(--border-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 6px; cursor: pointer; }
+    .eq-row input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--mm-accent); flex: 0 0 auto; }
+    .eq-row .eq-name { font-size: 15px; color: var(--text); }
+    .eq-row .eq-help { font-size: 12px; color: #B8B8B8; margin-top: 2px; }
+    .eq-none { width: 100%; margin: 8px 0 0; }
     .field-label {
       display: block; font-size: 11px; font-weight: 700;
       letter-spacing: 1.5px; text-transform: uppercase;
@@ -418,6 +428,7 @@
       <button class="modal-close" onclick="closeEquip()" aria-label="Close">✕</button>
     </div>
     <div id="equipForm">
+      <div id="eqChecklistWrap" class="eq-checklist" hidden></div>
       <div class="field-group">
         <label class="field-label" for="eq-gym">Gym Access</label>
         <select id="eq-gym">
@@ -480,6 +491,9 @@
 <script src="program-state.js"></script>
 <script src="personalization-core.js"></script>
 <script src="ready-for-weights.js"></script>
+<!-- Phase 6 draft (4.3.9H): the equipment checklist model. Inert until PROFILE_EQUIPMENT_CHECKLIST is on. -->
+<script src="program-variants.js"></script>
+<script src="equipment-checklist.js"></script>
 <script>
 
   // Profile is the SECONDARY/account destination — the low-frequency actions
@@ -884,8 +898,55 @@
   }
 
   // ── Equipment (Phase 4.3.9-L "Ready for weights?") ───────────────────
+  // Phase 6 draft (4.3.9H): the "items you own" checklist. OFF until the owner approves p5_2
+  // (profiles.equipment does not exist before it) and activation. While off, Your Equipment is exactly as before.
+  var PROFILE_EQUIPMENT_CHECKLIST = false;
+  var eqStored = null, eqState = null;
+  function eqChecklistOn() { return PROFILE_EQUIPMENT_CHECKLIST === true && typeof EquipmentChecklist !== 'undefined'; }
+  function renderEqChecklist() {
+    var wrap = document.getElementById('eqChecklistWrap');
+    if (!wrap) return;
+    if (!eqChecklistOn()) { wrap.hidden = true; wrap.innerHTML = ''; return; }
+    var EC = EquipmentChecklist, s = eqState;
+    var html = '<div class="field-label">What equipment do you have?</div>' +
+      '<div class="result-sub">' + (s.answered ? 'Saved: ' + esc(EC.summary(s)) + '.' : 'Not set yet. Until you answer, we use your gym access below.') + '</div>' +
+      '<label class="eq-row"><input type="checkbox" data-eq-gym ' + (s.fullGym ? 'checked ' : '') + '>' +
+        '<span><span class="eq-name">Full gym</span><span class="eq-help" style="display:block;">Everything a commercial gym has.</span></span></label>';
+    EC.groups().forEach(function (g) {
+      html += '<div class="eq-group-title">' + esc(g.label) + '</div>';
+      g.items.forEach(function (it) {
+        var on = !s.fullGym && s.items.indexOf(it.id) !== -1;
+        html += '<label class="eq-row"><input type="checkbox" data-eq-item="' + esc(it.id) + '" ' + (on ? 'checked ' : '') + '>' +
+          '<span><span class="eq-name">' + esc(it.label) + '</span>' +
+          (it.help ? '<span class="eq-help" style="display:block;">' + esc(it.help) + '</span>' : '') + '</span></label>';
+      });
+    });
+    html += '<button type="button" class="btn-back-modal eq-none" data-eq-none>I don\u2019t own any equipment</button>';
+    wrap.innerHTML = html;
+    wrap.hidden = false;
+  }
+  function eqOnChange(e) {
+    var t = e.target, EC = EquipmentChecklist;
+    if (t && t.hasAttribute && t.hasAttribute('data-eq-gym')) eqState = EC.setFullGym(eqState, t.checked);
+    else if (t && t.getAttribute && t.getAttribute('data-eq-item')) eqState = EC.toggle(eqState, t.getAttribute('data-eq-item'));
+    else return;
+    renderEqChecklist();
+  }
+  function eqOnClick(e) {
+    var t = e.target;
+    if (t && t.hasAttribute && t.hasAttribute('data-eq-none')) { eqState = EquipmentChecklist.setNothing(); renderEqChecklist(); }
+  }
+  (function wireEqChecklist() {
+    var wrap = document.getElementById('eqChecklistWrap');
+    if (!wrap) return;
+    wrap.addEventListener('change', function (e) { if (eqChecklistOn()) eqOnChange(e); });
+    wrap.addEventListener('click', function (e) { if (eqChecklistOn()) eqOnClick(e); });
+  })();
+
   function openEquip() {
     if (!currentProfile) return;
+    if (eqChecklistOn()) { eqStored = EquipmentChecklist.fromProfile(currentProfile); eqState = eqStored; }
+    renderEqChecklist();
     document.getElementById('eq-gym').value = currentProfile.gym_access || '';
     document.getElementById('equipForm').style.display = '';
     document.getElementById('equipResult').style.display = 'none';
@@ -899,10 +960,16 @@
     var value = document.getElementById('eq-gym').value || null;
     btn.disabled = true;
     try {
+      // The checklist answer rides the same update only when it is on AND changed: an untouched or
+      // unanswered form never writes profiles.equipment (NULL stays "not answered", not "none").
+      var patch = { gym_access: value };
+      var writeEq = eqChecklistOn() && EquipmentChecklist.isDirty(eqStored, eqState);
+      if (writeEq) patch.equipment = EquipmentChecklist.toValue(eqState);
       var res = await supabaseClient
-        .from('profiles').update({ gym_access: value }).eq('id', currentUserId);
+        .from('profiles').update(patch).eq('id', currentUserId);
       if (res.error) throw res.error;
       currentProfile.gym_access = value;
+      if (writeEq) currentProfile.equipment = patch.equipment;
       await showEquipMatch();
     } catch (err) {
       console.error('saveEquip:', err);

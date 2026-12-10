@@ -185,6 +185,7 @@ function trainSandbox(extra) {
     trackingTypeForExercise: (e) => (e.exercise_id === ID.plank ? 'time' : 'weight_reps'),
     esc: (v) => String(v), document: { getElementById: () => null },
     window: { location: { href: '' } },
+    ADAPTIVE_EQUIPMENT_GATE: false, chosenTodaySetup: null, // Phase 6 today-only setup (off as shipped)
   }, extra || {});
   vm.createContext(sb);
   vm.runInContext(['wlWithTracking', 'lengthAdjustedSession', 'storedWorkoutLength', 'startRecommended']

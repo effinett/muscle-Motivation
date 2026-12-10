@@ -616,6 +616,15 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   rows, shortcuts, the fallback list, `selectExercise`/`applySwap`) through `sessionGate()` and ships
   `ADAPTIVE_EQUIPMENT_GATE = false`; `workoutEquipmentFree()` keeps its meaning ("an equipment-free Program") for
   load tracking. Tests: `session-equipment.test.js`, `equipment-free-picks.test.js`.
+- **Profile equipment checklist and session loader (`equipment-checklist.js`, `session-loader.js`, phase 6 DRAFT, activation off).**
+  `EquipmentChecklist` is the pure model behind the Profile card: `fromProfile` keeps NULL (unanswered) distinct from `[]` (owns nothing),
+  `toggle` / `setFullGym` / `setNothing` return new immutable states in canonical `ITEMS` order, `full_gym` excludes everything else,
+  `isDirty` gates the write (`profile.html` adds `equipment` to the existing update only when `PROFILE_EQUIPMENT_CHECKLIST` is on and the
+  list changed; the column itself arrives with p5_2). `SessionLoader.loadSession` decides baseline / variant / blocked for one session
+  from the flag, entitlement, the person's inventory and the variant rows (`null` rows = load failure = blocked); `resolveToday` keeps a
+  started workout's stored setup; `setupOptions` lists the today-only chips. `workout.html` carries the choice in `&setup=` and
+  `localStorage wkt_setup_<id>` only — never the profile. Tests: `equipment-checklist.test.js`, `profile-equipment.test.js`,
+  `session-loader.test.js`, `today-setup.test.js`.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
