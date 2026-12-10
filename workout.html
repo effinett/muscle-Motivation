@@ -1625,6 +1625,10 @@
      Pure: it proposes candidates, the USER chooses, and this page performs the
      replacement. -->
 <script src="exercise-substitution.js"></script>
+<!-- Phase 6 draft (4.3.9H): the equipment gate every pick shares. Inert while ADAPTIVE_EQUIPMENT_GATE is off. -->
+<script src="program-variants.js"></script>
+<script src="session-equipment.js"></script>
+<script src="session-loader.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -2172,6 +2176,7 @@
     if (data) {
       currentWorkout = data;
       await loadExercisesForWorkout(data.id);
+      restoreTodaySetup(currentWorkout);   // Phase 6 draft: a resumed workout keeps the setup it started with
       showActiveView();
     }
   }
@@ -3200,6 +3205,92 @@
   }
   var EQUIPMENT_FREE_BLOCKED = 'This is an equipment-free workout — choose an exercise from the list.';
 
+  // Phase 6 draft (roadmap 4.3.9H) — ONE session context for every pick. SessionEquipment decides what
+  // the person may choose (equipment-free Program today; their own equipment in an adaptive session once
+  // activation is approved). Swap ranking, picker rows, shortcuts, the fallback list and the commit paths
+  // all ask these helpers, so none re-derives it. ACTIVATION IS OFF: with the flag false no adaptive rule
+  // applies and an equipment-free Program is decided exactly as before. The profile is filled in by the
+  // loader that arrives with profiles.equipment (never read before that column exists).
+  var ADAPTIVE_EQUIPMENT_GATE = false;
+  var sessionProfile = { equipment: undefined, gym_access: null };
+  // If SessionEquipment alone failed to load, an enabled adaptive session cannot prove any pick, so it is
+  // blocked with a clear message (never "offer everything"). With the flag off, or outside an adaptive
+  // session, only today's equipment-free rule applies, exactly as before.
+  var GATE_UNAVAILABLE = Object.freeze({ kind: 'blocked', restricted: true, reason: 'engine_unavailable', unavailable: true,
+    message: 'Exercise choices aren’t available right now — try again in a moment.' });
+  function sessionGate() {
+    var w = currentWorkout || {};
+    if (typeof SessionEquipment === 'undefined') {
+      return (ADAPTIVE_EQUIPMENT_GATE === true && w.adaptive_variant === true && !equipmentFreeSlug(w.program_slug)) ? GATE_UNAVAILABLE : null;
+    }
+    return SessionEquipment.resolveContext({
+      enabled: ADAPTIVE_EQUIPMENT_GATE === true,
+      adaptive: w.adaptive_variant === true,
+      equipmentFreeProgram: equipmentFreeSlug(w.program_slug),
+      entitled: w.adaptive_entitled === true,
+      setup: w.today_setup,
+      profile: sessionProfile
+    });
+  }
+  // If the module failed to load, only today's equipment-free rule applies (and still fails closed).
+  function gateRestricts() { var g = sessionGate(); return g ? g.restricted : workoutEquipmentFree(); }
+  function pickerGateActive() { return pickTargetsWorkout() && gateRestricts(); }
+  function gateCatalogRow(id) {
+    return exerciseLibrary.find(function (e) { return !e.user_created && String(e.id) === String(id); }) || null;
+  }
+  function gateAllowsRow(row) {
+    var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return false;
+    return g ? SessionEquipment.canUseRow(g, row) : equipmentFreeRow(row);
+  }
+  function gateAllowsId(canonicalId) {
+    var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return false;
+    return g ? SessionEquipment.canUseId(g, canonicalId, gateCatalogRow) : equipmentFreeId(canonicalId);
+  }
+  function gateMessage() { var g = sessionGate(); return (g && g.message) || EQUIPMENT_FREE_BLOCKED; }
+  function gateDiscoveryOptions() {
+    if (!pickerGateActive()) return {};
+    var g = sessionGate();
+    if (g === GATE_UNAVAILABLE) return { candidateFilter: function () { return false; } };
+    return g ? SessionEquipment.discoveryOptions(g) : { equipmentFree: true };
+  }
+
+  // Phase 6 draft (4.3.9H) — today-only setup. The choice rides in the URL for ONE workout, is remembered
+  // for a resume of that workout, and is never written to the profile. A workout that has started never
+  // changes it: the Train chips exist only before Start. OFF with the gate; nothing renders until the
+  // variant loader (after the owner approves p5_1–p5_4) fills recommendedLaunch.variants.
+  var chosenTodaySetup = null;
+  var TODAY_SETUP_LABELS = { gym: 'Gym', home: 'Home' };
+  function readTodaySetupParam() {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true) return null;
+    try { var v = new URLSearchParams(window.location.search).get('setup'); return v ? v : null; } catch (e) { return null; }
+  }
+  function restoreTodaySetup(w) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || !w || w.today_setup !== undefined) return;
+    try { var v = localStorage.getItem('wkt_setup_' + w.id); if (v) w.today_setup = v; } catch (e) { /* no storage */ }
+  }
+  function todaySetupOptions() {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof SessionLoader === 'undefined') return [];
+    var L = recommendedLaunch;
+    return (L && L.variants) ? SessionLoader.setupOptions(L.variants, L.programRoutineId) : [];
+  }
+  function todaySetupHtml() {
+    var opts = todaySetupOptions();
+    if (opts.length < 2) return '';
+    return '<div class="len-row" role="group" aria-label="Where are you training today">' +
+      opts.map(function (o) {
+        var on = chosenTodaySetup === o;
+        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" aria-pressed="' + on +
+          '" onclick="pickTodaySetup(\'' + esc(o) + '\')">' + esc(TODAY_SETUP_LABELS[o] || o) + '</button>';
+      }).join('') + '</div><div class="len-note">Today only — your profile stays the same.</div>';
+  }
+  function pickTodaySetup(setup) {
+    chosenTodaySetup = (chosenTodaySetup === setup) ? null : setup;
+    var wrap = document.getElementById('todaySetupWrap');
+    if (wrap) wrap.innerHTML = todaySetupHtml();
+  }
+
   // §16 — completed work is never silently reattributed to a different exercise.
   function completedSetCount(ex) {
     if (!ex || !ex.sets) return 0;
@@ -3240,8 +3331,8 @@
     // Computed synchronously over the in-memory catalog — no request, no await.
     // In an equipment-free session only equipment-free candidates are ranked;
     // the source itself is still found in the full catalog.
-    var opts = (ctx.mode === 'workout' && workoutEquipmentFree())
-      ? { candidateFilter: equipmentFreeRow } : undefined;
+    var opts = (ctx.mode === 'workout' && gateRestricts())
+      ? { candidateFilter: gateAllowsRow } : undefined;
     var result = ExerciseSubstitution.findSubstitutions(ctx.ref, canonicalCatalog(), opts);
     renderExerciseSwap(ctx, result);
     MMSheet.open(document.getElementById('exerciseSwapModal'), {
@@ -3313,8 +3404,8 @@
     swapCtx = null;
     closeExerciseSwap();
     // Commit-boundary check for both a ranked candidate and a manual pick.
-    if (ctx.mode === 'workout' && workoutEquipmentFree() && !equipmentFreeId(resolvePickedId(name, canonicalId))) {
-      showToast(EQUIPMENT_FREE_BLOCKED);
+    if (ctx.mode === 'workout' && gateRestricts() && !gateAllowsId(resolvePickedId(name, canonicalId))) {
+      showToast(gateMessage());
       return;
     }
 
@@ -3628,8 +3719,8 @@
     // Phase 4.3.9B — an equipment-free session shows only equipment-free
     // shortcuts. A section the rule empties is omitted rather than shown with
     // its "nothing saved yet" copy, which would be untrue.
-    if (pickerEquipmentFree()) {
-      var allowed = function (it) { return equipmentFreeId(it.exerciseId); };
+    if (pickerGateActive()) {
+      var allowed = function (it) { return gateAllowsId(it.exerciseId); };
       favs = favs.filter(allowed);
       recents = recents.filter(allowed);
       return (favs.length ? shortcutSectionHtml('Favorites', favs, '') : '') +
@@ -3678,7 +3769,8 @@
     var shownNames = {}; // lowercased names already listed (dedupe + add-row check)
     var hint = '';
     var emptyHtml = '';
-    var equipmentFree = pickerEquipmentFree();   // Phase 4.3.9B
+    var gateActive = pickerGateActive();   // Phase 4.3.9B equipment-free; Phase 6 draft: the shared session gate
+    var gateOpts = gateDiscoveryOptions();
 
     if (typeof ExerciseFilters !== 'undefined' && exerciseIndex) {
       // Shared discovery (Phase 4.2.1I): the SAME ranked search (exercise-core
@@ -3690,7 +3782,8 @@
       var activeCustoms = exerciseLibrary.filter(function(e) { return e.user_created; });
       var disc = ExerciseFilters.runDiscovery({
         index: exerciseIndex, customs: activeCustoms, query: query, filters: pickerFilters, limit: 40,
-        equipmentFree: equipmentFree
+        equipmentFree: gateOpts.equipmentFree === true,
+        candidateFilter: gateOpts.candidateFilter
       });
       disc.rows.forEach(function(r) {
         shownNames[r.name.toLowerCase()] = 1;
@@ -3712,7 +3805,7 @@
       // Fallback: shared module unavailable — original substring filter, plus the
       // equipment-free rule (which then fails closed for an equipment-free session).
       exerciseLibrary.filter(function(e) {
-        if (equipmentFree && !equipmentFreeRow(e)) return false;   // never a back door
+        if (gateActive && !gateAllowsRow(e)) return false;   // never a back door
         return e.name.toLowerCase().includes(qKey) || (e.category || '').toLowerCase().includes(qKey);
       }).forEach(function(e) {
         shownNames[e.name.toLowerCase()] = 1;
@@ -3729,7 +3822,7 @@
     var addRow = '';
     // An equipment-free session never offers to create a custom: it carries no
     // equipment metadata, so it could not be proven equipment-free.
-    if (q && !equipmentFree && !shownNames[qKey] && !exerciseLibrary.find(function(e) { return e.name.toLowerCase() === qKey; })) {
+    if (q && !gateActive && !shownNames[qKey] && !exerciseLibrary.find(function(e) { return e.name.toLowerCase() === qKey; })) {
       addRow = '<button type="button" class="picker-item" data-name="' + esc(q) + '" data-id="" onclick="selectExercise(this.dataset.name, this.dataset.id)">' +
         '<div class="picker-item-text"><div class="picker-item-name">+ Add “' + esc(q) + '”</div>' +
         '<div class="picker-item-cat">Custom exercise</div></div>' +
@@ -3907,13 +4000,13 @@
       // null and silently turn a manual swap into a no-op.
       var pendingSwap = (pickerMode === 'swap') ? swapCtx : null;
       // Also read before closePicker(), which clears an abandoned swap context.
-      var equipmentFreePick = pickerEquipmentFree();
+      var gatePick = pickerGateActive();
       closePicker();
       var canonicalId = resolvePickedId(name, pickedId);
       // Phase 4.3.9B commit boundary: in an equipment-free session nothing that
       // is not a proven equipment-free catalog exercise is added — including a
       // typed name that resolves to a canonical exercise, and any custom.
-      if (equipmentFreePick && !equipmentFreeId(canonicalId)) { showToast(EQUIPMENT_FREE_BLOCKED); return; }
+      if (gatePick && !gateAllowsId(canonicalId)) { showToast(gateMessage()); return; }
       // Save any brand-new (non-library) exercise to the user's library so it's
       // reusable later. Dedupes internally — global/known names are no-ops.
       await saveUserExercise(name);
@@ -4590,6 +4683,12 @@
     localStorage.setItem('wkt_start_' + workout.id, Date.now());
     localStorage.setItem('wkt_prog_' + workout.id, programSlug);
     localStorage.setItem('wkt_sess_' + workout.id, sessionKey);
+    // Phase 6 draft: today's setup is fixed for THIS workout at Start (flag off: nothing happens).
+    var todaySetup = readTodaySetupParam();
+    if (todaySetup) {
+      currentWorkout.today_setup = todaySetup;
+      try { localStorage.setItem('wkt_setup_' + workout.id, todaySetup); } catch (e) { /* no storage */ }
+    }
 
     // The authorization gate guarantees sessData; the guard stays as a cheap
     // defensive check so a future caller cannot reintroduce a blank launch.
@@ -5177,7 +5276,8 @@
         '<div class="tpl-actions">' +
           '<button class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
         '</div>' +
-      '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '');
+      '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '') +
+      '<div id="todaySetupWrap">' + (typeof todaySetupHtml === 'function' ? todaySetupHtml() : '') + '</div>';
     document.getElementById('recommendedSection').style.display = '';
     if (typeof renderLengthPreview === 'function') renderLengthPreview();
   }
@@ -5255,8 +5355,9 @@
     // Phase 4.3.9G: the chosen length rides along for this session only.
     var L = recommendedLaunch;
     var len = (L && L.sess && L.sess.lengthPlan && chosenWorkoutMinutes) ? '&length=' + chosenWorkoutMinutes : '';
+    var su = (ADAPTIVE_EQUIPMENT_GATE === true && chosenTodaySetup) ? '&setup=' + encodeURIComponent(chosenTodaySetup) : '';
     window.location.href = 'workout.html?program=' + encodeURIComponent(slug) +
-      '&session=' + encodeURIComponent(key) + '&mode=progression' + len;
+      '&session=' + encodeURIComponent(key) + '&mode=progression' + len + su;
   }
 
   async function loadTemplates() {

@@ -731,6 +731,31 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   accepts only the allowlist whatever the person owns; `'gym'` accepts everything.
   `equipmentCandidateFilter(setup, inventory)` wraps it as a row predicate (fails closed without a row or id): the ONE
   equipment gate for Swap's `candidateFilter` and the picker's `runDiscovery({ candidateFilter })` (phase 6; not wired to a page yet).
+- **Session equipment context (`session-equipment.js`, phase 6 DRAFT, activation off).** `resolveContext({ enabled,
+  adaptive, equipmentFreeProgram, entitled, setup, profile })` returns ONE frozen context (`off` · `gym` ·
+  `equipment_free` · `bodyweight` · `home` · `blocked`, with `restricted`, `reason`, `message`) that Swap
+  (`candidateFilter`), the picker (`discoveryOptions`), Favorites/Recent (`filterShortcuts`), the fallback list
+  (`filterRows`) and the final Add/Swap commit (`checkSelection`) all take, so none re-derives equipment. Rules:
+  an equipment-free Program is decided exactly as before whatever the flag says; otherwise nothing applies unless
+  `enabled === true` AND the session is `adaptive`; then `entitled` must be exactly `true` and an optional today-only
+  `setup` override must be `gym | home | bodyweight` (validated before `ProgramVariants`), else the context is
+  `blocked` and denies everything. `profile.equipment` NULL/undefined = never answered → derive from `gym_access`
+  (`full_gym` → gym, `bodyweight` → bodyweight, `home_basic` has no inventory → `blocked: equipment_not_set`);
+  `[]` is an answer ("I own nothing") → equipment-free setup, never the same as NULL; the home setup applies only
+  with the required kit (`hasHomeMinimum`); corrupt values block. Customs, unknown ids and unresolved typed names
+  are never proven in a restricted session. `workout.html` routes its five enforcement sites (Swap ranking, picker
+  rows, shortcuts, the fallback list, `selectExercise`/`applySwap`) through `sessionGate()` and ships
+  `ADAPTIVE_EQUIPMENT_GATE = false`; `workoutEquipmentFree()` keeps its meaning ("an equipment-free Program") for
+  load tracking. Tests: `session-equipment.test.js`, `equipment-free-picks.test.js`.
+- **Profile equipment checklist and session loader (`equipment-checklist.js`, `session-loader.js`, phase 6 DRAFT, activation off).**
+  `EquipmentChecklist` is the pure model behind the Profile card: `fromProfile` keeps NULL (unanswered) distinct from `[]` (owns nothing),
+  `toggle` / `setFullGym` / `setNothing` return new immutable states in canonical `ITEMS` order, `full_gym` excludes everything else,
+  `isDirty` gates the write (`profile.html` adds `equipment` to the existing update only when `PROFILE_EQUIPMENT_CHECKLIST` is on and the
+  list changed; the column itself arrives with p5_2). `SessionLoader.loadSession` decides baseline / variant / blocked for one session
+  from the flag, entitlement, the person's inventory and the variant rows (`null` rows = load failure = blocked); `resolveToday` keeps a
+  started workout's stored setup; `setupOptions` lists the today-only chips. `workout.html` carries the choice in `&setup=` and
+  `localStorage wkt_setup_<id>` only — never the profile. Tests: `equipment-checklist.test.js`, `profile-equipment.test.js`,
+  `session-loader.test.js`, `today-setup.test.js`.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
