@@ -159,7 +159,9 @@
     'd06aa93c-276f-4b9e-ad8f-3477c96f4f4e': [['pull_up_bar']], // Hanging Leg Raise
     // Bands
     '2c6c689e-c443-4a2f-afc7-05aae25ff549': [['resistance_bands', 'door_anchor']], // Band Row
-    '6d7b582c-02cd-4a69-9c4d-490c15a6abc2': [['resistance_bands', 'door_anchor']], // Band Chest Press
+    // Band Chest Press: anchored behind on a door, or the band wrapped behind the
+    // upper back (no anchor), as the Program pages promise (reconciled 2026-12-06).
+    '6d7b582c-02cd-4a69-9c4d-490c15a6abc2': [['resistance_bands', 'door_anchor'], ['resistance_bands']], // Band Chest Press
     '7033cf0a-6ce8-4008-a698-b6e10fc497f2': [['resistance_bands']], // Band Bicep Curl
     '4331a223-ad04-4b87-9f36-817ee2b8dea5': [['resistance_bands']], // Band Lateral Raise
     '66255be0-4c5d-4ea1-9b75-02029ab88d4b': [['resistance_bands']], // Band Pull-Apart

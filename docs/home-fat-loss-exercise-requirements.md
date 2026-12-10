@@ -40,7 +40,7 @@ catalog names.
 
 | Slot | Kit (DB + bands + mini band) | A (DB only) | BW |
 |---|---|---|---|
-| Horizontal push | Dumbbell Floor Press, Push-Up and its regressions (Knee, Incline at C) · Band Chest Press with an anchor (C)¹ | Floor Press, Push-Up family | Push-Up, Knee, Wall, Close-Grip Push-Up |
+| Horizontal push | Dumbbell Floor Press, Push-Up and its regressions (Knee, Incline at C) · Band Chest Press (bands; anchor optional)¹ | Floor Press, Push-Up family | Push-Up, Knee, Wall, Close-Grip Push-Up |
 | Horizontal pull | Dumbbell Row, Bent-Over Row · Band Row with an anchor (C) | Dumbbell Row, Bent-Over Row | **None** (honest limit; no safe equipment-free row) |
 | Vertical push | Dumbbell Shoulder Press, Arnold Press | Same | Pike Push-Up, Pike Lean |
 | Vertical pull | Band Lat Pulldown with the door anchor; Pull-Up with a bar (D); without either, a documented row restructure² | Documented row restructure² | **None**: accepted limitation² |
@@ -48,9 +48,10 @@ catalog names.
 | Arms (one each, optional at short lengths) | Curls, Hammer Curl, Band Curl · Overhead Extension, Kickback, Band Triceps Extension | Dumbbell versions | Close-Grip Push-Up only (triceps) |
 | Lateral delt (optional) | Lateral Raise, Band Lateral Raise | Lateral Raise | None |
 
-¹ The Program page says Band Chest Press works without an anchor (band wrapped behind the upper back),
-but the shared equipment rules require `door_anchor` for it. One of the two needs to change before Home
-Fat Loss is written; recorded here, not changed.
+¹ **Reconciled 2026-12-06.** The Program pages say Band Chest Press works without an anchor (band wrapped
+behind the upper back); the shared equipment rules now agree: bands with a door anchor, **or** bands alone.
+The catalog's instructions describe only the anchored setup; adding the wrapped setup is a catalog text
+change for release 3, which needs its own approval.
 
 ² **Decided (owner, 2026-12-06).** With a door anchor (and bands), the vertical pull is **Band Lat Pulldown**;
 with a pull-up bar, the Pull-Up path applies (ability-gated at every experience level). With the kit but

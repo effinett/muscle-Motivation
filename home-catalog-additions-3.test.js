@@ -180,12 +180,9 @@ test('trainer copy decisions: calf support and donkey-kick padding are optional;
   assert.deepStrictEqual(PV.REQUIREMENTS[row('Bodyweight Step-Up').id], [['step']]);
 });
 
-test('Band Chest Press: this release ships the copy for both setups; the bands-only gate is NOT in this change (sequencing)', () => {
-  // Trainer 2026-12-10: the wrapped setup must never be eligible ahead of its safe instructions. The gate is
-  // therefore changed only AFTER the data is applied and verified (PR #178's rule: bands only OR bands +
-  // anchor). Until then eligibility stays anchor-only; when #178 lands, update this assertion in the same PR
-  // and confirm the production text first (docs/adaptive-programs-catalog-release-3.md section 7).
-  assert.deepStrictEqual(PV.REQUIREMENTS['6d7b582c-02cd-4a69-9c4d-490c15a6abc2'], [['resistance_bands', 'door_anchor']]);
+test('Band Chest Press: the copy for both setups is live (release 3 applied 2026-12-10), so the gate allows bands alone or bands + anchor (#178)', () => {
+  // The wrapped setup was never eligible ahead of its safe instructions: data first, then this gate.
+  assert.deepStrictEqual(PV.REQUIREMENTS['6d7b582c-02cd-4a69-9c4d-490c15a6abc2'], [['resistance_bands', 'door_anchor'], ['resistance_bands']]);
   const t = R.TEXT_UPDATES[0];
   assert.match(t.instructions, /Wrapped: loop the band across your shoulder blades, below your neck and under your arms/);
   assert.match(t.instructions, /firm grip/);
