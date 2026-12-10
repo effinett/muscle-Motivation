@@ -1,0 +1,4 @@
+{"id":"unknown-and-zero","perServing":{"fiber":null,"sugar":0},"quantity":2,"expected":{"fiber":null,"sugar":0}}
+{"id":"known-and-unknown","perServing":{"fiber":4.5,"sugar":null},"quantity":1.5,"expected":{"fiber":6.8,"sugar":null}}
+{"id":"fractional-serving","perServing":{"fiber":0,"sugar":7.2},"quantity":0.5,"expected":{"fiber":0,"sugar":3.6}}
+{"id":"both-unknown","perServing":{"fiber":null,"sugar":null},"quantity":1,"expected":{"fiber":null,"sugar":null}}

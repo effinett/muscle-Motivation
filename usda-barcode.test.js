@@ -60,6 +60,8 @@ test('offToFood: a complete panel maps to the trimmed USDA shape, flagged unveri
     brand: 'Acme Foods', gtinUpc: '0123456789012',
     servingSize: 60, servingSizeUnit: 'g', householdServing: '1 bar (60 g)',
     nutrients: { kcal: 400, protein: 30, carbs: 40, fat: 13.3, fiber: 8, sugar: 5 },
+    // v2 (owner-approved 2026-12-09, additive): null = not reported; v1 `nutrients` unchanged.
+    nutrientsV2: { fiber: 8, sugar: 5 },
     group: 'branded', source: 'off', unverified: true,
   });
 });
@@ -69,6 +71,7 @@ test('offToFood: kJ is converted when kcal is absent; missing fiber/sugar are ze
   assert.strictEqual(f.nutrients.kcal, 400);
   assert.strictEqual(f.nutrients.fiber, 0);
   assert.strictEqual(f.nutrients.sugar, 0);
+  assert.deepStrictEqual(f.nutrientsV2, { fiber: null, sugar: null }, 'v2 keeps them unknown');
 });
 
 test('offToFood: anything short of a complete, plausible panel is rejected', () => {
