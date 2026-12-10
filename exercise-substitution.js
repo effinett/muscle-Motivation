@@ -279,10 +279,24 @@
     close: 'Close alternative',
     related: 'Related · Different movement'
   };
+  // Reviewed notes for specific directions (owner group F, 2026-12-09): the swap is offered, but the
+  // member should know what changes. Keyed 'source|candidate' by lower-case name.
+  var PAIR_NOTE = {
+    'jumping jack|march in place': 'No-jump option', 'jumping jack|step jack': 'No-jump option',
+    'high knees|march in place': 'No-jump option', 'high knees|step jack': 'No-jump option',
+    'march in place|jumping jack': 'Adds impact', 'march in place|high knees': 'Adds impact',
+    'step jack|jumping jack': 'Adds impact', 'step jack|high knees': 'Adds impact',
+    'kettlebell swing|cable pull through': 'Controlled, not explosive',
+    'cable pull through|kettlebell swing': 'Explosive hip drive',
+    'leg press|band squat': 'Much lighter load'
+  };
+  function pairKey(n) { return lc(n).replace(/[^a-z0-9]+/g, ' ').trim(); }
   function reasonFor(source, cand, cls) {
     var parts = [CLASS_LABEL[cls] || CLASS_LABEL.related];
     var el = equipLabel(cand.equipment);
     if (el) parts.push(el);
+    var note = PAIR_NOTE[pairKey(source && source.name) + '|' + pairKey(cand.name)];
+    if (note) parts.push(note);
     return parts.join(' · ');
   }
 
@@ -362,6 +376,7 @@
         suitability: suit.class,
         basis: suit.basis,
         differences: suit.differences || [],
+        note: suit.note || null,
         tier: CLASS_TIER[suit.class],
         score: sc.score,
         matched: sc.matched,
@@ -369,13 +384,22 @@
       });
     }
 
-    // Deterministic ordering: suitability class (direct before close), then the
+    // Deterministic ordering: suitability class (direct before close), then a reviewed movement-emphasis
+    // match before an emphasis difference (movement before equipment, roadmap §10.16c; owner decision
+    // 2026-12-09: Slider Leg Curl before Hamstring Walkout), then the
     // metadata score (equipment, difficulty, laterality…), then full range of
     // motion before a reduced-range variant, then name, then id. Range of motion
     // never outranks suitability or the score, and the name is only the final
     // tie-break. Same inputs always produce the same order.
     scored.sort(function (a, b) {
       if (CLASS_RANK[a.suitability] !== CLASS_RANK[b.suitability]) return CLASS_RANK[a.suitability] - CLASS_RANK[b.suitability];
+      // Only between two members of the same curated family: a cross-family match carries no emphasis
+      // detail, so letting it win here would rank it above a closer same-family variant.
+      var fam = /^same_family/;
+      if (fam.test(a.basis) && fam.test(b.basis)) {
+        var ea = a.differences.indexOf('emphasis') >= 0, eb = b.differences.indexOf('emphasis') >= 0;
+        if (ea !== eb) return ea ? 1 : -1;
+      }
       if (b.score !== a.score) return b.score - a.score;
       if (a.reducedRange !== b.reducedRange) return a.reducedRange ? 1 : -1;
       var an = lc(a.name), bn = lc(b.name);

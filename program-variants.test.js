@@ -15,8 +15,9 @@ const { EXERCISES: LIVE_CATALOG } = require('./benchmarks/program-variants-catal
 const ADDITIONS = require('./benchmarks/home-catalog-additions.js');
 // The live snapshot plus the 4.3.9H phase 3 rows (live in production since 2026-12-04).
 const CATALOG = Object.assign({}, LIVE_CATALOG);
-// Plus catalog release 2 (live since 2026-12-05).
-for (const r of ADDITIONS.ROWS.concat(require('./benchmarks/home-catalog-additions-2.js').ROWS)) {
+// Plus catalog release 2 (live since 2026-12-05) and release 3 (draft, not applied).
+for (const r of ADDITIONS.ROWS.concat(require('./benchmarks/home-catalog-additions-2.js').ROWS,
+  require('./benchmarks/home-catalog-additions-3.js').ROWS)) {
   CATALOG[r.id] = { id: r.id, name: r.name, equipment: r.equipment, primary: r.primary_muscle,
     secondary: r.secondary_muscles, pattern: r.movement_pattern, difficulty: r.difficulty };
 }
@@ -460,4 +461,37 @@ test('Band Chest Press: bands with a door anchor, or bands alone (band behind th
   assert.strictEqual(PV.canPerform(BCP, ['dumbbells', 'resistance_bands']), true);
   assert.strictEqual(PV.canPerform(BCP, ['dumbbells']), false);
   assert.strictEqual(PV.canPerform(BCP, ['dumbbells', 'door_anchor']), false);
+});
+
+// ── Phase 6: one shared equipment gate for Swap and the picker ───────────────
+test('phase 6: equipmentCandidateFilter is exactly allowedInSetup, fail-closed', () => {
+  const rows = Object.values(CATALOG);
+  for (const c of PV.TEST_CONFIGURATIONS) {
+    for (const setup of ['home', 'bodyweight', 'gym']) {
+      const f = PV.equipmentCandidateFilter(setup, c.items);
+      for (const r of rows) assert.strictEqual(f(r), PV.allowedInSetup(r.id, setup, c.items), setup + ' ' + c.id + ' ' + r.name);
+    }
+  }
+  const f = PV.equipmentCandidateFilter('home', CONFIG.D);
+  assert.strictEqual(f(null), false);
+  assert.strictEqual(f({ name: 'Push-Up' }), false, 'no id → not offered');
+  assert.strictEqual(f({ id: id('Barbell Back Squat') }), false);
+  assert.strictEqual(f({ id: id('Push-Up') }), true);
+  assert.strictEqual(PV.equipmentCandidateFilter('bodyweight', 'full_gym')({ id: id('Barbell Back Squat') }), false,
+    'the bodyweight setup stays equipment-free whatever is owned');
+});
+
+test('phase 6: the picker applies the same filter; omitted → unchanged', () => {
+  const EXC = require('./exercise-core.js');
+  const index = EXC.createExerciseIndex(Object.values(CATALOG));
+  const customs = [{ id: 'c1', name: 'My Band Thing', category: 'Back' }];
+  const run = (o) => EF.runDiscovery(Object.assign({ index, customs, limit: 400 }, o));
+  const f = PV.equipmentCandidateFilter('home', CONFIG.D);
+  for (const query of ['', 'press', 'row']) {
+    const base = run({ query }), gated = run({ query, candidateFilter: f });
+    assert.deepStrictEqual(run({ query, candidateFilter: 'nope' }).rows, base.rows, 'non-function ignored');
+    const kept = base.rows.filter((r) => !r.isCustom && f(r.exercise) === true).map((r) => r.id);
+    assert.deepStrictEqual(gated.rows.map((r) => r.id), kept, 'same order, only performable rows: ' + query);
+    assert.ok(gated.rows.every((r) => !r.isCustom), 'customs excluded under the gate');
+  }
 });

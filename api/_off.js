@@ -14,7 +14,10 @@
 
 'use strict';
 
-const OFF_USER_AGENT = 'MuscleMotivation/1.0 (https://musclemotivation.fit)';
+const { energyAgrees, panelSane } = require('./_panel.js');
+const quarantine = require('../food-quarantine.js');
+
+const OFF_USER_AGENT ='MuscleMotivation/1.0 (https://musclemotivation.fit)';
 
 function offNumber(v) {
   if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
@@ -37,6 +40,7 @@ function offServing(product) {
 // complete and plausible. Pure.
 function offToFood(product, code) {
   if (!product || typeof product !== 'object') return null;
+  if (quarantine.nqIsQuarantined({ gtinUpc: code, raw: { gtinUpc: product.code } })) return null;
   const name = String(product.product_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!name) return null;
   const n = (product.nutriments && typeof product.nutriments === 'object') ? product.nutriments : {};
@@ -51,22 +55,20 @@ function offToFood(product, code) {
   const fat     = offNumber(n['fat_100g']);
   if (kcal === null || protein === null || carbs === null || fat === null) return null;   // incomplete panel
   if (kcal > 900 || protein > 100 || carbs > 100 || fat > 100 || protein + carbs + fat > 105) return null;
-  // Energy must roughly agree with the macros (Atwater). US labels count fiber
-  // and sugar alcohols inside total carbs, yet they carry ~0–2 kcal/g, so a
-  // high-fiber or keto product (Royo bread: 50 g carbs, 38 g of it fiber) is
-  // legitimately far below 4 kcal per carb gram. Accept energy anywhere in the
-  // band from "those carbs count zero" to "every carb counts 4", with the
-  // usual tolerance at each end. Without fiber/polyol data the band collapses
-  // to the original single estimate.
-  const fiber   = offNumber(n['fiber_100g']) || 0;
-  const polyols = offNumber(n['polyols_100g']) || 0;
-  const lowCarbs = Math.max(0, carbs - Math.min(carbs, fiber + polyols));
-  const high = 4 * protein + 4 * carbs + 9 * fat;
-  const low  = 4 * protein + 4 * lowCarbs + 9 * fat;
-  const tol = (e) => Math.max(0.25 * Math.max(kcal, e), 30);
-  if (kcal < low - tol(low) || kcal > high + tol(high)) return null;   // energy disagrees with macros
-
+  // Energy must roughly agree with the macros — shared rule in _panel.js
+  // (label rounding judged per serving when the label gives one).
   const sv = offServing(product);
+  const panel = {
+    kcal, protein, carbs, fat,
+    fiber: offNumber(n['fiber_100g']), sugar: offNumber(n['sugars_100g']),
+    polyols: offNumber(n['polyols_100g']),
+    // Open Food Facts records alcohol as % vol; ethanol is 0.789 g/ml.
+    alcohol: offNumber(n['alcohol_100g']) != null ? offNumber(n['alcohol_100g']) * 0.789 : null,
+    servingGrams: sv ? sv.servingSize : 0,
+    liquid: !!(sv && sv.servingSizeUnit === 'ml'),
+  };
+  if (!panelSane(panel) || !energyAgrees(panel)) return null;
+
   const brand = String(product.brands || '').split(',')[0].replace(/\s+/g, ' ').trim().slice(0, 60);
 
   return {
@@ -84,6 +86,11 @@ function offToFood(product, code) {
       protein: round1(protein), carbs: round1(carbs), fat: round1(fat),
       fiber: round1(offNumber(n['fiber_100g']) || 0),
       sugar: round1(offNumber(n['sugars_100g']) || 0),
+    },
+    // v2 (separately versioned; `nutrients` unchanged): null when the label does not report it.
+    nutrientsV2: {
+      fiber: offNumber(n['fiber_100g']) == null ? null : round1(Math.max(0, offNumber(n['fiber_100g']))),
+      sugar: offNumber(n['sugars_100g']) == null ? null : round1(Math.max(0, offNumber(n['sugars_100g']))),
     },
     group: 'branded',
     source: 'off',
@@ -186,7 +193,11 @@ async function offFetchServing(code) {
   try {
     const d = await offFetchJson(OFF_PRODUCT_ENDPOINT + key + '?fields=code,serving_size,serving_quantity,serving_quantity_unit',
       OFF_SERVING_TIMEOUT_MS);
-    const serving = (d && d.product) ? offServing(d.product) : null;
+    const returnedCodes = d ? [d.code, d.product && d.product.code] : [];
+    const sameCode = returnedCodes.some(Boolean) && returnedCodes.every(function (code) {
+      return !code || String(code).replace(/\D/g, '').replace(/^0+/, '') === key.replace(/^0+/, '');
+    });
+    const serving = (d && d.product && sameCode) ? offServing(d.product) : null;
     offServingMemo.set(key, { at: Date.now(), serving: serving });
     while (offServingMemo.size > OFF_SEARCH_MEMO_MAX) offServingMemo.delete(offServingMemo.keys().next().value);
     return serving;
@@ -229,6 +240,29 @@ function communityFoods(products, query, missing) {
   return out.slice(0, OFF_SEARCH_MAX).map(function (x) { return x.f; });
 }
 
+// Select a bounded set of relevant raw hits before panel validation. A label
+// with a tiny serving can need its serving size for correct rounding checks;
+// rejecting it first would make that information impossible to retrieve.
+async function enrichSearchHits(products, query, missing) {
+  const want = (missing && missing.length) ? missing : offQueryWords(query);
+  const all = offQueryWords(query);
+  const candidates = (products || []).map(function (p, i) {
+    if (!p || !p.product_name || !p.code || quarantine.nqIsQuarantined({ gtinUpc: p.code })) return null;
+    const words = offWords(String(p.product_name) + ' ' + String(p.brands || ''));
+    if (!want.every(function (w) { return offCovers(words, w); })) return null;
+    return { p: p, i: i, hits: all.filter(function (w) { return offCovers(words, w); }).length };
+  }).filter(Boolean).sort(function (a, b) { return (b.hits - a.hits) || (a.i - b.i); });
+  const selected = candidates.slice(0, OFF_SERVING_DETAIL);
+  const servings = await Promise.all(selected.map(function (x) { return offFetchServing(x.p.code); }));
+  const enriched = (products || []).slice();
+  selected.forEach(function (x, i) {
+    const sv = servings[i];
+    if (sv) enriched[x.i] = Object.assign({}, x.p, { serving_quantity: sv.servingSize,
+      serving_quantity_unit: sv.servingSizeUnit, serving_size: sv.householdServing });
+  });
+  return enriched;
+}
+
 // → { foods, ok }. ok=false means "could not ask" (rate cap, timeout, network):
 // the caller must not store that answer durably. Never throws.
 async function searchOpenFoodFacts(query, missing) {
@@ -241,7 +275,8 @@ async function searchOpenFoodFacts(query, missing) {
 
   try {
     const d = await offFetchJson(offSearchUrl(key), OFF_SEARCH_TIMEOUT_MS);
-    const foods = await addServings(communityFoods(d && (d.hits || d.products), key, missing));
+    const products = (d && (d.hits || d.products)) || [];
+    const foods = communityFoods(await enrichSearchHits(products, key, missing), key, missing);
     offSearchMemo.set(key, { at: Date.now(), foods: JSON.parse(JSON.stringify(foods)) });
     while (offSearchMemo.size > OFF_SEARCH_MEMO_MAX) offSearchMemo.delete(offSearchMemo.keys().next().value);
     return { foods: foods, ok: true };

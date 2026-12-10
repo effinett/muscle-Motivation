@@ -51,6 +51,95 @@ function nuScaleMacros(base, qty) {
   };
 }
 
+// Inactive v2 building block: scale explicitly known supplemental nutrients.
+// Both keys are required. A reported zero stays zero; null means unavailable.
+// This does not change v1 payloads or activate v2 on any logging surface.
+function nuScaleSupplementalV2(base, qty) {
+  if (!base || typeof base !== 'object' || Array.isArray(base) ||
+      typeof qty !== 'number' || !Number.isFinite(qty) || qty <= 0) {
+    throw new TypeError('Expected supplemental nutrients and a positive finite quantity');
+  }
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (key) {
+    if (!Object.prototype.hasOwnProperty.call(base, key)) {
+      throw new TypeError('Missing supplemental nutrient: ' + key);
+    }
+    var value = base[key];
+    if (value === null) { out[key] = null; return; }
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new TypeError('Invalid supplemental nutrient: ' + key);
+    }
+    var scaled = value * qty;
+    if (!Number.isFinite(scaled) || !Number.isFinite(scaled * 10)) {
+      throw new RangeError('Supplemental nutrient exceeds supported range');
+    }
+    out[key] = nuRound1(scaled);
+  });
+  return out;
+}
+
+// v2 per-serving fiber/sugar for a save source: a value the provider did not report stays null
+// (unknown) instead of v1's 0. Unknown is known only from the provider's nutrientsV2 (added at the
+// adapters, 2026-12-09); without it — every older snapshot — the v1 value is kept, so history is
+// never reinterpreted. A reported zero stays zero.
+function nuSupplementalV2(src) {
+  var raw = src && src.raw && typeof src.raw === 'object' ? src.raw : null;
+  var v2 = raw && raw.nutrientsV2 && typeof raw.nutrientsV2 === 'object' ? raw.nutrientsV2 : null;
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (k) {
+    if (v2 && Object.prototype.hasOwnProperty.call(v2, k) && v2[k] === null) { out[k] = null; return; }
+    var v = src ? src[k] : null;
+    out[k] = v == null || v === '' || !isFinite(+v) || +v < 0 ? null : +v;
+  });
+  return out;
+}
+
+// Provider vs personal values (owner decision 2026-12-09). A log the member personally modified
+// (values_modified === true) is reused — recents, saved meals, favorites — as the member's OWN food:
+// its own identity key (never merged with, or shown as, the provider food), no provider payload,
+// so it reopens with the member's values and never carries a provider mark. `provider_ref` keeps
+// the original source for the label only. Unmodified and unknown-history (null) items are unchanged.
+function nuPersonalVersion(item) {
+  if (!item || item.values_modified !== true) return item;
+  var ref = item.source === 'off' ? { source: 'off', gtin_upc: item.gtin_upc || null }
+    : (item.usda_fdc_id != null ? { source: 'usda', usda_fdc_id: String(item.usda_fdc_id) } : null);
+  var out = {};
+  Object.keys(item).forEach(function (k) { out[k] = item[k]; });
+  out.food_key = 'mine:' + (ref ? ref.source + ':' + (ref.usda_fdc_id || ref.gtin_upc || '') + ':' : '') +
+    String(item.name || '').trim().toLowerCase();
+  out.source = 'manual'; out.usda_fdc_id = null; out.gtin_upc = null;
+  out.raw_food = null; out.raw_source_data = null; out.raw = null;
+  out.own_version = true; out.provider_ref = ref;
+  return out;
+}
+
+// v2 totals across entries (a day, a meal, a saved meal). Values are numbers (known, incl. 0) or
+// null (unknown). state: 'complete' (all known) | 'incomplete' (some unknown: the total covers the
+// known ones only) | 'unavailable' (none known, or no entries). Never fabricates precision.
+function nuSumSupplementalV2(rows) {
+  var out = {};
+  ['fiber', 'sugar'].forEach(function (k) {
+    var sum = 0, known = 0, unknown = 0;
+    (rows || []).forEach(function (r) {
+      var v = r ? r[k] : null;
+      if (v == null || v === '' || !isFinite(+v)) unknown++; else { known++; sum += +v; }
+    });
+    out[k] = { value: known ? nuRound1(sum) : null, known: known, unknown: unknown,
+      state: known === 0 ? 'unavailable' : unknown ? 'incomplete' : 'complete' };
+  });
+  return out;
+}
+
+// Display text for one v2 total: '—' when unavailable; the known value otherwise, with
+// `incomplete` set so the surface can add a subtle marker and explanation.
+function nuFormatSupplementalV2(entry) {
+  if (!entry || entry.state === 'unavailable') {
+    return { text: '\u2014', incomplete: false, title: 'Not reported by the food source' };
+  }
+  return { text: entry.value + 'g', incomplete: entry.state === 'incomplete',
+    title: entry.state === 'incomplete' ? 'Some foods don\u2019t report this, so the total may be higher' : '' };
+}
+
 // Per-UNIT macros for `g` grams of a food, from its per-100 g nutrient panel.
 // The single weight-accurate scaling used by every serving option below.
 function nuScalePer100(n, g) {
@@ -1683,11 +1772,37 @@ function nuMatchOwnFoods(query, items, limit) {
 
 /* ── Node exports (guarded — browsers ignore this block) ───────────────── */
 // Pure resolution logic only: no UI, no persistence, no fetch wrappers.
+// Moved verbatim from nutrition.js (2026-12-09) so the trusted nutrition write boundary
+// and the browser rescale serving totals with one implementation.
+// Rescale a log's stored grams/fiber/sugar TOTALS from its current servings to
+// `newServings`. Pure. Returns only known values that change; unknown (null or
+// non-numeric) values are left out so they stay unknown, and an unusable or
+// unchanged servings count returns null (nothing to write).
+function nuRescaleServingTotals(current, newServings) {
+  if (!current) return null;
+  var oldQ = +current.servings, newQ = +newServings;
+  if (!(oldQ > 0) || !(newQ > 0) || oldQ === newQ) return null;
+  var out = null;
+  ['grams', 'fiber', 'sugar'].forEach(function (k) {
+    var v = current[k];
+    if (v == null || v === '' || !isFinite(+v)) return;
+    out = out || {};
+    out[k] = nuRound1(+v / oldQ * newQ);
+  });
+  return out;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    nuRescaleServingTotals: nuRescaleServingTotals,
     nuRound: nuRound,
     nuRound1: nuRound1,
     nuScaleMacros: nuScaleMacros,
+    nuScaleSupplementalV2: nuScaleSupplementalV2,
+    nuSupplementalV2: nuSupplementalV2,
+    nuPersonalVersion: nuPersonalVersion,
+    nuSumSupplementalV2: nuSumSupplementalV2,
+    nuFormatSupplementalV2: nuFormatSupplementalV2,
     nuScalePer100: nuScalePer100,
     nuNormalizeUsdaFood: nuNormalizeUsdaFood,
     nuBuildServingOptions: nuBuildServingOptions,

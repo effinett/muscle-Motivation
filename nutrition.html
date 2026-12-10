@@ -650,6 +650,23 @@
       text-align: center; margin: 4px 0 4px; min-height: 18px;
     }
     .nu-total-preview strong { color: var(--green); font-weight: 700; }
+    /* Personal changes to a provider-sourced entry (draft, flag-gated): quiet, inline, no dialog */
+    .nu-own {
+      margin: 8px 0 4px; padding: 12px 14px; background: var(--surface-2);
+      border: 1px solid var(--border-2); border-radius: 12px;
+    }
+    .nu-own-msg { font-size: 12px; line-height: 1.45; color: var(--text-2); }
+    .nu-own-toggle {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px;
+      font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer;
+    }
+    .nu-own-toggle input { width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+    .nu-own-body { margin-top: 6px; }
+    .nu-own-body .field-group { margin-bottom: 0; }
+    .nu-own-note { font-size: 11px; color: var(--text-2); margin-top: 6px; min-height: 14px; }
+    /* v2 nutrients (draft, flag-gated): a total covering only the foods that report it */
+    .nu-incomplete { text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
+    .nu-incomplete::after { content: '*'; font-size: 0.7em; color: var(--text-muted); margin-left: 1px; }
     .btn-calc {
       width: 100%; margin-top: 8px; padding: 12px;
       background: var(--red); border: none; border-radius: 8px;
@@ -872,6 +889,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="supabase.js"></script>
 <script src="food-core.js"></script>
+<script src="food-quarantine.js"></script>
 <script src="food-telemetry.js"></script>
 <script src="food-ranking.js"></script>
 <script src="food-memory.js"></script>
@@ -989,6 +1007,11 @@
           // Keep an ESTIMATED portion visibly estimated even in this condensed
           // row: a text "Est." badge (never colour alone) plus the ~amount.
           if (dm.estimated) sub.push('<span class="ai-est-badge" title="Estimated portion — tap to adjust">Est.</span> ' + nuEsc(dm.serving));
+          // Known-inaccurate external food (food-quarantine.js): history is never
+          // rewritten — the row keeps what was logged and is visibly tagged.
+          if (nuQuarantineReady() && nuQuarantined(l)) sub.push('<span class="ai-est-badge" title="This food\'s source data has a known error — tap to correct the entry">Data issue</span>');
+          // Draft write boundary (column present only with its flag): values the member changed.
+          if (l.values_modified === true) sub.push('<span class="ai-est-badge" title="You edited these values — the original database food is unchanged">Your values</span>');
           sub.push(nuEsc(dm.macroSummary));
           return '<div class="food-row" data-id="' + l.id + '" onclick="editEntry(this)">' +
             '<div class="food-main">' +
@@ -1144,9 +1167,10 @@
     btn.disabled = true;
     try {
       var slot = document.getElementById('mealSheetSlot').value;
-      var n = await nuLogSavedMeal(sheetMeal, slot, currentDate);
+      var report = {};
+      var n = await nuLogSavedMeal(sheetMeal, slot, currentDate, report);
       closeMealSheet();
-      showToast('Added ' + n + (n === 1 ? ' food' : ' foods') + ' to ' + NU_MEAL_LABELS[slot] + '.');
+      showToast('Added ' + n + (n === 1 ? ' food' : ' foods') + ' to ' + NU_MEAL_LABELS[slot] + '.' + nuSkippedNote(report));
       await refresh();
       loadRecentChips();
     } catch (e) {
@@ -1259,14 +1283,9 @@
     if (!btn || !ydayLogs.length) return;
     btn.disabled = true;
     try {
-      var total = 0;
-      for (var i = 0; i < NU_MEALS.length; i++) {
-        var rows = ydayLogs.filter(function (l) { return l.meal === NU_MEALS[i]; });
-        if (!rows.length) continue;
-        var items = await nuSnapshotMealItems(rows);
-        total += await nuLogSavedMeal({ items: items }, NU_MEALS[i], currentDate);
-      }
-      showToast('Copied yesterday — ' + total + (total === 1 ? ' food' : ' foods') + ' added.');
+      var result = await nuCopyLoggedMeals(currentDate, ydayLogs);
+      var total = result.total;
+      showToast('Copied yesterday — ' + total + (total === 1 ? ' food' : ' foods') + ' added.' + nuSkippedNote(result));
       await refresh();
       loadRecentChips();
     } catch (e) {

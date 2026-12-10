@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS } = require('./home-catalog-additions.js');
 // The fixture also carries catalog release 2 (applied 2026-12-05); release 1 is built
 // against the catalog without it.
-const EXERCISE_CATALOG = require('./home-catalog-additions-2.js').withoutRelease2(require('./exercise-fixtures.js').EXERCISE_CATALOG);
+const EXERCISE_CATALOG = require('./home-catalog-additions-2.js').withoutRelease2(require('./home-catalog-additions-3.js').withoutRelease3(require('./exercise-fixtures.js').EXERCISE_CATALOG));
 
 // Applied to production 2026-12-04 as version 20261204142333 (owner-approved); the
 // file is the exact applied text, so build() must keep producing it byte for byte.

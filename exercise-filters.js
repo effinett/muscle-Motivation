@@ -307,6 +307,10 @@
    *   equipmentFree — true for a pick inside an equipment-free Program session
    *              (Phase 4.3.9B): only isEquipmentFreeExercise rows are eligible
    *              and customs are excluded, exactly as under an active filter.
+   *   candidateFilter — optional caller-owned row predicate (the person's equipment,
+   *              ProgramVariants.equipmentCandidateFilter, 4.3.9H phase 6). Same
+   *              contract as Swap's: only === true keeps a canonical row; customs
+   *              are excluded. Omitted → unchanged.
    *
    * Row shape: { id, name, exercise, category, equipment, movement, splits,
    *              matchType, matchedAlias, isCustom }.
@@ -353,13 +357,14 @@
     var hasQuery = normName(query).length > 0;
     var hasFilters = hasActiveFilters(filters);
     var equipmentFree = input.equipmentFree === true;
+    var candidateFilter = typeof input.candidateFilter === 'function' ? input.candidateFilter : null;
     // Inside an equipment-free session the reviewed pool is the whole universe,
     // so it is always listed in full: a row cap must never hide part of it
     // (the pool grew past 40 with the 4.3.9H additions).
     if (equipmentFree && limit < EQUIPMENT_FREE_EXERCISE_IDS.length) limit = EQUIPMENT_FREE_EXERCISE_IDS.length;
     // Customs carry no taxonomy, so they are excluded whenever eligibility is
     // constrained — by a metadata filter or by the equipment-free rule.
-    var filtersOn = hasFilters || equipmentFree;
+    var filtersOn = hasFilters || equipmentFree || !!candidateFilter;
 
     var records = index && Array.isArray(index.records) ? index.records : [];
     var rows = [];
@@ -371,6 +376,7 @@
       if (shownNorm[n]) return;
       if (!exerciseMatchesFilters(ex, filters)) return;
       if (equipmentFree && !isEquipmentFreeExercise(ex)) return;
+      if (candidateFilter && candidateFilter(ex) !== true) return;
       shownNorm[n] = 1;
       rows.push(canonicalRow(ex, matchType, matchedAlias));
     }
@@ -509,7 +515,12 @@
     '445751b6-cf79-4253-ae21-92fbb71b1d57',
     // 4.3.9H catalog release 2 (owner-approved 2026-12-04; live since 2026-12-05):
     // Hamstring Walkout, Close-Grip Push-Up.
-    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d'
+    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d',
+    // 4.3.9H catalog release 3 (DRAFT, not applied; same rule: an id not yet in the catalog matches
+    // nothing): Standing Bent-Knee Calf Raise, Bodyweight Donkey Kick, Side-Lying Hip Abduction,
+    // Bodyweight Good Morning. Bodyweight Step-Up needs a step and is a reviewed exclusion.
+    '1f5a3ef0-90b7-4838-ad92-fafbee193b7a', '5e8a4b0f-49f8-4934-baf6-5fef814b736f',
+    '52a4da76-6108-408d-a98a-ba1efdbc5b7f', '2330c564-65e0-4041-961d-5079b79592cc'
   ];
   var EQUIPMENT_FREE_SET = Object.create(null);
   EQUIPMENT_FREE_EXERCISE_IDS.forEach(function (id) { EQUIPMENT_FREE_SET[id] = true; });

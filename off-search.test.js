@@ -79,7 +79,7 @@ function offWorld(o) {
       log.product.push(code);
       if (o.productFail) return { ok: false, status: 503, json: async () => ({}) };
       const sv = (o.servings || {})[code];
-      return { ok: true, json: async () => ({ status: 1, product: sv || {} }) };
+      return { ok: true, json: async () => ({ status: 1, code, product: sv || {} }) };
     }
     throw new Error('unexpected fetch ' + u);
   };
@@ -114,6 +114,7 @@ test('searchOpenFoodFacts: identifies itself, US-only, fills label servings, rem
     assert.strictEqual(r.foods[0].servingSize, null, 'per 100 g until a serving is known');
   });
   assert.strictEqual(off.offServingMemo.size, 0, 'a failed serving read is not remembered');
+  assert.ok(off.offSearchMemo.has('royo'), 'the overall search response is still memoized for an hour, including any exclusion caused by the failed serving read');
 
   resetOff();
   await withFetch(async () => { throw new Error('network'); }, async () => {
@@ -123,6 +124,49 @@ test('searchOpenFoodFacts: identifies itself, US-only, fills label servings, rem
     assert.deepStrictEqual(await off.searchOpenFoodFacts('royo', ['royo']), { foods: [], ok: false });
   });
   assert.strictEqual(off.offSearchMemo.size, 0, 'a failure is never remembered');
+});
+
+test('search enriches tiny servings before validation without accepting impossible panels', async () => {
+  resetOff();
+  const w = offWorld({ hits: [
+    hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+      'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } }),
+    hit({ code: '100000000002', product_name: 'Royo impossible', nutriments: {
+      'energy-kcal_100g': 4000, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0 } }),
+  ], servings: {
+    '100000000001': { serving_size: '1 packet', serving_quantity: 1, serving_quantity_unit: 'g' },
+    '100000000002': { serving_size: '1 packet', serving_quantity: 1, serving_quantity_unit: 'g' },
+  } });
+  const result = await withFetch(w.impl, () => off.searchOpenFoodFacts('royo', ['royo']));
+  assert.deepStrictEqual(result.foods.map((f) => [f.description, f.servingSize]), [['Royo sweetener', 1]]);
+  assert.strictEqual(w.log.product.length, 2);
+  resetOff();
+  const mismatch = offWorld({ hits: [hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+    'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } })],
+    servings: { '100000000001': { code: '100000000099', serving_quantity: 1, serving_quantity_unit: 'g' } } });
+  const rejected = await withFetch(mismatch.impl, () => off.searchOpenFoodFacts('royo', ['royo']));
+  assert.deepStrictEqual(rejected.foods, [], 'a different product cannot supply the serving');
+  resetOff();
+  const conflicting = offWorld({ hits: [hit({ code: '100000000001', product_name: 'Royo sweetener', nutriments: {
+    'energy-kcal_100g': 0, proteins_100g: 0, carbohydrates_100g: 100, fat_100g: 0 } })],
+    servings: { '100000000001': { code: '100000000099', serving_quantity: 1, serving_quantity_unit: 'g' } } });
+  const impl = async (url, init) => {
+    const response = await conflicting.impl(url, init);
+    if (!String(url).startsWith(off.OFF_PRODUCT_ENDPOINT)) return response;
+    const body = await response.json();
+    body.code = '100000000001';
+    return { ok: true, json: async () => body };
+  };
+  assert.deepStrictEqual((await withFetch(impl, () => off.searchOpenFoodFacts('royo', ['royo']))).foods, [],
+    'a matching outer code cannot mask a conflicting product code');
+  resetOff();
+  const noCode = async (url, init) => {
+    const response = await conflicting.impl(url, init);
+    if (!String(url).startsWith(off.OFF_PRODUCT_ENDPOINT)) return response;
+    return { ok: true, json: async () => ({ status: 1, product: { serving_quantity: 1, serving_quantity_unit: 'g' } }) };
+  };
+  assert.deepStrictEqual((await withFetch(noCode, () => off.searchOpenFoodFacts('royo', ['royo']))).foods, [],
+    'a serving without an identity cannot be attached');
 });
 
 test('searchOpenFoodFacts: stays under their per-minute cap', async () => {
@@ -209,7 +253,7 @@ const ctx = vm.createContext({
   showToast: () => {},
 });
 ctx.window = ctx;
-['food-core.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
 });
 vm.runInContext('nu_favorites = []; nu_favKeys = {}; nu_ownFoods = []; nu_corrections = [];', ctx);

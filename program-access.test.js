@@ -139,7 +139,7 @@ function makeClient(opts) {
 const FN_NAMES = [
   'programAccessDenied', 'loadPurchaseRowsOnce', 'authorizeProgramSession',
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
-  'advanceProgramSession',
+  'advanceProgramSession', 'readTodaySetupParam',
 ];
 
 function makeSandbox(opts) {
@@ -153,6 +153,7 @@ function makeSandbox(opts) {
     currentUser: o.noUser ? null : { id: 'user-1' },
     currentWorkout: o.activeWorkout || null,
     exercises: [],
+    ADAPTIVE_EQUIPMENT_GATE: false, // Phase 6 draft flag (off as shipped)
     // State owned by the real loadPurchaseRowsOnce(), fresh per sandbox.
     trainPurchaseRows: null,
     trainPurchasesInflight: null,

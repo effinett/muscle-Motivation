@@ -30,7 +30,9 @@ const fs = require('fs');
 const path = require('path');
 const PV = require('../program-variants.js');
 const EX = require('../exercise-core.js');
-const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
+// The survey describes the LIVE catalog (177 rows). Release 3 is a draft until its migration is applied;
+// when it is, drop withoutRelease3 here and regenerate the committed survey (--write).
+const EXERCISE_CATALOG = require('./home-catalog-additions-3.js').withoutRelease3(require('./exercise-fixtures.js').EXERCISE_CATALOG);
 const PROGRAMS = require('./program-exercises-2026-12-06.json');
 
 const BY_ID = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));

@@ -199,7 +199,7 @@ global.fetch = async (url) => {
 // Phase 4.2.10c: food-display.js loads after food-core (reuses its globals),
 // before nutrition.js — same order as the pages — so the shared presentation
 // model (FoodDisplay) is available to the rendering wiring + identity pins.
-['food-core.js', 'food-portion.js', 'food-display.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-portion.js', 'food-display.js', 'nutrition.js'].forEach(function (f) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 
