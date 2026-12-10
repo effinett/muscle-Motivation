@@ -131,7 +131,10 @@ test('every gym → home replacement is direct, close or related; related and sk
       if (c.class === 'related') related.push(byId.get(g.exercise_id).name + ' → ' + h.name);
     });
   });
-  assert.deepStrictEqual([...new Set(related)].sort(), ['Face Pull → Band Pull-Apart']);
+  // Seated (bent-knee) → standing (straight-knee) calf raises are related since the owner's coaching
+  // decision of 2026-12-09; the approved home workouts are unchanged and listed here for review.
+  assert.deepStrictEqual([...new Set(related)].sort(), ['Face Pull → Band Pull-Apart',
+    'Seated Calf Raise → Single-Leg Dumbbell Calf Raise', 'Seated Calf Raise → Standing Dumbbell Calf Raise']);
   // Release 2: nothing is skipped any more — Close-Grip Push-Up is the close-grip
   // press at home, and Bench Dip is never the automatic choice (shoulder comfort).
   assert.deepStrictEqual([...new Set(skipped)], []);

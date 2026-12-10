@@ -161,6 +161,8 @@ test('best matches share the movement pattern; other options do not', () => {
     });
     r.other.forEach((c) => {
       const cand = EXERCISE_CATALOG.find((x) => String(x.id) === String(c.id));
+      // A reviewed different action (owner, 2026-12-09) can keep the pattern but is listed apart.
+      if (c.basis === 'reviewed_different_action') return;
       assert.notStrictEqual(cand.movement_pattern, src.movement_pattern,
         src.name + ' other-tier candidate kept movement: ' + cand.name);
     });

@@ -875,6 +875,26 @@
     'close grip push up': { level: 2, grip: 'close' }
   };
 
+  // Reviewed movement actions (owner coaching decisions 2026-12-09). When BOTH exercises have a
+  // reviewed action and the actions differ, the pair is at most 'related' — listed apart, never a
+  // Best swap — whatever family, pattern or score says. Exercises without an entry are unaffected.
+  //   Trunk: crunch-type spinal flexion vs leg-raise hip flexion (decision 1).
+  //   Calves: bent-knee (soleus) vs straight-knee (gastrocnemius) raises (decision 2).
+  //   Hinge: a single-leg Romanian deadlift vs heavy floor pulls (decision 3).
+  var ACTION_BY_NAME = {
+    'crunches': 'spinal_flexion', 'sit up': 'spinal_flexion', 'cable crunch': 'spinal_flexion',
+    'lying leg raise': 'hip_flexion', 'hanging leg raise': 'hip_flexion', 'hanging knee raise': 'hip_flexion',
+    'reverse crunch': 'hip_flexion',
+    'seated calf raise': 'calf_bent_knee',
+    'standing calf raise': 'calf_straight_knee', 'donkey calf raise': 'calf_straight_knee',
+    'leg press calf raise': 'calf_straight_knee', 'standing dumbbell calf raise': 'calf_straight_knee',
+    'standing bodyweight calf raise': 'calf_straight_knee', 'single leg bodyweight calf raise': 'calf_straight_knee',
+    'single leg dumbbell calf raise': 'calf_straight_knee',
+    'single leg romanian deadlift': 'unilateral_hinge',
+    'conventional deadlift': 'floor_pull', 'sumo deadlift': 'floor_pull', 'trap bar deadlift': 'floor_pull'
+  };
+  function reviewedAction(ex) { return ex ? (ACTION_BY_NAME[normalizeExerciseName(ex.name)] || null) : null; }
+
   // Reviewed pairs across families. A key is a curated family ('family:x') or a
   // normalized exercise name ('name:x'), so a new member of a reviewed family
   // joins its pairing without another table edit.
@@ -965,6 +985,15 @@
   }
 
   function classifySuitability(a, b) {
+    var r = classifyUnreviewedAction(a, b);
+    var xa = reviewedAction(a), xb = reviewedAction(b);
+    if ((r.class === 'direct' || r.class === 'close') && xa && xb && xa !== xb) {
+      return { class: 'related', basis: 'reviewed_different_action', differences: r.differences };
+    }
+    return r;
+  }
+
+  function classifyUnreviewedAction(a, b) {
     if (!a || !b || !a.name || !b.name) return { class: 'not_replacement', basis: 'missing_input', differences: [] };
     var ia = getTrainingIntent(a), ib = getTrainingIntent(b);
     if (!ia || !ib) return { class: 'not_replacement', basis: 'training_intent_unreviewed', differences: [] };
@@ -1142,6 +1171,7 @@
     TRAINING_INTENTS: TRAINING_INTENTS,
     getTrainingIntent: getTrainingIntent,
     SUITABILITY_CLOSE_GROUPS: CLOSE_GROUPS,
+    SUITABILITY_ACTION_BY_NAME: ACTION_BY_NAME,
     SUITABILITY_RELATED_GROUPS: RELATED_GROUPS,
     classifySuitability: classifySuitability,
     isReducedRange: isReducedRange,
