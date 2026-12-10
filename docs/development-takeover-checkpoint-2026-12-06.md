@@ -753,3 +753,8 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **#200** `7e09647f…` merged after a trial merge onto the post-#178 main (survey regenerates identically; full suite green except the 4 local SDK-missing tests) → main `96483a902c6291bce255f5c652f1ffb82bdd252b`: `verify` success, Vercel deployment completed. The #178 deployment also completed.
 - **PR #201** (`4afccf7`, docs only, awaiting CI/approval): Phase 5 approval preflight now names latest migration `20261210183917` and the 187-row catalog (md5 `77ff364e…7c15`); roadmap marks release 3 RELEASED. No p5 SQL changed and no safeguard weakened: the p5 files check only their own objects and p5_4's 51 referenced exercises, all original rows. Prior 94/94 evidence carries forward.
 - No other merges, migrations, activation or publication. p5_1 still held pending the `mm_private` API-exposure confirmation.
+
+### (r) 2026-12-10 — #201 merged (agent: Claude Code)
+
+- #201 `4afccf7f…` (head current with main `96483a9`, `verify` success) squash-merged → main `ebd3a68f85ddf8068de04b6c024a62afc7f84895`. Docs only: Phase 5 preflight now names migration `20261210183917` and the 187-row catalog; roadmap marks release 3 released. No SQL changed. Merge-commit `verify` and Vercel status recorded in the chat report.
+- Nothing else merged, applied, activated or published. p5_1 still held pending the `mm_private` API-exposure confirmation.
