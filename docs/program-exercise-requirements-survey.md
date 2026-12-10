@@ -2,7 +2,7 @@
 
 > **Generated** by `node benchmarks/program-requirements-survey.js --write` from the Programs' current
 > Routines (`benchmarks/program-exercises-2026-12-06.json`, read from production 2026-12-06) and the
-> live 177-exercise catalog, using only the shared rules (`program-variants.js` equipment requirements,
+> live 187-exercise catalog, using only the shared rules (`program-variants.js` equipment requirements,
 > `exercise-core.js` suitability). **For trainer review; nothing is decided by it.** Owner direction
 > (2026-12-06): finish the requirements early so the Gym Visual bulk order can be finalised without
 > waiting for every adaptive Program to be built and without duplicate purchases.
@@ -22,14 +22,14 @@ so demo videos, may be needed; some are honest equipment limits with no home equ
 | Program | Exercises | Setups expected | Not possible as written (per setup) | Gaps (no direct/close stand-in) |
 |---|---|---|---|---|
 | `advanced_fat_loss` | 22 | C, D | C 13 · D 10 · A 14 · BW 18 | 0 |
-| `advanced_home_strength` | 37 | C, D, A | C 1 · D 1 · A 9 · BW 26 | 1 |
-| `advanced_muscle` | 40 | C, D, A | C 35 · D 33 · A 38 · BW 40 | 10 |
+| `advanced_home_strength` | 37 | C, D, A | C 1 · D 1 · A 9 · BW 26 | 0 |
+| `advanced_muscle` | 40 | C, D, A | C 35 · D 33 · A 38 · BW 40 | 7 |
 | `bodyweight_fat_loss` | 20 | BW | C 0 · D 0 · A 0 · BW 0 | 0 |
 | `bodyweight_foundations` | 32 | BW | C 0 · D 0 · A 0 · BW 0 | 0 |
-| `fat_loss_blueprint` | 37 | C, D, A, BW | C 21 · D 20 · A 25 · BW 34 | 29 |
-| `glute_builder` | 32 | C, D, A, BW | C 15 · D 15 · A 21 · BW 29 | 26 |
+| `fat_loss_blueprint` | 37 | C, D, A, BW | C 21 · D 20 · A 25 · BW 34 | 26 |
+| `glute_builder` | 32 | C, D, A, BW | C 15 · D 15 · A 21 · BW 29 | 19 |
 | `home_strength` | 21 | C, D, A | C 0 · D 0 · A 2 · BW 12 | 0 |
-| `muscle_gain` | 47 | C, D, A | C 34 · D 32 · A 37 · BW 44 | 11 |
+| `muscle_gain` | 47 | C, D, A | C 34 · D 32 · A 37 · BW 44 | 7 |
 | `home_fat_loss` | — | C, D, A, BW (evaluate) | not authored yet (4.3.9-L) | requirements set at document level: `docs/home-fat-loss-exercise-requirements.md` |
 
 ## 3. Gap list — candidate catalog work (deduplicated across Programs)
@@ -40,36 +40,32 @@ accept the related restructure, or accept an honest equipment limit.
 
 | Exercise as written | Pattern | Programs | Setups | Related now |
 |---|---|---|---|---|
-| Face Pull (Cable) | horizontal_pull | 4: advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW, C, D | Rear Delt Fly, Band Pull-Apart |
+| Face Pull (Cable) | horizontal_pull | 4: advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Rear Delt Fly |
 | Lat Pulldown (Cable) | vertical_pull | 4: advanced_muscle, fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
 | Neutral-Grip Lat Pulldown (Cable) | vertical_pull | 3: fat_loss_blueprint, glute_builder, muscle_gain | A, BW | Dumbbell Row, Dumbbell Bent-Over Row |
 | Seated Calf Raise (Machine) | isolation | 3: advanced_muscle, fat_loss_blueprint, muscle_gain | A, BW, C, D | Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise, Standing Dumbbell Calf Raise |
 | Bicep Curl (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
-| Cable Fly (Cable) | isolation | 2: advanced_muscle, muscle_gain | A | — |
 | Dumbbell Row (Dumbbell) | horizontal_pull | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Hammer Curl (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Lateral Raise (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
 | Leg Extension (Machine) | isolation | 2: advanced_muscle, muscle_gain | A | — |
 | Overhead Tricep Extension (Dumbbell) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
-| Pec Deck (Machine) | isolation | 2: fat_loss_blueprint, muscle_gain | A, BW | — |
-| Romanian Deadlift (Barbell) | hinge | 2: fat_loss_blueprint, glute_builder | BW | — |
+| Romanian Deadlift (Barbell) | hinge | 2: fat_loss_blueprint, glute_builder | BW | Bodyweight Good Morning |
 | Seated Cable Row (Cable) | horizontal_pull | 2: fat_loss_blueprint, glute_builder | BW | — |
-| Standing Hip Abduction (Band) | isolation | 2: advanced_home_strength, glute_builder | A, BW | — |
 | Tricep Pushdown (Cable) | isolation | 2: fat_loss_blueprint, glute_builder | BW | — |
-| Cable Kickback (Cable) | isolation | 1: glute_builder | A, BW, C, D | — |
+| Cable Kickback (Cable) | isolation | 1: glute_builder | A, BW, C, D | Bodyweight Donkey Kick |
 | Cable Lateral Raise (Cable) | isolation | 1: fat_loss_blueprint | BW | — |
-| Cable Pull-Through (Cable) | hinge | 1: glute_builder | BW | — |
 | Chest-Supported Dumbbell Row (Dumbbell) | horizontal_pull | 1: glute_builder | BW | — |
 | Chest-Supported Row (Machine) | horizontal_pull | 1: fat_loss_blueprint | BW | — |
 | Farmer Carry (Dumbbell) | carry | 1: fat_loss_blueprint | BW | — |
 | Incline Dumbbell Curl (Dumbbell) | isolation | 1: fat_loss_blueprint | BW | — |
+| Pec Deck (Machine) | isolation | 1: fat_loss_blueprint | BW | — |
 | Pull-Up (Bodyweight) | vertical_pull | 1: advanced_muscle | A | Dumbbell Row, Dumbbell Bent-Over Row |
 | Reverse Pec Deck (Machine) | isolation | 1: fat_loss_blueprint | BW | — |
 | Rope Pushdown (Cable) | isolation | 1: fat_loss_blueprint | BW | — |
-| Seated Hip Abduction (Machine) | isolation | 1: glute_builder | A, BW | — |
 | Single-Arm Cable Row (Cable) | horizontal_pull | 1: fat_loss_blueprint | BW | — |
 
-**28 distinct gap exercises** across 9 Programs. Muscle Gain's have authored
+**24 distinct gap exercises** across 9 Programs. Muscle Gain's have authored
 answers already (the reviewed Phase 4 options, fallbacks and approved restructures); they are listed so
 the same answers can be reused by the other Programs.
 
@@ -110,18 +106,18 @@ offered for the Program.
 
 If the owner changes these expectations, rerun the survey: the gap list follows.
 
-## 5. Catalog coverage today (177 exercises)
+## 5. Catalog coverage today (187 exercises)
 
 | Pattern | Band | Barbell | Bodyweight | Cable | Dumbbell | Kettlebell | Machine | Smith | Total |
 |---|---|---|---|---|---|---|---|---|---|
-| carry | · | · | · | · | 1 | · | · | · | 1 |
+| carry | · | · | · | · | 2 | · | · | · | 2 |
 | core | · | · | 13 | 1 | · | · | · | · | 14 |
 | gait | · | · | 5 | · | · | · | 2 | · | 7 |
-| hinge | · | 7 | 5 | 1 | 3 | 1 | 1 | 1 | 19 |
-| horizontal_pull | 1 | 3 | 1 | 3 | 3 | · | 2 | 1 | 14 |
+| hinge | · | 7 | 6 | 1 | 3 | 1 | 1 | 1 | 20 |
+| horizontal_pull | 2 | 3 | 1 | 3 | 3 | · | 2 | 1 | 15 |
 | horizontal_push | 1 | 4 | 6 | · | 3 | · | 1 | 1 | 16 |
-| isolation | 6 | 5 | 4 | 10 | 16 | · | 13 | · | 54 |
-| lunge | · | · | 4 | · | 3 | · | · | · | 7 |
+| isolation | 8 | 5 | 7 | 10 | 17 | · | 13 | · | 60 |
+| lunge | · | · | 5 | · | 3 | · | · | · | 8 |
 | mobility | · | · | 9 | · | · | · | · | · | 9 |
 | rotation | · | · | 1 | 1 | · | · | · | · | 2 |
 | squat | 1 | 2 | 4 | · | 2 | · | 2 | 1 | 12 |
@@ -147,16 +143,16 @@ and Quick Sessions, not only Program needs.
 | High Knees | ✓ | ✓ | ✓ | ✓ |
 | Incline Dumbbell Press | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Jumping Jack | ✓ | ✓ | ✓ | ✓ |
-| Kettlebell Swing | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Kettlebell Swing | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Lat Pulldown | direct: Band Lat Pulldown | direct: Band Lat Pulldown | related: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Lateral Raise | ✓ | ✓ | ✓ | none |
 | Leg Curl | close: Slider Leg Curl, Hamstring Walkout | close: Slider Leg Curl, Hamstring Walkout | close: Hamstring Walkout | close: Hamstring Walkout |
 | Mountain Climber | ✓ | ✓ | ✓ | ✓ |
 | Plank | ✓ | ✓ | ✓ | ✓ |
-| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Seated Cable Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Standing Calf Raise | direct: Standing Dumbbell Calf Raise | direct: Standing Dumbbell Calf Raise | direct: Standing Dumbbell Calf Raise | close: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise |
-| Trap Bar Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | none |
+| Trap Bar Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | related: Bodyweight Good Morning |
 | Tricep Pushdown | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension | none |
 | Walking Lunge | ✓ | ✓ | ✓ | close: Reverse Lunge, Split Squat |
 
@@ -175,7 +171,7 @@ and Quick Sessions, not only Program needs.
 | Concentration Curl | ✓ | ✓ | ✓ | none |
 | Dead Bug | ✓ | ✓ | ✓ | ✓ |
 | Decline Push-Up | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
-| Dumbbell Romanian Deadlift | ✓ | ✓ | ✓ | none |
+| Dumbbell Romanian Deadlift | ✓ | ✓ | ✓ | related: Bodyweight Good Morning |
 | Dumbbell Row | ✓ | ✓ | ✓ | none |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
 | Dumbbell Shrug | ✓ | ✓ | ✓ | none |
@@ -195,9 +191,9 @@ and Quick Sessions, not only Program needs.
 | Side Plank | ✓ | ✓ | ✓ | ✓ |
 | Single-Leg Glute Bridge | ✓ | ✓ | ✓ | ✓ |
 | Single-Leg Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
-| Single-Leg Romanian Deadlift | ✓ | ✓ | ✓ | none |
+| Single-Leg Romanian Deadlift | ✓ | ✓ | ✓ | related: Bodyweight Good Morning |
 | Split Squat | ✓ | ✓ | ✓ | ✓ |
-| Standing Hip Abduction | ✓ | ✓ | none | none |
+| Standing Hip Abduction | ✓ | ✓ | close: Side-Lying Hip Abduction | close: Side-Lying Hip Abduction |
 | Superman | ✓ | ✓ | ✓ | ✓ |
 | Triceps Kickback | ✓ | ✓ | ✓ | none |
 | Walking Lunge | ✓ | ✓ | ✓ | close: Reverse Lunge, Split Squat |
@@ -213,12 +209,12 @@ and Quick Sessions, not only Program needs.
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
 | Cable Crunch | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up |
 | Cable Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl | none |
-| Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
+| Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | close: Floor Dumbbell Fly | none |
 | Cable Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise | none |
 | Chest-Supported Row | direct: Chest-Supported Dumbbell Row, Band Row | direct: Chest-Supported Dumbbell Row, Band Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Close-Grip Bench Press | close: Dumbbell Press, Incline Dumbbell Press | close: Dumbbell Press, Incline Dumbbell Press | close: Dumbbell Floor Press, Close-Grip Push-Up | close: Close-Grip Push-Up |
-| Conventional Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | none |
-| Face Pull | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly | none |
+| Conventional Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | close: Dumbbell Romanian Deadlift | related: Bodyweight Good Morning |
+| Face Pull | direct: Band Face Pull | direct: Band Face Pull | related: Rear Delt Fly | none |
 | Front Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hack Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
@@ -237,7 +233,7 @@ and Quick Sessions, not only Program needs.
 | Overhead Press | direct: Arnold Press | direct: Arnold Press | direct: Arnold Press | close: Pike Push-Up |
 | Pull-Up | close: Band Lat Pulldown | ✓ | related: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Reverse Pec Deck | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly | none |
-| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Rope Pushdown | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension | none |
 | Seated Cable Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Seated Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise |
@@ -322,7 +318,7 @@ and Quick Sessions, not only Program needs.
 | Dumbbell Press | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Dumbbell Row | ✓ | ✓ | ✓ | none |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
-| Face Pull | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly | none |
+| Face Pull | direct: Band Face Pull | direct: Band Face Pull | related: Rear Delt Fly | none |
 | Farmer Carry | ✓ | ✓ | ✓ | none |
 | Goblet Squat | ✓ | ✓ | ✓ | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
@@ -337,10 +333,10 @@ and Quick Sessions, not only Program needs.
 | Machine Shoulder Press | direct: Dumbbell Shoulder Press | direct: Dumbbell Shoulder Press | direct: Dumbbell Shoulder Press | close: Pike Push-Up |
 | Neutral-Grip Lat Pulldown | close: Band Lat Pulldown | close: Chin-Up, Pull-Up | related: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Overhead Tricep Extension | ✓ | ✓ | ✓ | none |
-| Pec Deck | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
+| Pec Deck | direct: Dumbbell Fly | direct: Dumbbell Fly | close: Floor Dumbbell Fly | none |
 | Plank | ✓ | ✓ | ✓ | ✓ |
 | Reverse Pec Deck | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly | none |
-| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Rope Pushdown | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension | none |
 | Seated Cable Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Seated Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise |
@@ -358,15 +354,15 @@ and Quick Sessions, not only Program needs.
 | Barbell Back Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Bicep Curl | ✓ | ✓ | ✓ | none |
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
-| Cable Kickback | none | none | none | none |
-| Cable Pull-Through | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Cable Kickback | related: Bodyweight Donkey Kick | related: Bodyweight Donkey Kick | related: Bodyweight Donkey Kick | related: Bodyweight Donkey Kick |
+| Cable Pull-Through | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Bodyweight Good Morning |
 | Chest-Supported Dumbbell Row | ✓ | ✓ | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Dead Bug | ✓ | ✓ | ✓ | ✓ |
 | Dumbbell Press | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Dumbbell Row | ✓ | ✓ | ✓ | none |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
 | Dumbbell Step-Up | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
-| Face Pull | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly | none |
+| Face Pull | direct: Band Face Pull | direct: Band Face Pull | related: Rear Delt Fly | none |
 | Goblet Squat | ✓ | ✓ | ✓ | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
 | Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
@@ -379,12 +375,12 @@ and Quick Sessions, not only Program needs.
 | Overhead Tricep Extension | ✓ | ✓ | ✓ | none |
 | Plank | ✓ | ✓ | ✓ | ✓ |
 | Reverse Lunge | ✓ | ✓ | ✓ | ✓ |
-| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Seated Cable Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
-| Seated Hip Abduction | close: Standing Hip Abduction | close: Standing Hip Abduction | none | none |
+| Seated Hip Abduction | close: Standing Hip Abduction, Side-Lying Hip Abduction | close: Standing Hip Abduction, Side-Lying Hip Abduction | close: Side-Lying Hip Abduction | close: Side-Lying Hip Abduction |
 | Single-Leg Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
 | Standing Calf Raise | direct: Standing Dumbbell Calf Raise | direct: Standing Dumbbell Calf Raise | direct: Standing Dumbbell Calf Raise | close: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise |
-| Standing Hip Abduction | ✓ | ✓ | none | none |
+| Standing Hip Abduction | ✓ | ✓ | close: Side-Lying Hip Abduction | close: Side-Lying Hip Abduction |
 | Tricep Pushdown | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension | none |
 | Walking Lunge | ✓ | ✓ | ✓ | close: Reverse Lunge, Split Squat |
 
@@ -397,7 +393,7 @@ and Quick Sessions, not only Program needs.
 | Bicep Curl | ✓ | ✓ | ✓ | none |
 | Bicycle Crunch | ✓ | ✓ | ✓ | ✓ |
 | Dead Bug | ✓ | ✓ | ✓ | ✓ |
-| Dumbbell Romanian Deadlift | ✓ | ✓ | ✓ | none |
+| Dumbbell Romanian Deadlift | ✓ | ✓ | ✓ | related: Bodyweight Good Morning |
 | Dumbbell Row | ✓ | ✓ | ✓ | none |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
 | Dumbbell Squat | ✓ | ✓ | ✓ | close: Bodyweight Squat, Wall Sit |
@@ -410,7 +406,7 @@ and Quick Sessions, not only Program needs.
 | Plank | ✓ | ✓ | ✓ | ✓ |
 | Push-Up | ✓ | ✓ | ✓ | ✓ |
 | Side Plank | ✓ | ✓ | ✓ | ✓ |
-| Single-Leg Romanian Deadlift | ✓ | ✓ | ✓ | none |
+| Single-Leg Romanian Deadlift | ✓ | ✓ | ✓ | related: Bodyweight Good Morning |
 | Step Jack | ✓ | ✓ | ✓ | ✓ |
 | Walking Lunge | ✓ | ✓ | ✓ | close: Reverse Lunge, Split Squat |
 
@@ -426,12 +422,12 @@ and Quick Sessions, not only Program needs.
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
 | Cable Crunch | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up |
 | Cable Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl | none |
-| Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
+| Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | close: Floor Dumbbell Fly | none |
 | Cable Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise | none |
 | Chest-Supported Row | direct: Chest-Supported Dumbbell Row, Band Row | direct: Chest-Supported Dumbbell Row, Band Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Dead Bug | ✓ | ✓ | ✓ | ✓ |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
-| Face Pull | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly, Band Pull-Apart | related: Rear Delt Fly | none |
+| Face Pull | direct: Band Face Pull | direct: Band Face Pull | related: Rear Delt Fly | none |
 | Farmer Carry | ✓ | ✓ | ✓ | none |
 | Hack Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
@@ -451,11 +447,11 @@ and Quick Sessions, not only Program needs.
 | Overhead Cable Triceps Extension | close: Overhead Tricep Extension, Triceps Kickback | close: Overhead Tricep Extension, Triceps Kickback | close: Overhead Tricep Extension, Triceps Kickback | none |
 | Overhead Press | direct: Arnold Press | direct: Arnold Press | direct: Arnold Press | close: Pike Push-Up |
 | Overhead Tricep Extension | ✓ | ✓ | ✓ | none |
-| Pec Deck | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
+| Pec Deck | direct: Dumbbell Fly | direct: Dumbbell Fly | close: Floor Dumbbell Fly | none |
 | Plank | ✓ | ✓ | ✓ | ✓ |
 | Reverse Lunge | ✓ | ✓ | ✓ | ✓ |
 | Reverse Pec Deck | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly, Band Pull-Apart | close: Rear Delt Fly | none |
-| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | none |
+| Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | close: Dumbbell Romanian Deadlift, Single-Leg Romanian Deadlift | related: Bodyweight Good Morning |
 | Rope Pushdown | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension, Band Triceps Extension | direct: Overhead Tricep Extension | none |
 | Seated Cable Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Seated Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise | related: Standing Bodyweight Calf Raise, Single-Leg Bodyweight Calf Raise |

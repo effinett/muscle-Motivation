@@ -1,9 +1,6 @@
 # Adaptive Programs — catalog release 3: DRAFT release package (for owner approval)
 
-> **Status: DRAFT — prepared 2026-12-10, NOT applied.** Guarded draft preparation was approved by the
-> owner on 2026-12-10. Catalog migration, publication and Gym Visual purchases each need a separate
-> approval. Nothing here changes a Program, Routine, user record or permission. Following the release 1
-> and 2 process (`docs/adaptive-programs-catalog-release-2.md`).
+> **Status: APPLIED to production 2026-12-10** (migration `20261210183917`, SQL sha256 `8a87219bf8cd01fc10f2fdd3fba1829378553844c5b0a57d0a9f694f754f66c3`). Code shipped first (#198 → main `7d8f338`), PostgreSQL 17.6 validation passed on the real 177-row fixture (private fixtures run 48609836632), then applied through `apply_migration`. Verified live: 187 rows, 64 Bodyweight, sorted-id md5 `77ff364e3477aeb2761242c3a23a7c15`, all 10 ids present, `step up` alias dropped from Dumbbell Step-Up. #178 (Band Chest Press gate) is a separate approval. The recovery file stays staged and unexecuted.
 
 ## 1. What it does
 
