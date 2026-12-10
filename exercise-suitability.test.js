@@ -115,7 +115,7 @@ test('a shared family is not equivalence when a meaningful difference exists', (
   const close = {
     'Push-Up|Knee Push-Up': ['leverage'], 'Bench Press|Close-Grip Bench Press': ['target', 'grip'],
     'Bench Press|Incline Bench Press': ['position'], 'Bicep Curl|Hammer Curl': ['grip'],
-    'Romanian Deadlift|Trap Bar Deadlift': ['emphasis'], 'Reverse Lunge|Lateral Lunge': ['emphasis'],
+    'Romanian Deadlift|Trap Bar Deadlift': ['emphasis'], 'Reverse Lunge|Walking Lunge': ['difficulty'],
     'Incline Treadmill Walk|Treadmill Run': ['leverage'],
     'Bodyweight Squat|Wall Sit': ['tracking'], 'Lateral Raise|Cable Lateral Raise': ['laterality']
   };
@@ -165,10 +165,15 @@ test('the classification is total, symmetric and deterministic over every catalo
   assert.strictEqual(EX.classifySuitability(null, byName('Push-Up')).class, 'not_replacement');
 });
 
-test('owner coaching decisions 2026-12-09: a reviewed different action is related at most, both directions', () => {
+test('owner coaching decisions and groups A–F (2026-12-09): reviewed incompatible actions are related at most, both directions', () => {
   const related = [['Crunches', 'Lying Leg Raise'], ['Sit-Up', 'Hanging Leg Raise'], ['Cable Crunch', 'Reverse Crunch'],
     ['Seated Calf Raise', 'Standing Calf Raise'], ['Seated Calf Raise', 'Standing Dumbbell Calf Raise'],
-    ['Single-Leg Romanian Deadlift', 'Conventional Deadlift'], ['Single-Leg Romanian Deadlift', 'Trap Bar Deadlift']];
+    ['Single-Leg Romanian Deadlift', 'Conventional Deadlift'], ['Single-Leg Romanian Deadlift', 'Trap Bar Deadlift'],
+    // Groups A–E (owner, 2026-12-09).
+    ['Bicycle Crunch', 'Crunches'], ['Bicycle Crunch', 'Lying Leg Raise'], ['Russian Twist', 'Cable Woodchopper'],
+    ['Plank', 'Side Plank'], ['Good Morning', 'Conventional Deadlift'], ['Back Extension', 'Trap Bar Deadlift'],
+    ['Lateral Lunge', 'Reverse Lunge'], ['Lateral Lunge', 'Bulgarian Split Squat'],
+    ['Cat-Cow', 'Supine Spinal Twist'], ['Wall Slide', 'Quadruped Thoracic Rotation']];
   related.forEach(([a, b]) => [[a, b], [b, a]].forEach(([x, y]) => {
     const r = cls(x, y);
     assert.strictEqual(r.class, 'related', x + ' → ' + y);
@@ -176,10 +181,20 @@ test('owner coaching decisions 2026-12-09: a reviewed different action is relate
   }));
   // Same action, or an exercise without a reviewed action, keeps its existing class.
   [['Crunches', 'Sit-Up'], ['Lying Leg Raise', 'Reverse Crunch'], ['Standing Calf Raise', 'Donkey Calf Raise'],
-    ['Single-Leg Romanian Deadlift', 'Romanian Deadlift'], ['Romanian Deadlift', 'Trap Bar Deadlift'], ['Conventional Deadlift', 'Sumo Deadlift']]
+    ['Single-Leg Romanian Deadlift', 'Romanian Deadlift'], ['Romanian Deadlift', 'Trap Bar Deadlift'], ['Conventional Deadlift', 'Sumo Deadlift'],
+    // Unlisted action combinations are unaffected (only reviewed incompatible pairs count).
+    ['Single-Leg Romanian Deadlift', 'Good Morning'], ['Good Morning', 'Romanian Deadlift'], ['Reverse Lunge', 'Bulgarian Split Squat']]
     .forEach(([a, b]) => assert.ok(['direct', 'close'].includes(cls(a, b).class), a + ' → ' + b));
   // A reviewed action never upgrades a pair that was not a replacement.
   assert.strictEqual(cls('Crunches', 'Seated Calf Raise').class, 'not_replacement');
+  // Group F: reviewed notes, no class change.
+  const reason = (src, cand) => ES.findSubstitutions({ name: src, exerciseId: byName(src).id }, C, { bestLimit: 99, otherLimit: 99 })
+    .best.concat(ES.findSubstitutions({ name: src, exerciseId: byName(src).id }, C, { bestLimit: 99, otherLimit: 99 }).other)
+    .find((c) => c.name === cand).reason;
+  assert.match(reason('Jumping Jack', 'March in Place'), /No-jump option$/);
+  assert.match(reason('Kettlebell Swing', 'Cable Pull-Through'), /Controlled, not explosive$/);
+  assert.match(reason('Leg Press', 'Band Squat'), /Much lighter load$/);
+  assert.strictEqual(cls('Kettlebell Swing', 'Cable Pull-Through').class, 'close');
   // Every reviewed action name exists in the catalog (a renamed row cannot silently drop a rule).
   Object.keys(EX.SUITABILITY_ACTION_BY_NAME).forEach((k) =>
     assert.ok(C.some((e) => EX.normalizeExerciseName(e.name) === k), 'unknown reviewed action name: ' + k));

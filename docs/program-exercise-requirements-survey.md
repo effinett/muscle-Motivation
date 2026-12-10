@@ -142,8 +142,8 @@ and Quick Sessions, not only Program needs.
 | Chin-Up | close: Band Lat Pulldown | ✓ | related: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Dumbbell Shoulder Press | ✓ | ✓ | ✓ | close: Pike Push-Up |
 | Goblet Squat | ✓ | ✓ | ✓ | close: Bodyweight Squat, Wall Sit |
-| Hanging Knee Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
-| Hanging Leg Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
+| Hanging Knee Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
+| Hanging Leg Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
 | High Knees | ✓ | ✓ | ✓ | ✓ |
 | Incline Dumbbell Press | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Jumping Jack | ✓ | ✓ | ✓ | ✓ |
@@ -211,7 +211,7 @@ and Quick Sessions, not only Program needs.
 | Barbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Chest-Supported Dumbbell Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Bench Press | close: Dumbbell Press, Incline Dumbbell Press | close: Dumbbell Press, Incline Dumbbell Press | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
-| Cable Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch |
+| Cable Crunch | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up |
 | Cable Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl | none |
 | Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
 | Cable Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise | none |
@@ -222,7 +222,7 @@ and Quick Sessions, not only Program needs.
 | Front Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hack Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
-| Hanging Leg Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
+| Hanging Leg Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
 | Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
 | Incline Bench Press | direct: Incline Dumbbell Press | direct: Incline Dumbbell Press | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Incline Dumbbell Curl | ✓ | ✓ | close: Bicep Curl, Hammer Curl | none |
@@ -315,7 +315,7 @@ and Quick Sessions, not only Program needs.
 |---|---|---|---|---|
 | Bicep Curl | ✓ | ✓ | ✓ | none |
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
-| Cable Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch |
+| Cable Crunch | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up |
 | Cable Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise | none |
 | Chest-Supported Row | direct: Chest-Supported Dumbbell Row, Band Row | direct: Chest-Supported Dumbbell Row, Band Row | close: Dumbbell Row, Dumbbell Bent-Over Row | none |
 | Dead Bug | ✓ | ✓ | ✓ | ✓ |
@@ -326,7 +326,7 @@ and Quick Sessions, not only Program needs.
 | Farmer Carry | ✓ | ✓ | ✓ | none |
 | Goblet Squat | ✓ | ✓ | ✓ | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
-| Hanging Knee Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
+| Hanging Knee Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
 | Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
 | Incline Dumbbell Curl | ✓ | ✓ | close: Bicep Curl, Hammer Curl | none |
 | Incline Dumbbell Press | ✓ | ✓ | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
@@ -424,7 +424,7 @@ and Quick Sessions, not only Program needs.
 | Bench Press | close: Dumbbell Press, Incline Dumbbell Press | close: Dumbbell Press, Incline Dumbbell Press | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Bicep Curl | ✓ | ✓ | ✓ | none |
 | Bulgarian Split Squat | ✓ | ✓ | direct: Walking Lunge | close: Reverse Lunge, Split Squat |
-| Cable Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch | close: Crunches, Bicycle Crunch |
+| Cable Crunch | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up | close: Crunches, Sit-Up |
 | Cable Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl, Band Bicep Curl | direct: Bicep Curl | none |
 | Cable Fly | direct: Dumbbell Fly | direct: Dumbbell Fly | none | none |
 | Cable Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise, Band Lateral Raise | close: Lateral Raise | none |
@@ -435,8 +435,8 @@ and Quick Sessions, not only Program needs.
 | Farmer Carry | ✓ | ✓ | ✓ | none |
 | Hack Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | direct: Goblet Squat, Dumbbell Squat | close: Bodyweight Squat, Wall Sit |
 | Hammer Curl | ✓ | ✓ | ✓ | none |
-| Hanging Knee Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
-| Hanging Leg Raise | close: Lying Leg Raise, Bicycle Crunch | ✓ | close: Lying Leg Raise, Bicycle Crunch | close: Lying Leg Raise, Bicycle Crunch |
+| Hanging Knee Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
+| Hanging Leg Raise | close: Lying Leg Raise, Reverse Crunch | ✓ | close: Lying Leg Raise, Reverse Crunch | close: Lying Leg Raise, Reverse Crunch |
 | Hip Thrust | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge | close: Glute Bridge, Single-Leg Glute Bridge |
 | Incline Bench Press | direct: Incline Dumbbell Press | direct: Incline Dumbbell Press | close: Push-Up, Knee Push-Up | close: Push-Up, Knee Push-Up |
 | Incline Dumbbell Curl | ✓ | ✓ | close: Bicep Curl, Hammer Curl | none |

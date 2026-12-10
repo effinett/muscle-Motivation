@@ -279,10 +279,24 @@
     close: 'Close alternative',
     related: 'Related · Different movement'
   };
+  // Reviewed notes for specific directions (owner group F, 2026-12-09): the swap is offered, but the
+  // member should know what changes. Keyed 'source|candidate' by lower-case name.
+  var PAIR_NOTE = {
+    'jumping jack|march in place': 'No-jump option', 'jumping jack|step jack': 'No-jump option',
+    'high knees|march in place': 'No-jump option', 'high knees|step jack': 'No-jump option',
+    'march in place|jumping jack': 'Adds impact', 'march in place|high knees': 'Adds impact',
+    'step jack|jumping jack': 'Adds impact', 'step jack|high knees': 'Adds impact',
+    'kettlebell swing|cable pull through': 'Controlled, not explosive',
+    'cable pull through|kettlebell swing': 'Explosive hip drive',
+    'leg press|band squat': 'Much lighter load'
+  };
+  function pairKey(n) { return lc(n).replace(/[^a-z0-9]+/g, ' ').trim(); }
   function reasonFor(source, cand, cls) {
     var parts = [CLASS_LABEL[cls] || CLASS_LABEL.related];
     var el = equipLabel(cand.equipment);
     if (el) parts.push(el);
+    var note = PAIR_NOTE[pairKey(source && source.name) + '|' + pairKey(cand.name)];
+    if (note) parts.push(note);
     return parts.join(' · ');
   }
 

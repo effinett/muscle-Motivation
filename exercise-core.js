@@ -875,13 +875,24 @@
     'close grip push up': { level: 2, grip: 'close' }
   };
 
-  // Reviewed movement actions (owner coaching decisions 2026-12-09). When BOTH exercises have a
-  // reviewed action and the actions differ, the pair is at most 'related' — listed apart, never a
-  // Best swap — whatever family, pattern or score says. Exercises without an entry are unaffected.
-  //   Trunk: crunch-type spinal flexion vs leg-raise hip flexion (decision 1).
+  // Reviewed movement actions (owner coaching decisions 2026-12-09). A pair whose two actions are
+  // listed in INCOMPATIBLE_ACTIONS is at most 'related' — listed apart, never a Best swap — whatever
+  // family, pattern or score says. Only listed action pairs count; exercises without an entry and
+  // unlisted action combinations are unaffected.
+  //   Trunk: crunch-type spinal flexion vs leg-raise hip flexion (decision 1); rotation vs both, and
+  //   seated vs standing cable rotation (group A); plank vs side plank (group B).
   //   Calves: bent-knee (soleus) vs straight-knee (gastrocnemius) raises (decision 2).
-  //   Hinge: a single-leg Romanian deadlift vs heavy floor pulls (decision 3).
+  //   Hinge: single-leg Romanian deadlift (decision 3) and light hinges (group C) vs floor pulls.
+  //   Lunges: frontal-plane vs sagittal split-stance work (group D). Mobility: different targets (group E).
   var ACTION_BY_NAME = {
+    'bicycle crunch': 'trunk_rotation', 'russian twist': 'trunk_rotation', 'cable woodchopper': 'standing_rotation',
+    'plank': 'anti_extension', 'side plank': 'anti_lateral_flexion',
+    'good morning': 'light_hinge', 'back extension': 'light_hinge',
+    'lateral lunge': 'frontal_lunge', 'forward lunge': 'sagittal_lunge', 'reverse lunge': 'sagittal_lunge',
+    'walking lunge': 'sagittal_lunge', 'split squat': 'sagittal_lunge', 'bulgarian split squat': 'sagittal_lunge',
+    'dumbbell step up': 'sagittal_lunge',
+    'cat cow': 'spinal_flexion_extension', 'supine spinal twist': 'spinal_rotation',
+    'wall slide': 'scapular_mobility', 'quadruped thoracic rotation': 'thoracic_rotation',
     'crunches': 'spinal_flexion', 'sit up': 'spinal_flexion', 'cable crunch': 'spinal_flexion',
     'lying leg raise': 'hip_flexion', 'hanging leg raise': 'hip_flexion', 'hanging knee raise': 'hip_flexion',
     'reverse crunch': 'hip_flexion',
@@ -893,7 +904,21 @@
     'single leg romanian deadlift': 'unilateral_hinge',
     'conventional deadlift': 'floor_pull', 'sumo deadlift': 'floor_pull', 'trap bar deadlift': 'floor_pull'
   };
+  var INCOMPATIBLE_ACTIONS = [
+    ['spinal_flexion', 'hip_flexion'], ['trunk_rotation', 'spinal_flexion'], ['trunk_rotation', 'hip_flexion'],
+    ['standing_rotation', 'spinal_flexion'], ['standing_rotation', 'hip_flexion'], ['standing_rotation', 'trunk_rotation'],
+    ['anti_extension', 'anti_lateral_flexion'],
+    ['calf_bent_knee', 'calf_straight_knee'],
+    ['unilateral_hinge', 'floor_pull'], ['light_hinge', 'floor_pull'],
+    ['frontal_lunge', 'sagittal_lunge'],
+    ['spinal_flexion_extension', 'spinal_rotation'], ['scapular_mobility', 'thoracic_rotation']
+  ];
   function reviewedAction(ex) { return ex ? (ACTION_BY_NAME[normalizeExerciseName(ex.name)] || null) : null; }
+  function incompatibleActions(xa, xb) {
+    return !!(xa && xb && xa !== xb) && INCOMPATIBLE_ACTIONS.some(function (p) {
+      return (p[0] === xa && p[1] === xb) || (p[0] === xb && p[1] === xa);
+    });
+  }
 
   // Reviewed pairs across families. A key is a curated family ('family:x') or a
   // normalized exercise name ('name:x'), so a new member of a reviewed family
@@ -987,7 +1012,7 @@
   function classifySuitability(a, b) {
     var r = classifyUnreviewedAction(a, b);
     var xa = reviewedAction(a), xb = reviewedAction(b);
-    if ((r.class === 'direct' || r.class === 'close') && xa && xb && xa !== xb) {
+    if ((r.class === 'direct' || r.class === 'close') && incompatibleActions(xa, xb)) {
       return { class: 'related', basis: 'reviewed_different_action', differences: r.differences };
     }
     return r;
@@ -1172,6 +1197,7 @@
     getTrainingIntent: getTrainingIntent,
     SUITABILITY_CLOSE_GROUPS: CLOSE_GROUPS,
     SUITABILITY_ACTION_BY_NAME: ACTION_BY_NAME,
+    SUITABILITY_INCOMPATIBLE_ACTIONS: INCOMPATIBLE_ACTIONS,
     SUITABILITY_RELATED_GROUPS: RELATED_GROUPS,
     classifySuitability: classifySuitability,
     isReducedRange: isReducedRange,
