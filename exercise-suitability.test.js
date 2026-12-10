@@ -115,8 +115,8 @@ test('a shared family is not equivalence when a meaningful difference exists', (
   const close = {
     'Push-Up|Knee Push-Up': ['leverage'], 'Bench Press|Close-Grip Bench Press': ['target', 'grip'],
     'Bench Press|Incline Bench Press': ['position'], 'Bicep Curl|Hammer Curl': ['grip'],
-    'Romanian Deadlift|Trap Bar Deadlift': ['emphasis'], 'Reverse Lunge|Lateral Lunge': ['emphasis'],
-    'Standing Calf Raise|Seated Calf Raise': ['position'], 'Incline Treadmill Walk|Treadmill Run': ['leverage'],
+    'Romanian Deadlift|Trap Bar Deadlift': ['emphasis'], 'Reverse Lunge|Walking Lunge': ['difficulty'],
+    'Incline Treadmill Walk|Treadmill Run': ['leverage'],
     'Bodyweight Squat|Wall Sit': ['tracking'], 'Lateral Raise|Cable Lateral Raise': ['laterality']
   };
   Object.entries(close).forEach(([pair, diffs]) => {
@@ -165,6 +165,41 @@ test('the classification is total, symmetric and deterministic over every catalo
   assert.strictEqual(EX.classifySuitability(null, byName('Push-Up')).class, 'not_replacement');
 });
 
+test('owner coaching decisions and groups A–F (2026-12-09): reviewed incompatible actions are related at most, both directions', () => {
+  const related = [['Crunches', 'Lying Leg Raise'], ['Sit-Up', 'Hanging Leg Raise'], ['Cable Crunch', 'Reverse Crunch'],
+    ['Seated Calf Raise', 'Standing Calf Raise'], ['Seated Calf Raise', 'Standing Dumbbell Calf Raise'],
+    ['Single-Leg Romanian Deadlift', 'Conventional Deadlift'], ['Single-Leg Romanian Deadlift', 'Trap Bar Deadlift'],
+    // Groups A–E (owner, 2026-12-09).
+    ['Bicycle Crunch', 'Crunches'], ['Bicycle Crunch', 'Lying Leg Raise'], ['Russian Twist', 'Cable Woodchopper'],
+    ['Plank', 'Side Plank'], ['Good Morning', 'Conventional Deadlift'], ['Back Extension', 'Trap Bar Deadlift'],
+    ['Lateral Lunge', 'Reverse Lunge'], ['Lateral Lunge', 'Bulgarian Split Squat'],
+    ['Cat-Cow', 'Supine Spinal Twist'], ['Wall Slide', 'Quadruped Thoracic Rotation']];
+  related.forEach(([a, b]) => [[a, b], [b, a]].forEach(([x, y]) => {
+    const r = cls(x, y);
+    assert.strictEqual(r.class, 'related', x + ' → ' + y);
+    assert.strictEqual(r.basis, 'reviewed_different_action', x + ' → ' + y);
+  }));
+  // Same action, or an exercise without a reviewed action, keeps its existing class.
+  [['Crunches', 'Sit-Up'], ['Lying Leg Raise', 'Reverse Crunch'], ['Standing Calf Raise', 'Donkey Calf Raise'],
+    ['Single-Leg Romanian Deadlift', 'Romanian Deadlift'], ['Romanian Deadlift', 'Trap Bar Deadlift'], ['Conventional Deadlift', 'Sumo Deadlift'],
+    // Unlisted action combinations are unaffected (only reviewed incompatible pairs count).
+    ['Single-Leg Romanian Deadlift', 'Good Morning'], ['Good Morning', 'Romanian Deadlift'], ['Reverse Lunge', 'Bulgarian Split Squat']]
+    .forEach(([a, b]) => assert.ok(['direct', 'close'].includes(cls(a, b).class), a + ' → ' + b));
+  // A reviewed action never upgrades a pair that was not a replacement.
+  assert.strictEqual(cls('Crunches', 'Seated Calf Raise').class, 'not_replacement');
+  // Group F: reviewed notes, no class change.
+  const reason = (src, cand) => ES.findSubstitutions({ name: src, exerciseId: byName(src).id }, C, { bestLimit: 99, otherLimit: 99 })
+    .best.concat(ES.findSubstitutions({ name: src, exerciseId: byName(src).id }, C, { bestLimit: 99, otherLimit: 99 }).other)
+    .find((c) => c.name === cand).reason;
+  assert.match(reason('Jumping Jack', 'March in Place'), /No-jump option$/);
+  assert.match(reason('Kettlebell Swing', 'Cable Pull-Through'), /Controlled, not explosive$/);
+  assert.match(reason('Leg Press', 'Band Squat'), /Much lighter load$/);
+  assert.strictEqual(cls('Kettlebell Swing', 'Cable Pull-Through').class, 'close');
+  // Every reviewed action name exists in the catalog (a renamed row cannot silently drop a rule).
+  Object.keys(EX.SUITABILITY_ACTION_BY_NAME).forEach((k) =>
+    assert.ok(C.some((e) => EX.normalizeExerciseName(e.name) === k), 'unknown reviewed action name: ' + k));
+});
+
 test('it agrees with the relationship graph it builds on', () => {
   C.forEach((ex) => {
     EX.getExerciseRelationships(ex.id, C).forEach((rel) => {
@@ -173,6 +208,8 @@ test('it agrees with the relationship graph it builds on', () => {
       // The graph is descriptive and knows nothing of training intent; a power or
       // conditioning drill is never a replacement for strength work (§10.16).
       if (EX.classifySuitability(ex, other).basis === 'different_training_intent') return;
+      // A reviewed different action (owner, 2026-12-09) deliberately caps a pair at related.
+      if (EX.classifySuitability(ex, other).basis === 'reviewed_different_action') return;
       if (rel.type === 'same_pattern_alternative') assert.strictEqual(c, 'close', ex.name + ' → ' + other.name);
       // Curated same-family edges are direct or close; name-derived fallback
       // families never establish sameness (they are guesses, not reviewed).
@@ -223,12 +260,14 @@ test('never two difficulty levels harder than the exercise it replaces (audit: 1
   assert.strictEqual(ES.explain(byName('Bodyweight Squat'), byName('Pistol Squat')).rejectedBy, 'too_difficult');
 });
 
-test('ranking: suitability, then score, then full range of motion, then name — deterministic', () => {
+test('ranking: suitability, then same-family emphasis match, then score, then full range of motion, then name — deterministic', () => {
   const CR = { direct: 0, close: 1, related: 2 };
+  const fam = (c) => /^same_family/.test(c.basis);
   ALL.forEach(({ src, r }) => [r.best, r.other].forEach((list) => {
     for (let i = 1; i < list.length; i++) {
       const a = list[i - 1], b = list[i];
-      const key = (c) => [CR[c.suitability], -c.score, c.reducedRange ? 1 : 0, c.name.toLowerCase()];
+      const emph = (c) => (fam(a) && fam(b) && c.differences.includes('emphasis')) ? 1 : 0;
+      const key = (c) => [CR[c.suitability], emph(c), -c.score, c.reducedRange ? 1 : 0, c.name.toLowerCase()];
       const ka = key(a), kb = key(b);
       const cmp = ka.findIndex((v, k) => v !== kb[k]);
       assert.ok(cmp === -1 || ka[cmp] < kb[cmp], src.name + ': ' + a.name + ' before ' + b.name);
@@ -253,7 +292,8 @@ test('golden lists for the audit examples (gym view, 160, 170 and 177 catalogs)'
   const g = {
     'Barbell Back Squat': [['Front Squat', 'Dumbbell Squat', 'Goblet Squat', 'Band Squat', 'Hack Squat'],
       ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge']],
-    'Romanian Deadlift': [['Stiff-Leg Deadlift', 'Trap Bar Deadlift', 'Conventional Deadlift', 'Sumo Deadlift', 'Dumbbell Romanian Deadlift'], []],
+    // Owner, 2026-12-09: same-family hinge variants with the same emphasis rank before floor pulls.
+    'Romanian Deadlift': [['Stiff-Leg Deadlift', 'Dumbbell Romanian Deadlift', 'Single-Leg Romanian Deadlift', 'Trap Bar Deadlift', 'Conventional Deadlift'], []],
     'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl'], []],
     'Lateral Raise': [['Band Lateral Raise', 'Machine Lateral Raise', 'Cable Lateral Raise'], []],
     'Bench Press': [['Decline Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press', 'Dumbbell Press', 'Band Chest Press'], []],
@@ -271,7 +311,8 @@ test('golden lists for the audit examples (gym view, 160, 170 and 177 catalogs)'
   });
   // Catalog release 2 (177): again only additions join, as reviewed 2026-12-04.
   const g177 = Object.assign({}, g170, {
-    'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl', 'Hamstring Walkout', 'Slider Leg Curl'], []],
+    // Owner, 2026-12-09: Slider Leg Curl (knee flexion) ranks above Hamstring Walkout.
+    'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl', 'Hamstring Walkout'], []],
     'Barbell Row': [['T-Bar Row', 'Pendlay Row', 'Dumbbell Bent-Over Row', 'Chest-Supported Dumbbell Row', 'Band Row'],
       ['Chin-Up', 'Negative Chin-Up', 'Assisted Pull-Up', 'Band Lat Pulldown']]
   });
