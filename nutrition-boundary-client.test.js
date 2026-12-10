@@ -33,7 +33,7 @@ function foodsTable(rev) {
     return q;
   };
 }
-test.afterEach(() => { delete global.NU_WRITE_BOUNDARY; global.nu_boundaryIntents = {}; global.nu_addIntent = null; supabaseClient.from = () => { throw new Error('DB must not be touched'); }; });
+test.afterEach(() => { delete global.NU_WRITE_BOUNDARY; global.nu_boundaryIntents = {}; nu_boundaryBatches.clear(); global.nu_addIntent = null; supabaseClient.from = () => { throw new Error('DB must not be touched'); }; });
 
 test('flag off (default): the existing path runs and the route is never called', async () => {
   let fetched = false;
@@ -452,7 +452,7 @@ test('retry (c): a partially saved Saved Meal batch resumes — completed items 
   assert.strictEqual(st.rows.size, 3, 'the retry finished the batch: three entries, no duplicates');
   assert.strictEqual(st.sent.filter((b) => b.name === 'Rice').length, 1, 'Rice was not re-sent');
   assert.strictEqual(new Set(st.sent.filter((b) => b.name === 'Chicken').map((b) => b.log_id)).size, 1, 'Chicken reused its id');
-  assert.deepStrictEqual(nu_boundaryIntents, {}, 'a finished batch leaves no records');
+  assert.strictEqual(nu_boundaryBatches.size, 0, 'a finished batch leaves no records');
 });
 
 test('retry (c): identical foods inside one batch are separate entries, and adding the same meal again is a new add', async () => {
@@ -471,7 +471,7 @@ test('negative control (c): without the batch records every retry would re-add t
   const st = server(); st.loseAfterCommit.add(2);
   const meal = { id: 'sm3', items: mealItems(['Rice', 'Chicken']) };
   await assert.rejects(nuLogSavedMeal(meal, 'lunch', '2026-12-02'));
-  global.nu_boundaryIntents = {};   // what the old client had: no memory of the batch
+  nu_boundaryBatches.clear();   // what the old client had: no memory of the batch
   await nuLogSavedMeal(meal, 'lunch', '2026-12-02').catch(() => {});
   assert.ok(st.sent.filter((b) => b.name === 'Rice').length > 1, 'Rice is re-sent when the batch memory is lost');
 });
@@ -488,20 +488,61 @@ test('retry (c): AI Quick Log batch resumes at the unsaved position', async () =
   assert.strictEqual(st.sent.filter((b) => b.name === 'Oats').length, 1);
 });
 
-test('retry (c): Copy Yesterday style — meals share one operation, finished meals are skipped on retry', async () => {
+test('Copy Yesterday retry keeps its snapshot when optional reads would fail', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  const st = server(); st.loseAfterCommit.add(2);   // lunch's item commits, response lost
-  const run = async () => {
-    const b = mealItems(['Oats']), l = mealItems(['Rice']);
-    await nuLogSavedMeal({ items: b }, 'breakfast', '2026-12-03', {}, { batchKey: nuBatchKey('copy', ['2026-12-03', 'breakfast'], b), keepIntents: true });
-    await nuLogSavedMeal({ items: l }, 'lunch', '2026-12-03', {}, { batchKey: nuBatchKey('copy', ['2026-12-03', 'lunch'], l), keepIntents: true });
-    nuBoundaryIntentsClear('copy:2026-12-03:');
+  const st = server();
+  st.loseAfterCommit.add(2);
+  const foods = supabaseClient.from;
+  let extrasUnavailable = false, extraReads = 0;
+  supabaseClient.from = (table) => {
+    if (table === 'foods') return foods(table);
+    assert.strictEqual(table, 'food_logs');
+    return { select() { return this; }, async in(_column, ids) {
+      extraReads++;
+      if (extrasUnavailable) return { error: 'temporary read failure' };
+      return { data: ids.map((id) => ({ id, grams: 100, fiber: 3, raw_source_data: { dataType: 'Foundation' } })) };
+    } };
   };
+  const rows = [
+    { id: 'y1', meal: 'breakfast', source: 'usda', usda_fdc_id: 1001, name: 'Oats', servings: 1, calories: 150 },
+    { id: 'y2', meal: 'lunch', source: 'usda', usda_fdc_id: 1002, name: 'Milk', servings: 1, calories: 100 },
+    { id: 'y3', meal: 'dinner', source: 'usda', usda_fdc_id: 1003, name: 'Rice', servings: 1, calories: 200 },
+  ];
+  await assert.rejects(nuCopyLoggedMeals('2026-12-03', rows));
+  assert.strictEqual(st.rows.size, 2);
+  assert.strictEqual(extraReads, 3, 'all meals were snapshotted before the first write');
+  extrasUnavailable = true;
+  rows[2].name = 'Changed after the copy started';
+  assert.deepStrictEqual(await nuCopyLoggedMeals('2026-12-03', rows), { total: 3, skipped: [] });
+  assert.strictEqual(st.rows.size, 3);
+  assert.strictEqual(extraReads, 3, 'a retry must never redo optional reads');
+  assert.strictEqual(st.sent.filter((b) => b.name === 'Oats').length, 1);
+  assert.deepStrictEqual(st.sent[2], st.sent[1], 'the uncertain position replays its original request');
+  assert.strictEqual(st.sent[3].name, 'Rice', 'unattempted positions use the original snapshot too');
+  assert.strictEqual(st.sent[3].source.grams, 100);
+  assert.strictEqual(nu_boundaryBatches.size, 0);
+});
+
+test('large Saved Meal retains its active positions beyond the modal size and time limits', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server();
+  const total = NU_BOUNDARY_PENDING_MAX + 1;
+  const meal = { id: 'large', items: mealItems(Array.from({ length: total }, (_, i) => 'Food ' + i)) };
+  st.loseAfterCommit.add(total);
+  const run = () => nuLogSavedMeal(meal, 'lunch', '2026-12-03');
   await assert.rejects(run());
-  await run();
-  assert.strictEqual(st.rows.size, 2, 'breakfast and lunch once each');
-  assert.strictEqual(st.sent.filter((b) => b.name === 'Oats').length, 1, 'breakfast was not re-sent');
-  assert.deepStrictEqual(nu_boundaryIntents, {});
+  assert.strictEqual(st.rows.size, total);
+  const now = Date.now;
+  try {
+    Date.now = () => now() + NU_BOUNDARY_INTENT_TTL + 1;
+    assert.strictEqual(await run(), total);
+  } finally {
+    Date.now = now;
+  }
+  assert.strictEqual(st.rows.size, total);
+  assert.strictEqual(st.sent.length, total + 1);
+  assert.deepStrictEqual(st.sent[total], st.sent[total - 1]);
+  assert.strictEqual(nu_boundaryBatches.size, 0);
 });
 
 test('definite refusals drop the intent so the retry re-reads; ambiguous failures keep it', async () => {

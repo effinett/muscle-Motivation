@@ -1283,20 +1283,9 @@
     if (!btn || !ydayLogs.length) return;
     btn.disabled = true;
     try {
-      var total = 0, skipped = [];
-      for (var i = 0; i < NU_MEALS.length; i++) {
-        var rows = ydayLogs.filter(function (l) { return l.meal === NU_MEALS[i]; });
-        if (!rows.length) continue;
-        var items = await nuSnapshotMealItems(rows);
-        var report = {};
-        // Each meal is a batch kept until every meal is done, so a retry after a partial copy skips the
-        // meals (and foods) that were already added instead of adding them again.
-        total += await nuLogSavedMeal({ items: items }, NU_MEALS[i], currentDate, report, {
-          batchKey: nuBatchKey('copy', [currentDate, NU_MEALS[i]], items), keepIntents: true });
-        skipped = skipped.concat(report.skipped || []);
-      }
-      nuBoundaryIntentsClear('copy:' + currentDate + ':');
-      showToast('Copied yesterday — ' + total + (total === 1 ? ' food' : ' foods') + ' added.' + nuSkippedNote({ skipped: skipped }));
+      var result = await nuCopyLoggedMeals(currentDate, ydayLogs);
+      var total = result.total;
+      showToast('Copied yesterday — ' + total + (total === 1 ? ' food' : ' foods') + ' added.' + nuSkippedNote(result));
       await refresh();
       loadRecentChips();
     } catch (e) {

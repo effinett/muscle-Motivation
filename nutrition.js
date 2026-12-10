@@ -303,19 +303,9 @@ function nuOwnSaveAs() {
 // through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
 // outcome returns { error } so the caller keeps the form open with an actionable message.
 var NU_BOUNDARY_RETRY = "Couldn't save right now. Your changes are still in the form — try again.";
-// Insert ids belong to ONE logical add INTENT, never to a payload. The caller names the intent
-// (`entry.intent`): one per add action in the modal, one per position of a batch (Saved Meal, Copy
-// Yesterday, AI Quick Log). The first send for an intent stores its id AND its exact request; an
-// ambiguous outcome (network error, unreadable answer, a non-final status) keeps both, so a retry
-// re-sends the ORIGINAL request with the SAME id — even when the first attempt committed and moved
-// the reusable food's revision, which would otherwise change a re-read request. The server answers
-// already_saved by id before it looks at any revision, so a committed insert is never duplicated.
-// If the member changed the entry, it is a new intent (new id). Two intents with identical payloads
-// (a second identical entry on purpose, or two batch positions with the same food) always get
-// different ids. Records are dropped when the entry is saved, when the modal resets, when a batch
-// finishes, and after NU_BOUNDARY_INTENT_TTL; a batch keeps its saved positions (`keepIntent`) so a
-// retry of the batch skips them without a request.
-var nu_boundaryIntents = {};   // intent key → { fp, id, request (JSON), saved, result, at }
+// Each modal add keeps its original request across an ambiguous response. Batch positions
+// keep the same request separately, for the entire operation, without the modal cache limits.
+var nu_boundaryIntents = {};   // modal intent key → { fp, request (JSON), at }
 var NU_BOUNDARY_PENDING_MAX = 200;
 var NU_BOUNDARY_INTENT_TTL = 30 * 60 * 1000;
 // Answers that mean "this request was NOT stored": the next attempt must re-read and build a fresh request.
@@ -344,15 +334,34 @@ function nuBoundaryIntentsClear(prefix) {
 // The intent of the add currently in the modal: stable across retries, renewed after each saved entry.
 var nu_addIntent = null;
 function nuAddIntentKey() { if (!nu_addIntent) nu_addIntent = 'add:' + nuNewUuid(); return nu_addIntent; }
-// A small stable key for a batch's items (positions + their identifying fields), so a retry of the same
-// batch finds its records and a different batch never does.
-function nuBatchKey(kind, parts, items) {
-  var str = JSON.stringify([parts, (items || []).map(function (it) {
-    return [it && (it.name || (it.food && it.food.name)), it && it.servings];
-  })]);
-  var h = 5381;
-  for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
-  return kind + ':' + parts.join(':') + ':' + h.toString(36);
+// Pending batches own their immutable serialized input and per-position progress. The
+// same operation can be retried until it finishes, even while other adds are in progress.
+var nu_boundaryBatches = new Map();
+
+function nuRunBoundaryBatch(key, readSnapshot, save) {
+  var batch = nu_boundaryBatches.get(key);
+  if (!batch) {
+    batch = { snapshot: null, positions: [], running: null };
+    nu_boundaryBatches.set(key, batch);
+  }
+  if (!batch.running) {
+    batch.running = Promise.resolve().then(async function () {
+      if (batch.snapshot === null) batch.snapshot = JSON.stringify(await readSnapshot());
+      var result = await save(JSON.parse(batch.snapshot), batch.positions);
+      nu_boundaryBatches.delete(key);
+      return result;
+    }).finally(function () { batch.running = null; });
+  }
+  return batch.running;
+}
+
+async function nuSaveBatchPosition(userId, entry, positions, i) {
+  var position = positions && (positions[i] || (positions[i] = { intent: null, saved: false }));
+  if (position && position.saved) return;
+  if (position) entry.batchPosition = position;
+  var res = await nuSaveLog(userId, entry);
+  if (res.error) throw res.error;
+  if (position) position.saved = true;
 }
 
 // Per-serving provider pick → the boundary's closed source object. Explicit null = unknown (v2).
@@ -391,10 +400,10 @@ async function nuSaveLogViaBoundary(userId, entry) {
   if (insert) body.action = 'insert'; else body.revision = String(existing.edit_revision);
   if (entry.src) body.source = nuBoundarySource(entry.src);
   // One intent per logical add. An unnamed caller gets a one-off intent: never shared, so never collapsed.
-  var intentKey = insert ? (entry.intent || ('once:' + nuNewUuid())) : null;
-  var fingerprint = insert ? JSON.stringify([body, entry.saveAs ? entry.saveAs.name : null]) : null;   // what the member entered
-  var intent = insert ? nuBoundaryIntentGet(intentKey, fingerprint) : null;
-  if (intent && intent.saved) return { data: intent.result, error: null };   // a batch retry: this position is already saved
+  var position = insert ? entry.batchPosition : null;
+  var intentKey = insert && !position ? (entry.intent || ('once:' + nuNewUuid())) : null;
+  var fingerprint = intentKey ? JSON.stringify([body, entry.saveAs ? entry.saveAs.name : null]) : null;
+  var intent = position ? position.intent : (intentKey ? nuBoundaryIntentGet(intentKey, fingerprint) : null);
   if (intent) {
     body = JSON.parse(intent.request);   // the ORIGINAL request, id and revisions included
   } else {
@@ -417,8 +426,9 @@ async function nuSaveLogViaBoundary(userId, entry) {
     }
     if (insert) {
       body.log_id = nuNewUuid();
-      intent = { fp: fingerprint, id: body.log_id, request: JSON.stringify(body), saved: false, result: null, at: Date.now() };
-      nuBoundaryIntentPut(intentKey, intent);
+      intent = { fp: fingerprint, request: JSON.stringify(body), at: Date.now() };
+      if (position) position.intent = intent;
+      else nuBoundaryIntentPut(intentKey, intent);
     }
   }
   var token = null;
@@ -433,14 +443,15 @@ async function nuSaveLogViaBoundary(userId, entry) {
   }
   if (out && (out.status === 'saved' || out.status === 'already_saved')) {
     var result = { id: body.log_id, edit_revision: out.revision };
-    if (insert) {
-      if (entry.keepIntent) { intent.saved = true; intent.result = result; intent.at = Date.now(); }
-      else delete nu_boundaryIntents[intentKey];
-    }
+    if (position) position.intent = null;
+    else if (intentKey) delete nu_boundaryIntents[intentKey];
     return { data: result, error: null };
   }
   // A definite refusal stored nothing, so its request is stale; anything else stays ambiguous and keeps the intent.
-  if (insert && out && NU_BOUNDARY_FINAL_REFUSALS[out.status] === 1) delete nu_boundaryIntents[intentKey];
+  if (insert && out && NU_BOUNDARY_FINAL_REFUSALS[out.status] === 1) {
+    if (position) position.intent = null;
+    else delete nu_boundaryIntents[intentKey];
+  }
   var err = new Error((out && out.message) || NU_BOUNDARY_RETRY);
   err.code = 'NU_BOUNDARY_' + String((out && out.status) || 'unavailable').toUpperCase();
   return { error: err };
@@ -2677,16 +2688,24 @@ function nuSavedMealTotals(items) {
 // `report` (optional) receives { skipped: [names] } — known-inaccurate foods
 // (food-quarantine.js) are never re-logged; the caller tells the member which
 // to pick again. Returns the number of foods actually logged.
-async function nuLogSavedMeal(savedMeal, meal, date, report, opts) {
+async function nuLogSavedMeal(savedMeal, meal, date, report) {
   var s = await supabaseClient.auth.getSession();
   var uid = s.data.session && s.data.session.user && s.data.session.user.id;
   if (!uid) throw new Error('Not authenticated');
   var items = (savedMeal && savedMeal.items) || [];
+  if (window.NU_WRITE_BOUNDARY !== true) return nuLogSavedMealItems(uid, items, meal, date, report);
+  var key = JSON.stringify(['saved', uid, date, meal, (savedMeal && savedMeal.id) || items]);
+  var result = await nuRunBoundaryBatch(key, function () { return items; }, async function (snapshot, positions) {
+    var outcome = {};
+    var count = await nuLogSavedMealItems(uid, snapshot, meal, date, outcome, positions);
+    return { count: count, skipped: outcome.skipped };
+  });
+  if (report) report.skipped = result.skipped;
+  return result.count;
+}
+
+async function nuLogSavedMealItems(uid, items, meal, date, report, positions) {
   var skipped = [];
-  // One intent per batch position: a retry of this batch re-sends nothing for a saved position and the
-  // original request for the rest; two identical foods in one batch are two intents. `opts.keepIntents`
-  // lets a caller that runs several batches (Copy Yesterday) clear them only when ALL have finished.
-  var batchKey = (opts && opts.batchKey) || nuBatchKey('saved', [(savedMeal && savedMeal.id) || 'adhoc', date, meal], items);
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (nuQuarantined(it)) { skipped.push(it.name); continue; }
@@ -2706,18 +2725,57 @@ async function nuLogSavedMeal(savedMeal, meal, date, report, opts) {
         raw: it.raw_food,
       });
     }
-    var res = await nuSaveLog(uid, {
+    await nuSaveBatchPosition(uid, {
       id: null, name: it.name, meal: meal, date: date,
       servings: (+it.servings > 0) ? +it.servings : 1,
       calories: +it.calories || 0, protein: +it.protein || 0,
       carbs: +it.carbs || 0, fat: +it.fat || 0,
-      src: src, intent: batchKey + '#' + i, keepIntent: true,
-    });
-    if (res.error) throw res.error;
+      src: src,
+    }, positions, i);
   }
-  if (!(opts && opts.keepIntents)) nuBoundaryIntentsClear(batchKey + '#');
   if (report) report.skipped = skipped;
   return items.length - skipped.length;
+}
+
+// Copy Yesterday snapshots every meal before the first write when the boundary is on.
+async function nuCopyLoggedMeals(date, rows) {
+  var s = await supabaseClient.auth.getSession();
+  var userId = s.data.session && s.data.session.user && s.data.session.user.id;
+  if (!userId) throw new Error('Not authenticated');
+  var key = JSON.stringify(['copy', userId, date]);
+  if (window.NU_WRITE_BOUNDARY !== true) return nuWriteCopiedMeals(userId, date, rows);
+  return nuRunBoundaryBatch(key, async function () {
+    var copies = JSON.parse(JSON.stringify(rows));
+    var meals = [];
+    for (var i = 0; i < NU_MEALS.length; i++) {
+      var meal = NU_MEALS[i];
+      var logs = copies.filter(function (l) { return l.meal === meal; });
+      meals.push(logs.length ? await nuSnapshotMealItems(logs) : []);
+    }
+    return meals;
+  }, function (snapshot, positions) {
+    return nuWriteCopiedMeals(userId, date, null, snapshot, positions);
+  });
+}
+
+async function nuWriteCopiedMeals(userId, date, rows, snapshot, positions) {
+  var total = 0, skipped = [];
+  for (var i = 0; i < NU_MEALS.length; i++) {
+    var meal = NU_MEALS[i], items;
+    if (snapshot) {
+      items = snapshot[i];
+    } else {
+      var logs = rows.filter(function (l) { return l.meal === meal; });
+      if (!logs.length) continue;
+      items = await nuSnapshotMealItems(logs);
+    }
+    if (!items.length) continue;
+    var report = {};
+    var mealPositions = positions && (positions[i] || (positions[i] = []));
+    total += await nuLogSavedMealItems(userId, items, meal, date, report, mealPositions);
+    skipped = skipped.concat(report.skipped || []);
+  }
+  return { total: total, skipped: skipped };
 }
 
 // Toast suffix naming foods a replay skipped ('' when none).
@@ -3144,9 +3202,17 @@ async function nuAiLogItems(items, meal, date) {
   if ((items || []).some(function (it) {
     return !it.unmatched && !it.needsChoice && !it.needsClarification && nuQuarantined(it.food);
   })) throw new Error(nuQuarantineMessage());
+  items = items || [];
+  if (window.NU_WRITE_BOUNDARY !== true) return nuAiLogBatch(uid, items, meal, date);
+  var key = JSON.stringify(['ai', uid, date, meal, items]);
+  return nuRunBoundaryBatch(key, function () { return items; }, function (snapshot, positions) {
+    return nuAiLogBatch(uid, snapshot, meal, date, positions);
+  });
+}
+
+async function nuAiLogBatch(uid, items, meal, date, positions) {
   var count = 0;
-  var batchKey = nuBatchKey('ai', [date, meal], (items || []).map(function (x) { return { name: x.food && x.food.name, servings: x.servings }; }));
-  for (var i = 0; i < (items || []).length; i++) {
+  for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (it.unmatched || it.needsChoice || it.needsClarification) continue;
     var f = it.food, pu = it.perUnit || {};
@@ -3161,16 +3227,14 @@ async function nuAiLogItems(items, meal, date) {
       calories: pu.calories, protein: pu.protein, carbs: pu.carbs, fat: pu.fat,
       raw: f.raw,
     });
-    var res = await nuSaveLog(uid, {
+    await nuSaveBatchPosition(uid, {
       id: null, name: f.name, meal: meal, date: date,
       servings: (+it.servings > 0) ? +it.servings : 1,
       calories: +pu.calories || 0, protein: +pu.protein || 0,
       carbs: +pu.carbs || 0, fat: +pu.fat || 0,
-      src: src, intent: batchKey + '#' + i, keepIntent: true,
-    });
-    if (res.error) throw res.error;
+      src: src,
+    }, positions, i);
     count++;
   }
-  nuBoundaryIntentsClear(batchKey + '#');
   return count;
 }
