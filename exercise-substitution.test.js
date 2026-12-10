@@ -373,9 +373,9 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
   // 4.3.9H phase 3 (this fixture includes the pending additions): Incline Treadmill
   // Walk gains Brisk Walk and Leg Extension gains Band Leg Extension, so 16 remain.
   assert.deepStrictEqual(zero.sort(), [
-    '90/90 Hip Rotation', 'Box Jump', 'Cable Kickback', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
-    'Hip Adduction', 'Kneeling Hip Flexor Stretch', 'Mountain Climber',
-    'Pike Lean', 'Standing Ankle Rock', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Upright Row', 'Wall Sit'
+    '90/90 Hip Rotation', 'Box Jump', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
+    'Kneeling Hip Flexor Stretch', 'Mountain Climber',
+    'Pike Lean', 'Standing Ankle Rock', 'Suitcase Carry', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Upright Row', 'Wall Sit'
   ]);
 });
 
@@ -385,9 +385,15 @@ const H3_NAMES = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.
 // Catalog release 2 (live since 2026-12-05): earlier snapshots are taken on the live 170.
 const R2 = require('./benchmarks/home-catalog-additions-2.js');
 const H4_NAMES = new Set(R2.ROWS.map((r) => r.name));
-const CAT170 = R2.withoutRelease2(EXERCISE_CATALOG);
+// Catalog release 3 (draft, not applied): the live state is the 177 rows without it.
+const R3 = require('./benchmarks/home-catalog-additions-3.js');
+const H5_NAMES = new Set(R3.ROWS.map((r) => r.name));
+const CAT177 = R3.withoutRelease3(EXERCISE_CATALOG);
+const CAT170 = R2.withoutRelease2(CAT177);
 // Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
 const RELEASE2_SWAP_CHANGES = 24;
+// Reviewed 2026-12-10: 44 of the 177 lists change (docs/adaptive-programs-catalog-release-3.md §4).
+const RELEASE3_SWAP_CHANGES = 44;
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
   'Cat-Cow', 'Quadruped Thoracic Rotation', 'Wall Slide', 'Kneeling Hip Flexor Stretch', '90/90 Hip Rotation',
   'Supine Hamstring Stretch', 'Standing Ankle Rock', 'Supine Spinal Twist', 'Diaphragmatic Breathing'];
@@ -509,7 +515,7 @@ test('release 2: the seven additions only join Swap lists or push out a tier tai
   const changed = [];
   CAT170.forEach((e) => {
     const a = swapOf(e.name, CAT170);
-    const b = swapOf(e.name, EXERCISE_CATALOG);
+    const b = swapOf(e.name, CAT177);
     if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
     changed.push(e.name);
     allNames(b).filter((n) => !allNames(a).includes(n))
@@ -525,12 +531,45 @@ test('release 2: the seven additions only join Swap lists or push out a tier tai
 });
 
 test('release 2: no addition is ever offered as "not a replacement"; the moved alias changes no Swap list', () => {
-  CAT170.forEach((e) => swapOf(e.name, EXERCISE_CATALOG).best.concat(swapOf(e.name, EXERCISE_CATALOG).other)
+  CAT170.forEach((e) => swapOf(e.name, CAT177).best.concat(swapOf(e.name, CAT177).other)
     .filter((c) => H4_NAMES.has(c.name)).forEach((c) => assert.notStrictEqual(c.suitability, 'not_replacement', e.name + ' → ' + c.name)));
   // Swap is keyed by id and metadata, never alias text: Dumbbell Row with and
   // without the alias gives the same list.
-  const withAlias = CAT170.concat(EXERCISE_CATALOG.filter((e) => H4_NAMES.has(e.name)));
+  const withAlias = CAT170.concat(CAT177.filter((e) => H4_NAMES.has(e.name)));
   ['Dumbbell Row', 'Barbell Row', 'Chest-Supported Dumbbell Row'].forEach((n) =>
+    assert.deepStrictEqual(allNames(swapOf(n, withAlias)), allNames(swapOf(n, CAT177)), n));
+});
+
+/* ── Roadmap 4.3.9H catalog release 3 (draft) — containment for the ten additions ── */
+
+test('release 3: the ten additions only join Swap lists or push out a tier tail; nothing is reordered', () => {
+  assert.strictEqual(CAT177.length, 177);
+  assert.strictEqual(EXERCISE_CATALOG.length, 187);
+  const changed = [];
+  CAT177.forEach((e) => {
+    const a = swapOf(e.name, CAT177);
+    const b = swapOf(e.name, EXERCISE_CATALOG);
+    if (JSON.stringify([names(a.best), names(a.other)]) === JSON.stringify([names(b.best), names(b.other)])) return;
+    changed.push(e.name);
+    allNames(b).filter((n) => !allNames(a).includes(n))
+      .forEach((n) => assert.ok(H5_NAMES.has(n), e.name + ' gained a non-release-3 exercise: ' + n));
+    ['best', 'other'].forEach((tier) => {
+      const kept = names(b[tier]).filter((n) => !H5_NAMES.has(n));
+      assert.deepStrictEqual(kept, names(a[tier]).slice(0, kept.length), e.name + ' ' + tier + ' reordered');
+    });
+    names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
+  });
+  // The reviewed Swap diff (docs/adaptive-programs-catalog-release-3.md §4).
+  assert.strictEqual(changed.length, RELEASE3_SWAP_CHANGES, changed.join(', '));
+});
+
+test('release 3: no addition is offered as "not a replacement"; the dropped alias changes no Swap list', () => {
+  CAT177.forEach((e) => { const r = swapOf(e.name, EXERCISE_CATALOG);
+    r.best.concat(r.other).filter((c) => H5_NAMES.has(c.name))
+      .forEach((c) => assert.notStrictEqual(c.suitability, 'not_replacement', e.name + ' → ' + c.name)); });
+  // Swap is keyed by id and metadata, never alias text: Dumbbell Step-Up with and without the alias.
+  const withAlias = EXERCISE_CATALOG.map((e) => (e.name === 'Dumbbell Step-Up' ? Object.assign({}, e, { aliases: ['db step up', 'step up'] }) : e));
+  ['Dumbbell Step-Up', 'Walking Lunge', 'Goblet Squat'].forEach((n) =>
     assert.deepStrictEqual(allNames(swapOf(n, withAlias)), allNames(swapOf(n, EXERCISE_CATALOG)), n));
 });
 

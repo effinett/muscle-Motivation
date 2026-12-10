@@ -183,7 +183,15 @@
     '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover
     '5a710af9-c11c-4ab3-91b9-7e12354d8260': [['dumbbells', 'flat_bench']], // Dumbbell Hip Thrust (upper back on a bench)
     '1cd73169-7ed1-4a13-b07d-b664f2b97201': [['pull_up_bar', 'loop_band']], // Band-Assisted Chin-Up (a loop band, not any band)
-    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']] // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']], // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
+    // 4.3.9H catalog release 3 (DRAFT, migration not applied). The four equipment-free additions (Bent-Knee
+    // Calf Raise, Donkey Kick, Side-Lying Hip Abduction, Bodyweight Good Morning) need nothing: allowlist.
+    'a7631ecc-4ea3-475a-99ec-30f03f58020a': [DB], // Suitcase Carry
+    'b4b4da00-7f90-49fa-87b5-43fcd13540ec': [['resistance_bands', 'door_anchor']], // Standing Band Hip Adduction (anchor LOW + ankle attachment)
+    '868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a': [['step']], // Bodyweight Step-Up (a stable low step; not equipment-free)
+    '9e8aa6e2-0ce5-4fa8-9b05-ce76c6714ca8': [['resistance_bands', 'door_anchor']], // Band Face Pull (anchor HIGH)
+    '75e29e34-abb8-4c5d-b1f0-f894a9777e0d': [['resistance_bands', 'door_anchor']], // Band Glute Kickback (anchor LOW + ankle attachment)
+    'b907586a-bbb3-4c22-b767-24ba009adf41': [DB]  // Floor Dumbbell Fly (floor, no bench)
   });
 
   // Exercises that need a demonstrated ability, not just equipment (owner review

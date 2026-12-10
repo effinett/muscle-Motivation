@@ -13,7 +13,8 @@ const G = require('./benchmarks/build-home-catalog-migration-2.js');
 const EF = require('./exercise-filters.js');
 const EX = require('./exercise-core.js');
 const PV = require('./program-variants.js');
-const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+// Release 3 is a draft (not applied): release 2's state is the live 177 rows, without it.
+const EXERCISE_CATALOG = require('./benchmarks/home-catalog-additions-3.js').withoutRelease3(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG);
 
 const SQL = fs.readFileSync(G.FILE, 'utf8');
 const REC = fs.readFileSync(G.RECOVERY_FILE, 'utf8');
@@ -150,11 +151,13 @@ test('classification: tags describe resistance; the assisted chin-up is classifi
   assert.deepStrictEqual(v.warnings.filter((w) => R.ROWS.some((r) => r.id === w.id)), []);
 });
 
-test('equipment-free: Hamstring Walkout and Close-Grip Push-Up join (43 in all); Negative Chin-Up is an exclusion', () => {
+test('equipment-free: Hamstring Walkout and Close-Grip Push-Up join (43 at release 2); Negative Chin-Up is an exclusion', () => {
   const bw = R.ROWS.filter((r) => r.equipment === 'Bodyweight').map((r) => r.id).sort();
   assert.deepStrictEqual(R.EQUIPMENT_FREE_IDS.concat(R.BODYWEIGHT_NOT_FREE_IDS).sort(), bw);
-  assert.deepStrictEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS.slice(-2), R.EQUIPMENT_FREE_IDS);
-  assert.strictEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS.length, 43);
+  // Release 3 (draft) appends four more after these two: the list is 47 with it, 43 without.
+  const at = EF.EQUIPMENT_FREE_EXERCISE_IDS.indexOf(R.EQUIPMENT_FREE_IDS[0]);
+  assert.deepStrictEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS.slice(at, at + 2), R.EQUIPMENT_FREE_IDS);
+  assert.strictEqual(at + 2, 43);
   R.EQUIPMENT_FREE_IDS.forEach((id) => assert.ok(EF.isEquipmentFreeExercise(EXERCISE_CATALOG.find((e) => e.id === id))));
   R.ROWS.filter((r) => !R.EQUIPMENT_FREE_IDS.includes(r.id))
     .forEach((r) => assert.strictEqual(EF.isEquipmentFreeExercise(EXERCISE_CATALOG.find((e) => e.id === r.id)), false, r.name));

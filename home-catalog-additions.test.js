@@ -13,7 +13,7 @@ const EX = require('./exercise-core.js');
 const PV = require('./program-variants.js');
 // Release 1 is checked against the 170-row catalog without release 2.
 const R2 = require('./benchmarks/home-catalog-additions-2.js');
-const EXERCISE_CATALOG = R2.withoutRelease2(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG);
+const EXERCISE_CATALOG = R2.withoutRelease2(require('./benchmarks/home-catalog-additions-3.js').withoutRelease3(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG));
 
 const SQL = fs.readFileSync(G.FILE, 'utf8');
 const LIVE = EXERCISE_CATALOG.filter((e) => !H.ROWS.some((r) => r.id === e.id));

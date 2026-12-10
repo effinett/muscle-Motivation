@@ -1050,6 +1050,13 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     S1–S10, unmodified files). Production verified at 177 rows (59 Bodyweight, 43 equipment-free); the
     other 169 rows, Programs, enrolments, history, PRs and progressions unchanged. Recovery stays in
     `supabase/pending/` (owner approval only).
+  - **Catalog release 3: DRAFT prepared 2026-12-10 — NOT applied** (owner approved guarded draft
+    preparation only; migration, publication and Gym Visual need separate approval).
+    `docs/adaptive-programs-catalog-release-3.md` — Suitcase Carry, Standing Band Hip Adduction, Bodyweight
+    Step-Up, Standing Bent-Knee Calf Raise, Band Face Pull, Band Glute Kickback, Bodyweight Donkey Kick,
+    Side-Lying Hip Abduction, Floor Dumbbell Fly, Bodyweight Good Morning (177 → 187; equipment-free 43 → 47
+    proposed), the bare alias `step up` dropped from Dumbbell Step-Up, and safe Band Chest Press text for
+    both approved setups. Other variations deferred until a programming need exists.
     All seven are on the 5.1.6-L Gym Visual list.
   - **Future personalization requirements (recorded 2026-12-04, owner-approved, not scheduled):**
     track the maximum available dumbbell resistance; ability-based exercise selection (ask, then choose
