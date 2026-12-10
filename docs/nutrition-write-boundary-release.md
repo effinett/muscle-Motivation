@@ -99,7 +99,7 @@ below; the harness is not a substitute.
 
 | # | Stage | Prerequisites | Action | Verification | Recovery |
 |---|---|---|---|---|---|
-| 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green on the exact combined head (CI-only draft PR to `main`, never merged — §6) | — |
+| 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green on the exact head (manual `workflow_dispatch` run of the required workflow — §6) | — |
 | 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #2 approved and merged; a reviewed nutrition test configuration (the #2 allowlist covers #186/#185 only) | Run `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) with the #193 harness | The runner's own gate: exactly **38 SQL checks** (T, R, B, N, E, M, F incl. M2 monitor-failure and F5 rollback order), **6 concurrency checks** (C0–C5) and **7 end-to-end checks** (I1–I7), all PASS, plus suite 16/16. Any other count fails the stage. | n/a (disposable) |
 | 2 | Merge code to `main` (flags off) | Stage 1 green | Merge #189 → #192 stack (+#193) | CI green; production unchanged (flags off, columns not requested) | Revert merge |
 | 3 | Migration 1 — `nutrition_food_logs_edit_revision.sql` | Stage 2; backup/PITR confirmed | `apply_migration` | Column + trigger exist; sample legacy edit advances revision; app unchanged | `..._recovery.sql` |
@@ -119,7 +119,7 @@ applied. Disabling a flag does not undo data.
 - Independent review of the final SQL head resolved (section 7).
 - PostgreSQL 17.6 validation (stage 1) — blocked on fixtures #2 approval and a reviewed nutrition test configuration.
 - Codex review of the complete package.
-- CI `verify` green on the exact combined head. The stack's PRs target other draft branches, so CI never ran on them. A CI-only **draft** PR from the #192 head to `main` (titled do-not-merge) runs the same required check on the merge result; it is closed, not merged, once read. Local result: 123/124 files (`ai-food-parse` needs `@anthropic-ai/sdk`, not installable in this sandbox).
+- ~~CI `verify` on the exact head~~ **Done 2026-12-09:** the stack's PRs target other draft branches, so pull-request CI never ran on them. The required "Continuous Evaluation" workflow was run manually (`workflow_dispatch`, run 48461994148) on the #192 head `65e329a`, which already contains the current `main` (0 commits behind): all steps green, including `ai-food-parse` (not runnable in the local sandbox). No PR or merge was needed. It must be re-run on whatever head is finally approved.
 - Real-device customer-experience testing (stage 6).
 
 **Optional future improvements (not blockers; each needs approval):**
@@ -139,7 +139,7 @@ applied. Disabling a flag does not undo data.
 | 3 | Plausibility skipped when serving weight unknown | Confirmed | Fixed: weight-free rules now run on per-serving values; `grams` NULL documented as "weight-free checks only"; badges are source labels, never validation claims | core test "unknown serving weight" |
 | 4 | Provider values are client-asserted | Confirmed (already documented as residual risk) | Binding consumer rule added to §1 and `docs/architecture.md`; signed snapshots stay optional and unauthorized | — |
 | 5 | Release doc counts outdated | Confirmed (35 SQL / 4 concurrency) | §5 stage 1 now requires exactly 38 SQL + 6 concurrency + 7 end-to-end; harness README and §4 reconciled | `run.sh` gates on the exact counts |
-| 6 | No CI verification | Confirmed (stacked bases; CI runs only on PRs to `main`) | CI-only draft PR to `main`, never merged (§6) | CI run linked in the #192 PR body |
+| 6 | No CI verification | Confirmed (stacked bases; CI runs only on PRs to `main`) | Required workflow run manually on the exact head; nothing merged (§6) | Run 48461994148 @ `65e329a`: success |
 
 Reviewer: an independent agent given only the frozen head `a0da384`, with no access to the implementation
 discussion. Result: 1 blocker, 3 important, 4 minor, 3 notes. All material findings are fixed and tested;
