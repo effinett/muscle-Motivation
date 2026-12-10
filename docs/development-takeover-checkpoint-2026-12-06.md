@@ -475,3 +475,11 @@ inactive: 6 pending migrations with rollbacks; flags off):
 - **Nutrition docs reconciled** on #192 (`2979274`; code under test `f726411`): single "current verification state" table — 38 SQL + 6 concurrency + 7 end-to-end + suite 16/16/0, CI 48464007143, fixtures #4.
 - **Catalog audit (#183 `20720f8`):** production fingerprint recorded (step 1 done); `benchmarks/catalog-pair-worksheet.js` lists every pair Swap shows (829 across 177; 653 Best); `docs/catalog-replacement-pair-review.md` gives trainer-level recommendations (demote to Related: core flexion vs hip-flexion, rotation, plank/side plank, seated vs straight-knee calf, single-leg RDL → floor pulls, good morning → floor pulls, lateral vs sagittal lunges, mobility pairs; notes: impact, swing intent, walkout, band squat) and 16 no-suggestion exercises (6 intended, 10 catalog gaps). Owner/trainer sign-off pending; no Swap code changed.
 - **Roadmap:** §10.13 status note added on this branch.
+
+## Checkpoint 2026-12-10 (b) — fixtures merged; hardening done; Swap decisions shipped as PR
+
+- Fixtures #2 → main `074408a`, #3 → main `0c11e7d` (owner-approved exact heads). Verified: stop step first, reviewed files byte-identical, fixture/evidence hashes intact, offline suites pass on main.
+- Fixtures #5 `cebc4ab` (R1–R6 hardening, one batch): rehearsal 48469747042 success; consolidated review: ready to merge; **no genuine blocker to lifting the stop step for one real-fixture run once #5 is merged.** Fixtures #6 (draft, stacked on #5): removes only the stop step — owner approval required.
+- MM #194 (`feat/swap-coaching-directions`): owner's four Swap decisions in the shared rule (`ACTION_BY_NAME` caps to related; same-family emphasis-first ordering). 34/177 lists change; approved workouts and p5 payload unchanged. Needs independent review before Phase 6 (§10.16c).
+- Catalog remaining decisions grouped A–G in `docs/catalog-replacement-pair-review.md` (#183 `3712f0a`).
+- Owner efficiency direction: no new infrastructure or redesign; one consolidated review per batch; concise checkpoints.
