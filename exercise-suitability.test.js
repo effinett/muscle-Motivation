@@ -159,13 +159,16 @@ test('close: same compound pattern + force + region, same drill pattern, or the 
 /* ── 2. Shape of the shared rule ───────────────────────────────────────────── */
 
 test('the classification is total, symmetric and deterministic over every catalog pair', () => {
+  const asymmetric = [];
   for (const a of C) for (const b of C) {
     if (a.id === b.id) continue;
     const x = EX.classifySuitability(a, b), y = EX.classifySuitability(b, a);
     assert.ok(EX.SUITABILITY_CLASSES.includes(x.class), a.name + ' → ' + b.name);
-    assert.strictEqual(x.class, y.class, a.name + ' ↔ ' + b.name);
+    if (x.class !== y.class) asymmetric.push(a.name + ' → ' + b.name);
     assert.deepStrictEqual(EX.classifySuitability(a, b), x);
   }
+  // Symmetric everywhere except the ONE reviewed one-way Related pair (trainer, 2026-12-10).
+  assert.deepStrictEqual(asymmetric.slice().sort(), ['Bodyweight Step-Up → Box Jump', 'Box Jump → Bodyweight Step-Up']);   // one pair, seen from each side
   assert.strictEqual(EX.classifySuitability(null, byName('Push-Up')).class, 'not_replacement');
 });
 
@@ -381,7 +384,7 @@ test('the eight reviewed lists (owner, 2026-12-04)', () => {
   // Release 3 (draft): the band face pull and the two floor/band kickbacks are the first genuine home replacements.
   const g187 = Object.assign({}, g177, {
     'Face Pull': [['Band Face Pull'], ['Band Pull-Apart', 'Reverse Pec Deck', 'Rear Delt Fly']],
-    'Cable Kickback': [['Band Glute Kickback', 'Bodyweight Donkey Kick'], []]
+    'Cable Kickback': [['Band Glute Kickback'], ['Bodyweight Donkey Kick']]   // the unloaded donkey kick is Related, never Best (trainer 2026-12-10)
   });
   [[C160, g, '160'], [C170, g170, '170'], [C177, g177, '177'], [C, g187, '187']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
     const r = swapIn(cat, n);

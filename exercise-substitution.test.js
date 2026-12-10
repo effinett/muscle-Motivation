@@ -366,14 +366,15 @@ test('real catalog coverage stays high and the known isolates stay isolated', ()
   // Roadmap §10.16 (owner, 2026-12-04: "an empty list rather than an inappropriate
   // replacement") adds four: Cable Kickback, Front Raise and Upright Row have no
   // genuine replacement in the catalog, and Leg Extension has none until Band Leg
-  // Extension exists. Box Jump (power) and Mountain Climber (conditioning) have no
-  // exercise of the same training intent and muscle group. Each keeps "Choose
-  // another exercise".
+  // Extension exists. Mountain Climber (conditioning) has no exercise of the same
+  // training intent and muscle group; Box Jump (power) gains only the one-way Related
+  // Bodyweight Step-Up of catalog release 3 (never Best). Each keeps "Choose
+  // another exercise" when nothing else qualifies.
   //
   // 4.3.9H phase 3 (this fixture includes the pending additions): Incline Treadmill
   // Walk gains Brisk Walk and Leg Extension gains Band Leg Extension, so 16 remain.
   assert.deepStrictEqual(zero.sort(), [
-    '90/90 Hip Rotation', 'Box Jump', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
+    '90/90 Hip Rotation', 'Diaphragmatic Breathing', 'Farmer Carry', 'Front Raise',
     'Kneeling Hip Flexor Stretch', 'Mountain Climber',
     'Pike Lean', 'Standing Ankle Rock', 'Suitcase Carry', 'Superman', 'Supine Hamstring Stretch', 'Treadmill Run', 'Upright Row', 'Wall Sit'
   ]);
@@ -393,7 +394,7 @@ const CAT170 = R2.withoutRelease2(CAT177);
 // Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
 const RELEASE2_SWAP_CHANGES = 24;
 // Reviewed 2026-12-10: 44 of the 177 lists change (docs/adaptive-programs-catalog-release-3.md §4).
-const RELEASE3_SWAP_CHANGES = 44;
+const RELEASE3_SWAP_CHANGES = 45;   // 44 list changes + Box Jump, which gains its one-way Related Bodyweight Step-Up
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
   'Cat-Cow', 'Quadruped Thoracic Rotation', 'Wall Slide', 'Kneeling Hip Flexor Stretch', '90/90 Hip Rotation',
   'Supine Hamstring Stretch', 'Standing Ankle Rock', 'Supine Spinal Twist', 'Diaphragmatic Breathing'];

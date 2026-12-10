@@ -920,6 +920,10 @@
     'farmer carry': 'bilateral_carry', 'suitcase carry': 'unilateral_carry',
     'standing bent knee calf raise': 'calf_bent_knee_floor',
     'bodyweight good morning': 'hinge_drill',
+    // Release 3 follow-up (trainer decisions 2026-12-10): the bodyweight donkey kick is a supported, bent-knee,
+    // unloaded kickback; the cable and band kickbacks are loaded. Related, never Best, in both directions.
+    'cable kickback': 'loaded_kickback', 'band glute kickback': 'loaded_kickback',
+    'bodyweight donkey kick': 'bodyweight_kickback',
     'romanian deadlift': 'loaded_hinge', 'dumbbell romanian deadlift': 'loaded_hinge',
     'stiff leg deadlift': 'loaded_hinge', 'kettlebell swing': 'loaded_hinge'
   };
@@ -933,8 +937,36 @@
     ['spinal_flexion_extension', 'spinal_rotation'], ['scapular_mobility', 'thoracic_rotation'],
     ['bilateral_carry', 'unilateral_carry'],
     ['calf_bent_knee_floor', 'calf_bent_knee'], ['calf_bent_knee_floor', 'calf_straight_knee'],
-    ['hinge_drill', 'loaded_hinge'], ['hinge_drill', 'floor_pull'], ['hinge_drill', 'unilateral_hinge']
+    ['hinge_drill', 'loaded_hinge'], ['hinge_drill', 'floor_pull'], ['hinge_drill', 'unilateral_hinge'],
+    // Bodyweight Good Morning is a technique drill: Related (both ways) to Back Extension (bench-supported,
+    // different resistance profile) and to the loaded barbell Good Morning (technique vs loaded work).
+    ['hinge_drill', 'light_hinge'],
+    ['loaded_kickback', 'bodyweight_kickback']
   ];
+  // One short reason a capped pair is only Related. Symmetric, like the cap itself.
+  var ACTION_PAIR_NOTES = {
+    'hinge_drill|light_hinge': 'Technique drill versus loaded or supported work; the prescription differs.',
+    'bodyweight_kickback|loaded_kickback': 'Bodyweight, supported position; lighter than a loaded kickback.'
+  };
+  function actionPairNote(xa, xb) {
+    return ACTION_PAIR_NOTES[[xa, xb].sort().join('|')] || null;
+  }
+  // Reviewed ONE-WAY Related pairs: A can point to B, never the reverse (a plain symmetric rule would
+  // also offer B for A). Used for the shared recommendation path only — the pair is Related, so it is
+  // listed apart in Swap and never taken as an automatic replacement for required work.
+  //   Box Jump -> Bodyweight Step-Up: a lower-impact option for someone who cannot jump today. It is not
+  //   the same training: the power intent is lost, so it is never Best and never replaces power work.
+  var ONE_WAY_RELATED = [
+    { from: 'box jump', to: 'bodyweight step up', note: 'No jump; changes power intent.', differences: ['power_intent'] }
+  ];
+  function oneWayRelated(a, b) {
+    if (!a || !b || !a.name || !b.name) return null;
+    var na = normalizeExerciseName(a.name), nb = normalizeExerciseName(b.name);
+    for (var i = 0; i < ONE_WAY_RELATED.length; i++) {
+      if (ONE_WAY_RELATED[i].from === na && ONE_WAY_RELATED[i].to === nb) return ONE_WAY_RELATED[i];
+    }
+    return null;
+  }
   function reviewedAction(ex) { return ex ? (ACTION_BY_NAME[normalizeExerciseName(ex.name)] || null) : null; }
   function incompatibleActions(xa, xb) {
     return !!(xa && xb && xa !== xb) && INCOMPATIBLE_ACTIONS.some(function (p) {
@@ -1032,10 +1064,15 @@
   }
 
   function classifySuitability(a, b) {
+    var ow = oneWayRelated(a, b);
+    if (ow) return { class: 'related', basis: 'reviewed_one_way', differences: ow.differences.slice(), note: ow.note };
     var r = classifyUnreviewedAction(a, b);
     var xa = reviewedAction(a), xb = reviewedAction(b);
     if ((r.class === 'direct' || r.class === 'close') && incompatibleActions(xa, xb)) {
-      return { class: 'related', basis: 'reviewed_different_action', differences: r.differences };
+      var out = { class: 'related', basis: 'reviewed_different_action', differences: r.differences };
+      var note = actionPairNote(xa, xb);
+      if (note) out.note = note;
+      return out;
     }
     return r;
   }

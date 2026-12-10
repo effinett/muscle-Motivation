@@ -63,24 +63,24 @@ const ROWS = [
     primary_muscle: 'Adductors', secondary_muscles: ['Glutes'], movement_pattern: 'isolation', force_type: 'push',
     difficulty: 'beginner', is_bodyweight: false, is_unilateral: true, default_unit: 'lb', tracking_type: 'weight_reps',
     aliases: ['band hip adduction', 'standing adduction', 'band adduction', 'resistance band hip adduction'],
-    instructions: 'Secure a resistance band to a low anchor and attach it around the ankle of your working leg with an ankle strap or a looped band. Stand sideways to the anchor with the working leg closest to it, holding something stable for balance. Start with that leg out to the side, then sweep it across in front of your standing leg until your feet are together, and return slowly.',
-    tips: 'Use a secure low anchor, such as a door anchor at the bottom of a closed door that opens away from you, and a band rated for the load. Check the band for nicks before each set and control the return so it cannot snap back. Keep your hips square and your torso upright, and move only at the hip. Do the same reps on both legs.'
+    instructions: 'You need a resistance band, a low anchor and an ankle strap. Secure the band to the low anchor and clip it to an ankle strap fastened around the ankle of your working leg. Stand sideways to the anchor with the working leg closest to it, holding something stable for balance. Start with that leg out to the side, then sweep it across in front of your standing leg until your feet are together, and return slowly.',
+    tips: 'Use a secure low anchor, such as a door anchor at the bottom of a closed door that opens away from you, a band rated for the load and an ankle strap that fits snugly without pinching. Check the strap and the band for wear and nicks before each set and control the return so it cannot snap back. Keep your hips square and your torso upright, and move only at the hip. Do the same reps on both legs.'
   },
   {
     id: ID.BODYWEIGHT_STEP_UP, name: 'Bodyweight Step-Up', category: 'Squat', equipment: 'Bodyweight',
     primary_muscle: 'Quads', secondary_muscles: ['Glutes'], movement_pattern: 'lunge', force_type: 'push',
     difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, default_unit: 'lb', tracking_type: 'bodyweight_reps',
     aliases: ['step up no weight', 'low step up', 'bw step up'],
-    instructions: 'Stand facing a stable, low step or box that puts your knee at or below hip height when your foot is on it. Place your whole foot on the step, then press through that foot to stand tall on top. Lower the other foot back down slowly and repeat on the same leg. Switch legs after the set.',
-    tips: 'Use a step that cannot slide or tip, and keep your whole foot on it. Drive through the foot on the step rather than pushing off the floor, and lower with control instead of dropping. Step, do not jump: this is a different exercise from a box jump. Rest a hand on a wall or rail for balance if you need it, and do the same reps on both legs.'
+    instructions: 'Stand facing a stable elevated surface, such as a sturdy step, a low box or the bottom stair, that puts your knee at or below hip height when your foot is on it. Place your whole foot on the step, then press through that foot to stand tall on top. Lower the other foot back down slowly and repeat on the same leg. Switch legs after the set.',
+    tips: 'Use a surface that cannot slide or tip, and keep your whole foot on it. Drive through the foot on the step rather than pushing off the floor, and lower with control instead of dropping. Step, do not jump: this is a different exercise from a box jump. Rest a hand on a wall or rail for balance if you need it, and do the same reps on both legs.'
   },
   {
     id: ID.STANDING_BENT_KNEE_CALF_RAISE, name: 'Standing Bent-Knee Calf Raise', category: 'Calves', equipment: 'Bodyweight',
     primary_muscle: 'Calves', secondary_muscles: [], movement_pattern: 'isolation', force_type: 'push',
     difficulty: 'beginner', is_bodyweight: true, is_unilateral: false, default_unit: 'lb', tracking_type: 'bodyweight_reps',
     aliases: ['bent knee calf raise', 'soleus raise', 'standing soleus raise', 'bent knee calf raises'],
-    instructions: 'Stand with your feet hip-width apart and your knees softly bent, resting a hand on a wall or counter for balance. Keeping the knee bend fixed, lift your heels as high as you can, pause, then lower slowly.',
-    tips: 'Hold the same knee bend all the way up and down; straightening your legs turns it into a standing calf raise. Rise onto the balls of your feet, not the outside edges. Bodyweight is a light load and the range is shorter than on a seated machine, so take about three seconds to lower and pause at the top. Use the wall for balance only, never to pull yourself up.'
+    instructions: 'Stand with your feet hip-width apart and your knees softly bent; if you want balance support, rest a fingertip on a wall or counter. Keeping the knee bend fixed, lift your heels as high as you can, pause, then lower slowly.',
+    tips: 'Hold the same knee bend all the way up and down; straightening your legs turns it into a standing calf raise. Rise onto the balls of your feet, not the outside edges. Bodyweight is a light load and the range is shorter than on a seated machine, so take about three seconds to lower and pause at the top. Wall or counter contact is optional: use it for balance only, never to pull yourself up.'
   },
   {
     id: ID.BAND_FACE_PULL, name: 'Band Face Pull', category: 'Horizontal Pull', equipment: 'Band',
@@ -95,8 +95,8 @@ const ROWS = [
     primary_muscle: 'Glutes', secondary_muscles: [], movement_pattern: 'isolation', force_type: 'push',
     difficulty: 'beginner', is_bodyweight: false, is_unilateral: true, default_unit: 'lb', tracking_type: 'weight_reps',
     aliases: ['band kickback', 'banded glute kickback', 'resistance band glute kickback', 'band cable kickback'],
-    instructions: 'Secure a resistance band to a low anchor and attach it around the ankle of your working leg with an ankle strap or a looped band. Face the anchor and hold something stable for balance. Keeping your torso still, kick the working leg straight back and squeeze your glute, then return slowly. Finish all reps on one leg before switching.',
-    tips: 'Move from the hip, not the lower back: stop the kick when your hips start to tilt. A shorter, controlled kick with a glute squeeze beats a big swing. Use a secure low anchor and a band in good condition, and control the return so the band cannot snap back.'
+    instructions: 'You need a resistance band, a low anchor and an ankle strap. Secure the band to the low anchor and clip it to an ankle strap fastened around the ankle of your working leg. Face the anchor and hold something stable for balance. Keeping your torso still, kick the working leg straight back and squeeze your glute, then return slowly. Finish all reps on one leg before switching.',
+    tips: 'Move from the hip, not the lower back: stop the kick when your hips start to tilt. A shorter, controlled kick with a glute squeeze beats a big swing. Use a secure low anchor, a band in good condition and an ankle strap that fits snugly without pinching, and control the return so the band cannot snap back.'
   },
   {
     id: ID.BODYWEIGHT_DONKEY_KICK, name: 'Bodyweight Donkey Kick', category: 'Hinge', equipment: 'Bodyweight',
@@ -104,7 +104,7 @@ const ROWS = [
     difficulty: 'beginner', is_bodyweight: true, is_unilateral: true, default_unit: 'lb', tracking_type: 'bodyweight_reps',
     aliases: ['donkey kick', 'donkey kicks', 'quadruped glute kickback', 'bodyweight glute kickback'],
     instructions: 'Start on your hands and knees with your hands under your shoulders and your knees under your hips. Keeping the knee of your working leg bent at about 90 degrees, lift that heel toward the ceiling until your thigh is in line with your back, squeeze, then lower without touching down.',
-    tips: 'Keep your hips square and your lower back neutral; if your back arches or your pelvis twists, you are lifting too high. Pad your knees on a mat or folded towel. Pause for a second at the top instead of swinging, and finish one side before switching.'
+    tips: 'Keep your hips square and your lower back neutral; if your back arches or your pelvis twists, you are lifting too high. Knee padding is optional: a mat or folded towel helps if the floor is hard. Pause for a second at the top instead of swinging, and finish one side before switching.'
   },
   {
     id: ID.SIDE_LYING_HIP_ABDUCTION, name: 'Side-Lying Hip Abduction', category: 'Hinge', equipment: 'Bodyweight',
@@ -158,8 +158,8 @@ const TEXT_UPDATES = [{
   name: 'Band Chest Press',
   beforeInstructions: 'Anchor a band behind you and press the handles forward until your arms are extended in front of your chest, then return under control.',
   beforeTips: 'Keep tension on the band the whole rep and squeeze your chest at full extension.',
-  instructions: 'Choose one setup. Anchored: secure the band behind you at chest height, such as a door anchor on a closed door that opens away from you, face away from it, hold the handles at your chest and step forward until the band is taut. Wrapped: loop the band across your upper back and under your armpits, hold an end in each hand at chest height and stand in a staggered stance. Either way, press the handles forward until your arms are straight in front of your chest, then return under control.',
-  tips: 'Check the band for nicks before every set and never use a damaged one. In the wrapped setup keep the band low across your shoulder blades, not on your neck, and hold both ends firmly so it cannot slip or ride up; in the anchored setup make sure the anchor sits fully in the door frame. Keep tension on the band the whole rep and squeeze your chest at full extension.'
+  instructions: 'Choose one setup. Anchored: secure the band behind you at chest height, such as a door anchor on a closed door that opens away from you, face away from it, hold the handles at your chest and step forward until the band is taut. Wrapped: loop the band across your shoulder blades, below your neck and under your arms, hold an end in each hand at chest height with a firm grip and stand in a staggered stance. Either way, press the handles forward until your arms are straight in front of your chest, then return under control.',
+  tips: 'Check the band for nicks before every set and never use a damaged one. In the wrapped setup keep the band across your shoulder blades, never on your neck, and keep a firm grip on both ends so it cannot slip or ride up; in the anchored setup make sure the anchor sits fully in the door frame. Keep tension on the band the whole rep and squeeze your chest at full extension.'
 }];
 
 // The live 177-row catalog as it is before this release: a catalog (normally the test fixture, which

@@ -152,10 +152,45 @@ test('engine requirements: each row is equipment-free or has a requirement; Step
   assert.strictEqual(can('Suitcase Carry', ['dumbbells']), true);
   assert.strictEqual(can('Floor Dumbbell Fly', ['dumbbells']), true);
   assert.strictEqual(can('Floor Dumbbell Fly', ['resistance_bands']), false);
-  ['Band Face Pull', 'Band Glute Kickback', 'Standing Band Hip Adduction'].forEach((n) => {
-    assert.strictEqual(can(n, ['resistance_bands']), false, n + ' needs the door anchor');
-    assert.strictEqual(can(n, ['resistance_bands', 'door_anchor']), true, n);
+  assert.strictEqual(can('Band Face Pull', ['resistance_bands']), false, 'Face Pull needs the door anchor');
+  assert.strictEqual(can('Band Face Pull', ['resistance_bands', 'door_anchor']), true);
+  // The two standing band hip exercises also need a safe ankle attachment (trainer 2026-12-10): bands plus
+  // an anchor alone never establish one, and the pull-up assistance loop band never stands in for it.
+  ['Band Glute Kickback', 'Standing Band Hip Adduction'].forEach((n) => {
+    assert.strictEqual(can(n, ['resistance_bands', 'door_anchor']), false, n + ' needs the ankle strap');
+    assert.strictEqual(can(n, ['resistance_bands', 'ankle_strap']), false, n + ' needs the anchor');
+    assert.strictEqual(can(n, ['loop_band', 'door_anchor', 'ankle_strap']), false, n + ' needs a resistance band');
+    assert.strictEqual(can(n, ['resistance_bands', 'door_anchor', 'ankle_strap']), true, n);
+    assert.strictEqual(can(n, ['full_gym']), true, n);
+    const row = R.ROWS.find((r) => r.name === n);
+    assert.match(row.instructions, /ankle strap/);
+    assert.match(row.tips, /ankle strap/);
   });
+});
+
+test('trainer copy decisions: calf support and donkey-kick padding are optional; step-up names its stable elevated surface', () => {
+  const row = (n) => R.ROWS.find((r) => r.name === n);
+  assert.match(row('Standing Bent-Knee Calf Raise').instructions, /if you want balance support/i);
+  assert.match(row('Standing Bent-Knee Calf Raise').tips, /optional/i);
+  assert.match(row('Bodyweight Donkey Kick').tips, /padding is optional/i);
+  // Optional means neither is an equipment requirement: both stay equipment-free.
+  assert.ok(R.EQUIPMENT_FREE_IDS.includes(row('Standing Bent-Knee Calf Raise').id));
+  assert.ok(R.EQUIPMENT_FREE_IDS.includes(row('Bodyweight Donkey Kick').id));
+  assert.match(row('Bodyweight Step-Up').instructions, /stable elevated surface/);
+  assert.deepStrictEqual(PV.REQUIREMENTS[row('Bodyweight Step-Up').id], [['step']]);
+});
+
+test('Band Chest Press: this release ships the copy for both setups; the bands-only gate is NOT in this change (sequencing)', () => {
+  // Trainer 2026-12-10: the wrapped setup must never be eligible ahead of its safe instructions. The gate is
+  // therefore changed only AFTER the data is applied and verified (PR #178's rule: bands only OR bands +
+  // anchor). Until then eligibility stays anchor-only; when #178 lands, update this assertion in the same PR
+  // and confirm the production text first (docs/adaptive-programs-catalog-release-3.md section 7).
+  assert.deepStrictEqual(PV.REQUIREMENTS['6d7b582c-02cd-4a69-9c4d-490c15a6abc2'], [['resistance_bands', 'door_anchor']]);
+  const t = R.TEXT_UPDATES[0];
+  assert.match(t.instructions, /Wrapped: loop the band across your shoulder blades, below your neck and under your arms/);
+  assert.match(t.instructions, /firm grip/);
+  assert.match(t.tips, /never on your neck/);
+  assert.match(t.tips, /nicks/);
 });
 
 test('suitability: trainer decisions hold (carry, hinge drill, calf bent-knee, step-up)', () => {
@@ -175,9 +210,51 @@ test('suitability: trainer decisions hold (carry, hinge drill, calf bent-knee, s
     .forEach((e) => assert.ok(['related', 'not_replacement'].includes(cls('Standing Bent-Knee Calf Raise', e.name)), e.name));
   // Weighted and unweighted step-ups are the same movement.
   assert.ok(['direct', 'close'].includes(cls('Bodyweight Step-Up', 'Dumbbell Step-Up')));
-  // Box Jump is a power exercise: it is never a step-up replacement (symmetric rule; owner decision pending).
-  assert.strictEqual(cls('Box Jump', 'Bodyweight Step-Up'), 'not_replacement');
+  // Box Jump -> Bodyweight Step-Up is the ONE reviewed one-way Related pair (trainer decision 2026-12-10);
+  // the reverse stays unavailable and the rest of the classifier stays symmetric.
+  assert.strictEqual(cls('Box Jump', 'Bodyweight Step-Up'), 'related');
   assert.strictEqual(cls('Bodyweight Step-Up', 'Box Jump'), 'not_replacement');
+  assert.strictEqual(cls('Box Jump', 'Dumbbell Step-Up'), 'not_replacement', 'only the one reviewed pair, not the family');
+});
+
+test('Box Jump -> Bodyweight Step-Up: Related with the note, listed apart, never Best, never reverse, never a plan swap', () => {
+  const g = (n) => EXERCISE_CATALOG.find((e) => e.name === n);
+  const s = EX.classifySuitability(g('Box Jump'), g('Bodyweight Step-Up'));
+  assert.deepStrictEqual([s.class, s.basis, s.note], ['related', 'reviewed_one_way', 'No jump; changes power intent.']);
+  const swap = (n) => require('./exercise-substitution.js').findSubstitutions({ name: n, exerciseId: g(n).id }, EXERCISE_CATALOG);
+  const jump = swap('Box Jump');
+  assert.deepStrictEqual(jump.best.map((c) => c.name), [], 'never Best');
+  const c = jump.other.find((x) => x.name === 'Bodyweight Step-Up');
+  assert.ok(c && c.suitability === 'related' && c.note === 'No jump; changes power intent.');
+  const back = swap('Bodyweight Step-Up');
+  [].concat(back.best, back.other).forEach((x) => assert.notStrictEqual(x.name, 'Box Jump'));
+  // The plan engine sees it as related too: an authored swap needs owner review, it is not taken automatically.
+  assert.notStrictEqual(s.class, 'direct');
+  assert.notStrictEqual(s.class, 'close');
+});
+
+test('hinge drill and loaded kickbacks: Related both ways, with a reason; the loaded cap is unchanged', () => {
+  const g = (n) => EXERCISE_CATALOG.find((e) => e.name === n);
+  const c = (a, b) => EX.classifySuitability(g(a), g(b));
+  [['Back Extension', 'Bodyweight Good Morning'], ['Good Morning', 'Bodyweight Good Morning']].forEach(([a, b]) => {
+    [[a, b], [b, a]].forEach(([x, y]) => {
+      const r = c(x, y);
+      assert.strictEqual(r.class, 'related', x + ' -> ' + y);
+      assert.match(r.note, /Technique drill/);
+    });
+  });
+  ['Cable Kickback', 'Band Glute Kickback'].forEach((loaded) => {
+    [[loaded, 'Bodyweight Donkey Kick'], ['Bodyweight Donkey Kick', loaded]].forEach(([x, y]) => {
+      const r = c(x, y);
+      assert.strictEqual(r.class, 'related', x + ' -> ' + y);
+      assert.match(r.note, /lighter than a loaded kickback/);
+    });
+  });
+  // Loaded kickbacks stay close to each other; the loaded hinge cap is untouched.
+  assert.ok(['direct', 'close'].includes(c('Cable Kickback', 'Band Glute Kickback').class));
+  ['Romanian Deadlift', 'Conventional Deadlift', 'Kettlebell Swing'].forEach((n) => {
+    assert.ok(['related', 'not_replacement'].includes(c('Bodyweight Good Morning', n).class), n);
+  });
 });
 
 test('Band Chest Press text: only instructions and tips change, both approved setups, with safety notes', () => {
@@ -190,10 +267,26 @@ test('Band Chest Press text: only instructions and tips change, both approved se
   assert.match(SQL, /UPDATE public\.exercises SET instructions = k_t0_i_after, tips = k_t0_t_after/);
   const text = (t.instructions + ' ' + t.tips).toLowerCase();
   assert.match(text, /anchor/, 'anchored setup');
-  assert.match(text, /(upper back|behind (your|the) back|across (your|the) back)/, 'wrapped-behind-the-back setup');
+  assert.match(text, /shoulder blades/, 'wrapped across the shoulder blades below the neck');
   assert.match(text, /(secure|check|inspect|tug|pull test)/, 'safety check before pressing');
   assert.match(text, /(snap|release|let go|control)/, 'safe release / control note');
   assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(text));
+});
+
+test('recovery safeguards: variant table locked before it is read, edited additions refused, timestamp consequence documented', () => {
+  const lock = REC.indexOf("EXECUTE 'LOCK TABLE public.program_routine_variants IN SHARE MODE'");
+  const read = REC.indexOf("FROM public.program_routine_variants x WHERE EXISTS");
+  const del = REC.indexOf('DELETE FROM public.exercises WHERE id = ANY (k_ids)');
+  assert.ok(lock > -1 && read > lock && del > read, 'lock, then the reference check, then the delete');
+  assert.match(REC, /to_regclass\('public\.program_routine_variants'\) IS NOT NULL THEN\s+EXECUTE 'LOCK TABLE/);
+  // Materially edited additions: every one must still equal its approved row, column for column.
+  const edited = REC.indexOf('were edited since release');
+  assert.ok(edited > -1 && edited < read && edited < del, 'checked before the references and the delete');
+  R.ROWS.forEach((r) => assert.ok(REC.includes(r.instructions.replace(/'/g, "''")), r.name + ' approved text is pinned in the recovery'));
+  // updated_at: the trigger advances it on the two touched rows, on apply and on recovery.
+  [SQL, REC].forEach((x) => assert.match(x, /updated_at/));
+  assert.match(REC, /re-applying needs a newly verified baseline/);
+  assert.match(REC, /applying the release again aborts until a new baseline/);
 });
 
 test('recovery: generated from the same rows, deletes only the ten, restores alias and text, checks every id column', () => {

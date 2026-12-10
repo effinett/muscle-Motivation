@@ -58,18 +58,26 @@ const REST_TEXT = restOf(['instructions', 'tips']);
 // Normalized identity token of an alias (the repository's normalizeExerciseName rule), in SQL.
 const NORM = (expr) => `btrim(regexp_replace(regexp_replace(lower(${expr}), '[‘’''\`]', '', 'g'), '[^a-z0-9]+', ' ', 'g'))`;
 
-function build() {
-  const n = ROWS.length;
-  const bwAdded = ROWS.filter((r) => r.equipment === 'Bodyweight').length;
-  const after = { total: BEFORE.total + n, bodyweight: BEFORE.bodyweight + bwAdded, md5: md5Ids(baselineIds().concat(ROWS.map((r) => r.id))) };
-  const tokens = n + ROWS.reduce((s, r) => s + r.aliases.length, 0);
-  const values = ROWS.map((r) => '    (' + [
+// The ten reviewed rows as a VALUES list (used by the migration and, to prove nothing was edited, by the recovery).
+function valuesSql() {
+  return ROWS.map((r) => '    (' + [
     q(r.id) + '::uuid', q(r.name), q(r.category), q(r.equipment), '\n     ' + q(r.primary_muscle),
     arr(r.secondary_muscles), q(r.movement_pattern), q(r.force_type), q(r.difficulty),
     String(r.is_bodyweight), String(r.is_unilateral), q(r.default_unit), q(r.tracking_type),
     '\n     ' + arr(r.aliases), '\n     ' + q(r.instructions), '\n     ' + q(r.tips),
     String(r.is_active), String(r.is_assisted)
   ].join(',') + ')').join(',\n');
+}
+const COLUMN_LIST = `t(id,name,category,equipment,primary_muscle,secondary_muscles,movement_pattern,
+         force_type,difficulty,is_bodyweight,is_unilateral,default_unit,tracking_type,
+         aliases,instructions,tips,is_active,is_assisted)`;
+
+function build() {
+  const n = ROWS.length;
+  const bwAdded = ROWS.filter((r) => r.equipment === 'Bodyweight').length;
+  const after = { total: BEFORE.total + n, bodyweight: BEFORE.bodyweight + bwAdded, md5: md5Ids(baselineIds().concat(ROWS.map((r) => r.id))) };
+  const tokens = n + ROWS.reduce((s, r) => s + r.aliases.length, 0);
+  const values = valuesSql();
   const ids = (list) => 'ARRAY[' + list.map(q).join(',') + ']::uuid[]';
   const names = ROWS.map((r) => r.name).join(', ');
   const touched = ALIAS_DROPS.map((d) => d.id).concat(TEXT_UPDATES.map((t) => t.id));
@@ -149,6 +157,9 @@ function build() {
 --   REPLAY — exact ${after.total}-row post-state, all ${n} byte-identical, alias dropped, text rewritten →
 --            verified no-op, writes nothing.
 --   Every other state (PARTIAL / DIVERGED) aborts before any write.
+-- Timestamps: the updated_at trigger advances updated_at on the two rows this changes (the alias drop and
+-- the text rewrite). That is expected: every comparison of those two rows below excludes updated_at, and
+-- the 175 other rows are fingerprinted unchanged.
 -- One DO statement: it commits or rolls back as one.
 DO $mig$
 DECLARE
@@ -356,6 +367,11 @@ function buildRecovery() {
 -- text rewritten, no references) → delete ${n}, restore alias and text, verify ${BEFORE.total} and the
 -- full-row fingerprint of every other row; ALREADY BASELINE (exact ${BEFORE.total}, none of the ${n}, alias and
 -- text as before) → verified no-op; anything else aborts.
+-- Timestamps: updated_at advances on the two restored rows (the trigger), so after a recovery the catalog is
+-- the same in CONTENT but not in timestamps. The release's recorded baseline fingerprint includes updated_at,
+-- so applying the release again aborts until a new baseline has been read and verified.
+-- Edited additions: if any of the ${n} was changed after release it is NOT byte-identical to the approved row
+-- and this script refuses; so does a row referenced anywhere (including program_routine_variants).
 -- One DO statement: it commits or rolls back as one.
 DO $rec$
 DECLARE
@@ -376,11 +392,16 @@ DECLARE
   k_t_i_after  CONSTANT text := ${q(t.instructions)};
   k_t_t_after  CONSTANT text := ${q(t.tips)};
   v_total int; v_bw int; v_md5 text; v_present int; v_named int; v_deleted int; v_upd int;
-  v_refs text; v_extra int; v_fp_before text; v_fp_after text; v_d_aliases text[];
+  v_refs text; v_extra int; v_exact int; v_fp_before text; v_fp_after text; v_d_aliases text[];
   v_d_rb text; v_d_ra text; v_t_rb text; v_t_ra text; v_t_i text; v_t_t text;
 BEGIN
   LOCK TABLE public.exercises IN SHARE ROW EXCLUSIVE MODE;
   LOCK TABLE ${tables} IN SHARE MODE;
+  -- Phase 5's variant table is read below as text, so it is locked BEFORE that check (when it exists):
+  -- nothing can start using an addition between the reference check and the delete.
+  IF to_regclass('public.program_routine_variants') IS NOT NULL THEN
+    EXECUTE 'LOCK TABLE public.program_routine_variants IN SHARE MODE';
+  END IF;
 
   SELECT count(*), count(*) FILTER (WHERE equipment = 'Bodyweight'),
          md5(string_agg(id::text, ',' ORDER BY id::text COLLATE "C")),
@@ -404,6 +425,16 @@ BEGIN
       ${pairs}) a(id, name) ON a.id = e.id AND a.name = e.name;
   IF v_named <> ${n} THEN
     RAISE EXCEPTION 'h5 recovery aborted: only % of the ${n} additions still carry their approved names.', v_named;
+  END IF;
+  -- A name match is not enough: an addition that was edited since it was released (instructions, aliases,
+  -- classification, anything) holds work this script would silently delete. Refuse; roll forward instead.
+  SELECT count(*) INTO v_exact
+    FROM public.exercises e JOIN (VALUES
+${valuesSql()}
+  ) AS ${COLUMN_LIST.replace(/^t/, 'x')} ON x.id = e.id
+   WHERE ${PREDICATE};
+  IF v_exact <> ${n} THEN
+    RAISE EXCEPTION 'h5 recovery aborted: % of the ${n} additions were edited since release (not byte-identical to the approved rows); roll forward instead.', ${n} - v_exact;
   END IF;
 
   SELECT string_agg(src || ' ' || c, ', ' ORDER BY src) INTO v_refs FROM (
@@ -453,7 +484,10 @@ ${refs}
     RAISE EXCEPTION 'h5 recovery aborted: a restore changed another column of a touched row.';
   END IF;
 
-  RAISE NOTICE 'h5 recovery: removed the ${n} additions (% -> %), restored the alias and the Band Chest Press text; catalog md5 %.', k_after, k_before, v_md5;
+  -- The updated_at trigger advanced updated_at on the two restored rows. Their CONTENT is back; the full-row
+  -- fingerprint recorded for the release (which includes updated_at) is not. Re-applying this release needs a
+  -- newly read and verified baseline fingerprint first.
+  RAISE NOTICE 'h5 recovery: removed the ${n} additions (% -> %), restored the alias and the Band Chest Press text; catalog md5 %. updated_at advanced on the two restored rows: re-applying needs a newly verified baseline.', k_after, k_before, v_md5;
 END
 $rec$;
 `;
