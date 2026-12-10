@@ -1,5 +1,7 @@
 # Nutrition: atomic serving edits and unknown nutrient values
 
+> **Historical design record (2026-12-08).** The decisions that followed, and what was built, are in `docs/nutrition-write-boundary-design.md` (implementation contract) and `docs/nutrition-write-boundary-release.md` (release package and review record). Where they differ, those two win.
+
 **Design and investigation only · 2026-12-08.** Evaluated against nutrition integration `a20d572` (#185). No schema, frozen shared contract, customer data or runtime behavior is changed by this document. A database function, schema change, rollout and migration each require their existing approvals. This proposal is not a prerequisite for the approved Adaptive Programs programming.
 
 ## Failure to solve

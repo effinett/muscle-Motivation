@@ -303,14 +303,23 @@ function nuOwnSaveAs() {
 // through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
 // outcome returns { error } so the caller keeps the form open with an actionable message.
 var NU_BOUNDARY_RETRY = "Couldn't save right now. Your changes are still in the form — try again.";
-var nu_boundaryInsertId = null;   // one id per add session, reused on retry → a lost response never duplicates
+// Insert ids are scoped to ONE logical entry: the id is looked up by the exact payload (everything
+// but the id). An identical retry after a lost response reuses its id, so a committed insert is never
+// duplicated; a different entry (another food in the same modal, another item of a batch, an edited
+// form) always gets its own id, so the server's already_saved answer can never stand in for an entry
+// that was not actually saved. Cleared when an entry is saved and when the modal resets.
+var nu_boundaryInsertIds = {};   // payload fingerprint → pending insert id
+var NU_BOUNDARY_PENDING_MAX = 25;
 
-function nuBoundaryNewId() {
-  if (!nu_boundaryInsertId) {
-    nu_boundaryInsertId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
-      : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); });
-  }
-  return nu_boundaryInsertId;
+function nuBoundaryNewId(fingerprint) {
+  var known = nu_boundaryInsertIds[fingerprint];
+  if (known) return known;
+  var keys = Object.keys(nu_boundaryInsertIds);
+  if (keys.length >= NU_BOUNDARY_PENDING_MAX) delete nu_boundaryInsertIds[keys[0]];   // oldest first
+  var id = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); });
+  nu_boundaryInsertIds[fingerprint] = id;
+  return id;
 }
 
 // Per-serving provider pick → the boundary's closed source object. Explicit null = unknown (v2).
@@ -342,7 +351,7 @@ async function nuSaveLogViaBoundary(userId, entry) {
   var insert = !entry.id;
   if (!insert && existing.edit_revision == null) return { error: new Error('Refresh to edit this entry.') };
   var body = {
-    protocol: 1, log_id: insert ? nuBoundaryNewId() : entry.id,
+    protocol: 1, log_id: entry.id || null,
     name: entry.name, date: entry.date, meal: entry.meal, servings: entry.servings != null ? +entry.servings : 1,
     per_serving: { calories: +entry.calories || 0, protein: +entry.protein || 0, carbs: +entry.carbs || 0, fat: +entry.fat || 0 },
   };
@@ -365,6 +374,11 @@ async function nuSaveLogViaBoundary(userId, entry) {
     if (f.error) return { error: new Error(NU_BOUNDARY_RETRY) };
     body.food_revision = f.data && f.data.edit_revision != null ? String(f.data.edit_revision) : 'absent';
   }
+  var fingerprint = null;
+  if (insert) {
+    fingerprint = JSON.stringify(body);   // log_id is still null here: the payload alone identifies the entry
+    body.log_id = nuBoundaryNewId(fingerprint);
+  }
   var token = null;
   try { var s = await supabaseClient.auth.getSession(); token = s.data.session.access_token; } catch (e) { token = null; }
   var out = null;
@@ -376,7 +390,7 @@ async function nuSaveLogViaBoundary(userId, entry) {
     return { error: new Error(NU_BOUNDARY_RETRY) };   // the same insert id is reused on retry
   }
   if (out && (out.status === 'saved' || out.status === 'already_saved')) {
-    if (insert) nu_boundaryInsertId = null;
+    if (insert) delete nu_boundaryInsertIds[fingerprint];
     return { data: { id: body.log_id, edit_revision: out.revision }, error: null };
   }
   var err = new Error((out && out.message) || NU_BOUNDARY_RETRY);
@@ -2078,7 +2092,7 @@ var nu_existingSource = null; // original log identity, regardless of name or fa
 function nuResetModalState() {
   nuOwnReset(null);
   nu_pendingBaseline = null;
-  nu_boundaryInsertId = null;
+  nu_boundaryInsertIds = {};
   nuCancelZeroTelemetry();
   nu_searchQty = null; nu_cardQty = null;
   nu_pendingSource = null;
@@ -2538,6 +2552,10 @@ async function nuSnapshotMealItems(rows) {
   return rows.map(function (l) {
     var div = (+l.servings > 0) ? +l.servings : 1;
     var ex = extras[l.id] || {};
+    // The edit marker is already on the log row. A failed optional read must not lose it, or a
+    // personally modified USDA/OFF entry would replay under provider identity with the member's values.
+    // Unknown history (null/undefined) stays unknown.
+    var modified = ex.values_modified !== undefined ? ex.values_modified : l.values_modified;
     return {
       food_key: l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
         nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }),
@@ -2558,7 +2576,7 @@ async function nuSnapshotMealItems(rows) {
       fiber: ex.fiber != null ? nuRound1((+ex.fiber || 0) / div) : null,
       sugar: ex.sugar != null ? nuRound1((+ex.sugar || 0) / div) : null,
       raw_food: ex.raw_source_data || null,
-      values_modified: ex.values_modified === true ? true : undefined,
+      values_modified: modified === true ? true : undefined,
     };
   }).map(function (item) {
     var mine = nuPersonalVersion(item);   // personal values replay as the member's own food

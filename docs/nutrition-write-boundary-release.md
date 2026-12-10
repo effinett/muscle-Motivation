@@ -175,3 +175,13 @@ Re-verification after these fixes (PostgreSQL 16.15, non-root; counts at that ti
 end-to-end, all pass; 123/124 Node test files pass (`ai-food-parse` skipped: `@anthropic-ai/sdk` not
 installable here — CI installs it); nutrition eval exit 0; food benchmark 100%; exercise 241/241.
 PostgreSQL 17.6 and CI `verify` remain open blockers (§6).
+
+### 7c. Codex integration review (2026-12-10): two browser-state bugs, fixed
+
+Both were demonstrated with focused Node checks and missed by the PostgreSQL suites (they are client state, not SQL). No SQL, migration or DB-facing contract changed, so the PostgreSQL 17.6 result above stands.
+
+| # | Bug | Fix | Test |
+|---|---|---|---|
+| 1 | One pending insert id was shared by every save until one succeeded. If the first insert committed but its response was lost, a *different* entry in the same modal (or a batch) reused the id; the server answered `already_saved` by user+id alone and the browser reported success for an entry that was never written. | The pending id is looked up by the exact payload (`nu_boundaryInsertIds`, keyed by the request body minus the id). An identical retry reuses its id (no duplicate); any different entry gets its own; a saved entry's id is dropped so identical batch items stay separate. Trade-off, accepted: editing an entry after an unconfirmed save is a new entry, so a committed original can show as a second row — never a silently missing one. | `nutrition-boundary-client.test.js` (3 tests; fail on the old code) |
+| 2 | Saved Meals and Copy Yesterday snapshots read optional extras separately. When that read failed, the log's already-known `values_modified` marker was discarded, so an edited USDA/OFF entry replayed under provider identity with the member's changed values. | The row's own marker is the fallback. Unknown history (null/undefined) stays unknown; known false/true is preserved. | `nutrition-boundary-client.test.js` (read error, thrown error, success parity) |
+

@@ -83,7 +83,7 @@ test('flag on: conflicts and failures return an actionable error (the form stays
 
 test('flag on: new manual entry is an idempotent insert — the same id is reused after a lost response', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertId = null;
+  global.nu_boundaryInsertIds = {};
   foodsTable(null);
   const bodies = [];
   let n = 0;
@@ -98,12 +98,85 @@ test('flag on: new manual entry is an idempotent insert — the same id is reuse
   assert.match(bodies[0].log_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.deepStrictEqual([bodies[0].action, bodies[0].food_revision, 'revision' in bodies[0], 'source' in bodies[0]],
     ['insert', 'absent', false, false]);
-  assert.strictEqual(nu_boundaryInsertId, null, 'a new id after success');
+  assert.deepStrictEqual(nu_boundaryInsertIds, {}, 'the pending id is dropped after success');
+});
+
+test('insert identity is scoped to one entry: a different entry never reuses a lost response\'s id', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.nu_boundaryInsertIds = {};
+  foodsTable(null);
+  const sent = [];
+  const committed = new Set();    // what the server would really hold
+  let lose = true;
+  global.fetch = async (url, init) => {
+    const b = JSON.parse(init.body); sent.push(b);
+    const had = committed.has(b.log_id); committed.add(b.log_id);
+    if (lose) { lose = false; throw new Error('response lost after commit'); }
+    return { json: async () => ({ status: had ? 'already_saved' : 'saved', revision: '1' }) };
+  };
+  const a = entry({ id: null, existingSource: null, name: 'Shake' });
+  const b = entry({ id: null, existingSource: null, name: 'Banana' });
+  assert.match((await nuSaveLog('u1', a)).error.message, /still in the form/);   // A committed, response lost
+  assert.strictEqual((await nuSaveLog('u1', b)).error, null);                   // a different entry
+  assert.notStrictEqual(sent[0].log_id, sent[1].log_id, 'B gets its own id');
+  assert.strictEqual(committed.size, 2, 'both entries are really saved — B is not reported as saved by A\'s row');
+  assert.strictEqual((await nuSaveLog('u1', a)).error, null);                   // identical retry of A
+  assert.strictEqual(sent[2].log_id, sent[0].log_id, 'identical retry still reuses A\'s id');
+  assert.strictEqual(committed.size, 2, 'and does not create a duplicate');
+});
+
+test('insert identity: a changed entry after a lost response gets a new id; identical batch items stay separate', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.nu_boundaryInsertIds = {};
+  foodsTable(null);
+  const sent = [];
+  let lose = true;
+  global.fetch = async (url, init) => {
+    sent.push(JSON.parse(init.body));
+    if (lose) { lose = false; throw new Error('response lost'); }
+    return { json: async () => ({ status: 'saved', revision: '1' }) };
+  };
+  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 200 }));
+  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 250 }));   // edited before retry
+  assert.notStrictEqual(sent[0].log_id, sent[1].log_id, 'edited entry is a different logical entry');
+  const same = entry({ id: null, existingSource: null, name: 'Egg' });
+  await nuSaveLog('u1', same); await nuSaveLog('u1', same);                                           // two identical batch items, both saved
+  assert.notStrictEqual(sent[2].log_id, sent[3].log_id, 'a saved item never lends its id to the next identical item');
+});
+
+test('snapshot keeps a known personal-edit marker when the optional extras read fails (Saved Meals / Copy Yesterday)', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const base = { servings: 1, calories: 200, protein: 4, carbs: 45, fat: 0.4, source: 'usda', usda_fdc_id: 169756,
+    brand: null, gtin_upc: null, serving_amount: 1, serving_unit: 'cup' };
+  const edited = { ...base, id: 'a', name: 'Rice', values_modified: true };
+  const untouched = { ...base, id: 'b', name: 'Oats', usda_fdc_id: 173904, values_modified: false };
+  const unknown = { ...base, id: 'c', name: 'Egg', usda_fdc_id: 748967, values_modified: null };
+  const failures = {
+    'read error': () => ({ select() { return this; }, in: async () => ({ data: null, error: new Error('permission denied') }) }),
+    'thrown': () => ({ select() { return this; }, in: async () => { throw new Error('network'); } }),
+  };
+  for (const [label, q] of Object.entries(failures)) {
+    supabaseClient.from = () => q();
+    const items = await nuSnapshotMealItems([edited, untouched, unknown]);
+    assert.strictEqual(items[0].source, 'manual', label + ': the edited entry replays as the member\'s own food');
+    assert.strictEqual(items[0].usda_fdc_id, null, label);
+    assert.strictEqual(items[0].own_version, true, label);
+    assert.match(items[0].food_key, /^mine:/, label);
+    assert.strictEqual(items[0].calories, 200, label + ': the member\'s values are kept');
+    assert.strictEqual(items[1].source, 'usda', label + ': an unmodified entry keeps provider identity');
+    assert.strictEqual('values_modified' in items[1], false, label);
+    assert.strictEqual(items[2].source, 'usda', label + ': unknown history stays unknown, never promoted to modified');
+    assert.strictEqual(items[2].own_version, undefined, label);
+  }
+  // Successful read: the same outcome (no regression).
+  supabaseClient.from = () => ({ select() { return this; }, in: async () => ({ data: [{ id: 'a', values_modified: true, fiber: 0, sugar: null }], error: null }) });
+  const ok = await nuSnapshotMealItems([edited]);
+  assert.deepStrictEqual([ok[0].source, ok[0].own_version, ok[0].fiber, ok[0].sugar], ['manual', true, 0, null]);
 });
 
 test('flag on: provider pick insert carries an explicit source; unknown sugar stays null, zero stays zero', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertId = null;
+  global.nu_boundaryInsertIds = {};
   let body;
   global.fetch = async (u, init) => { body = JSON.parse(init.body); return { json: async () => ({ status: 'saved', revision: '1' }) }; };
   const src = { name: 'Banana, raw', usda_fdc_id: 173944, brand: null, serving_description: '1 medium', serving_amount: 1,
