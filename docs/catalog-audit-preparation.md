@@ -52,7 +52,8 @@ limited fields.
 
 ## Required audit and acceptance work
 
-1. After phase 4 sign-off, compare a fresh complete read-only catalog snapshot to the fixture, record its
+1. **Done 2026-12-10 (fingerprints only, owner-approved; `docs/catalog-replacement-pair-review.md`):** production
+   MM1 matched the reference fixture exactly. After phase 4 sign-off, compare a fresh complete read-only catalog snapshot to the fixture, record its
    time and fingerprint, and inventory each row's identity, aliases, movement, intent, equipment options,
    instructions, difficulty, tracking and ability prerequisites. Check real duplicates and collisions;
    do not impose a catalog size target.
