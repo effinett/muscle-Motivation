@@ -9,7 +9,7 @@ are optional later improvements. Design and decisions: `docs/nutrition-write-bou
 
 | Item | Value |
 |---|---|
-| Package head (#192) | `f726411` |
+| Package code head under test (#192) | `f726411`; later commits on the branch change documentation only (check with `git diff --stat f726411 HEAD`) |
 | Harness (#193) | `33c670e` |
 | PG16 gate (`run.sh --pg16`) | exactly **38 SQL** (T/R/B/N/E/M/F) + **6 concurrency** (C0–C5) + **7 end-to-end** (I1–I7), and the persistence/RLS suite **16/16, 0 failed**, read from Node's recorded exit status and counts in either reporter format. All pass; a planted 15/16 suite failure fails the run in both formats. |
 | CI `verify` | run 48464007143 on `f726411`: success (incl. `ai-food-parse`) |
