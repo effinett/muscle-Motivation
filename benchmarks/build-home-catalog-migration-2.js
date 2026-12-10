@@ -19,7 +19,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS, ALIAS_MOVE } = require('./home-catalog-additions-2.js');
-const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
+// The applied release 2 is described against the live 177 rows: release 3 (a draft) is excluded.
+const EXERCISE_CATALOG = require('./home-catalog-additions-3.js').withoutRelease3(require('./exercise-fixtures.js').EXERCISE_CATALOG);
 
 // Applied to production 2026-12-05 as version 20261205231336 (owner-approved); the
 // file is the exact applied text, so build() must keep producing it byte for byte.

@@ -239,3 +239,21 @@
 {"id":"h4-chin-up-stays","input":{"query":"chin up"},"expect":{"name":"Chin-Up"},"tags":["home-4.3.9h-r2","regression"]}
 {"id":"h4-narrow-push-up","input":{"query":"narrow push up"},"expect":{"name":"Close-Grip Push-Up"},"tags":["home-4.3.9h-r2","alias"]}
 {"id":"h4-push-up-stays","input":{"query":"push up"},"expect":{"name":"Push-Up"},"tags":["home-4.3.9h-r2","regression"]}
+{"id":"h5-suitcase-carry","input":{"query":"suitcase carry"},"expect":{"name":"Suitcase Carry"},"tags":["home-4.3.9h-r3","canonical"]}
+{"id":"h5-suitcase-walk","input":{"query":"suitcase walk"},"expect":{"name":"Suitcase Carry","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-farmer-carry-stays","input":{"query":"farmer carry"},"expect":{"name":"Farmer Carry"},"tags":["home-4.3.9h-r3","regression"]}
+{"id":"h5-band-hip-adduction","input":{"query":"band hip adduction"},"expect":{"name":"Standing Band Hip Adduction","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-bodyweight-step-up","input":{"query":"bodyweight step up"},"expect":{"name":"Bodyweight Step-Up"},"tags":["home-4.3.9h-r3","canonical"]}
+{"id":"h5-db-step-up-stays","input":{"query":"db step up"},"expect":{"name":"Dumbbell Step-Up","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","regression"]}
+{"id":"h5-bare-step-up-asks","input":{"query":"step up"},"expect":{"matchTypeIn":["family","ambiguous"],"unresolvedId":true},"tags":["home-4.3.9h-r3","ambiguity"]}
+{"id":"h5-soleus-raise","input":{"query":"soleus raise"},"expect":{"name":"Standing Bent-Knee Calf Raise","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-band-face-pull","input":{"query":"band face pull"},"expect":{"name":"Band Face Pull"},"tags":["home-4.3.9h-r3","canonical"]}
+{"id":"h5-face-pull-stays","input":{"query":"face pull"},"expect":{"name":"Face Pull"},"tags":["home-4.3.9h-r3","regression"]}
+{"id":"h5-band-kickback","input":{"query":"band kickback"},"expect":{"name":"Band Glute Kickback","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-donkey-kick","input":{"query":"donkey kick"},"expect":{"name":"Bodyweight Donkey Kick","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-side-lying-leg-raise","input":{"query":"side lying leg raise"},"expect":{"name":"Side-Lying Hip Abduction","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-floor-fly","input":{"query":"floor fly"},"expect":{"name":"Floor Dumbbell Fly","matchType":"exact_alias"},"tags":["home-4.3.9h-r3","alias"]}
+{"id":"h5-dumbbell-fly-stays","input":{"query":"dumbbell fly"},"expect":{"name":"Dumbbell Fly"},"tags":["home-4.3.9h-r3","regression"]}
+{"id":"h5-bodyweight-good-morning","input":{"query":"bodyweight good morning"},"expect":{"name":"Bodyweight Good Morning"},"tags":["home-4.3.9h-r3","canonical"]}
+{"id":"h5-good-morning-stays","input":{"query":"good morning"},"expect":{"name":"Good Morning"},"tags":["home-4.3.9h-r3","regression"]}
+{"id":"h5-band-chest-press-stays","input":{"query":"band chest press"},"expect":{"name":"Band Chest Press"},"tags":["home-4.3.9h-r3","regression"]}

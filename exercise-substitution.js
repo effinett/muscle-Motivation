@@ -376,6 +376,7 @@
         suitability: suit.class,
         basis: suit.basis,
         differences: suit.differences || [],
+        note: suit.note || null,
         tier: CLASS_TIER[suit.class],
         score: sc.score,
         matched: sc.matched,

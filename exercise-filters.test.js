@@ -546,13 +546,13 @@ test('CP4b: mobility exercises stay reachable via Mobility, Bodyweight, All and 
     assert.equal(EF.getExerciseEquipment(ex(n)), 'bodyweight');
   });
   assert.equal(all.length, EXERCISE_CATALOG.length + CUSTOMS.length);
-  assert.equal(EXERCISE_CATALOG.length, 177); // 170 + 7 from release 2 (live since 2026-12-05)
+  assert.equal(EXERCISE_CATALOG.length, 187); // 177 live + 10 from release 3 (draft, not applied)
 });
 
-test('CP4b: Bodyweight returns all 59 Bodyweight exercises (56 + 3 from release 2)', () => {
+test('CP4b: Bodyweight returns all 64 Bodyweight exercises (59 live + 5 from release 3)', () => {
   const r = disc('', { equipment: ['bodyweight'] }, { limit: 500 });
-  assert.equal(r.rows.length, 59);
-  assert.equal(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 59);
+  assert.equal(r.rows.length, 64);
+  assert.equal(EXERCISE_CATALOG.filter((e) => e.equipment === 'Bodyweight').length, 64);
 });
 
 test('CP4b: conditioning stays on gait — Full Body split, no movement chip', () => {
@@ -629,10 +629,21 @@ const h4Ids = (name) => {
 };
 const H4_FREE = h4Ids('k_equipment_free');
 const H4_NOT_FREE = h4Ids('k_bodyweight_not_free');
-const POOL_ALL = POOL.concat(H3_FREE, H4_FREE);
-const EXCLUDED_ALL = EXCLUDED.concat(H3_NOT_FREE, H4_NOT_FREE);
+// Catalog release 3 (draft, PENDING — not applied): read the same two lists from the pending SQL.
+const MIGRATION_H5 = require('node:fs').readFileSync(require('node:path').join(__dirname,
+  'supabase/pending/phase_439h_home_catalog_additions_3.sql'), 'utf8');
+const h5Ids = (name) => {
+  const m = MIGRATION_H5.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
+  assert.ok(m, name + ' is declared in the release 3 pending migration');
+  return m[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+};
+const H5_FREE = h5Ids('k_equipment_free');
+const H5_NOT_FREE = h5Ids('k_bodyweight_not_free');
+const POOL_ALL = POOL.concat(H3_FREE, H4_FREE, H5_FREE);
+const EXCLUDED_ALL = EXCLUDED.concat(H3_NOT_FREE, H4_NOT_FREE, H5_NOT_FREE);
 const H3_IDS = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id)
-  .concat(require('./benchmarks/home-catalog-additions-2.js').ROWS.map((r) => r.id)));
+  .concat(require('./benchmarks/home-catalog-additions-2.js').ROWS.map((r) => r.id))
+  .concat(require('./benchmarks/home-catalog-additions-3.js').ROWS.map((r) => r.id)));
 
 test('4.3.9B: the equipment-free set is exactly the reviewed CP4d pool then the 4.3.9H additions, in order', () => {
   assert.deepEqual(EF.EQUIPMENT_FREE_EXERCISE_IDS, POOL_ALL);
@@ -643,13 +654,16 @@ test('4.3.9B: the equipment-free set is exactly the reviewed CP4d pool then the 
   // (needs a bar and a platform) is a reviewed exclusion.
   assert.deepEqual(H4_FREE, ['c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d']);
   assert.deepEqual(H4_NOT_FREE, ['6debc9ed-70d0-4bc2-ae12-819d7c1a90de']);
+  // Release 3 (draft): four equipment-free additions; Bodyweight Step-Up needs a step, so it is an exclusion.
+  assert.equal(H5_FREE.length, 4);
+  assert.deepEqual(H5_NOT_FREE, ['868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a']);
   assert.ok(!POOL_ALL.some((id) => EXCLUDED_ALL.includes(id)), 'pool and every exclusion are disjoint');
   assert.equal(EXCLUDED.length, 14);
   assert.ok(!POOL.some((id) => EXCLUDED.includes(id)), 'pool and exclusions are disjoint');
   // The exported list is read-only, so it cannot be used to change the rule.
   assert.ok(Object.isFrozen(EF.EQUIPMENT_FREE_EXERCISE_IDS));
   assert.throws(() => { 'use strict'; EF.EQUIPMENT_FREE_EXERCISE_IDS.push('not-an-id'); }, TypeError);
-  assert.equal(EF.EQUIPMENT_FREE_EXERCISE_IDS.length, 43);
+  assert.equal(EF.EQUIPMENT_FREE_EXERCISE_IDS.length, 47);
 });
 
 test('4.3.9B: every Bodyweight-classified catalog row is either in the pool or a reviewed exclusion', () => {
@@ -658,7 +672,7 @@ test('4.3.9B: every Bodyweight-classified catalog row is either in the pool or a
   assert.deepEqual(bodyweight.slice().sort(), POOL_ALL.concat(EXCLUDED_ALL).sort());
 });
 
-test('4.3.9B: isEquipmentFreeExercise admits the 43 and nothing else in the catalog', () => {
+test('4.3.9B: isEquipmentFreeExercise admits the 47 and nothing else in the catalog', () => {
   const admitted = EXERCISE_CATALOG.filter((e) => EF.isEquipmentFreeExercise(e)).map((e) => e.id);
   assert.deepEqual(admitted.slice().sort(), POOL_ALL.slice().sort());
   // Bodyweight resistance is not equipment-free: Slider Leg Curl needs sliders.

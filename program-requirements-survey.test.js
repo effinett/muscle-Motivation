@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const S = require('./benchmarks/program-requirements-survey.js');
 const PROGRAMS = require('./benchmarks/program-exercises-2026-12-06.json');
-const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+const EXERCISE_CATALOG = require('./benchmarks/home-catalog-additions-3.js').withoutRelease3(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG);
 
 test('the committed survey equals a fresh run', () => {
   assert.strictEqual(fs.readFileSync('docs/program-exercise-requirements-survey.md', 'utf8'), S.report(),

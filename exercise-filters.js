@@ -515,7 +515,12 @@
     '445751b6-cf79-4253-ae21-92fbb71b1d57',
     // 4.3.9H catalog release 2 (owner-approved 2026-12-04; live since 2026-12-05):
     // Hamstring Walkout, Close-Grip Push-Up.
-    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d'
+    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d',
+    // 4.3.9H catalog release 3 (DRAFT, not applied; same rule: an id not yet in the catalog matches
+    // nothing): Standing Bent-Knee Calf Raise, Bodyweight Donkey Kick, Side-Lying Hip Abduction,
+    // Bodyweight Good Morning. Bodyweight Step-Up needs a step and is a reviewed exclusion.
+    '1f5a3ef0-90b7-4838-ad92-fafbee193b7a', '5e8a4b0f-49f8-4934-baf6-5fef814b736f',
+    '52a4da76-6108-408d-a98a-ba1efdbc5b7f', '2330c564-65e0-4041-961d-5079b79592cc'
   ];
   var EQUIPMENT_FREE_SET = Object.create(null);
   EQUIPMENT_FREE_EXERCISE_IDS.forEach(function (id) { EQUIPMENT_FREE_SET[id] = true; });

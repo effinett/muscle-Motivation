@@ -25,9 +25,11 @@ const { EXERCISE_CATALOG: C } = require('./benchmarks/exercise-fixtures.js');
 // Catalog release 2 (live since 2026-12-05) adds seven more and moves one alias: 177. Every
 // expectation is also checked on the live 170 and the earlier 160.
 const ADDED = new Set(require('./benchmarks/home-catalog-additions.js').ROWS.map((r) => r.id));
-const C170 = require('./benchmarks/home-catalog-additions-2.js').withoutRelease2(C);
+// Catalog release 3 (draft, not applied) adds ten more and drops one alias: 187. The live state is 177.
+const C177 = require('./benchmarks/home-catalog-additions-3.js').withoutRelease3(C);
+const C170 = require('./benchmarks/home-catalog-additions-2.js').withoutRelease2(C177);
 const C160 = C170.filter((e) => !ADDED.has(e.id));
-const CATALOGS = [['160', C160], ['170', C170], ['177', C]];
+const CATALOGS = [['160', C160], ['170', C170], ['177', C177], ['187', C]];
 const swapIn = (cat, n, opts) => ES.findSubstitutions({ name: n, exerciseId: byName(n).id }, cat, opts);
 
 const byName = (n) => { const r = C.find((e) => e.name === n); assert.ok(r, 'no fixture row ' + n); return r; };
@@ -62,7 +64,9 @@ test('training intent is reviewed for every exercise; cardio and jumps have no d
   // rows and Brisk Walk (conditioning, reviewed 2026-12-04). Release 2 adds 7
   // strength rows (reviewed 2026-12-04: all are resistance exercises).
   const want = { 160: { strength: 143, conditioning: 7, power: 1, mobility: 9 }, 170: { strength: 152, conditioning: 8, power: 1, mobility: 9 },
-    177: { strength: 159, conditioning: 8, power: 1, mobility: 9 } };
+    177: { strength: 159, conditioning: 8, power: 1, mobility: 9 },
+    // Release 3 (draft, reviewed 2026-12-10): ten resistance exercises, all strength.
+    187: { strength: 169, conditioning: 8, power: 1, mobility: 9 } };
   CATALOGS.forEach(([label, cat]) => {
     const count = {};
     cat.forEach((e) => {
@@ -155,13 +159,16 @@ test('close: same compound pattern + force + region, same drill pattern, or the 
 /* ── 2. Shape of the shared rule ───────────────────────────────────────────── */
 
 test('the classification is total, symmetric and deterministic over every catalog pair', () => {
+  const asymmetric = [];
   for (const a of C) for (const b of C) {
     if (a.id === b.id) continue;
     const x = EX.classifySuitability(a, b), y = EX.classifySuitability(b, a);
     assert.ok(EX.SUITABILITY_CLASSES.includes(x.class), a.name + ' → ' + b.name);
-    assert.strictEqual(x.class, y.class, a.name + ' ↔ ' + b.name);
+    if (x.class !== y.class) asymmetric.push(a.name + ' → ' + b.name);
     assert.deepStrictEqual(EX.classifySuitability(a, b), x);
   }
+  // Symmetric everywhere except the ONE reviewed one-way Related pair (trainer, 2026-12-10).
+  assert.deepStrictEqual(asymmetric.slice().sort(), ['Bodyweight Step-Up → Box Jump', 'Box Jump → Bodyweight Step-Up']);   // one pair, seen from each side
   assert.strictEqual(EX.classifySuitability(null, byName('Push-Up')).class, 'not_replacement');
 });
 
@@ -273,7 +280,7 @@ test('ranking: suitability, then same-family emphasis match, then score, then fu
       assert.ok(cmp === -1 || ka[cmp] < kb[cmp], src.name + ': ' + a.name + ' before ' + b.name);
     }
   }));
-  ALL.filter((x) => x.label === '177').slice(0, 40).forEach(({ src, r }) => assert.deepStrictEqual(swap(src.name), r, src.name));
+  ALL.filter((x) => x.label === '187').slice(0, 40).forEach(({ src, r }) => assert.deepStrictEqual(swap(src.name), r, src.name));
 });
 
 test('ranking stability: within one suitability class the existing metadata order is kept', () => {
@@ -284,11 +291,13 @@ test('ranking stability: within one suitability class the existing metadata orde
   // 170: the direct Band Lat Pulldown leads; the grip variants keep their order.
   assert.deepStrictEqual(names(swapIn(C, 'Lat Pulldown').best),
     ['Band Lat Pulldown', 'Close-Grip Lat Pulldown', 'Neutral-Grip Lat Pulldown', 'Wide-Grip Lat Pulldown', 'Single-Arm Lat Pulldown']);
+  // Release 3: Bodyweight Step-Up (same family, metadata order) takes the last related slot from Forward Lunge.
   CATALOGS.forEach(([label, cat]) => assert.deepStrictEqual(names(swapIn(cat, 'Barbell Back Squat').other),
-    ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge'], label));
+    label === '187' ? ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Bodyweight Step-Up']
+      : ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge'], label));
 });
 
-test('golden lists for the audit examples (gym view, 160, 170 and 177 catalogs)', () => {
+test('golden lists for the audit examples (gym view, 160, 170, 177 and 187 catalogs)', () => {
   const g = {
     'Barbell Back Squat': [['Front Squat', 'Dumbbell Squat', 'Goblet Squat', 'Band Squat', 'Hack Squat'],
       ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge']],
@@ -316,7 +325,13 @@ test('golden lists for the audit examples (gym view, 160, 170 and 177 catalogs)'
     'Barbell Row': [['T-Bar Row', 'Pendlay Row', 'Dumbbell Bent-Over Row', 'Chest-Supported Dumbbell Row', 'Band Row'],
       ['Chin-Up', 'Negative Chin-Up', 'Assisted Pull-Up', 'Band Lat Pulldown']]
   });
-  [[C160, g, '160'], [C170, g170, '170'], [C, g177, '177']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
+  // Release 3 (187, draft): Bodyweight Step-Up takes the last related squat slot (owner review pending).
+  const g187 = Object.assign({}, g177, {
+    'Barbell Back Squat': [g['Barbell Back Squat'][0], ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Bodyweight Step-Up']],
+    // Bodyweight Good Morning is a hinge drill: related at most to a loaded hinge, never Best.
+    'Romanian Deadlift': [g['Romanian Deadlift'][0], ['Bodyweight Good Morning']]
+  });
+  [[C160, g, '160'], [C170, g170, '170'], [C177, g177, '177'], [C, g187, '187']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
     const r = swapIn(cat, n);
     assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], label + ' ' + n);
   }));
@@ -366,7 +381,12 @@ test('the eight reviewed lists (owner, 2026-12-04)', () => {
     'Cable Pullover': [['Dumbbell Pullover', 'Floor Dumbbell Pullover', 'Straight-Arm Pulldown'], []],
     'Close-Grip Bench Press': [['Close-Grip Push-Up'], ['Dips', 'Assisted Dip', 'Bench Dip']]
   });
-  [[C160, g, '160'], [C170, g170, '170'], [C, g177, '177']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
+  // Release 3 (draft): the band face pull and the two floor/band kickbacks are the first genuine home replacements.
+  const g187 = Object.assign({}, g177, {
+    'Face Pull': [['Band Face Pull'], ['Band Pull-Apart', 'Reverse Pec Deck', 'Rear Delt Fly']],
+    'Cable Kickback': [['Band Glute Kickback'], ['Bodyweight Donkey Kick']]   // the unloaded donkey kick is Related, never Best (trainer 2026-12-10)
+  });
+  [[C160, g, '160'], [C170, g170, '170'], [C177, g177, '177'], [C, g187, '187']].forEach(([cat, exp, label]) => Object.entries(exp).forEach(([n, [best, rel]]) => {
     const r = swapIn(cat, n);
     assert.deepStrictEqual([names(r.best), names(r.other)], [best, rel], label + ' ' + n);
     if (!best.length && !rel.length) {
