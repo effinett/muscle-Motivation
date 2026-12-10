@@ -1,9 +1,13 @@
 # Adaptive Programs — Phase 5 approval packages (p5_1, p5_2; p5_3 for security review)
 
-> **Status (2026-12-06): prepared for the owner's individual approval. Nothing is applied.** Owner
-> direction 2026-12-06: prepare p5_1 and p5_2 for individual production approval, prepare p5_3 for a
-> separate security review, and **hold p5_4** until the revised 30/45-minute workouts are approved (it
-> embeds their length plans and is regenerated then). Design and isolated test: `docs/adaptive-programs-phase5-storage.md` (94/94).
+> **Status (2026-12-10): p5_1 (`20261210192956`), p5_2 (`20261210193146`) and p5_3 (`20261210193455`) are APPLIED to
+> production, each individually approved and verified. p5_4 is NOT applied.** The 2026-12-06 hold on p5_4 is
+> **reconciled**: the revised 30/45-minute workouts were approved by the owner on 2026-12-07 at #182 `7350b1b`, and the
+> generated payload (SHA-256 `1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35`, recovery
+> `5e16c38b7a4e1f8b85a022167a179ee3f65247c21294c80f3871a3dc4c6d8dc4`) passed PostgreSQL 17.6 validation (fixtures run
+> 48472983963). **That approved file lives only on #182 (draft, unmerged); the p5_4 file currently on `main`
+> (`1c2ebbb2…`) is the older, un-revised payload and must NOT be applied.** p5_4 still needs its own approval, naming the
+> exact hash. Design and isolated test: `docs/adaptive-programs-phase5-storage.md` (94/94).
 
 Each migration is applied only after its own explicit approval, in order p5_1 → p5_2 → p5_3, each
 through `apply_migration` (tracked), never `execute_sql`. Immediately before each one, its own
@@ -37,7 +41,7 @@ policy sets exactly as in §0; RLS on and not forced.
 | **p5_1** | `20261210183917` (was `20261205231336` before release 3) | absent (index name free) | absent | `8e0f8696…ee10` (original) |
 | **p5_2** | p5_1's version (recorded at apply) | present, exactly as p5_1 verifies it (one policy, `authenticated:SELECT`, definer helper not executable by `anon`), **0 rows** | absent | original |
 | **p5_3** | p5_2's version | as before p5_2, still 0 rows | present: `text[]`, nullable, no default | original (p5_3 itself refuses anything else, and accepts the complete post-text only as a replay) |
-| **p5_4** (held) | p5_3's version | as before p5_3 | present | the reviewed post-p5_3 text |
+| **p5_4** (approved programming, own approval pending) | `20261210193455` (p5_3's version) | as before p5_3 | present | the reviewed post-p5_3 text |
 
 A step whose own preconditions do not hold is not applied: the deviation is reported for review. Each file
 also enforces its preconditions itself and aborts with nothing changed.
@@ -135,5 +139,4 @@ exposed schemas (Supabase → API settings). p5_3 is applied only after this rev
   the reviewed text captured locally byte for byte. If 17 printed the new variant policy differently,
   p5_1's own verification would **abort and roll back** (fail-safe), and the pinned text would be
   re-captured and reviewed. It cannot apply a wrong policy.
-- **p5_4 is held.** It must be regenerated from the revised length plans (owner decision 2026-12-06,
-  never over the selected duration) and re-reviewed before its approval is requested.
+- **p5_4 is no longer held for programming** (reconciled 2026-12-10, see the status above). It remains unapplied and needs its own approval for the exact validated payload, after the stage preconditions are re-read.
