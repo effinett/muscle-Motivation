@@ -14,7 +14,8 @@ through `apply_migration` (tracked), never `execute_sql`. Immediately before eac
 
 | Check | Expected | Production |
 |---|---|---|
-| Latest applied migration | `20261205231336` (catalog release 2) | `20261205231336` ✓ |
+| Latest applied migration | `20261210183917` (catalog release 3, applied 2026-12-10; was `20261205231336`, release 2, at the 2026-12-06 read) | re-read immediately before each step; as of 2026-12-10 `20261210183917` ✓ |
+| `public.exercises` | 187 rows, 64 Bodyweight, sorted-id md5 `77ff364e3477aeb2761242c3a23a7c15` (release 3; was 177 rows) | 187 ✓ (verified 2026-12-10). The p5 files read no exercise row except p5_4's reference check, whose 51 exercises are all original rows |
 | PostgreSQL | — | 17.6 (the isolated test ran on 16; see §4) |
 | `program_routine_variants`, schema `mm_private`, helper `mm_private.platform_routine_published(uuid)`, index name `program_routine_variants_routine_id_idx` | absent | absent ✓ |
 | Dependencies: `program_routines`, `workout_templates`, `programs`, `purchases`, `profiles`, `public.set_updated_at()`, `gen_random_uuid()` | present | present ✓ |
@@ -24,6 +25,8 @@ through `apply_migration` (tracked), never `execute_sql`. Immediately before eac
 | `workout_templates_select` expression (md5) | `8e0f8696a1da865d4f21b75766c8ee10` (= the reviewed `SELECT_POLICY_BEFORE`) | `8e0f8696…ee10` ✓ |
 | Row-level security on `workout_templates`, `program_routines`, `profiles` | on, not forced | on, not forced ✓ |
 
+> **2026-12-10 update (documentation only):** catalog release 3 changed the latest migration and the catalog size. No p5 SQL file was edited, no check was weakened, and the validated hashes stand; none of the p5 files compares against the latest migration version or the exercise count (they check their own objects). The 2026-12-06 evidence below (94/94 on the 177-row catalog) carries forward because the ten additions are unreferenced by p5_4. Rerun this table read-only immediately before any step.
+
 ## 0a. Stage preconditions (re-checked immediately before each step)
 
 The common rows hold at every stage: dependencies present; `workout_templates` and `program_routines`
@@ -31,7 +34,7 @@ policy sets exactly as in §0; RLS on and not forced.
 
 | Before | Latest migration is | `program_routine_variants`, `mm_private`, helper | `profiles.equipment` | `workout_templates_select` md5 |
 |---|---|---|---|---|
-| **p5_1** | `20261205231336` | absent (index name free) | absent | `8e0f8696…ee10` (original) |
+| **p5_1** | `20261210183917` (was `20261205231336` before release 3) | absent (index name free) | absent | `8e0f8696…ee10` (original) |
 | **p5_2** | p5_1's version (recorded at apply) | present, exactly as p5_1 verifies it (one policy, `authenticated:SELECT`, definer helper not executable by `anon`), **0 rows** | absent | original |
 | **p5_3** | p5_2's version | as before p5_2, still 0 rows | present: `text[]`, nullable, no default | original (p5_3 itself refuses anything else, and accepts the complete post-text only as a replay) |
 | **p5_4** (held) | p5_3's version | as before p5_3 | present | the reviewed post-p5_3 text |
