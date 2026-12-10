@@ -270,6 +270,16 @@
     return canPerform(exerciseId, inventory);
   }
 
+  // Phase 6 (roadmap §10.16c): the ONE equipment gate Swap (candidateFilter) and the exercise picker
+  // share, so neither re-derives "can this person do it?". A row predicate; fails closed on a missing
+  // row or id. Not wired into any page until the adaptive flag and profiles.equipment exist.
+  function equipmentCandidateFilter(setup, inventory) {
+    var inv = asInventory(inventory);
+    return function (row) {
+      return !!row && row.id != null && allowedInSetup(row.id, setup, inv);
+    };
+  }
+
   // ── Experience rules (R2, R13): never read equipment ──────────────────────
   var EXPERIENCE_RULES = freezeDeep({
     beginner: { level: 'foundation', rampWeeks: 2, beginnerOptions: true, effort: 'Stop 2–3 reps short of failure.' },
@@ -831,6 +841,7 @@
     hasHomeMinimum: hasHomeMinimum,
     canPerform: canPerform,
     allowedInSetup: allowedInSetup,
+    equipmentCandidateFilter: equipmentCandidateFilter,
     experienceRulesApply: experienceRulesApply,
     applyExperience: applyExperience,
     adaptForEquipment: adaptForEquipment,

@@ -454,3 +454,36 @@ test('household alternatives exist only for items where every requiring exercise
   }
 });
 
+
+// ── Phase 6: one shared equipment gate for Swap and the picker ───────────────
+test('phase 6: equipmentCandidateFilter is exactly allowedInSetup, fail-closed', () => {
+  const rows = Object.values(CATALOG);
+  for (const c of PV.TEST_CONFIGURATIONS) {
+    for (const setup of ['home', 'bodyweight', 'gym']) {
+      const f = PV.equipmentCandidateFilter(setup, c.items);
+      for (const r of rows) assert.strictEqual(f(r), PV.allowedInSetup(r.id, setup, c.items), setup + ' ' + c.id + ' ' + r.name);
+    }
+  }
+  const f = PV.equipmentCandidateFilter('home', CONFIG.D);
+  assert.strictEqual(f(null), false);
+  assert.strictEqual(f({ name: 'Push-Up' }), false, 'no id → not offered');
+  assert.strictEqual(f({ id: id('Barbell Back Squat') }), false);
+  assert.strictEqual(f({ id: id('Push-Up') }), true);
+  assert.strictEqual(PV.equipmentCandidateFilter('bodyweight', 'full_gym')({ id: id('Barbell Back Squat') }), false,
+    'the bodyweight setup stays equipment-free whatever is owned');
+});
+
+test('phase 6: the picker applies the same filter; omitted → unchanged', () => {
+  const EXC = require('./exercise-core.js');
+  const index = EXC.createExerciseIndex(Object.values(CATALOG));
+  const customs = [{ id: 'c1', name: 'My Band Thing', category: 'Back' }];
+  const run = (o) => EF.runDiscovery(Object.assign({ index, customs, limit: 400 }, o));
+  const f = PV.equipmentCandidateFilter('home', CONFIG.D);
+  for (const query of ['', 'press', 'row']) {
+    const base = run({ query }), gated = run({ query, candidateFilter: f });
+    assert.deepStrictEqual(run({ query, candidateFilter: 'nope' }).rows, base.rows, 'non-function ignored');
+    const kept = base.rows.filter((r) => !r.isCustom && f(r.exercise) === true).map((r) => r.id);
+    assert.deepStrictEqual(gated.rows.map((r) => r.id), kept, 'same order, only performable rows: ' + query);
+    assert.ok(gated.rows.every((r) => !r.isCustom), 'customs excluded under the gate');
+  }
+});
