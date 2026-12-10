@@ -611,3 +611,9 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **Not built (gated):** variant loading, `profiles.equipment` read (column absent until p5_2), Profile checklist, today-only switch UI.
 - **Approvals pending (owner):** exact-head merges of #185 and #197; catalog release 3 SQL/migration/publication/Gym Visual; p5_1 API-exposure confirmation; decisions listed in (i) and #199 (customs excluded in restricted sessions; home profile without dumbbells gets the equipment-free setup).
 - **Owner (agent):** Claude on #185, #197, #198, #199. **Next:** read CI on #199; then wait for approvals.
+
+## Checkpoint 2026-12-10 (k) — Codex delta review
+
+- Recovered Claude's entries through (j) at `fbcf989`; Codex is writing the handoff for this review. Feature branches remain review inputs. Confirmed GitHub's merged records and ancestry: #195 `11274e4` → `b9d2464`, #196 `b41acdf` → `3cf36aa` (current main).
+- Exact-head Continuous Evaluation is green on #185 `ab72760` (48577995961), #197 `3183f50` (48578688915), #198 `309f96c` (48583023737) and #199 `339a1cb` (48584500224). #185's exact head is behind the #196 merge, despite the earlier clean status. Verify the final integration against current main before an owner merge decision.
+- Next: nutrition delta and targeted browser-state tests, catalog payload and coaching review, then Phase 6 wiring. The p5_1 exposed-schema hold carries forward. No production action authorized.
