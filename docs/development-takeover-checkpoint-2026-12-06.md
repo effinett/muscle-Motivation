@@ -736,3 +736,12 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 2. **Data:** apply `phase_439h_home_catalog_additions_3.sql` (sha256 `8a87219bf8cd01fc10f2fdd3fba1829378553844c5b0a57d0a9f694f754f66c3`) via `apply_migration` — 177 → 187 exercises. Needs your separate approval; recovery file sha256 `a5d71a2bedd999a8200c46eac42d5ed61daf76018f2f70f70250714bec237d81` stays staged, not executed.
 3. **Then #178** (Band Chest Press gate) — only after the data is applied.
 4. Publication of any Program and the Gym Visual stay separate decisions. Flags remain off.
+
+### (p) 2026-12-10 — Release 3 shipped and applied (agent: Claude Code)
+
+- **#198** `d70cd45…` merged after confirming current-main compatibility (trial merge onto main `d0b57d5`: full suite green except the 4 local SDK-missing tests; exercise strict 259/259) → main `7d8f338aa04d755726ec417f699f95cebcfacf98`. `verify` success and Vercel deployment completed before any data change.
+- **Production catalog applied** via `apply_migration` (project MM1, PostgreSQL 17.6.1): migration `20261210183917 phase_439h_home_catalog_additions_3`, body byte-identical to the approved file (sha256 `8a87219b…66c3`, verified before sending). Preconditions checked first: 177 rows, `Band Chest Press` the only existing name among the new ones, release 2 the latest migration. The migration's own guards (md5/fingerprint) passed and it committed.
+- **Verified live:** 187 rows, 64 Bodyweight, sorted-id md5 `77ff364e3477aeb2761242c3a23a7c15` (matches expected), all 10 new ids present, `step up` alias removed from Dumbbell Step-Up. Recovery SQL not executed.
+- **#200** (docs, `7e09647`, `verify` green, not merged): survey now reads the full 187 catalog (gap exercises 28 → 24), release-3 doc status = applied, Phase 5 storage notes updated (p5_4's 51 referenced exercises are all original rows, so prior evidence carries forward).
+- **#178** prepared at `d8c81fef6be43ce21a1312c5f33d32c512648f6c`: merged current main (one test-file conflict resolved by keeping both tests), updated the release-3 sequencing test to assert the final bands-only-or-bands+anchor gate; `verify` success, mergeable clean. Awaiting separate exact-head approval.
+- No other merges, flags, activation, recovery or production changes. p5_1 still held.
