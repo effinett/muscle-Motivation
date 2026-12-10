@@ -36,13 +36,21 @@ echo "combined_sql_sha256=$(sha256sum "$OUT/combined.sql" | cut -d' ' -f1)"
 echo "migration_sha256=$(sha256sum "$MIG" | cut -d' ' -f1)"
 echo "boundary_migration_sha256=$(sha256sum "$MIG2" | cut -d' ' -f1)"
 MM_EXPECTED_USER_TRIGGERS=food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision WORK="$OUT/harness" APP="$APP" PGBIN="$PGBIN" EXTRA_SQL="$OUT/combined.sql" \
-  bash "$HARNESS/run-isolated.sh" $MODE >"$OUT/harness.out" 2>&1 || true
+  bash "$HARNESS/run-isolated.sh" $MODE >"$OUT/harness.out" 2>&1 || hrc=$?
+# The harness's exit status is not authoritative on its own (its final summary grep expects one
+# reporter format), so the suite's verdict is read from what the harness records in its log:
+# Node's own exit status ("exit=N", written right after node --test) and the summary counts, in
+# either reporter format (TAP "# pass N" or spec "ℹ pass N"). All must agree (review 2026-12-09).
 LOG="$OUT/harness/evidence/nutrition-db.log"
 [ -f "$LOG" ] || { tail -20 "$OUT/harness.out"; echo 'FAIL harness did not reach the nutrition suite'; exit 1; }
-grep -q '^not ok ' "$LOG" && { grep -E '^not ok|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
-grep -oE 'PASS [TRBNEMF][0-9][^"]*' "$OUT/harness.out" | sort -u
-grep -E '^# (tests|pass|fail|skipped)' "$LOG"
-[ "$(grep -oE 'PASS [TRBNEMF][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 38 ] || { echo 'FAIL missing SQL checks'; exit 1; }
+count() { grep -E "^(# |ℹ )$1 [0-9]+$" "$LOG" | tail -1 | grep -oE '[0-9]+$' || echo missing; }
+s_exit=$(grep -E '^exit=[0-9]+$' "$LOG" | tail -1 | cut -d= -f2); s_tests=$(count tests); s_pass=$(count pass); s_fail=$(count fail)
+echo "suite exit=${s_exit:-missing} tests=$s_tests pass=$s_pass fail=$s_fail harness_rc=${hrc:-0}"
+[ "${s_exit:-}" = 0 ] && [ "$s_tests" = 16 ] && [ "$s_pass" = 16 ] && [ "$s_fail" = 0 ] \
+  || { grep -E '^not ok|^✖|error:' "$LOG" | head; echo 'FAIL nutrition suite'; exit 1; }
+# A check counts only from the server's own NOTICE line, never from echoed SQL source in an error context.
+grep -oE 'NOTICE:  PASS [TRBNEMF][0-9][^"]*' "$OUT/harness.out" | sed 's/^NOTICE:  //' | sort -u
+[ "$(grep -oE 'NOTICE:  PASS [TRBNEMF][0-9]+c?' "$OUT/harness.out" | sort -u | wc -l)" = 38 ] || { echo 'FAIL missing SQL checks'; exit 1; }
 
 # Concurrency on its own cluster.
 W="$OUT/conc"; mkdir -p "$W/sock"; export PATH="$PGBIN:$PATH"
@@ -69,7 +77,8 @@ stale=$($P -Atc "BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request
   SELECT count(*) FROM u; COMMIT;" | grep -E '^[0-9]+$')
 [ "$stale" = 0 ] || { echo "FAIL C2 stale token updated $stale rows"; exit 1; }
 echo 'PASS C2 an update conditioned on the stale revision changes nothing'
-if $P -f "$ENF" >/dev/null 2>&1; then echo 'FAIL C0 enforcement applied without the boundary'; exit 1; fi
+if $P -f "$ENF" >"$W/c0.out" 2>&1; then echo 'FAIL C0 enforcement applied without the boundary'; exit 1; fi
+grep -q 'Apply nutrition_write_boundary_v1 before enforcement' "$W/c0.out" || { echo 'FAIL C0 refused for another reason'; exit 1; }
 echo 'PASS C0 enforcement refuses to apply before the boundary exists'
 $P -f "$MIG2" >/dev/null
 $P -c "INSERT INTO public.food_logs (id,user_id,name,meal,date) VALUES
