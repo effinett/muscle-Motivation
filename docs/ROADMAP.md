@@ -2443,6 +2443,11 @@ the critical path (§13), coordinated with TX-2 where both touch the workout pag
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
 
+**Audit proposal (2026-12-06):** `docs/offline-workout-architecture-audit.md` records the current
+network-dependent startup and write paths and proposes an account-scoped, transactional local workout
+and idempotent sync design. It is for review, not an implementation approval; device validation,
+security decisions and the cache-policy approval above remain open.
+
 # 11. PROTECTED FUTURE COMMITMENTS
 
 These are explicitly retained. They may **move between phases with approval**. They may **not** silently
