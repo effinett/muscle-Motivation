@@ -35,7 +35,7 @@ global.supabaseClient = {
 };
 
 // Page load order: shared core, ranking, memory, meal, then nutrition.js.
-['food-core.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 

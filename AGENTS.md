@@ -324,9 +324,6 @@ global and in Node via a guarded `module.exports`, and is covered by its own `<m
 | `exercise-log.js` (4.2.1J–K) | Logged identity, chronology, set sanitization | ID-first identity (canonical > custom > legacy name). Customs never inherit canonical history. PR uniqueness is identity-aware; legacy rows are never guessed. |
 | `personalization-core.js` (4.3.7) | "What did we build for this person?" | Derived, not generated — no AI. Computes **no** nutrition math (reads stored targets). Lexicographic ranking, stable reason codes. Recommendation ≠ access ≠ enrolment; nothing writes. No personalization table. |
 | `analytics-core.js` (4.3.7G) | Onboarding funnel only | No user id, no profile data, by construction. `funnel_events` is write-only from browsers. Adding an event means changing the client allowlist **and** the RLS check. Never awaited; never breaks the product. Not a general analytics platform. |
-| `session-equipment.js` (4.3.9H phase 6, draft, off) | "What may this person pick in this workout?" | ONE context for Swap, picker, shortcuts, fallback list and the final Add/Swap commit — no site re-derives equipment. Everything unprovable is denied (customs, unresolved names, missing entitlement, invalid setup). Equipment-free Programs are decided exactly as before; adaptive rules need the flag AND an adaptive session AND `entitled === true`. NULL `profiles.equipment` (derive from `gym_access`) is never the same as `[]` (owns nothing). |
-| `equipment-checklist.js` (4.3.9H phase 6, draft, off) | Profile equipment checklist model | Pure. NULL (unanswered) is never `[]` (owns nothing); canonical order from `program-variants.js` `ITEMS`; `full_gym` is exclusive; states are immutable; a save writes `equipment` only when the flag is on AND the list changed. |
-| `session-loader.js` (4.3.9H phase 6, draft, off) | Which version of today's session to start (baseline / variant / blocked) | Pure, fetches nothing. Flag off or equipment-free Program → baseline. A started workout keeps its stored setup; today's choice never writes the profile. A failed variant load blocks when enabled — never a silent baseline. |
 | `workout-duration.js` (4.3.9G) | Workout length: estimate and build a session toward 30/45/60/90 min | Essentials are never cut or taken below their minimum sets, and keep full rest; a kept exercise changes only `sets`; added work comes only from the session's `length_plan`; a Train choice applies to one session and never writes `profiles.workout_minutes`; no plan → the session is unchanged. The detailed estimate (reps, both sides, setup) is opt-in per plan (`durationModel: 'detailed'`); without it the estimate is unchanged. |
 | `metrics.js`, `snapshot.js`, `weight.js`, `progression.js`, `schedules.js`, `workout-history.js` | Dashboard, weight trend, progressive overload, workout support | `progression.js` spec: `docs/progression-spec.md`; `analyze()` keeps exact parity when metadata is omitted. |
 ---
@@ -699,6 +696,17 @@ Small calorie surplus · Progressive overload · High protein · Consistent trai
     provenance is never stamped on it. It never enters search **ranking** (`foods`), and AI Quick Log,
     saved meals and the resolver never receive it. Do not widen this to other surfaces without Effi's
     approval.
+- **Planned nutrition validation (PR #159 and draft #185; not yet live):** Every external nutrition
+  source must pass the shared validation rule (`api/_panel.js`) at
+  the server boundary before ranking, caching or display** — permanent requirement for USDA,
+  Open Food Facts and any future provider (owner decision 2026-12-03). A missing energy value
+  is never treated as 0; label-derived panels must have calories that agree with their macros.
+  Manual entries are never blocked. Details: `docs/architecture.md` "Nutrition data validation".
+- **Planned quarantine procedure (PR #159 and draft #185; not yet live):** An external food
+  found inaccurate after it was saved is quarantined in `food-quarantine.js`,
+  never silently rewritten in history** — reuse paths refuse to re-log it, historical logs are
+  tagged, and stored definitions are corrected only with owner approval. Procedure:
+  `docs/architecture.md` "Inaccurate saved foods".
 - **All entries are confirmed by the user before saving.**
 - **All logged foods contribute to daily cal/protein/carb/fat/micronutrient tracking.**
 - **Food-logging surfaces (`Live` and `Planned`):**
