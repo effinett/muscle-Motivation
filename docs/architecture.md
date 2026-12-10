@@ -24,6 +24,15 @@ future one (voice, photo, AI Coach). It runs in two runtimes:
 **Rule:** no feature should contain its own food logic. New food behavior goes into `food-core.js`,
 is covered by `nutrition-resolve.test.js` and the benchmark corpus, and is consumed by every surface.
 
+**Draft v2 supplemental scaling (not activated).** `nuScaleSupplementalV2` is an additive, pure
+building block accepting explicit `fiber` and `sugar` values as finite nonnegative numbers or null,
+and a positive finite numeric quantity. It preserves null, scales known numbers to one decimal place,
+and rejects missing/invalid inputs. It has no production consumer; provider normalization, storage,
+replay, old-client compatibility and partial-total display remain unresolved. Existing v1 contracts and
+`nuScaleMacros` are unchanged. `food-core-supplemental-v2.test.js` checks
+`benchmarks/supplemental-v2-cases.jsonl` plus invalid inputs; these are isolated cases, not evidence of
+end-to-end preservation or acceptance of a future API contract.
+
 ### Shared Food-Ranking Core — `food-ranking.js` (`Live`, Phase 4.2.2)
 
 The pure candidate-reranking intelligence behind every food search — extracted from
@@ -62,6 +71,12 @@ The pure candidate-reranking intelligence behind every food search — extracted
   Every food passes `offToFood`, which accepts energy anywhere between "fiber and sugar alcohols count
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
+- **Provider values in member logs are client-asserted (review 2026-12-09, draft #192).** A stored
+  USDA / Open Food Facts value records which food the member picked, not proof of the provider's
+  numbers. The Coach, analytics and any cross-member feature must not treat them as verified provider
+  data or pool them as a reference dataset. A provider log with `grams` NULL passed only the
+  weight-free panel checks. Provable values need signed provider snapshots (not authorized).
+  Details: `docs/nutrition-write-boundary-release.md` §1.
 - **Nutrition data validation — PERMANENT REQUIREMENT (owner decision 2026-12-03; implementation in open PR #159 and draft #185, not yet live).** No externally
   sourced nutrition panel reaches a member unless it passes the shared rules in `api/_panel.js`.
   This binds every current and future external food data provider (USDA, Open Food Facts, any
