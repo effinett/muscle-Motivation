@@ -670,3 +670,8 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **#199** `feat/adaptive-p6-draft-integration` head `4b6e1a805a2eef3dc69f6023e3008638545bbe3f`, `verify` green. Gate fixes (`2dc5db3`): variant selection separate from per-exercise eligibility (bands-only home keeps band exercises); adaptive session fails closed if `SessionEquipment` fails to load. Milestone: `equipment-checklist.js` + Profile card, `session-loader.js`, Train today-only setup chips. All off (`ADAPTIVE_EQUIPMENT_GATE`, `PROFILE_EQUIPMENT_CHECKLIST` false); no storage writes.
 - **p5_1** still HELD (owner must confirm `mm_private` is not in the exposed API schemas).
 - **Next:** wait for owner decisions; real variant rows and the equipment column need p5_1–p5_4 approvals.
+
+### (n) 2026-12-10 — Codex milestone review and authorized #185 merge
+
+- Recovered (m) at `03bdf67`. Verified #185 `b446a08` contains current main `3cf36aa`, with no nutrition changes since previously reviewed `ab72760`; `verify` passed (48587689995). Effi approved that exact head. Marked ready and merged with an expected-head guard → `03d477b027df5b81c6a63ae24c7ff583fcf46cb1`. Normal production deployment verification pending. No other merge or production action taken.
+- Next: focused #197 retry checks and post-#185 integration, one draft catalog validation adaptation in the existing private fixtures repo, and #199 milestone checks. Prior PG 17.6 evidence carries forward. The approved fixture and reviewed container infrastructure already exist.
