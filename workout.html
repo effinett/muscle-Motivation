@@ -1625,6 +1625,9 @@
      Pure: it proposes candidates, the USER chooses, and this page performs the
      replacement. -->
 <script src="exercise-substitution.js"></script>
+<!-- Phase 6 draft (4.3.9H): the equipment gate every pick shares. Inert while ADAPTIVE_EQUIPMENT_GATE is off. -->
+<script src="program-variants.js"></script>
+<script src="session-equipment.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -3200,6 +3203,47 @@
   }
   var EQUIPMENT_FREE_BLOCKED = 'This is an equipment-free workout — choose an exercise from the list.';
 
+  // Phase 6 draft (roadmap 4.3.9H) — ONE session context for every pick. SessionEquipment decides what
+  // the person may choose (equipment-free Program today; their own equipment in an adaptive session once
+  // activation is approved). Swap ranking, picker rows, shortcuts, the fallback list and the commit paths
+  // all ask these helpers, so none re-derives it. ACTIVATION IS OFF: with the flag false no adaptive rule
+  // applies and an equipment-free Program is decided exactly as before. The profile is filled in by the
+  // loader that arrives with profiles.equipment (never read before that column exists).
+  var ADAPTIVE_EQUIPMENT_GATE = false;
+  var sessionProfile = { equipment: undefined, gym_access: null };
+  function sessionGate() {
+    if (typeof SessionEquipment === 'undefined') return null;
+    var w = currentWorkout || {};
+    return SessionEquipment.resolveContext({
+      enabled: ADAPTIVE_EQUIPMENT_GATE === true,
+      adaptive: w.adaptive_variant === true,
+      equipmentFreeProgram: equipmentFreeSlug(w.program_slug),
+      entitled: w.adaptive_entitled === true,
+      setup: w.today_setup,
+      profile: sessionProfile
+    });
+  }
+  // If the module failed to load, only today's equipment-free rule applies (and still fails closed).
+  function gateRestricts() { var g = sessionGate(); return g ? g.restricted : workoutEquipmentFree(); }
+  function pickerGateActive() { return pickTargetsWorkout() && gateRestricts(); }
+  function gateCatalogRow(id) {
+    return exerciseLibrary.find(function (e) { return !e.user_created && String(e.id) === String(id); }) || null;
+  }
+  function gateAllowsRow(row) {
+    var g = sessionGate();
+    return g ? SessionEquipment.canUseRow(g, row) : equipmentFreeRow(row);
+  }
+  function gateAllowsId(canonicalId) {
+    var g = sessionGate();
+    return g ? SessionEquipment.canUseId(g, canonicalId, gateCatalogRow) : equipmentFreeId(canonicalId);
+  }
+  function gateMessage() { var g = sessionGate(); return (g && g.message) || EQUIPMENT_FREE_BLOCKED; }
+  function gateDiscoveryOptions() {
+    if (!pickerGateActive()) return {};
+    var g = sessionGate();
+    return g ? SessionEquipment.discoveryOptions(g) : { equipmentFree: true };
+  }
+
   // §16 — completed work is never silently reattributed to a different exercise.
   function completedSetCount(ex) {
     if (!ex || !ex.sets) return 0;
@@ -3240,8 +3284,8 @@
     // Computed synchronously over the in-memory catalog — no request, no await.
     // In an equipment-free session only equipment-free candidates are ranked;
     // the source itself is still found in the full catalog.
-    var opts = (ctx.mode === 'workout' && workoutEquipmentFree())
-      ? { candidateFilter: equipmentFreeRow } : undefined;
+    var opts = (ctx.mode === 'workout' && gateRestricts())
+      ? { candidateFilter: gateAllowsRow } : undefined;
     var result = ExerciseSubstitution.findSubstitutions(ctx.ref, canonicalCatalog(), opts);
     renderExerciseSwap(ctx, result);
     MMSheet.open(document.getElementById('exerciseSwapModal'), {
@@ -3313,8 +3357,8 @@
     swapCtx = null;
     closeExerciseSwap();
     // Commit-boundary check for both a ranked candidate and a manual pick.
-    if (ctx.mode === 'workout' && workoutEquipmentFree() && !equipmentFreeId(resolvePickedId(name, canonicalId))) {
-      showToast(EQUIPMENT_FREE_BLOCKED);
+    if (ctx.mode === 'workout' && gateRestricts() && !gateAllowsId(resolvePickedId(name, canonicalId))) {
+      showToast(gateMessage());
       return;
     }
 
@@ -3628,8 +3672,8 @@
     // Phase 4.3.9B — an equipment-free session shows only equipment-free
     // shortcuts. A section the rule empties is omitted rather than shown with
     // its "nothing saved yet" copy, which would be untrue.
-    if (pickerEquipmentFree()) {
-      var allowed = function (it) { return equipmentFreeId(it.exerciseId); };
+    if (pickerGateActive()) {
+      var allowed = function (it) { return gateAllowsId(it.exerciseId); };
       favs = favs.filter(allowed);
       recents = recents.filter(allowed);
       return (favs.length ? shortcutSectionHtml('Favorites', favs, '') : '') +
@@ -3678,7 +3722,8 @@
     var shownNames = {}; // lowercased names already listed (dedupe + add-row check)
     var hint = '';
     var emptyHtml = '';
-    var equipmentFree = pickerEquipmentFree();   // Phase 4.3.9B
+    var gateActive = pickerGateActive();   // Phase 4.3.9B equipment-free; Phase 6 draft: the shared session gate
+    var gateOpts = gateDiscoveryOptions();
 
     if (typeof ExerciseFilters !== 'undefined' && exerciseIndex) {
       // Shared discovery (Phase 4.2.1I): the SAME ranked search (exercise-core
@@ -3690,7 +3735,8 @@
       var activeCustoms = exerciseLibrary.filter(function(e) { return e.user_created; });
       var disc = ExerciseFilters.runDiscovery({
         index: exerciseIndex, customs: activeCustoms, query: query, filters: pickerFilters, limit: 40,
-        equipmentFree: equipmentFree
+        equipmentFree: gateOpts.equipmentFree === true,
+        candidateFilter: gateOpts.candidateFilter
       });
       disc.rows.forEach(function(r) {
         shownNames[r.name.toLowerCase()] = 1;
@@ -3712,7 +3758,7 @@
       // Fallback: shared module unavailable — original substring filter, plus the
       // equipment-free rule (which then fails closed for an equipment-free session).
       exerciseLibrary.filter(function(e) {
-        if (equipmentFree && !equipmentFreeRow(e)) return false;   // never a back door
+        if (gateActive && !gateAllowsRow(e)) return false;   // never a back door
         return e.name.toLowerCase().includes(qKey) || (e.category || '').toLowerCase().includes(qKey);
       }).forEach(function(e) {
         shownNames[e.name.toLowerCase()] = 1;
@@ -3729,7 +3775,7 @@
     var addRow = '';
     // An equipment-free session never offers to create a custom: it carries no
     // equipment metadata, so it could not be proven equipment-free.
-    if (q && !equipmentFree && !shownNames[qKey] && !exerciseLibrary.find(function(e) { return e.name.toLowerCase() === qKey; })) {
+    if (q && !gateActive && !shownNames[qKey] && !exerciseLibrary.find(function(e) { return e.name.toLowerCase() === qKey; })) {
       addRow = '<button type="button" class="picker-item" data-name="' + esc(q) + '" data-id="" onclick="selectExercise(this.dataset.name, this.dataset.id)">' +
         '<div class="picker-item-text"><div class="picker-item-name">+ Add “' + esc(q) + '”</div>' +
         '<div class="picker-item-cat">Custom exercise</div></div>' +
@@ -3907,13 +3953,13 @@
       // null and silently turn a manual swap into a no-op.
       var pendingSwap = (pickerMode === 'swap') ? swapCtx : null;
       // Also read before closePicker(), which clears an abandoned swap context.
-      var equipmentFreePick = pickerEquipmentFree();
+      var gatePick = pickerGateActive();
       closePicker();
       var canonicalId = resolvePickedId(name, pickedId);
       // Phase 4.3.9B commit boundary: in an equipment-free session nothing that
       // is not a proven equipment-free catalog exercise is added — including a
       // typed name that resolves to a canonical exercise, and any custom.
-      if (equipmentFreePick && !equipmentFreeId(canonicalId)) { showToast(EQUIPMENT_FREE_BLOCKED); return; }
+      if (gatePick && !gateAllowsId(canonicalId)) { showToast(gateMessage()); return; }
       // Save any brand-new (non-library) exercise to the user's library so it's
       // reusable later. Dedupes internally — global/known names are no-ops.
       await saveUserExercise(name);
