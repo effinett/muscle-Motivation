@@ -2130,6 +2130,16 @@ activation.** **4.5-A cannot be recorded complete while any item below lacks an 
 disposition** — measured, waived with a named accepted risk, or launch held. "Non-blocking" never means
 "unrecorded".
 
+**Disposable database validation status (recorded 2026-12-09; nothing applied or activated):**
+- Production exercise catalog (MM1) fingerprints equal the approved reference fixture (owner-approved
+  read-only check, aggregates only).
+- Phase 5 real-fixture validation workflow: fixtures #2 `4327f8c`, independently reviewed, ready for
+  exact-head merge approval **with its stop step intact**; integrated synthetic rehearsal (fixtures #3
+  `49166c3`, run 48467620643) passed with negative cases. Lifting the stop step needs separate owner
+  approval after hardening R1–R5 and a fresh review. Trust boundary: trusted-writer model (owner, 2026-12-09).
+- Nutrition write boundary PG 17.6 workflow: fixtures #4 `c32d909`, pending independent review; not merged
+  or dispatched.
+
 **4.3.5 stays OPEN throughout.** The 2026-09-02 exception (§4) lets its debt run in parallel with 4.4,
 4.3.9-L, 4.5-I and 4.3.8; it closes nothing and weakens no requirement. **VD-C in particular remains open
 unless 4.3.5K's canonical acceptance criteria are demonstrably met and recorded — it is never closed by
