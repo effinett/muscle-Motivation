@@ -569,3 +569,23 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
   release-3 draft branch, this handoff branch. Codex does not push to them until handed over here.
 - **Next:** p5_1 read-only preconditions → apply → verify → record version; then #196 merge; then nutrition fixes;
   then release-3 draft.
+
+## Checkpoint 2026-12-10 (g) — p5_1 NOT applied (precondition unverifiable); #196 merged
+
+- **p5_1 held, nothing applied.** Read-only production preconditions on MM1 (PG 17.6.1, 2026-12-10 15:06 UTC) all
+  matched: latest migration `20261205231336`; `program_routine_variants`, `mm_private`, helper, index/constraint/
+  trigger names all absent; dependencies present; `profiles.equipment` absent (19 profiles); `workout_templates`
+  (4) and `program_routines` (1) policy sets exactly as §0; `workout_templates_select` md5 `8e0f8696…ee10`; RLS on,
+  not forced; file SHA-256 equals the approved `7d4feb78…434a`. Effective grants: default ACLs in `public` grant
+  arwdDxtm/X to anon/authenticated/service_role (the SQL revokes then grants SELECT to authenticated; no default ACL
+  on `mm_private`); nobody holds CREATE on `public` (PUBLIC, anon, authenticated, authenticator, service_role all
+  false); anon/authenticated inherit from no other role; all `public` tables owned by `postgres` (BYPASSRLS), which
+  will own the definer helper. **Could not verify: API exposed-schema exclusion.** `pgrst.db_schemas` is not a
+  database setting here; the API host is blocked by this session's network policy and `get_project` returns no API
+  config. The repo only states it as design intent. Per "stop if it cannot be verified", p5_1 was not applied.
+  **Owner action (either):** confirm in Supabase → API settings that `mm_private` is not in Exposed schemas
+  (default is `public, graphql_public`), or allow `igzvphmhyrdjjvzbxnuh.supabase.co` for this session so the
+  `Accept-Profile: mm_private` probe can run. Then say "apply p5_1" again; preconditions will be re-run first.
+- **#196 merged** at exact head `b41acdf` (verify green, `mergeable_state` clean, unwired) → main `3cf36aa`.
+- **Next (Claude):** nutrition fixes on #192 (insert identity scoping; `values_modified` on failed extras read), #185
+  prep against current main, then release-3 draft; Phase 6 integration continues on a new branch from main.
