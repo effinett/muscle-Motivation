@@ -24,8 +24,8 @@ expectation) then runs on the migrated table and must pass completely, with
 `food_logs.food_logs_set_edit_revision` named as the exact expected set of user triggers.
 
 **Evidence so far:** PostgreSQL **16.15** locally (2026-12-09): all checks pass; nutrition suite 16/16 with the explicit
-trigger expectation (15/16 without it — the negative control). PostgreSQL 17.6 has **not** been run; it belongs in the reviewed disposable
-workflow after fixtures #2 is approved.
+trigger expectation (15/16 without it — the negative control, which `run.sh` now fails in both Node reporter formats).
+PostgreSQL 17.6 has **not** been run; it belongs in the separate reviewed workflow (fixtures #4) after owner approval.
 
 **Still open (owner decisions in the design, not made here):** the trusted enforcement boundary for
 legacy clients' unguarded direct writes (this slice does not stop them overwriting a newer edit),
@@ -46,8 +46,9 @@ write rolls back everything (B9c control commits) · R2 slice-2 rollback removes
 concurrent creation of one reusable food: first wins, second conflicts · C4 concurrent edits of one
 log: first wins, second conflicts.
 
-**Gate:** `run.sh` passes only with exactly 38 SQL checks (T, R, B, N, E, M, F), 6 concurrency checks
-(C0–C5) and 7 end-to-end checks (I1–I7).
+**Gate:** `run.sh` passes only with exactly 38 SQL checks (T, R, B, N, E, M, F, counted from server
+`NOTICE:  PASS` lines), 6 concurrency checks (C0–C5), 7 end-to-end checks (I1–I7), and the persistence/RLS
+suite at exactly 16/16 with 0 failed, read from Node's recorded exit status and counts (TAP or spec).
 
 **Evidence (PostgreSQL 16.15, 2026-12-09, after both independent reviews):** 38 SQL + C0–C5 + I1–I7 pass; nutrition suite
 16/16 with `food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision` as the exact

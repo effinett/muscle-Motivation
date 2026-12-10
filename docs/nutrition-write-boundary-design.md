@@ -159,7 +159,8 @@ numbers ≤ 1,000,000 with ≤ 6 decimals, servings ≤ 10,000, dates 2000..toda
 safety limits only. Nutritional validity stays with the existing rules, now also applied at the
 write boundary: quarantine (`food-quarantine.js`) and the panel plausibility rule (`api/_panel.js`:
 `panelSane` for every provider panel, `energyAgrees` for label-derived panels, `computedEnergyPlausible`
-for USDA-computed ones) whenever the serving weight is known. Manual entries and personal versions are
+for USDA-computed ones) whenever the serving weight is known; when it is not, the weight-free rules
+still apply to the per-serving values (release doc §1). Manual entries and personal versions are
 the member's own values and are never blocked by plausibility.
 
 **Residual limits (documented, not hidden):**
@@ -172,7 +173,7 @@ the member's own values and are never blocked by plausibility.
 - With the flag off nothing changes for any member; the boundary columns are requested only with it.
 
 **Activation sequence (each step needs its own approval):** apply slice-1 then slice-2 migrations in a
-disposable environment and PostgreSQL 17.6 (fixtures #2 workflow) → apply to production → enable the
+disposable environment and PostgreSQL 17.6 (fixtures #4 workflow, kept separate from #2) → apply to production → enable the
 route and client flag for the test account → everyone → apply R2 monitor → when counts stay at zero,
 apply R3 enforcement (includes the permission change). Rollbacks run in reverse order; slice-1 recovery
 refuses while slice 2 is applied.

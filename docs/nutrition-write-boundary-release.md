@@ -5,6 +5,18 @@ activated. This document records the verification done before the package is pre
 approval, the exact staged release sequence, and which remaining items block release versus which
 are optional later improvements. Design and decisions: `docs/nutrition-write-boundary-design.md`.
 
+**Current verification state (single source; reconciled 2026-12-09):**
+
+| Item | Value |
+|---|---|
+| Package head (#192) | `f726411` |
+| Harness (#193) | `33c670e` |
+| PG16 gate (`run.sh --pg16`) | exactly **38 SQL** (T/R/B/N/E/M/F) + **6 concurrency** (C0–C5) + **7 end-to-end** (I1–I7), and the persistence/RLS suite **16/16, 0 failed**, read from Node's recorded exit status and counts in either reporter format. All pass; a planted 15/16 suite failure fails the run in both formats. |
+| CI `verify` | run 48464007143 on `f726411`: success (incl. `ai-food-parse`) |
+| PG 17.6 | not run. Separate workflow: fixtures #4 `c32d909` (allowlists `f726411` + `33c670e`), pending independent review; not merged or dispatched |
+| Independent reviews | §7 (SQL head), §7b (static), fixtures #4 follow-up (runner) — all findings fixed |
+
+
 ## 1. Provider-value authenticity (analysis only — no implementation without approval)
 
 **The limitation.** For a provider pick (USDA / Open Food Facts) the browser sends the per-serving
@@ -100,7 +112,7 @@ below; the harness is not a substitute.
 | # | Stage | Prerequisites | Action | Verification | Recovery |
 |---|---|---|---|---|---|
 | 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green on the exact head (manual `workflow_dispatch` run of the required workflow — §6) | — |
-| 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #2 approved and merged; a reviewed nutrition test configuration (the #2 allowlist covers #186/#185 only) | Run `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) with the #193 harness | The runner's own gate: exactly **38 SQL checks** (T, R, B, N, E, M, F incl. M2 monitor-failure and F5 rollback order), **6 concurrency checks** (C0–C5) and **7 end-to-end checks** (I1–I7), all PASS, plus suite 16/16. Any other count fails the stage. | n/a (disposable) |
+| 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #4 independently reviewed, merged and dispatched with owner approval (kept separate from #2's Adaptive Programs pin) | `validate-nutrition-boundary.yml`: `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) on the allowlisted #192 and #193 heads | The runner's own gate: exactly **38 SQL checks** (T, R, B, N, E, M, F incl. M2 monitor-failure and F5 rollback order), **6 concurrency checks** (C0–C5) and **7 end-to-end checks** (I1–I7), all PASS, plus the suite at exactly 16/16 with 0 failed (recorded exit 0). Any other result fails the stage. | n/a (disposable) |
 | 2 | Merge code to `main` (flags off) | Stage 1 green | Merge #189 → #192 stack (+#193) | CI green; production unchanged (flags off, columns not requested) | Revert merge |
 | 3 | Migration 1 — `nutrition_food_logs_edit_revision.sql` | Stage 2; backup/PITR confirmed | `apply_migration` | Column + trigger exist; sample legacy edit advances revision; app unchanged | `..._recovery.sql` |
 | 4 | Migration 2 — `nutrition_write_boundary_v1.sql` | Stage 3 | `apply_migration` | Functions exist, EXECUTE only service_role, no client grants; `values_modified` NULL on all rows | `nutrition_write_boundary_v1_recovery.sql` (before migration-1 recovery) |
@@ -117,9 +129,9 @@ applied. Disabling a flag does not undo data.
 
 **Release blockers (must be done before stage 7):**
 - Independent review of the final SQL head resolved (section 7).
-- PostgreSQL 17.6 validation (stage 1) — blocked on fixtures #2 approval and a reviewed nutrition test configuration.
+- PostgreSQL 17.6 validation (stage 1) — workflow drafted as fixtures #4 (`c32d909`); blocked on its independent review and the owner's approval to merge and dispatch.
 - Codex review of the complete package.
-- ~~CI `verify` on the exact head~~ **Done 2026-12-09:** the stack's PRs target other draft branches, so pull-request CI never ran on them. The required "Continuous Evaluation" workflow was run manually (`workflow_dispatch`, run 48461994148) on the #192 head `65e329a`, which already contains the current `main` (0 commits behind): all steps green, including `ai-food-parse` (not runnable in the local sandbox). No PR or merge was needed. It must be re-run on whatever head is finally approved.
+- ~~CI `verify` on the exact head~~ **Done 2026-12-09:** the stack's PRs target other draft branches, so pull-request CI never ran on them. The required "Continuous Evaluation" workflow was run manually (`workflow_dispatch`, run 48461994148) on the #192 head `65e329a`, which already contains the current `main` (0 commits behind): all steps green, including `ai-food-parse` (not runnable in the local sandbox). No PR or merge was needed. Latest: run 48464007143 on `f726411` — success. It must be re-run on whatever head is finally approved.
 - Real-device customer-experience testing (stage 6).
 
 **Optional future improvements (not blockers; each needs approval):**
@@ -159,7 +171,7 @@ authorization, the service-role-only boundary and enforcement were confirmed sou
 | 10 | Note | Deadlock possible between edit and insert touching the same reusable food. | Accepted — Postgres aborts one with 40P01; the route maps it to a retryable 503 and the retry succeeds. No data risk. | — |
 | 11 | Note | Provider values are client-asserted; plausibility checks are skipped when grams are unknown. | Accepted, documented in §1 (authenticity options) and §6 as optional hardening. | — |
 
-Re-verification after fixes (PostgreSQL 16.15, non-root): 37 SQL checks + C0–C5 concurrency + I1–I7
+Re-verification after these fixes (PostgreSQL 16.15, non-root; counts at that time, superseded by the current state at the top): 37 SQL checks + C0–C5 concurrency + I1–I7
 end-to-end, all pass; 123/124 Node test files pass (`ai-food-parse` skipped: `@anthropic-ai/sdk` not
 installable here — CI installs it); nutrition eval exit 0; food benchmark 100%; exercise 241/241.
 PostgreSQL 17.6 and CI `verify` remain open blockers (§6).
