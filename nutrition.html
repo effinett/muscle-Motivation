@@ -1289,9 +1289,13 @@
         if (!rows.length) continue;
         var items = await nuSnapshotMealItems(rows);
         var report = {};
-        total += await nuLogSavedMeal({ items: items }, NU_MEALS[i], currentDate, report);
+        // Each meal is a batch kept until every meal is done, so a retry after a partial copy skips the
+        // meals (and foods) that were already added instead of adding them again.
+        total += await nuLogSavedMeal({ items: items }, NU_MEALS[i], currentDate, report, {
+          batchKey: nuBatchKey('copy', [currentDate, NU_MEALS[i]], items), keepIntents: true });
         skipped = skipped.concat(report.skipped || []);
       }
+      nuBoundaryIntentsClear('copy:' + currentDate + ':');
       showToast('Copied yesterday — ' + total + (total === 1 ? ' food' : ' foods') + ' added.' + nuSkippedNote({ skipped: skipped }));
       await refresh();
       loadRecentChips();

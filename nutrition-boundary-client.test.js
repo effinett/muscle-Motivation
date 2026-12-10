@@ -33,7 +33,7 @@ function foodsTable(rev) {
     return q;
   };
 }
-test.afterEach(() => { delete global.NU_WRITE_BOUNDARY; supabaseClient.from = () => { throw new Error('DB must not be touched'); }; });
+test.afterEach(() => { delete global.NU_WRITE_BOUNDARY; global.nu_boundaryIntents = {}; global.nu_addIntent = null; supabaseClient.from = () => { throw new Error('DB must not be touched'); }; });
 
 test('flag off (default): the existing path runs and the route is never called', async () => {
   let fetched = false;
@@ -83,13 +83,13 @@ test('flag on: conflicts and failures return an actionable error (the form stays
 
 test('flag on: new manual entry is an idempotent insert — the same id is reused after a lost response', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertIds = {};
+  global.nu_boundaryIntents = {};
   foodsTable(null);
   const bodies = [];
   let n = 0;
   global.fetch = async (url, init) => { bodies.push(JSON.parse(init.body)); n++;
     if (n === 1) throw new Error('response lost'); return { json: async () => ({ status: 'already_saved', revision: '1' }) }; };
-  const e = entry({ id: null, existingSource: null, name: 'Shake' });
+  const e = entry({ id: null, existingSource: null, name: 'Shake', intent: 'add:t1' });
   const first = await nuSaveLog('u1', e);
   assert.match(first.error.message, /still in the form/);
   const second = await nuSaveLog('u1', e);
@@ -98,12 +98,12 @@ test('flag on: new manual entry is an idempotent insert — the same id is reuse
   assert.match(bodies[0].log_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.deepStrictEqual([bodies[0].action, bodies[0].food_revision, 'revision' in bodies[0], 'source' in bodies[0]],
     ['insert', 'absent', false, false]);
-  assert.deepStrictEqual(nu_boundaryInsertIds, {}, 'the pending id is dropped after success');
+  assert.deepStrictEqual(nu_boundaryIntents, {}, 'the pending intent is dropped after success');
 });
 
 test('insert identity is scoped to one entry: a different entry never reuses a lost response\'s id', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertIds = {};
+  global.nu_boundaryIntents = {};
   foodsTable(null);
   const sent = [];
   const committed = new Set();    // what the server would really hold
@@ -114,8 +114,8 @@ test('insert identity is scoped to one entry: a different entry never reuses a l
     if (lose) { lose = false; throw new Error('response lost after commit'); }
     return { json: async () => ({ status: had ? 'already_saved' : 'saved', revision: '1' }) };
   };
-  const a = entry({ id: null, existingSource: null, name: 'Shake' });
-  const b = entry({ id: null, existingSource: null, name: 'Banana' });
+  const a = entry({ id: null, existingSource: null, name: 'Shake', intent: 'add:a' });
+  const b = entry({ id: null, existingSource: null, name: 'Banana', intent: 'add:b' });
   assert.match((await nuSaveLog('u1', a)).error.message, /still in the form/);   // A committed, response lost
   assert.strictEqual((await nuSaveLog('u1', b)).error, null);                   // a different entry
   assert.notStrictEqual(sent[0].log_id, sent[1].log_id, 'B gets its own id');
@@ -127,7 +127,7 @@ test('insert identity is scoped to one entry: a different entry never reuses a l
 
 test('insert identity: a changed entry after a lost response gets a new id; identical batch items stay separate', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertIds = {};
+  global.nu_boundaryIntents = {};
   foodsTable(null);
   const sent = [];
   let lose = true;
@@ -136,12 +136,12 @@ test('insert identity: a changed entry after a lost response gets a new id; iden
     if (lose) { lose = false; throw new Error('response lost'); }
     return { json: async () => ({ status: 'saved', revision: '1' }) };
   };
-  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 200 }));
-  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 250 }));   // edited before retry
+  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 200, intent: 'add:x' }));
+  await nuSaveLog('u1', entry({ id: null, existingSource: null, name: 'Shake', calories: 250, intent: 'add:x' }));   // edited before retry
   assert.notStrictEqual(sent[0].log_id, sent[1].log_id, 'edited entry is a different logical entry');
-  const same = entry({ id: null, existingSource: null, name: 'Egg' });
-  await nuSaveLog('u1', same); await nuSaveLog('u1', same);                                           // two identical batch items, both saved
-  assert.notStrictEqual(sent[2].log_id, sent[3].log_id, 'a saved item never lends its id to the next identical item');
+  const same = (k) => entry({ id: null, existingSource: null, name: 'Egg', intent: k });
+  await nuSaveLog('u1', same('add:e1')); await nuSaveLog('u1', same('add:e1'));                       // saved, then the same intent again
+  assert.notStrictEqual(sent[2].log_id, sent[3].log_id, 'a saved entry never lends its id to the next identical entry');
 });
 
 test('snapshot keeps a known personal-edit marker when the optional extras read fails (Saved Meals / Copy Yesterday)', async () => {
@@ -176,7 +176,7 @@ test('snapshot keeps a known personal-edit marker when the optional extras read 
 
 test('flag on: provider pick insert carries an explicit source; unknown sugar stays null, zero stays zero', async () => {
   global.NU_WRITE_BOUNDARY = true;
-  global.nu_boundaryInsertIds = {};
+  global.nu_boundaryIntents = {};
   let body;
   global.fetch = async (u, init) => { body = JSON.parse(init.body); return { json: async () => ({ status: 'saved', revision: '1' }) }; };
   const src = { name: 'Banana, raw', usda_fdc_id: 173944, brand: null, serving_description: '1 medium', serving_amount: 1,
@@ -354,4 +354,165 @@ test('a community food reopened in the editable form saves changed values as the
   assert.strictEqual((js.match(/nuPendingBaselineCapture\(\);/g) || []).length, 2, 'both editable reopen paths capture a baseline');
   global.nu_pendingSource = null; nuPendingBaselineCapture();
   assert.strictEqual(nuPendingCustomized(), false);
+});
+
+/* ── Retry safety: one id per logical add intent and per batch position ───────────────────────── */
+// A stand-in for the route: dedupes by log id BEFORE it looks at any revision (as nutrition_insert_log_v1
+// does), then checks the reusable food's revision, which every committed manual insert advances.
+function server() {
+  const st = { rows: new Map(), rev: new Map(), sent: [], reads: 0, loseAfterCommit: new Set(), loseOnce: 0 };
+  supabaseClient.from = (t) => {
+    assert.strictEqual(t, 'foods');
+    let name = null;
+    const q = { select() { return q; }, eq(c, v) { if (c === 'name') name = v; return q; },
+      async maybeSingle() { st.reads++; return { data: st.rev.has(name) ? { edit_revision: st.rev.get(name) } : null, error: null }; } };
+    return q;
+  };
+  global.fetch = async (url, init) => {
+    const b = JSON.parse(init.body); st.sent.push(b);
+    let status;
+    if (st.rows.has(b.log_id)) status = 'already_saved';
+    else {
+      const cur = st.rev.has(b.name) ? String(st.rev.get(b.name)) : 'absent';
+      if (b.food_revision != null && b.food_revision !== cur) return { json: async () => ({ status: 'conflict', kind: 'food', message: 'changed' }) };
+      st.rows.set(b.log_id, b); st.rev.set(b.name, (st.rev.get(b.name) || 0) + 1); status = 'saved';
+    }
+    if (st.loseAfterCommit.has(st.sent.length)) throw new Error('response lost after commit');   // 1-based send number
+    return { json: async () => ({ status, revision: '1' }) };
+  };
+  return st;
+}
+const manual = (name, intent, over) => entry(Object.assign({ id: null, existingSource: null, name, intent }, over));
+
+test('retry (a): a lost response after commit re-sends the ORIGINAL request, not a re-read one — no duplicate', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(1);
+  const e = manual('Shake', 'add:a');
+  assert.match((await nuSaveLog('u1', e)).error.message, /still in the form/);
+  assert.strictEqual(st.rows.size, 1, 'the first attempt committed (and advanced the food revision)');
+  const readsBefore = st.reads;
+  assert.strictEqual((await nuSaveLog('u1', e)).error, null, 'the retry succeeds instead of conflicting on the moved revision');
+  assert.strictEqual(st.rows.size, 1, 'still exactly one entry');
+  assert.strictEqual(st.reads, readsBefore, 'the retry did not re-read the food revision');
+  assert.deepStrictEqual(st.sent[1], st.sent[0], 'the retry body is the original request, byte for byte');
+});
+
+test('negative control (a): a retry that loses the original identity duplicates — the simulator catches it', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(1);
+  await nuSaveLog('u1', manual('Shake', 'add:a1'));            // committed, response lost
+  const r = await nuSaveLog('u1', manual('Shake', 'add:a2'));  // a retry that lost the original identity
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(st.rows.size, 2, 'a fresh id plus the re-read revision stores the entry twice');
+});
+
+test('retry (b): simultaneous independent entries with identical payloads stay separate', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server();
+  const results = await Promise.all([nuSaveLog('u1', manual('Egg', 'add:p', { id: null })),
+    nuSaveLog('u1', manual('Egg', 'add:q', { id: null }))]);
+  assert.ok(results.every((r) => r.error == null || r.error.code === 'NU_BOUNDARY_CONFLICT'));
+  // Both read the same revision, so the second is refused by the revision check, never merged into the first:
+  assert.ok(new Set(st.sent.map((b) => b.log_id)).size === 2, 'two intents, two ids');
+  const again = await nuSaveLog('u1', manual('Egg', 'add:r'));
+  assert.strictEqual(again.error, null);
+  assert.ok(new Set(st.sent.map((b) => b.log_id)).size === 3, 'an intentional identical entry later is its own entry');
+});
+
+test('retry (b): nuSave called twice at once never shares one intent; a failed save hands its intent back', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  global.showToast = () => {}; global.MMSheet = { open() {}, close() {} };
+  global.CustomEvent = function () {}; global.dispatchEvent = () => {};
+  global.nu_modalDate = '2026-12-02'; global.nu_pendingSource = null; global.nu_existingSource = null;
+  const set = { nuName: 'Egg', nuMeal: 'breakfast', nuServings: '1', nuCalories: '70', nuProtein: '6', nuCarbs: '0', nuFat: '5', nuFoodId: '' };
+  Object.keys(set).forEach((k) => { el(k).value = set[k]; });
+  const st = server();
+  await Promise.all([nuSave(), nuSave()]);
+  assert.strictEqual(new Set(st.sent.map((b) => b.log_id)).size, st.sent.length, 'concurrent saves carry different ids');
+  // A failed save: the same add retried keeps its id.
+  global.nu_boundaryIntents = {}; st.sent.length = 0; st.rows.clear(); st.rev.clear(); st.loseAfterCommit.add(1);
+  await nuSave();
+  await nuSave();
+  assert.strictEqual(st.sent[0].log_id, st.sent[1].log_id, 'the retry of a failed save re-sends the same add');
+  assert.strictEqual(st.rows.size, 1);
+  await nuSave();   // saved already: this is a NEW add, deliberately identical
+  assert.strictEqual(st.rows.size, 2, 'an intentional identical entry after a saved one is a second entry');
+});
+
+const mealItems = (names) => names.map((n) => ({ name: n, servings: 1, calories: 50, protein: 1, carbs: 5, fat: 1 }));
+
+test('retry (c): a partially saved Saved Meal batch resumes — completed items are never added twice', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(2);   // item B commits, its response is lost
+  const meal = { id: 'sm1', items: mealItems(['Rice', 'Chicken', 'Broccoli']) };
+  await assert.rejects(nuLogSavedMeal(meal, 'lunch', '2026-12-02'), /still in the form/);
+  assert.strictEqual(st.rows.size, 2, 'Rice and Chicken committed');
+  const n = await nuLogSavedMeal(meal, 'lunch', '2026-12-02');
+  assert.strictEqual(n, 3);
+  assert.strictEqual(st.rows.size, 3, 'the retry finished the batch: three entries, no duplicates');
+  assert.strictEqual(st.sent.filter((b) => b.name === 'Rice').length, 1, 'Rice was not re-sent');
+  assert.strictEqual(new Set(st.sent.filter((b) => b.name === 'Chicken').map((b) => b.log_id)).size, 1, 'Chicken reused its id');
+  assert.deepStrictEqual(nu_boundaryIntents, {}, 'a finished batch leaves no records');
+});
+
+test('retry (c): identical foods inside one batch are separate entries, and adding the same meal again is a new add', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server();
+  const meal = { id: 'sm2', items: mealItems(['Egg', 'Egg', 'Egg']) };
+  st.rev.set('Egg', 0);   // revisions advance per commit, so each position reads the then-current value
+  await nuLogSavedMeal(meal, 'breakfast', '2026-12-02');
+  assert.strictEqual(st.rows.size, 3, 'three identical items are three entries');
+  await nuLogSavedMeal(meal, 'breakfast', '2026-12-02');
+  assert.strictEqual(st.rows.size, 6, 'after a completed batch, the same meal added again is intentional');
+});
+
+test('negative control (c): without the batch records every retry would re-add the finished items', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(2);
+  const meal = { id: 'sm3', items: mealItems(['Rice', 'Chicken']) };
+  await assert.rejects(nuLogSavedMeal(meal, 'lunch', '2026-12-02'));
+  global.nu_boundaryIntents = {};   // what the old client had: no memory of the batch
+  await nuLogSavedMeal(meal, 'lunch', '2026-12-02').catch(() => {});
+  assert.ok(st.sent.filter((b) => b.name === 'Rice').length > 1, 'Rice is re-sent when the batch memory is lost');
+});
+
+test('retry (c): AI Quick Log batch resumes at the unsaved position', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(2);
+  const food = (n) => ({ name: n, usda_fdc_id: null, brand: null, raw: null });
+  const items = ['Oats', 'Milk', 'Banana'].map((n) => ({ food: food(n), servings: 1, perUnit: { calories: 100, protein: 3, carbs: 20, fat: 1 } }));
+  await assert.rejects(nuAiLogItems(items, 'breakfast', '2026-12-02'));
+  assert.strictEqual(st.rows.size, 2);
+  assert.strictEqual(await nuAiLogItems(items, 'breakfast', '2026-12-02'), 3);
+  assert.strictEqual(st.rows.size, 3);
+  assert.strictEqual(st.sent.filter((b) => b.name === 'Oats').length, 1);
+});
+
+test('retry (c): Copy Yesterday style — meals share one operation, finished meals are skipped on retry', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.loseAfterCommit.add(2);   // lunch's item commits, response lost
+  const run = async () => {
+    const b = mealItems(['Oats']), l = mealItems(['Rice']);
+    await nuLogSavedMeal({ items: b }, 'breakfast', '2026-12-03', {}, { batchKey: nuBatchKey('copy', ['2026-12-03', 'breakfast'], b), keepIntents: true });
+    await nuLogSavedMeal({ items: l }, 'lunch', '2026-12-03', {}, { batchKey: nuBatchKey('copy', ['2026-12-03', 'lunch'], l), keepIntents: true });
+    nuBoundaryIntentsClear('copy:2026-12-03:');
+  };
+  await assert.rejects(run());
+  await run();
+  assert.strictEqual(st.rows.size, 2, 'breakfast and lunch once each');
+  assert.strictEqual(st.sent.filter((b) => b.name === 'Oats').length, 1, 'breakfast was not re-sent');
+  assert.deepStrictEqual(nu_boundaryIntents, {});
+});
+
+test('definite refusals drop the intent so the retry re-reads; ambiguous failures keep it', async () => {
+  global.NU_WRITE_BOUNDARY = true;
+  const st = server(); st.rev.set('Shake', 3);
+  st.rev.set('Shake', 4); const e = manual('Shake', 'add:z');
+  foodsTable(3);   // stale read → conflict
+  global.fetch = async () => ({ json: async () => ({ status: 'conflict', kind: 'food', message: 'changed' }) });
+  await nuSaveLog('u1', e);
+  assert.deepStrictEqual(nu_boundaryIntents, {}, 'a refusal stored nothing; its request is not replayed');
+  global.fetch = async () => ({ json: async () => ({ status: 'unavailable' }) });
+  await nuSaveLog('u1', e);
+  assert.strictEqual(Object.keys(nu_boundaryIntents).length, 1, 'an unknown outcome keeps the original request');
 });
