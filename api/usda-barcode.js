@@ -17,8 +17,9 @@
 // Env: USDA_API_KEY (DEMO_KEY fallback for local/dev only) + SUPABASE_URL +
 // SUPABASE_ANON_KEY — same as the other USDA routes. Key never reaches the browser.
 
-const { trimFood } = require('./usda-search.js')._internals;
+const { trimFood, usablePanel } = require('./usda-search.js')._internals;
 const { offToFood, OFF_USER_AGENT } = require('./_off.js');
+const quarantine = require('../food-quarantine.js');
 
 const SUPABASE_URL      = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -130,7 +131,9 @@ async function lookupOpenFoodFacts(code) {
         const d = await r.json();
         settled = true;
         // Exact-barcode guard, zero-pad insensitive — same rule as the USDA path.
-        if (d && d.status === 1 && d.product && gtinKey(d.code || d.product.code || digits) === key) {
+        if (d && d.status === 1 && d.product && [d.code, d.product.code].some(Boolean) && [d.code, d.product.code].every(function (v) {
+          return !v || gtinKey(v) === key;
+        })) {
           food = offToFood(d.product, digits);
         }
       }
@@ -158,7 +161,8 @@ async function lookupBarcode(code) {
     const r = await fetch(url);
     if (!r.ok) { const e = new Error('upstream'); e.status = r.status; throw e; }
     const d = await r.json();
-    return Array.isArray(d.foods) ? d.foods : [];
+    if (!d || !Array.isArray(d.foods)) throw new Error('invalid USDA response');
+    return d.foods;
   }));
 
   if (results.every((r) => r.status === 'rejected')) {
@@ -177,19 +181,32 @@ async function lookupBarcode(code) {
   // Merge, keep only EXACT barcode matches (zero-pad insensitive), dedupe by fdcId.
   const seen = new Set();
   const matches = [];
+  let quarantinedExact = false;
   results.forEach((r) => {
     if (r.status !== 'fulfilled') return;
     r.value.forEach((f) => {
       if (seen.has(f.fdcId)) return;
       if (gtinKey(f.gtinUpc) !== key) return;
+      if (quarantine.nqIsQuarantined(f)) { quarantinedExact = true; return; }
       seen.add(f.fdcId);
+      // A USDA label whose calories disagree with its macros (or report none)
+      // would log wrong numbers — treat it as no USDA match (shared rule).
+      if (!usablePanel(f)) return;
       f._trim = trimFood(f);
       matches.push(f);
     });
   });
 
   // USDA has no product for this barcode → try Open Food Facts (unverified).
-  if (!matches.length) return { status: 200, body: { food: await lookupOpenFoodFacts(code) } };
+  if (!matches.length) {
+    if (quarantinedExact) return { status: 200, body: { food: null } };
+    // A failed padding-variant query is not a clean miss: it may have held a
+    // quarantined exact identity, so do not substitute community data.
+    if (results.some((r) => r.status === 'rejected')) {
+      return { status: 502, body: { error: 'Food database is unavailable right now.' } };
+    }
+    return { status: 200, body: { food: await lookupOpenFoodFacts(code) } };
+  }
 
   const best = pickBest(matches);
   const food = best._trim;

@@ -130,6 +130,12 @@ test('lookupOpenFoodFacts: one identified request; exact-barcode guard; never th
   offMemo.clear();
   const other = world({ off: { code: '9999999999999', status: 1, product: offProduct({ code: '9999999999999' }) } });
   assert.strictEqual(await withFetch(other.impl, () => lookupOpenFoodFacts('123456789012')), null, 'a different product is never accepted');
+  offMemo.clear();
+  const conflict = world({ off: { code: '123456789012', status: 1, product: offProduct({ code: '9999999999999' }) } });
+  assert.strictEqual(await withFetch(conflict.impl, () => lookupOpenFoodFacts('123456789012')), null, 'outer code cannot mask a conflicting product code');
+  offMemo.clear();
+  const noCode = world({ off: { status: 1, product: offProduct({ code: undefined }) } });
+  assert.strictEqual(await withFetch(noCode.impl, () => lookupOpenFoodFacts('123456789012')), null, 'a product with no returned identity is not an exact match');
 
   offMemo.clear();
   for (const o of [{ off: { status: 0, status_verbose: 'product not found' } }, { off: 404 }, { off: 503 }, { offThrow: true }, { off: 'not json' }]) {
@@ -163,7 +169,7 @@ test('lookupOpenFoodFacts: hits and real misses are remembered; outages are not'
 test('lookupBarcode: USDA first — Open Food Facts is only asked on a clean USDA miss', async () => {
   offMemo.clear();
   const usdaFood = { fdcId: 777, description: 'PROTEIN BAR', dataType: 'Branded', brandName: 'Acme', gtinUpc: '00123456789012',
-    servingSize: 60, servingSizeUnit: 'g', foodNutrients: [{ nutrientId: 1008, value: 350 }, { nutrientId: 1003, value: 33 }] };
+    servingSize: 60, servingSizeUnit: 'g', foodNutrients: [{ nutrientId: 1008, value: 350 }, { nutrientId: 1003, value: 33 }, { nutrientId: 1005, value: 50 }, { nutrientId: 1004, value: 3 }] };
   const found = world({ usdaFoods: [usdaFood], off: { code: '123456789012', status: 1, product: offProduct() } });
   const a = await withFetch(found.impl, () => lookupBarcode('123456789012'));
   assert.strictEqual(a.body.food.fdcId, 777);
@@ -183,6 +189,52 @@ test('lookupBarcode: USDA first — Open Food Facts is only asked on a clean USD
   assert.deepStrictEqual(c, { status: 200, body: { food: null } }, 'neither source has it → the same answer as before');
 });
 
+test('lookupBarcode: a USDA label whose calories do not add up falls back to Open Food Facts', async () => {
+  offMemo.clear();
+  // Real label-error shape (KIND pint, fdcId 2493032): 0 kcal with 26 g carbs and 13 g fat.
+  const bad = { fdcId: 2493032, description: 'KIND FROZEN PINT', dataType: 'Branded', gtinUpc: '123456789012',
+    foodNutrients: [{ nutrientId: 1008, value: 0 }, { nutrientId: 1003, value: 4.8 }, { nutrientId: 1005, value: 26.4 }, { nutrientId: 1004, value: 12.8 }] };
+  const w = world({ usdaFoods: [bad], off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(w.impl, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.body.food.source, 'off');
+  assert.notStrictEqual(r.body.food.nutrients.kcal, 0);
+});
+
+test('lookupBarcode: quarantined exact USDA identity cannot reappear through community fallback', async () => {
+  offMemo.clear();
+  const bad = { fdcId: 2758986, description: 'Quarantined', dataType: 'Branded', gtinUpc: '123456789012',
+    foodNutrients: [{ nutrientId: 1008, value: 100 }, { nutrientId: 1005, value: 25 }] };
+  const w = world({ usdaFoods: [bad], off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(w.impl, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.body.food, null);
+  assert.strictEqual(w.log.off.length, 0);
+});
+
+test('lookupBarcode: a partial USDA outage is not treated as a clean miss', async () => {
+  offMemo.clear();
+  let count = 0;
+  const w = world({ off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(async (url, init) => {
+    if (String(url).startsWith('https://api.nal.usda.gov/') && ++count === 1) throw new Error('unavailable');
+    return w.impl(url, init);
+  }, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.status, 502);
+  assert.match(r.body.error, /unavailable/i);
+  assert.strictEqual(w.log.off.length, 0);
+});
+
+test('lookupBarcode: malformed USDA results are unavailable, not a clean miss', async () => {
+  offMemo.clear();
+  let count = 0;
+  const w = world({ off: { code: '123456789012', status: 1, product: offProduct({ code: '123456789012' }) } });
+  const r = await withFetch(async (url, init) => {
+    if (String(url).startsWith('https://api.nal.usda.gov/') && ++count === 1) return { ok: true, json: async () => ({}) };
+    return w.impl(url, init);
+  }, () => lookupBarcode('123456789012'));
+  assert.strictEqual(r.status, 502);
+  assert.strictEqual(w.log.off.length, 0);
+});
+
 test('route: an unverified result is cached for an hour, a USDA one for a day', async () => {
   offMemo.clear();
   const mk = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
@@ -192,7 +244,7 @@ test('route: an unverified result is cached for an hour, a USDA one for a day', 
   await withFetch(off.impl, () => route(req, r1));
   assert.strictEqual(r1.code, 200);
   assert.strictEqual(r1.headers['Cache-Control'], 'private, max-age=3600');
-  const usda = world({ usdaFoods: [{ fdcId: 1, description: 'X', dataType: 'Branded', gtinUpc: '123456789012', foodNutrients: [{ nutrientId: 1008, value: 100 }] }] });
+  const usda = world({ usdaFoods: [{ fdcId: 1, description: 'X', dataType: 'Branded', gtinUpc: '123456789012', foodNutrients: [{ nutrientId: 1008, value: 100 }, { nutrientId: 1005, value: 25 }] }] });
   const r2 = mk();
   await withFetch(usda.impl, () => route(req, r2));
   assert.strictEqual(r2.headers['Cache-Control'], 'private, max-age=86400');
@@ -212,7 +264,7 @@ global.supabaseClient = {
   from: () => { throw new Error('DB must not be touched'); },
 };
 global.showToast = () => {};
-['food-core.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
+['food-core.js', 'food-quarantine.js', 'food-display.js', 'food-ranking.js', 'food-memory.js', 'food-meal.js', 'nutrition.js'].forEach(function (f) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 nu_favorites = []; nu_favKeys = {}; nu_ownFoods = [];
@@ -247,7 +299,7 @@ test('client: an Open Food Facts food is labelled Unverified with its source, ne
   assert.strictEqual(nuIsUnverified(nu_pendingSource), false);
 });
 
-test('client: saving an unverified food writes a MANUAL entry — no USDA provenance', async () => {
+test('client: saving an unverified food retains community provenance without USDA identity', async () => {
   nuResetModalState();
   el('nuFoodId').value = ''; el('nuMeal').value = 'snack';
   nu_usdaResults = [nuNormalizeUsdaFood(offToFood(offProduct(), '0123456789012'))];
@@ -258,7 +310,9 @@ test('client: saving an unverified food writes a MANUAL entry — no USDA proven
   nuCloseModal = () => {};
   try { await nuSave(); } finally { nuSaveLog = origLog; nuCloseModal = origClose; }
   assert.ok(entry, 'saved');
-  assert.strictEqual(entry.src, null, 'src is null → nuSaveLog stamps no source=usda, no fdc id, no raw payload');
+  assert.strictEqual(entry.src.usda_fdc_id, null);
+  assert.strictEqual(entry.src.gtin_upc, '0123456789012');
+  assert.strictEqual(entry.src.raw.source, 'off');
   assert.strictEqual(entry.name, 'Almond Protein Bar (Acme Foods)');
   assert.strictEqual(entry.calories, 240);
   assert.strictEqual(entry.meal, 'snack');

@@ -393,7 +393,7 @@ function usdaStub(foodsFor) {
 }
 const rawBanana = () => [{ fdcId: 501, description: 'Bananas, raw', dataType: 'SR Legacy',
   foodCategory: 'Fruits and Fruit Juices',
-  foodNutrients: [{ nutrientId: 1008, value: 89 }, { nutrientId: 1003, value: 1.1 }] }];
+  foodNutrients: [{ nutrientId: 1008, value: 89 }, { nutrientId: 1003, value: 1.1 }, { nutrientId: 1005, value: 22.8 }, { nutrientId: 1004, value: 0.3 }] }];
 
 test('pool cache: a repeated search reuses the USDA pools (no second upstream call)', async () => {
   poolCache.clear();
@@ -445,7 +445,8 @@ test('searchFoods: signals may arrive as a promise and rank exactly like an arra
   const [milk, bar] = fairlifePool();
   const sig = foodMemory.nmCorrectionSignal([correction(q, bar, milk)], { query: q });
   const raw = (f) => ({ fdcId: f.fdcId, description: f.description, brandName: f.brand, dataType: 'Branded',
-    foodNutrients: [{ nutrientId: 1008, value: f.nutrients.kcal }] });
+    foodNutrients: [{ nutrientId: 1008, value: f.nutrients.kcal }, { nutrientId: 1003, value: f.nutrients.protein },
+      { nutrientId: 1005, value: f.nutrients.carbs }, { nutrientId: 1004, value: f.nutrients.fat }] });
   const stub = usdaStub((type) => (type === 'Branded' ? fairlifePool().map(raw) : []));
   const ids = (o) => o.body.foods.map((f) => [f.fdcId, f.score]);
   await withFetch(stub.impl, async () => {
@@ -758,7 +759,8 @@ function surveyStub(surveyFoods, opts) {
   };
 }
 const fnddsRaw = (fdcId, description, foodCategory, kcal) => ({ fdcId, description, dataType: SURVEY_DATA_TYPE, foodCategory,
-  foodNutrients: [{ nutrientId: 1008, value: kcal }, { nutrientId: 1003, value: 10 }] });
+  foodNutrients: [{ nutrientId: 1008, value: kcal }, { nutrientId: 1003, value: 10 },
+    { nutrientId: 1005, value: Math.max(0, kcal - 40) / 4 }] });   // panel adds up (api/_panel.js)
 
 test('FNDDS: one POST per search (never a GET — USDA GET 400s on survey data), merged into generic', async () => {
   poolCache.clear();
@@ -837,4 +839,12 @@ test('trimPool drops USDA records with no energy value, keeps true 0 kcal foods'
   assert.strictEqual(pool[1].nutrients.kcal, 884);
   assert.strictEqual(pool[2].nutrients.kcal, 0);
   assert.deepStrictEqual(trimPool(undefined), []);
+});
+
+test('trimFood never shows a negative gram (USDA carbs "by difference")', () => {
+  const { trimFood, usablePanel } = _internals;
+  const bison = { fdcId: 1, description: 'Bison, ground, raw', dataType: 'Foundation',
+    foodNutrients: [{ nutrientId: 2047, value: 164 }, { nutrientId: 1003, value: 19.9 }, { nutrientId: 1005, value: -0.15 }, { nutrientId: 1004, value: 8.88 }] };
+  assert.strictEqual(usablePanel(bison), true);
+  assert.strictEqual(trimFood(bison).nutrients.carbs, 0);
 });
