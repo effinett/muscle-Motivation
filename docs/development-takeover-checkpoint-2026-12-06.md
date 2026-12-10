@@ -483,3 +483,12 @@ inactive: 6 pending migrations with rollbacks; flags off):
 - MM #194 (`feat/swap-coaching-directions`): owner's four Swap decisions in the shared rule (`ACTION_BY_NAME` caps to related; same-family emphasis-first ordering). 34/177 lists change; approved workouts and p5 payload unchanged. Needs independent review before Phase 6 (§10.16c).
 - Catalog remaining decisions grouped A–G in `docs/catalog-replacement-pair-review.md` (#183 `3712f0a`).
 - Owner efficiency direction: no new infrastructure or redesign; one consolidated review per batch; concise checkpoints.
+
+## Checkpoint 2026-12-10 (c) — approved merges and both PG 17.6 validations done
+
+- **Merged at exact heads (owner-approved):** fixtures #6 `17e9e48` → main `34ec921` (only the stop step removed; main-only, owner-actor and SHA allowlist intact); fixtures #4 `c32d909` → `d72406b`; MM #194 `a1c13bb` → main `ee322a7` (verify green, 0 behind main).
+- **Real-catalog PG 17.6 (run 48472983963, harness `bc59141`, nutrition `a20d572`): PASSED.** The workload exits nonzero unless every `fail`=0 and every `tests`/`pass`>0 (phase5, nutrition_normal, nutrition_hard) with `complete=true`. Exact counts are in artifact `db-validation-evidence` (16366107470); this session's network blocks the artifact host, so Effi can download it from the run page.
+- **Nutrition boundary PG 17.6 (run 48473083324, harness `33c670e`, package `f726411`): PASSED** — 38 SQL + 6 concurrency + 7 end-to-end, suite 16/16/0, no FAIL lines.
+- **#194 deploy:** production `dpl_5zfTHyHoTi48ig29J7N5jYTUvPNb` READY at `ee322a7`, aliased to musclemotivation.fit; served `exercise-substitution.js` carries the emphasis-first ordering and group-F notes; 166/166 Swap tests pass at `ee322a7`; no runtime errors in the first hour.
+- Docs: roadmap §10.13 status and Phase 5 approval §4 (PG 16-vs-17 risk closed) updated.
+- **Next:** Effi decides p5_1 → p5_2 individually (stage preconditions §0a re-checked read-only immediately before each; p5_3 still needs its separate security review; p5_4 held). Nutrition release stage 2+ per `docs/nutrition-write-boundary-release.md` §5 needs separate approval (#192/#193 unmerged). Catalog group G waits for release 3. Nothing migrated, activated or permission-changed.
