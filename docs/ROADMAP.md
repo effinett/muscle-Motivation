@@ -1344,9 +1344,13 @@ public/private route separation. Prior hardening invariants (CSP/SRI, webhook-on
 owner-gated program content) must survive the 4.3.7 auth changes and 4.5.3 enforcement.
 
 **Also owns three previously unscheduled items (2026-09-02):** **§10.10** `TRUNCATE` and default-privilege
-review, repo-wide in one reviewed change · **§10.12** the dead `profiles.tier` column — remove it or
+review, repo-wide in one reviewed change (since 2026-12-07 delivered as the separate milestone **SH-1**;
+4.5.12 verifies it is closed) · **§10.12** the dead `profiles.tier` column — remove it or
 record why it stays · **the brittle-test review pass** promoted out of 4.3.7, over older suites whose
 assertions match formatting rather than the property under test.
+
+**Business check before activation (2026-12-08):** milestone **BM-1** (§10.20), the hosting plan's
+commercial-use terms, is decided by Effi before 4.5-A; 4.5.12 confirms the decision is recorded.
 
 ### 4.5.13 — Paid-only production launch
 Activate mandatory subscription/trial access to the protected consumer application. **Executed in stage
@@ -2059,7 +2063,7 @@ row is not a licence to sell. Altering the CHECK is a stop-condition action requ
 needs no commercial schema change** — content is authored using the existing `programs.status` and
 `programs.standalone_purchasable` columns, becoming sellable only once 4.5.18 lands.
 
-## 10.10 `TRUNCATE` granted to `anon` / `authenticated` — **LOW, latent**
+## 10.10 `TRUNCATE` granted to `anon` / `authenticated` — **LOW, latent; tracked as milestone SH-1 (2026-12-07)**
 Discovered during Phase 4.3.6 CP1a and verified in CP1b. Every table in the `public` schema grants
 `TRUNCATE` to `anon` and `authenticated` (a Supabase project default — confirmed on `exercises`,
 `profiles`, `program_workouts`, `purchases`, `workout_templates`), and **`TRUNCATE` is not subject to
@@ -2079,6 +2083,22 @@ repo-wide privilege change.
 
 **Assigned to 4.5.12 on 2026-09-02.** That security/privacy launch review is the dedicated checkpoint this
 entry called for, and previously had no scheduled owner.
+
+**Milestone SH-1 — client-role table-privilege hardening (owner-designated 2026-12-07; separate security-
+hardening milestone, not feature work).** Read-only reassessment on 2026-12-08 (record and evidence in draft
+PR #186, `docs/security/table-privilege-hardening.md`):
+- Scope is wider than `TRUNCATE`: `anon`/`authenticated` hold `TRUNCATE` and `TRIGGER` (plus `REFERENCES`
+  and PostgreSQL 17 `MAINTAIN`) on **25 of 28** `public` tables. Root cause: the `public` default ACLs for
+  `postgres` and `supabase_admin` grant all table privileges, so every new table inherits them. Three tables
+  are already narrowed. All 28 have RLS.
+- **No current exploitable path:** both roles are `NOLOGIN`; PostgREST issues only CRUD; `pg_graphql` is not
+  installed; no function executable by these roles contains `TRUNCATE` or dynamic SQL.
+- **Proposed change (draft, not applied):** revoke `TRUNCATE, TRIGGER, REFERENCES, MAINTAIN` on all `public`
+  tables from `anon, authenticated`, and the same in `postgres`'s default privileges; leave CRUD grants, RLS
+  and `service_role` unchanged. Proven safe on a disposable database for the nutrition persistence paths only.
+- **Exit criteria:** probe extended to every client path; rerun on PostgreSQL 17.6; one tracked migration
+  via `apply_migration` with owner approval; assessment re-run before and after. 4.5.12 confirms SH-1 is
+  closed before launch. No production permission change until then.
 
 ---
 
@@ -2442,6 +2462,20 @@ required for this.
 the critical path (§13), coordinated with TX-2 where both touch the workout page. Changing the service worker's caching rules
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
+
+## 10.20 Vercel plan vs commercial use — **OPEN, business milestone BM-1, recorded 2026-12-08; owner review**
+
+**Milestone BM-1 — hosting-plan commercial-use compliance (owner-designated 2026-12-08; a separate business
+review, not an engineering task).** While choosing a disposable database-test environment, the Vercel account
+hosting the app was confirmed (read-only, 2026-12-08) to be on the **Hobby** plan. Vercel describes Hobby as
+for personal, non-commercial use; the app already sells programs and membership through Stripe. Vercel Sandbox
+was therefore not used for testing (GitHub Actions standard runners in the private fixtures repository were
+used instead).
+
+**Scope:** confirm from Vercel's current terms whether the production site needs a commercial plan, the cost,
+and the timing. **Nothing changes until Effi decides:** no plan change, purchase, migration or deployment
+change is authorized by this entry (any of these is a spending or deployment action under AGENTS.md §3).
+**Placement:** before 4.5-A paid-only activation at the latest; verified with the 4.5.12 launch checklist.
 
 # 11. PROTECTED FUTURE COMMITMENTS
 
