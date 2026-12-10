@@ -603,3 +603,11 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **Open decisions (owner):** approve exact SQL before any apply; confirm four equipment-free ids; Box Jump -> Step-Up one-way bridge (not encoded); trainer check of Bodyweight Good Morning "related" cap and Back Extension as Best. Catalog migration, publication and Gym Visual need separate approval.
 - **Still blocked:** p5_1 (API exposed-schema exclusion unverifiable; see (g)).
 - **Owner:** Claude (#185, #197, #198, Phase 6 branch). **Next:** Phase 6 draft integration on a new branch from main (activation off).
+
+## Checkpoint 2026-12-10 (j) — Phase 6 draft #199; #198 CI green (Claude)
+
+- **#198** `309f96c`: `verify` = success. Draft, not applied. Awaiting the owner decisions in (i).
+- **#199 (draft)** `feat/adaptive-p6-draft-integration` `339a1cb`: `session-equipment.js` + `workout.html` seam; `ADAPTIVE_EQUIPMENT_GATE = false`. One context drives Swap, picker rows and "+ Add", Favorites/Recent, the fallback list and the final Add/Swap commit; flag + adaptive + `entitled === true` required; setup override validated first; NULL vs `[]` kept distinct; customs and unresolved names never proven. Local: `npm test` 3801 pass / only the 4 SDK-missing failures, eval 293/293, food 120/5 skip, exercise 241/241. CI to be read.
+- **Not built (gated):** variant loading, `profiles.equipment` read (column absent until p5_2), Profile checklist, today-only switch UI.
+- **Approvals pending (owner):** exact-head merges of #185 and #197; catalog release 3 SQL/migration/publication/Gym Visual; p5_1 API-exposure confirmation; decisions listed in (i) and #199 (customs excluded in restricted sessions; home profile without dumbbells gets the equipment-free setup).
+- **Owner (agent):** Claude on #185, #197, #198, #199. **Next:** read CI on #199; then wait for approvals.
