@@ -722,3 +722,17 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **Flags:** `NU_WRITE_BOUNDARY` is set nowhere; `ADAPTIVE_EQUIPMENT_GATE` and `PROFILE_EQUIPMENT_CHECKLIST` are `false` on main. No activation.
 - **Fixtures #7** (`muscle-motivation-test-fixtures`) `296f2904…` squash-merged → fixtures main `65d87d7e41bcaf7f95512d94c1942f8e61e53219`. Rehearsal 48597901127 green; no workflow runs started by the merge. Repo was attached to this session with add_repo for the merge only.
 - **Pending owner approval:** one dispatch of `validate-catalog-release3.yml` from fixtures `main`, input `catalog_sha=d70cd4524ef20b23bca8d5ff0ab3f2bbb132b6a2`, by `effinett`. Nothing dispatched.
+
+### (o) 2026-12-10 — Release 3 PostgreSQL 17.6 validation result (agent: Claude Code)
+
+- Dispatched **once** by `effinett` (actor and triggering actor both `effinett`) from private fixtures `main` `65d87d7e41bcaf7f95512d94c1942f8e61e53219`, input `catalog_sha=d70cd4524ef20b23bca8d5ff0ab3f2bbb132b6a2`. Run `48609836632`, job `149378852253`: **completed, success**, all steps green including the container validation and the evidence upload (which runs only if validation passed). No other dispatch.
+- What the workflow itself enforces before it can succeed: input equals the allowlisted catalog sha; fixture checked out at `c029b17530c20f0a255b56699ed65c6ef9908b68` (177 rows) and verified; image pinned by digest `postgres@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3` (the approved PostgreSQL 17.6 image); the staged catalog checkout must equal the sha; container script must exit 0; summary must contain `complete=true`; the summary must contain only allowlisted lines; provenance lines are written with the migration hash `8a87219b…66c3` and recovery hash `a5d71a2b…7d81` (the final hashes from (m)) and the runner commit.
+- **Limit of my verification:** the sanitized `summary.txt` is an Actions artifact (`catalog-release3-evidence`, id 16435044480) and this session's network cannot download artifacts, so I did not read `release3_pass=1` / the printed runner commit directly; I rely on the guards above passing. To read it: run page → Artifacts → `catalog-release3-evidence`.
+- Disposition: Release 3 SQL and recovery are validated against the real fixture on the pinned image. Nothing applied to production.
+
+### Catalog Release 3 approval package (for Effi)
+
+1. **Code first:** #198 head `d70cd4524ef20b23bca8d5ff0ab3f2bbb132b6a2` (verify green) holds the catalog-aware code, data files and recovery; main currently has the earlier #197/#199 and not #198. Merge #198 (exact-head approval) so the deployed code understands the new rows before data exists.
+2. **Data:** apply `phase_439h_home_catalog_additions_3.sql` (sha256 `8a87219bf8cd01fc10f2fdd3fba1829378553844c5b0a57d0a9f694f754f66c3`) via `apply_migration` — 177 → 187 exercises. Needs your separate approval; recovery file sha256 `a5d71a2bedd999a8200c46eac42d5ed61daf76018f2f70f70250714bec237d81` stays staged, not executed.
+3. **Then #178** (Band Chest Press gate) — only after the data is applied.
+4. Publication of any Program and the Gym Visual stay separate decisions. Flags remain off.
