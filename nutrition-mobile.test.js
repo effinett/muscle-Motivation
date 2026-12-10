@@ -208,7 +208,9 @@ test('cp5: a failed save can never look successful', () => {
   // The one-tap variant (keepOpen) has its own success toast — same rule.
   const addedAt = save.indexOf("showToast('Added to '");
   assert.ok(addedAt > throwAt, 'errors also throw before the one-tap success toast');
-  assert.match(save, /catch \(err\)[\s\S]{0,160}showToast\('Error saving/,
+  // Window widened 160 → 260 (2026-12-09): the catch now also surfaces the write boundary's
+  // actionable messages before falling back to the generic toast.
+  assert.match(save, /catch \(err\)[\s\S]{0,260}showToast\('Error saving/,
     'a rejected insert surfaces an error toast');
 });
 

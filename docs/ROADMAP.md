@@ -2030,6 +2030,12 @@ on explicit user acceptance. **Resolve in 4.3.5G.**
 Portion-correction persistence and gram-edit capture (5.4.13) · meal-context confidence gating, currently
 default-off (5.4.14) · word-order ranking sensitivity and yogurt fat-basis presentation (5.4.12).
 
+**Discovered dependency for 4.4 (recorded 2026-12-09, draft #192, not live):** stored USDA / Open Food
+Facts values in member logs are client-asserted, not authenticated provider data, and a provider log
+with `grams` NULL passed only the weight-free checks. The Coach must not present or pool them as
+verified provider values. Signed provider snapshots are an optional future improvement, not
+authorized. Detail: `docs/nutrition-write-boundary-release.md` §1.
+
 ## 10.6 Android PWA install validation
 Deferred since 4.3.1. **Resolve in 4.3.5K.**
 

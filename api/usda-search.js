@@ -173,7 +173,16 @@ function trimFood(f) {
       fiber:   Math.max(0, pickNutrient(nutrients, N_FIBER)),
       sugar:   Math.max(0, pickNutrient(nutrients, N_SUGAR)),
     },
+    // v2 (owner-approved 2026-12-09, separately versioned; `nutrients` above is unchanged for every
+    // existing client): fiber/sugar per 100 g, or null when USDA did not report them. A reported 0
+    // stays 0. Read through food-core's nuSupplementalV2.
+    nutrientsV2: { fiber: reportedNonNegative(nutrients, N_FIBER), sugar: reportedNonNegative(nutrients, N_SUGAR) },
   };
+}
+
+function reportedNonNegative(nutrients, ids) {
+  const v = pickReported(nutrients, ids);
+  return v == null ? null : Math.max(0, v);
 }
 
 /* ── Warm-instance USDA pool cache ────────────────────────────────────────────
@@ -195,7 +204,8 @@ const poolCache = new Map();   // key → { at, promise }
 
 function clonePool(foods) {
   return foods.map(function (f) {
-    return Object.assign({}, f, { nutrients: Object.assign({}, f.nutrients) });
+    return Object.assign({}, f, { nutrients: Object.assign({}, f.nutrients),
+      nutrientsV2: f.nutrientsV2 ? Object.assign({}, f.nutrientsV2) : f.nutrientsV2 });
   });
 }
 

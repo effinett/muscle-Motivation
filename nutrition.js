@@ -76,7 +76,9 @@ async function nuFetchLogs(userId, date) {
       // USDA food's identity for favorites — cheap text columns, no raw payload.
       // serving_description rides along (Phase 4.2.8) so the compact daily-log
       // row can show the portion and keep an ESTIMATED portion visibly estimated.
-      .select('id, food_id, name, date, meal, servings, calories, protein, carbs, fat, source, usda_fdc_id, brand, gtin_upc, serving_amount, serving_unit, serving_description')
+      .select('id, food_id, name, date, meal, servings, calories, protein, carbs, fat, source, usda_fdc_id, brand, gtin_upc, serving_amount, serving_unit, serving_description' +
+        // Write-boundary columns exist only after its (pending) migrations; requested only with its flag.
+        (typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true ? ', edit_revision, values_modified, grams, fiber, sugar' : ''))
       .eq('user_id', userId)
       .eq('date', date)
       .order('created_at', { ascending: true });
@@ -183,7 +185,282 @@ async function nuUpsertFood(userId, food, src) {
 // When present we stamp source provenance (fdc id, brand, fiber/sugar, raw payload);
 // when absent on an UPDATE we leave the existing source columns untouched so editing
 // a USDA-logged food's macros never erases where it came from.
+/* ── "Save as my own food" (DRAFT, write-boundary flag only) ───────────────────
+ * Editing a provider-sourced entry (USDA / Open Food Facts) never changes the provider food.
+ * When the member changes its nutrition values, a quiet panel explains that and offers to keep
+ * the edited values as a separate reusable manual food under a distinct name. No dialogs. */
+// A community (Open Food Facts) source reopened WITHOUT its payload opens the editable form. If the
+// member changes the values, they are the member's own (draft boundary flag): saved without the
+// provider source, so personal values are never stored as Open Food Facts data.
+var nu_pendingBaseline = null;
+function nuPendingBaselineCapture() {
+  nu_pendingBaseline = nu_pendingSource ? ['nuCalories', 'nuProtein', 'nuCarbs', 'nuFat'].map(function (id) {
+    return +document.getElementById(id).value || 0;
+  }) : null;
+}
+function nuPendingCustomized() {
+  if (!nu_pendingBaseline) return false;
+  return ['nuCalories', 'nuProtein', 'nuCarbs', 'nuFat'].some(function (id, i) {
+    return (+document.getElementById(id).value || 0) !== nu_pendingBaseline[i];
+  });
+}
+
+var NU_OWN_TEXT = {
+  manual: 'You already have a food with this name — saving will update it with these values.',
+  provider: 'That name belongs to a database food. Choose another name for your version.',
+};
+var nu_ownBaseline = null;   // per-serving values as loaded for the entry being edited
+var nu_ownNoticed = null;    // name whose "already exists" note the member has seen
+
+function nuOwnProviderLabel(src) {
+  if (!src) return null;
+  if (src.source === 'usda') return 'USDA';
+  if (src.source === 'off') return 'Open Food Facts';
+  return null;
+}
+
+function nuOwnReset(baseline) {
+  nu_ownBaseline = baseline;
+  nu_ownNoticed = null;
+  var box = document.getElementById('nuOwnFood');
+  if (!box) return;
+  box.style.display = 'none';
+  document.getElementById('nuOwnSave').checked = false;
+  document.getElementById('nuOwnBody').style.display = 'none';
+  document.getElementById('nuOwnName').value = '';
+  document.getElementById('nuOwnNote').textContent = '';
+}
+
+function nuOwnCustomized() {
+  if (!nu_ownBaseline) return false;
+  return ['calories', 'protein', 'carbs', 'fat'].some(function (k) {
+    var id = { calories: 'nuCalories', protein: 'nuProtein', carbs: 'nuCarbs', fat: 'nuFat' }[k];
+    return (+document.getElementById(id).value || 0) !== (+nu_ownBaseline[k] || 0);
+  });
+}
+
+// Show the panel only for an edited provider entry whose values were changed, with the flag on.
+function nuOwnRefresh() {
+  var box = document.getElementById('nuOwnFood');
+  if (!box) return;
+  var label = nuOwnProviderLabel(nu_existingSource);
+  var show = window.NU_WRITE_BOUNDARY === true && !!label && !nu_pendingSource && nuOwnCustomized();
+  box.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  document.getElementById('nuOwnMsg').textContent =
+    'Your changes apply to this entry only. The original ' + label + ' food stays unchanged.';
+}
+
+function nuOwnToggle() {
+  var on = document.getElementById('nuOwnSave').checked;
+  document.getElementById('nuOwnBody').style.display = on ? 'block' : 'none';
+  var nameEl = document.getElementById('nuOwnName');
+  if (on && !nameEl.value.trim()) nameEl.value = (document.getElementById('nuName').value.trim() || 'My food') + ' (my version)';
+  if (on) nuOwnCheckName();
+}
+
+function nuOwnNameChanged() {
+  nu_ownNoticed = null;
+  document.getElementById('nuOwnNote').textContent = '';
+}
+
+function nuOwnShowNote(name, own) {
+  var note = document.getElementById('nuOwnNote');
+  if (!note) return;
+  note.textContent = own.kind === 'provider' ? NU_OWN_TEXT.provider : own.kind === 'manual' ? NU_OWN_TEXT.manual : '';
+  if (own.kind === 'manual') nu_ownNoticed = name;
+}
+
+// Look up the member's food by exact name: none | manual (with revision) | provider | error.
+async function nuOwnLookup(userId, name) {
+  var r = await supabaseClient.from('foods').select('source, edit_revision').eq('user_id', userId).eq('name', name).maybeSingle();
+  if (r.error) return { kind: 'error' };
+  if (!r.data) return { kind: 'none' };
+  return r.data.source === 'manual' ? { kind: 'manual', revision: r.data.edit_revision } : { kind: 'provider' };
+}
+
+async function nuOwnCheckName() {
+  var nameEl = document.getElementById('nuOwnName');
+  var name = nameEl ? nameEl.value.trim() : '';
+  if (!name || !document.getElementById('nuOwnSave').checked) return;
+  try {
+    var s = await supabaseClient.auth.getSession();
+    var own = await nuOwnLookup(s.data.session.user.id, name);
+    if (nameEl.value.trim() === name) nuOwnShowNote(name, own);
+  } catch (e) { /* the save re-checks */ }
+}
+
+// → { name } when the member asked to keep their version, else null.
+function nuOwnSaveAs() {
+  var box = document.getElementById('nuOwnFood');
+  if (!box || box.style.display === 'none' || !document.getElementById('nuOwnSave').checked) return null;
+  var name = document.getElementById('nuOwnName').value.trim();
+  return name ? { name: name } : null;
+}
+
+// DRAFT trusted write boundary (docs/nutrition-write-boundary-design.md), OFF unless
+// window.NU_WRITE_BOUNDARY === true (set nowhere today). A plain edit of an existing log goes
+// through /api/nutrition-write: atomic, version-aware, server-enforced rules. Every non-saved
+// outcome returns { error } so the caller keeps the form open with an actionable message.
+var NU_BOUNDARY_RETRY = "Couldn't save right now. Your changes are still in the form — try again.";
+// Each modal add keeps its original request across an ambiguous response. Batch positions
+// keep the same request separately, for the entire operation, without the modal cache limits.
+var nu_boundaryIntents = {};   // modal intent key → { fp, request (JSON), at }
+var NU_BOUNDARY_PENDING_MAX = 200;
+var NU_BOUNDARY_INTENT_TTL = 30 * 60 * 1000;
+// Answers that mean "this request was NOT stored": the next attempt must re-read and build a fresh request.
+var NU_BOUNDARY_FINAL_REFUSALS = { conflict: 1, name_reserved: 1, not_found: 1, invalid_input: 1, invalid_stored_servings: 1,
+  quarantined: 1, implausible: 1, refresh_required: 1 };
+
+function nuNewUuid() {
+  return (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); });
+}
+function nuBoundaryIntentGet(key, fp) {
+  var r = nu_boundaryIntents[key];
+  if (!r) return null;
+  if (r.fp !== fp || Date.now() - r.at > NU_BOUNDARY_INTENT_TTL) { delete nu_boundaryIntents[key]; return null; }   // changed entry, or stale
+  return r;
+}
+function nuBoundaryIntentPut(key, rec) {
+  var keys = Object.keys(nu_boundaryIntents);
+  if (!nu_boundaryIntents[key] && keys.length >= NU_BOUNDARY_PENDING_MAX) delete nu_boundaryIntents[keys[0]];   // oldest first
+  nu_boundaryIntents[key] = rec;
+}
+// Drop every record whose key starts with `prefix` ('' = all).
+function nuBoundaryIntentsClear(prefix) {
+  Object.keys(nu_boundaryIntents).forEach(function (k) { if (k.indexOf(prefix) === 0) delete nu_boundaryIntents[k]; });
+}
+// The intent of the add currently in the modal: stable across retries, renewed after each saved entry.
+var nu_addIntent = null;
+function nuAddIntentKey() { if (!nu_addIntent) nu_addIntent = 'add:' + nuNewUuid(); return nu_addIntent; }
+// Pending batches own their immutable serialized input and per-position progress. The
+// same operation can be retried until it finishes, even while other adds are in progress.
+var nu_boundaryBatches = new Map();
+
+function nuRunBoundaryBatch(key, readSnapshot, save) {
+  var batch = nu_boundaryBatches.get(key);
+  if (!batch) {
+    batch = { snapshot: null, positions: [], running: null };
+    nu_boundaryBatches.set(key, batch);
+  }
+  if (!batch.running) {
+    batch.running = Promise.resolve().then(async function () {
+      if (batch.snapshot === null) batch.snapshot = JSON.stringify(await readSnapshot());
+      var result = await save(JSON.parse(batch.snapshot), batch.positions);
+      nu_boundaryBatches.delete(key);
+      return result;
+    }).finally(function () { batch.running = null; });
+  }
+  return batch.running;
+}
+
+async function nuSaveBatchPosition(userId, entry, positions, i) {
+  var position = positions && (positions[i] || (positions[i] = { intent: null, saved: false }));
+  if (position && position.saved) return;
+  if (position) entry.batchPosition = position;
+  var res = await nuSaveLog(userId, entry);
+  if (res.error) throw res.error;
+  if (position) position.saved = true;
+}
+
+// Per-serving provider pick → the boundary's closed source object. Explicit null = unknown (v2).
+function nuBoundarySource(src) {
+  var num = function (v) { return v == null || v === '' || !isFinite(+v) ? null : +v; };
+  var raw = src.raw && typeof src.raw === 'object' && !Array.isArray(src.raw) ? src.raw : null;
+  var sup = nuSupplementalV2(src);   // shared v2 rule: unreported stays unknown
+  var out = {
+    source: nuIsUnverified(src) ? 'off' : 'usda',
+    grams: num(src.grams), fiber: sup.fiber, sugar: sup.sugar,
+  };
+  if (src.usda_fdc_id != null && out.source === 'usda') out.usda_fdc_id = String(src.usda_fdc_id);
+  var gtin = String(src.gtin_upc || '').replace(/\D/g, '');
+  if (gtin) out.gtin_upc = gtin;
+  if (src.brand) out.brand = String(src.brand);
+  if (src.serving_description) out.serving_description = String(src.serving_description);
+  if (num(src.serving_amount) != null) out.serving_amount = num(src.serving_amount);
+  if (src.serving_unit) out.serving_unit = String(src.serving_unit);
+  if (raw && raw.dataType) out.data_type = String(raw.dataType);
+  if (raw) out.raw = raw;
+  return out;
+}
+
+// DRAFT trusted write boundary: edits, source replacement and new entries → /api/nutrition-write.
+// Atomic, version-aware, server-enforced rules. Every non-saved outcome returns { error } so the
+// caller keeps the form open with an actionable message.
+async function nuSaveLogViaBoundary(userId, entry) {
+  var existing = entry.existingSource || {};
+  var insert = !entry.id;
+  if (!insert && existing.edit_revision == null) return { error: new Error('Refresh to edit this entry.') };
+  var body = {
+    protocol: 1, log_id: entry.id || null,
+    name: entry.name, date: entry.date, meal: entry.meal, servings: entry.servings != null ? +entry.servings : 1,
+    per_serving: { calories: +entry.calories || 0, protein: +entry.protein || 0, carbs: +entry.carbs || 0, fat: +entry.fat || 0 },
+  };
+  if (insert) body.action = 'insert'; else body.revision = String(existing.edit_revision);
+  if (entry.src) body.source = nuBoundarySource(entry.src);
+  // One intent per logical add. An unnamed caller gets a one-off intent: never shared, so never collapsed.
+  var position = insert ? entry.batchPosition : null;
+  var intentKey = insert && !position ? (entry.intent || ('once:' + nuNewUuid())) : null;
+  var fingerprint = intentKey ? JSON.stringify([body, entry.saveAs ? entry.saveAs.name : null]) : null;
+  var intent = position ? position.intent : (intentKey ? nuBoundaryIntentGet(intentKey, fingerprint) : null);
+  if (intent) {
+    body = JSON.parse(intent.request);   // the ORIGINAL request, id and revisions included
+  } else {
+    if (entry.saveAs) {
+      // "Save as my own food": a separate manual food under the member's chosen name.
+      var own = await nuOwnLookup(userId, entry.saveAs.name);
+      if (own.kind === 'error') return { error: new Error(NU_BOUNDARY_RETRY) };
+      if (own.kind === 'provider') { nuOwnShowNote(entry.saveAs.name, own); return { error: Object.assign(new Error(NU_OWN_TEXT.provider), { code: 'NU_OWN_NAME_NOTICE' }) }; }
+      if (own.kind === 'manual' && nu_ownNoticed !== entry.saveAs.name) {
+        // Existing food of theirs with this name: say so once, inline, before updating it.
+        nuOwnShowNote(entry.saveAs.name, own);
+        return { error: Object.assign(new Error(NU_OWN_TEXT.manual), { code: 'NU_OWN_NAME_NOTICE' }) };
+      }
+      body.save_as = { name: entry.saveAs.name, food_revision: own.kind === 'manual' ? String(own.revision) : 'absent' };
+    } else if (!entry.src && (insert || ((existing.source || 'manual') === 'manual' && !nuQuarantined(existing)))) {
+      // Revision of the same-named manual definition this save would update (or 'absent').
+      var f = await supabaseClient.from('foods').select('edit_revision').eq('user_id', userId).eq('name', entry.name).maybeSingle();
+      if (f.error) return { error: new Error(NU_BOUNDARY_RETRY) };
+      body.food_revision = f.data && f.data.edit_revision != null ? String(f.data.edit_revision) : 'absent';
+    }
+    if (insert) {
+      body.log_id = nuNewUuid();
+      intent = { fp: fingerprint, request: JSON.stringify(body), at: Date.now() };
+      if (position) position.intent = intent;
+      else nuBoundaryIntentPut(intentKey, intent);
+    }
+  }
+  var token = null;
+  try { var s = await supabaseClient.auth.getSession(); token = s.data.session.access_token; } catch (e) { token = null; }
+  var out = null;
+  try {
+    var r = await fetch('/api/nutrition-write', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+    out = await r.json();
+  } catch (e) {
+    return { error: new Error(NU_BOUNDARY_RETRY) };   // the intent keeps its id and original request for the retry
+  }
+  if (out && (out.status === 'saved' || out.status === 'already_saved')) {
+    var result = { id: body.log_id, edit_revision: out.revision };
+    if (position) position.intent = null;
+    else if (intentKey) delete nu_boundaryIntents[intentKey];
+    return { data: result, error: null };
+  }
+  // A definite refusal stored nothing, so its request is stale; anything else stays ambiguous and keeps the intent.
+  if (insert && out && NU_BOUNDARY_FINAL_REFUSALS[out.status] === 1) {
+    if (position) position.intent = null;
+    else delete nu_boundaryIntents[intentKey];
+  }
+  var err = new Error((out && out.message) || NU_BOUNDARY_RETRY);
+  err.code = 'NU_BOUNDARY_' + String((out && out.status) || 'unavailable').toUpperCase();
+  return { error: err };
+}
+
 async function nuSaveLog(userId, entry) {
+  if (typeof window !== 'undefined' && window.NU_WRITE_BOUNDARY === true) {
+    return nuSaveLogViaBoundary(userId, entry);
+  }
   if (nuQuarantined(entry.src)) return { error: new Error(nuQuarantineMessage()) };
   var servings = entry.servings != null ? +entry.servings : 1;
   var src = entry.src || null;
@@ -261,23 +538,7 @@ async function nuSaveLog(userId, entry) {
   return await supabaseClient.from('food_logs').insert(row).select().single();
 }
 
-// Rescale a log's stored grams/fiber/sugar TOTALS from its current servings to
-// `newServings`. Pure. Returns only known values that change; unknown (null or
-// non-numeric) values are left out so they stay unknown, and an unusable or
-// unchanged servings count returns null (nothing to write).
-function nuRescaleServingTotals(current, newServings) {
-  if (!current) return null;
-  var oldQ = +current.servings, newQ = +newServings;
-  if (!(oldQ > 0) || !(newQ > 0) || oldQ === newQ) return null;
-  var out = null;
-  ['grams', 'fiber', 'sugar'].forEach(function (k) {
-    var v = current[k];
-    if (v == null || v === '' || !isFinite(+v)) return;
-    out = out || {};
-    out[k] = nuRound1(+v / oldQ * newQ);
-  });
-  return out;
-}
+// nuRescaleServingTotals lives in food-core.js (shared with the server write boundary).
 
 // Read the current totals before making any writes; a failed or missing read
 // must stop the edit rather than silently saving inconsistent serving totals.
@@ -360,6 +621,10 @@ function nuOpenModal(prefill) {
   // nuSave's provenance rules are untouched — a plain edit still never rewrites
   // the log's source columns (nu_pendingSource stays null).
   if (prefill.id) nu_existingSource = prefill;
+  nuOwnReset(prefill.id ? {
+    calories: document.getElementById('nuCalories').value, protein: document.getElementById('nuProtein').value,
+    carbs: document.getElementById('nuCarbs').value, fat: document.getElementById('nuFat').value,
+  } : null);
   if (prefill.id && ((prefill.source === 'usda' && prefill.usda_fdc_id != null) ||
       (prefill.source === 'off' && prefill.gtin_upc))) {
     nu_editSource = {
@@ -457,12 +722,17 @@ async function nuSave(opts) {
 
   var btn = document.getElementById('nuSaveBtn');
   btn.disabled = true;
+  // This call takes the add's intent. A second save started while this one is in flight finds none and
+  // mints its own, so two simultaneous independent entries never share an id; a failed save hands the
+  // intent back so the member's retry re-sends the same request.
+  var addIntent = nuAddIntentKey(); nu_addIntent = null; var intentSpent = false;
   try {
     var s = await supabaseClient.auth.getSession();
     var uid = s.data.session.user.id;
     // Keep community provenance even if the displayed name was edited. USDA
     // keeps its existing name-intact rule; manual foods have no source object.
     var src = (nu_pendingSource && (nu_pendingSource.name === name || nuIsUnverified(nu_pendingSource))) ? nu_pendingSource : null;
+    if (src && window.NU_WRITE_BOUNDARY === true && nuPendingCustomized()) src = null;   // personal values
     var res = await nuSaveLog(uid, {
       id: document.getElementById('nuFoodId').value || null,
       name: name, meal: meal, servings: servings,
@@ -472,8 +742,12 @@ async function nuSave(opts) {
       carbs:   isNaN(carbs)   ? 0 : carbs,
       fat:     isNaN(fat)     ? 0 : fat,
       src: src, existingSource: nu_existingSource,
+      saveAs: nuOwnSaveAs(),
+      intent: addIntent,
     });
+    if (res.error && res.error.code === 'NU_OWN_NAME_NOTICE') return false;   // inline note already shown
     if (res.error) throw res.error;
+    intentSpent = true;   // saved: the next add (identical or not) is a new one
     if (keepOpen) {
       nu_pendingSource = null; nu_editSource = null; nu_existingSource = null; nu_cardQty = null;
       nuShowUsdaSearch(nu_usdaIsRoot, false);       // cleared box + Your foods, ready for the next one
@@ -493,10 +767,11 @@ async function nuSave(opts) {
     if (typeof window.onFoodSaved === 'function') await window.onFoodSaved();
   } catch (err) {
     console.error('nuSave error:', err);
-    if (err && err.code === 'NU_INVALID_STORED_SERVINGS') showToast(err.message);
+    if (err && (err.code === 'NU_INVALID_STORED_SERVINGS' || /^NU_BOUNDARY_/.test(err.code || ''))) showToast(err.message);
     else showToast('Error saving — try again.');
     return false;
   } finally {
+    if (!intentSpent && !nu_addIntent) nu_addIntent = addIntent;   // not saved: a retry is the same add
     btn.disabled = false;
   }
 }
@@ -875,7 +1150,8 @@ function nuRenderOwnResults(q) {
     '<div class="nu-usda-group">Your foods</div>' +
     nu_ownMatches.map(function (it, i) {
       var dm = FoodDisplay.buildFoodDisplay(it);
-      var meta = [it.own === 'favorite' ? 'Favorite' : 'Recent'].concat(dm.secondaryParts.map(nuEsc));
+      var meta = [it.own === 'favorite' ? 'Favorite' : 'Recent'].concat(it.own_version ? ['Your version'] : [])
+        .concat(dm.secondaryParts.map(nuEsc));
       return '<div class="nu-usda-row">' +
           '<button type="button" class="nu-usda-open" onclick="nuPickOwn(' + i + ')" title="' + nuEsc(dm.fullName) + '">' +
             '<span class="nu-usda-main">' +
@@ -929,6 +1205,7 @@ function nuPickOwn(i) {
   document.getElementById('nuProtein').value  = item.protein  != null ? item.protein  : '';
   document.getElementById('nuCarbs').value    = item.carbs    != null ? item.carbs    : '';
   document.getElementById('nuFat').value       = item.fat      != null ? item.fat      : '';
+  nuPendingBaselineCapture();   // a community source reopened in the editable form
   // A custom food has one saved serving, so only a bare count applies ("2 shakes").
   document.getElementById('nuServings').value =
     (nu_searchQty && !nu_searchQty.unit && +nu_searchQty.quantity > 0) ? +nu_searchQty.quantity : 1;
@@ -1879,6 +2156,9 @@ var nu_existingSource = null; // original log identity, regardless of name or fa
 // Shared modal reset: clear carried state and hide every sub-panel. Used by
 // BOTH modal entry points (nuOpenModal, nuOpenModalWithFood) so they can't drift.
 function nuResetModalState() {
+  nuOwnReset(null);
+  nu_pendingBaseline = null;
+  nu_addIntent = null; nuBoundaryIntentsClear('add:');
   nuCancelZeroTelemetry();
   nu_searchQty = null; nu_cardQty = null;
   nu_pendingSource = null;
@@ -1954,7 +2234,11 @@ function nuFavCandidate() {
   // Editing a USDA-logged entry: keep the food's USDA identity as long as the
   // name is untouched — the SAME rule nuSave uses for provenance. A renamed
   // entry is a different food, so it falls through to the custom key.
-  if (nu_editSource && name && (name === nu_editSource.name || nu_editSource.source === 'off')) {
+  // Personal values (draft boundary flag): an edited provider entry is favorited as the member's
+  // own food, never as the provider food carrying edited numbers.
+  var personal = window.NU_WRITE_BOUNDARY === true && ((typeof nuOwnCustomized === 'function' && nuOwnCustomized()) ||
+    (nu_existingSource && nu_existingSource.values_modified === true));
+  if (nu_editSource && name && !personal && (name === nu_editSource.name || nu_editSource.source === 'off')) {
     if (nu_editSource.source === 'off') {
       if (typeof nqKey !== 'function') return null;
       return { food_key: nqKey(nu_editSource), food_name: name, brand_name: nu_editSource.brand,
@@ -2072,15 +2356,17 @@ async function nuFetchRecentLogged(userId, limit) {
   try {
     var res = await supabaseClient
       .from('food_logs')
-      .select('name, brand, source, usda_fdc_id, gtin_upc, serving_amount, serving_unit, servings, calories, protein, carbs, fat, raw_source_data')
+      .select('name, brand, source, usda_fdc_id, gtin_upc, serving_amount, serving_unit, servings, calories, protein, carbs, fat, raw_source_data' +
+        (window.NU_WRITE_BOUNDARY === true ? ', values_modified' : ''))   // draft boundary column (flag only)
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(60);
     if (res.error) throw res.error;
     var seen = {}, out = [];
     (res.data || []).forEach(function (l) {
-      var key = l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
-        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name });
+      l = nuPersonalVersion(l);   // a personally modified entry is reused as the member's own food
+      var key = l.food_key || (l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
+        nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }));
       if (!key || seen[key]) return;
       seen[key] = true;
       var div = (+l.servings > 0) ? +l.servings : 1;
@@ -2098,6 +2384,7 @@ async function nuFetchRecentLogged(userId, limit) {
         brand: l.brand || null, gtin_upc: l.gtin_upc || null,
         serving_unit: l.serving_unit || null,
         serving_amount: l.serving_amount != null ? l.serving_amount : null,
+        own_version: !!l.own_version, provider_ref: l.provider_ref || null,
       });
     });
     return out.slice(0, limit || 10);
@@ -2157,6 +2444,7 @@ function nuOpenModalWithFood(item, opts) {
   document.getElementById('nuProtein').value  = item.protein  != null ? item.protein  : '';
   document.getElementById('nuCarbs').value    = item.carbs    != null ? item.carbs    : '';
   document.getElementById('nuFat').value       = item.fat      != null ? item.fat      : '';
+  nuPendingBaselineCapture();   // a community source reopened in the editable form
   document.getElementById('nuServings').value = 1;
   nuShowForm(false);
   setTimeout(function () { document.getElementById('nuServings').focus(); }, 60);
@@ -2245,6 +2533,7 @@ function nuUpdateTotalPreview() {
   };
   var t = nuScaleMacros(base, sv);
 
+  if (typeof nuOwnRefresh === 'function') nuOwnRefresh();
   var prev = document.getElementById('nuTotalPreview');
   if (prev) prev.innerHTML = 'Total: <strong>' + t.calories + ' kcal</strong>' +
     ' · P ' + t.protein + ' · C ' + t.carbs + ' · F ' + t.fat;
@@ -2255,7 +2544,17 @@ function nuUpdateTotalPreview() {
   // Second row inside the card: fiber + sugar (USDA only; 0 when USDA has no data).
   var micros = document.getElementById('nuMicros');
   if (micros) {
-    if (src) {
+    if (src && window.NU_WRITE_BOUNDARY === true) {
+      // v2 (draft, flag only): an unreported value shows as unavailable, never as 0g.
+      var v2 = nuScaleSupplementalV2(nuSupplementalV2(src), sv > 0 ? sv : 1);
+      var sums = nuSumSupplementalV2([v2]);
+      [['nuRoFiber', 'fiber'], ['nuRoSugar', 'sugar']].forEach(function (p) {
+        var f = nuFormatSupplementalV2(sums[p[1]]);
+        var e = document.getElementById(p[0]);
+        if (e) { e.textContent = f.text; e.title = f.title; e.classList.toggle('nu-incomplete', f.incomplete); }
+      });
+      micros.style.display = 'block';
+    } else if (src) {
       set('nuRoFiber', t.fiber + 'g'); set('nuRoSugar', t.sugar + 'g');
       micros.style.display = 'block';
     } else {
@@ -2311,13 +2610,18 @@ async function nuSnapshotMealItems(rows) {
   try {
     var res = await supabaseClient
       .from('food_logs')
-      .select('id, fiber, sugar, grams, serving_description, raw_source_data')
+      .select('id, fiber, sugar, grams, serving_description, raw_source_data' +
+        (window.NU_WRITE_BOUNDARY === true ? ', values_modified' : ''))   // draft boundary column (flag only)
       .in('id', rows.map(function (r) { return r.id; }));
     if (!res.error) (res.data || []).forEach(function (x) { extras[x.id] = x; });
   } catch (e) { console.error('nuSnapshotMealItems extras error:', e); }
   return rows.map(function (l) {
     var div = (+l.servings > 0) ? +l.servings : 1;
     var ex = extras[l.id] || {};
+    // The edit marker is already on the log row. A failed optional read must not lose it, or a
+    // personally modified USDA/OFF entry would replay under provider identity with the member's values.
+    // Unknown history (null/undefined) stays unknown.
+    var modified = ex.values_modified !== undefined ? ex.values_modified : l.values_modified;
     return {
       food_key: l.source === 'off' && typeof nqKey === 'function' ? nqKey(l) :
         nuFoodKey({ usda_fdc_id: l.usda_fdc_id, name: l.name }),
@@ -2338,7 +2642,13 @@ async function nuSnapshotMealItems(rows) {
       fiber: ex.fiber != null ? nuRound1((+ex.fiber || 0) / div) : null,
       sugar: ex.sugar != null ? nuRound1((+ex.sugar || 0) / div) : null,
       raw_food: ex.raw_source_data || null,
+      values_modified: modified === true ? true : undefined,
     };
+  }).map(function (item) {
+    var mine = nuPersonalVersion(item);   // personal values replay as the member's own food
+    if (mine !== item) delete mine.raw_source_data, delete mine.raw;
+    else delete item.values_modified;
+    return mine;
   });
 }
 
@@ -2383,6 +2693,18 @@ async function nuLogSavedMeal(savedMeal, meal, date, report) {
   var uid = s.data.session && s.data.session.user && s.data.session.user.id;
   if (!uid) throw new Error('Not authenticated');
   var items = (savedMeal && savedMeal.items) || [];
+  if (window.NU_WRITE_BOUNDARY !== true) return nuLogSavedMealItems(uid, items, meal, date, report);
+  var key = JSON.stringify(['saved', uid, date, meal, (savedMeal && savedMeal.id) || items]);
+  var result = await nuRunBoundaryBatch(key, function () { return items; }, async function (snapshot, positions) {
+    var outcome = {};
+    var count = await nuLogSavedMealItems(uid, snapshot, meal, date, outcome, positions);
+    return { count: count, skipped: outcome.skipped };
+  });
+  if (report) report.skipped = result.skipped;
+  return result.count;
+}
+
+async function nuLogSavedMealItems(uid, items, meal, date, report, positions) {
   var skipped = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
@@ -2403,17 +2725,57 @@ async function nuLogSavedMeal(savedMeal, meal, date, report) {
         raw: it.raw_food,
       });
     }
-    var res = await nuSaveLog(uid, {
+    await nuSaveBatchPosition(uid, {
       id: null, name: it.name, meal: meal, date: date,
       servings: (+it.servings > 0) ? +it.servings : 1,
       calories: +it.calories || 0, protein: +it.protein || 0,
       carbs: +it.carbs || 0, fat: +it.fat || 0,
       src: src,
-    });
-    if (res.error) throw res.error;
+    }, positions, i);
   }
   if (report) report.skipped = skipped;
   return items.length - skipped.length;
+}
+
+// Copy Yesterday snapshots every meal before the first write when the boundary is on.
+async function nuCopyLoggedMeals(date, rows) {
+  var s = await supabaseClient.auth.getSession();
+  var userId = s.data.session && s.data.session.user && s.data.session.user.id;
+  if (!userId) throw new Error('Not authenticated');
+  var key = JSON.stringify(['copy', userId, date]);
+  if (window.NU_WRITE_BOUNDARY !== true) return nuWriteCopiedMeals(userId, date, rows);
+  return nuRunBoundaryBatch(key, async function () {
+    var copies = JSON.parse(JSON.stringify(rows));
+    var meals = [];
+    for (var i = 0; i < NU_MEALS.length; i++) {
+      var meal = NU_MEALS[i];
+      var logs = copies.filter(function (l) { return l.meal === meal; });
+      meals.push(logs.length ? await nuSnapshotMealItems(logs) : []);
+    }
+    return meals;
+  }, function (snapshot, positions) {
+    return nuWriteCopiedMeals(userId, date, null, snapshot, positions);
+  });
+}
+
+async function nuWriteCopiedMeals(userId, date, rows, snapshot, positions) {
+  var total = 0, skipped = [];
+  for (var i = 0; i < NU_MEALS.length; i++) {
+    var meal = NU_MEALS[i], items;
+    if (snapshot) {
+      items = snapshot[i];
+    } else {
+      var logs = rows.filter(function (l) { return l.meal === meal; });
+      if (!logs.length) continue;
+      items = await nuSnapshotMealItems(logs);
+    }
+    if (!items.length) continue;
+    var report = {};
+    var mealPositions = positions && (positions[i] || (positions[i] = []));
+    total += await nuLogSavedMealItems(userId, items, meal, date, report, mealPositions);
+    skipped = skipped.concat(report.skipped || []);
+  }
+  return { total: total, skipped: skipped };
 }
 
 // Toast suffix naming foods a replay skipped ('' when none).
@@ -2507,6 +2869,19 @@ function nuModalMarkup() {
             '</div>' +
           '</div>' +
           '<div class="nu-total-preview" id="nuTotalPreview"></div>' +
+          // DRAFT (write boundary flag only): personal changes to a provider-sourced entry.
+          '<div class="nu-own" id="nuOwnFood" style="display:none;">' +
+            '<div class="nu-own-msg" id="nuOwnMsg"></div>' +
+            '<label class="nu-own-toggle"><input type="checkbox" id="nuOwnSave" onchange="nuOwnToggle()">' +
+              '<span>Also save as my own food</span></label>' +
+            '<div class="nu-own-body" id="nuOwnBody" style="display:none;">' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="nuOwnName">Name for your food</label>' +
+                '<input type="text" id="nuOwnName" maxlength="200" autocomplete="off" oninput="nuOwnNameChanged()" onblur="nuOwnCheckName()">' +
+              '</div>' +
+              '<div class="nu-own-note" id="nuOwnNote" aria-live="polite"></div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
         // USDA pick only — live nutrition card (chosen serving × quantity).
         // Primary macros up top; fiber + sugar on a quieter second row inside the card.
@@ -2827,8 +3202,17 @@ async function nuAiLogItems(items, meal, date) {
   if ((items || []).some(function (it) {
     return !it.unmatched && !it.needsChoice && !it.needsClarification && nuQuarantined(it.food);
   })) throw new Error(nuQuarantineMessage());
+  items = items || [];
+  if (window.NU_WRITE_BOUNDARY !== true) return nuAiLogBatch(uid, items, meal, date);
+  var key = JSON.stringify(['ai', uid, date, meal, items]);
+  return nuRunBoundaryBatch(key, function () { return items; }, function (snapshot, positions) {
+    return nuAiLogBatch(uid, snapshot, meal, date, positions);
+  });
+}
+
+async function nuAiLogBatch(uid, items, meal, date, positions) {
   var count = 0;
-  for (var i = 0; i < (items || []).length; i++) {
+  for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (it.unmatched || it.needsChoice || it.needsClarification) continue;
     var f = it.food, pu = it.perUnit || {};
@@ -2843,14 +3227,13 @@ async function nuAiLogItems(items, meal, date) {
       calories: pu.calories, protein: pu.protein, carbs: pu.carbs, fat: pu.fat,
       raw: f.raw,
     });
-    var res = await nuSaveLog(uid, {
+    await nuSaveBatchPosition(uid, {
       id: null, name: f.name, meal: meal, date: date,
       servings: (+it.servings > 0) ? +it.servings : 1,
       calories: +pu.calories || 0, protein: +pu.protein || 0,
       carbs: +pu.carbs || 0, fat: +pu.fat || 0,
       src: src,
-    });
-    if (res.error) throw res.error;
+    }, positions, i);
     count++;
   }
   return count;

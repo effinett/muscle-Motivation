@@ -18,6 +18,11 @@
  */
 'use strict';
 
+// Rules version. Bump whenever NQ_ENTRIES or the matching rules change; the trusted write
+// boundary reports it so a client running older rules is detectable. A test pins the entries'
+// fingerprint to this version, so an unbumped change fails.
+var NQ_RULES_VERSION = '2026-12-03.1';
+
 var NQ_ENTRIES = [
   {
     key: 'usda:2758986',
@@ -86,5 +91,5 @@ function nqIsQuarantined(foodOrKey) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { NQ_ENTRIES: NQ_ENTRIES, nqKey: nqKey, nqEntry: nqEntry, nqIsQuarantined: nqIsQuarantined };
+  module.exports = { NQ_RULES_VERSION: NQ_RULES_VERSION, NQ_ENTRIES: NQ_ENTRIES, nqKey: nqKey, nqEntry: nqEntry, nqIsQuarantined: nqIsQuarantined };
 }
