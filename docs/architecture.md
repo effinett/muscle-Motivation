@@ -729,6 +729,8 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `adaptForEquipment` adds `variation_note` (the step for the four calf raises); it never changes the
   exercise. `HOUSEHOLD_ALTERNATIVES` records safe stand-ins per item as data only. `allowedInSetup(id, setup, inventory)`: `'bodyweight'`
   accepts only the allowlist whatever the person owns; `'gym'` accepts everything.
+  `equipmentCandidateFilter(setup, inventory)` wraps it as a row predicate (fails closed without a row or id): the ONE
+  equipment gate for Swap's `candidateFilter` and the picker's `runDiscovery({ candidateFilter })` (phase 6; not wired to a page yet).
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
