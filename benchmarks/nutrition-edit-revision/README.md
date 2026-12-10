@@ -46,7 +46,10 @@ write rolls back everything (B9c control commits) · R2 slice-2 rollback removes
 concurrent creation of one reusable food: first wins, second conflicts · C4 concurrent edits of one
 log: first wins, second conflicts.
 
-**Evidence (PostgreSQL 16.15, 2026-12-09):** all 22 SQL checks (incl. B10, B11, R3) and C1–C4 pass; nutrition suite
+**Gate:** `run.sh` passes only with exactly 38 SQL checks (T, R, B, N, E, M, F), 6 concurrency checks
+(C0–C5) and 7 end-to-end checks (I1–I7).
+
+**Evidence (PostgreSQL 16.15, 2026-12-09, after both independent reviews):** 38 SQL + C0–C5 + I1–I7 pass; nutrition suite
 16/16 with `food_logs.food_logs_set_edit_revision,foods.foods_set_edit_revision` as the exact
 expected triggers.
 

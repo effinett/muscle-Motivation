@@ -198,3 +198,20 @@ test('review fixes: control characters and a zero serving amount are refused, ne
   assert.strictEqual(nwPlanInsert(ins({ source: Object.assign({}, banana, { serving_amount: 0 }) }), fullDeps).field, 'source');
   assert.strictEqual('values_modified' in nwPlanInsert(ins(), fullDeps).rpc.p_log, false, 'inserts never claim a marker');
 });
+
+test('review fix: provider panels with an unknown serving weight still get the weight-free checks', () => {
+  const noWeight = (extra) => Object.assign({}, banana, { grams: null, fiber: null, sugar: null }, extra || {});
+  const plan = (src, per) => nwPlanInsert(ins({ source: src, per_serving: per }), fullDeps);
+  // A consistent panel passes and is stored with grams null (the marker that only these checks ran).
+  const ok = plan(noWeight(), { calories: 105, protein: 1.3, carbs: 27, fat: 0.4 });
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.rpc.p_log.grams, null);
+  // Energy far from the macros, energy with no macros, and negative values are refused.
+  assert.strictEqual(plan(noWeight(), { calories: 900, protein: 1, carbs: 2, fat: 0 }).status, 'implausible');
+  assert.strictEqual(plan(noWeight(), { calories: 250, protein: 0, carbs: 0, fat: 0 }).status, 'implausible');
+  assert.strictEqual(plan(noWeight({ fiber: -3 }), { calories: 105, protein: 1.3, carbs: 27, fat: 0.4 }).ok, false);
+  // Label-derived (OFF) panels use the label rule.
+  const off = { source: 'off', gtin_upc: '00731234500015', grams: null, fiber: null, sugar: null };
+  assert.strictEqual(plan(off, { calories: 0, protein: 3, carbs: 26, fat: 13 }).status, 'implausible');
+  assert.strictEqual(plan(off, { calories: 233, protein: 3, carbs: 26, fat: 13 }).ok, true);
+});

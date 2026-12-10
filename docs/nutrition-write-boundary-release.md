@@ -18,6 +18,21 @@ value can only mislabel the forger's own data; it cannot reach another member, a
 ranking. Future aggregate uses (Coach, analytics) must treat stored provider values as
 member-supplied unless authenticated.
 
+**Binding rule for every consumer (review 2026-12-09).** Stored USDA / Open Food Facts values are
+**client-asserted provider values**, not authenticated provider data. The `source` and provider id
+record *which* food the member picked, never that the numbers were proven to be that provider's.
+Muscle AI / the Coach (roadmap 4.4 onward), analytics and any cross-member feature must not describe,
+rank or reason about them as verified provider data, and must not pool them across members as a
+reference dataset. Option A below is the only path to provable values and is **not authorized**.
+
+**Checks actually applied to a provider pick.** Always: identity (closed source object, valid FDC id
+/ GTIN), quarantine, bounded numbers, and the weight-free panel rules on the per-serving values
+(no negative values, no energy without macros, energy consistent with the macros). Only when the
+serving weight is known: the per-100 g limits (`panelSane`) and the energy rule at per-100 g. A
+provider log stored with `grams` NULL therefore passed the weight-free checks only; consumers must
+not treat it as fully validated. The USDA / Open Food Facts badges denote the source of the pick,
+never a validation result (§2).
+
 **Options compared (no new external request per save in any of A–C):**
 
 | Option | How | Performance | Costs / risks |
@@ -76,7 +91,7 @@ below; the harness is not a substitute.
 | Legacy apps keep working until R3 | nutrition suite 16/16 on migrated schema pre-R3; M1 |
 | v1 API shapes unchanged (`nutrients`); `nutrientsV2` additive | nutrients-v2, usda-search, off-search, usda-barcode tests |
 | History preserved: no backfill, no value rewrites, NULL ≠ 0, old zeros not reinterpreted | T1, B2, nutrients-v2 |
-| Conflicts: stale log/food revision refused with no write; first commit wins; idempotent inserts | B3–B5, C1–C4, N2, I4 |
+| Conflicts: stale log/food revision refused with no write; first commit wins; idempotent inserts, including concurrent retries | B3–B5, C1–C5, N2, N7, I4 |
 | Atomic rollback on any failure | B9/B9c, N7 |
 | Rollback scripts restore prior state exactly; order enforced | R1–R3, F3, F4 |
 
@@ -84,16 +99,16 @@ below; the harness is not a substitute.
 
 | # | Stage | Prerequisites | Action | Verification | Recovery |
 |---|---|---|---|---|---|
-| 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green once rebased onto `main` | — |
-| 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #2 approved and merged; a reviewed nutrition test configuration (the #2 allowlist covers #186/#185 only) | Run `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) with the #193 harness | 35 SQL + 4 concurrency + 7 end-to-end checks; suite 16/16 | n/a (disposable) |
+| 0 | Review | Codex review of #192/#193; owner review | — | Findings resolved; CI `verify` green on the exact combined head (CI-only draft PR to `main`, never merged — §6) | — |
+| 1 | Disposable validation on PostgreSQL 17.6 | Fixtures #2 approved and merged; a reviewed nutrition test configuration (the #2 allowlist covers #186/#185 only) | Run `benchmarks/nutrition-edit-revision/run.sh` (no `--pg16`) with the #193 harness | The runner's own gate: exactly **38 SQL checks** (T, R, B, N, E, M, F incl. M2 monitor-failure and F5 rollback order), **6 concurrency checks** (C0–C5) and **7 end-to-end checks** (I1–I7), all PASS, plus suite 16/16. Any other count fails the stage. | n/a (disposable) |
 | 2 | Merge code to `main` (flags off) | Stage 1 green | Merge #189 → #192 stack (+#193) | CI green; production unchanged (flags off, columns not requested) | Revert merge |
 | 3 | Migration 1 — `nutrition_food_logs_edit_revision.sql` | Stage 2; backup/PITR confirmed | `apply_migration` | Column + trigger exist; sample legacy edit advances revision; app unchanged | `..._recovery.sql` |
 | 4 | Migration 2 — `nutrition_write_boundary_v1.sql` | Stage 3 | `apply_migration` | Functions exist, EXECUTE only service_role, no client grants; `values_modified` NULL on all rows | `nutrition_write_boundary_v1_recovery.sql` (before migration-1 recovery) |
 | 5 | Test account | Stages 3–4 | Set `NUTRITION_WRITE_BOUNDARY=on` (env var approval) and enable the client flag for the test account only | Scripted edit / insert / conflict / save-as / v2 / labels on the test account; no errors in logs | Unset flags |
 | 6 | Customer-experience gate | Stage 5 | Real-device run of every flow | Sign-off | Unset flags |
 | 7 | Everyone | Stage 6 | Client flag on for all | Error rate, conflict rate, save latency | Flag off |
-| 8 | R2 monitor — `nutrition_legacy_write_monitor.sql` | Stage 7 | `apply_migration` | Counts appear; no save failures | Monitor recovery |
-| 9 | R3 enforcement — `nutrition_write_boundary_enforce.sql` (permission change) | R2 counts zero for an agreed period; inventory test green | `apply_migration` | Legacy write refused with refresh message; boundary saves pass | Enforcement recovery (restores grants exactly) |
+| 8 | R2 monitor — `nutrition_legacy_write_monitor.sql` | Stage 7 | `apply_migration` | `nutrition_legacy_monitor_health` all true; **opening canary**: one direct client insert on the test account (old-client path, authenticated JWT) raises today's `food_logs:INSERT` count by exactly 1, then the canary row is deleted | Monitor recovery |
+| 9 | R3 enforcement — `nutrition_write_boundary_enforce.sql` (permission change) | **R2 gate:** (a) health view all true and `nutrition_legacy_monitor_failures` empty for the whole window, with no `nutrition_legacy_monitor_failed` warnings in the database logs; (b) legacy counts zero on every full day of an agreed window, bracketed by the opening canary and a **closing canary** that is counted on the last day (proves the monitor was alive at both ends); (c) inventory test green on the deployed commit | `apply_migration` | Legacy write refused with refresh message; boundary saves pass | Enforcement recovery (restores grants exactly) |
 
 Recovery order is the reverse of application. Migration-1 recovery refuses while migration 2 is
 applied. Disabling a flag does not undo data.
@@ -104,7 +119,7 @@ applied. Disabling a flag does not undo data.
 - Independent review of the final SQL head resolved (section 7).
 - PostgreSQL 17.6 validation (stage 1) — blocked on fixtures #2 approval and a reviewed nutrition test configuration.
 - Codex review of the complete package.
-- CI `verify` on `main`-based branches (local 123/124: `ai-food-parse` needs a dependency not installable here).
+- CI `verify` green on the exact combined head. The stack's PRs target other draft branches, so CI never ran on them. A CI-only **draft** PR from the #192 head to `main` (titled do-not-merge) runs the same required check on the merge result; it is closed, not merged, once read. Local result: 123/124 files (`ai-food-parse` needs `@anthropic-ai/sdk`, not installable in this sandbox).
 - Real-device customer-experience testing (stage 6).
 
 **Optional future improvements (not blockers; each needs approval):**
@@ -114,6 +129,17 @@ applied. Disabling a flag does not undo data.
 - Re-labelling legacy edits made before activation (not possible without provenance; left unknown by design).
 
 ## 7. Independent review of the final SQL head
+
+### 7b. Second independent static review (ChatGPT, #192 @ `7d232ba`, 2026-12-09)
+
+| # | Finding | Verdict | Disposition | Evidence |
+|---|---|---|---|---|
+| 1 | R2 monitor suppresses errors, so zero may mean "monitor failed" | Confirmed (`EXCEPTION WHEN others THEN NULL`) | Fixed: failures are recorded by error code in `nutrition_legacy_monitor_failures` and raised as WARNINGs; `nutrition_legacy_monitor_health` view; R2 gate in §5 now needs health, zero failures and two counted canaries | M2 (injected fault: save succeeds, failure recorded, health false), F4 (rollback removes all) |
+| 2 | Inventory relies on limited regex over top-level files | Confirmed, and wider: SQL functions were unchecked, and a DEFINER writer would pass R3's `current_user` check | Fixed: recursive scan of every shipped file (pages, service worker, `/api`, scripts), any quote style and chained writes, dynamic `.from()`/REST paths must be proven, REST food access only as the boundary's GET, no client `.rpc`, no migration function writes a food table, no service-worker replay; 13 negative controls | `nutrition-boundary-inventory.test.js` (8 tests) |
+| 3 | Plausibility skipped when serving weight unknown | Confirmed | Fixed: weight-free rules now run on per-serving values; `grams` NULL documented as "weight-free checks only"; badges are source labels, never validation claims | core test "unknown serving weight" |
+| 4 | Provider values are client-asserted | Confirmed (already documented as residual risk) | Binding consumer rule added to §1 and `docs/architecture.md`; signed snapshots stay optional and unauthorized | — |
+| 5 | Release doc counts outdated | Confirmed (35 SQL / 4 concurrency) | §5 stage 1 now requires exactly 38 SQL + 6 concurrency + 7 end-to-end; harness README and §4 reconciled | `run.sh` gates on the exact counts |
+| 6 | No CI verification | Confirmed (stacked bases; CI runs only on PRs to `main`) | CI-only draft PR to `main`, never merged (§6) | CI run linked in the #192 PR body |
 
 Reviewer: an independent agent given only the frozen head `a0da384`, with no access to the implementation
 discussion. Result: 1 blocker, 3 important, 4 minor, 3 notes. All material findings are fixed and tested;

@@ -105,6 +105,21 @@ function nwPlanSource(src, per, servings, deps) {
     if (!panel.panelSane(p) || !(labelDerived ? panel.energyAgrees(p) : panel.computedEnergyPlausible(p))) {
       return { ok: false, status: 'implausible' };
     }
+  } else {
+    // Serving weight unknown (review 2026-12-09): the per-100 g limits cannot be evaluated, but the
+    // weight-free rules still apply to the per-serving values, so no provider panel goes unchecked:
+    // a missing or negative value, energy with no macros behind it, and energy that disagrees with
+    // the macros. A provider log stored with grams NULL therefore passed these checks only.
+    var s1 = { kcal: per.calories, protein: per.protein, carbs: per.carbs, fat: per.fat,
+      fiber: sup.fiber, sugar: sup.sugar };
+    var neg = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar'].some(function (key) {
+      return s1[key] != null && s1[key] < 0;
+    });
+    var noMacro = s1.kcal > 0 && !(s1.protein > 0 || s1.carbs > 0 || s1.fat > 0);
+    var labelOnly = src.source === 'off' || src.data_type === 'Branded';
+    if (neg || noMacro || !(labelOnly ? panel.energyAgrees(s1) : panel.computedEnergyPlausible(s1))) {
+      return { ok: false, status: 'implausible' };
+    }
   }
   var scaled = deps.core.nuScaleSupplementalV2({ fiber: sup.fiber, sugar: sup.sugar }, servings);
   var pSource = { source: src.source };

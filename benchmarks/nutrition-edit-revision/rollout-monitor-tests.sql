@@ -28,6 +28,38 @@ DO $$ BEGIN
      OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'nutrition_count_legacy_write' AND prosecdef AND pronargs = 0
                     AND proconfig @> ARRAY['search_path=""']) THEN RAISE EXCEPTION 'M1 definer scope'; END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'nutrition_legacy_write_counts'
-             AND column_name NOT IN ('day','table_name','op','n')) THEN RAISE EXCEPTION 'M1 extra columns'; END IF;
+             AND column_name NOT IN ('day','table_name','op','n'))
+     OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'nutrition_legacy_monitor_failures'
+             AND column_name NOT IN ('day','error_code','n')) THEN RAISE EXCEPTION 'M1 extra columns'; END IF;
   RAISE NOTICE 'PASS M1 legacy writes counted (boundary writes not), no client access, one argument-free definer, no personal data';
 END $$;
+
+-- M2 a failing counter is never silent: the member's save still succeeds, the failure is recorded,
+--    and the health view turns false. Before the fault the health view is all true.
+SET ROLE service_role;
+INSERT INTO rr SELECT 'h_before', row_to_json(h)::text FROM public.nutrition_legacy_monitor_health h;
+RESET ROLE;
+ALTER TABLE public.nutrition_legacy_write_counts ADD CONSTRAINT zz_fault CHECK (n < 0) NOT VALID;
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'A', 'role', 'authenticated')::text, true);
+INSERT INTO public.food_logs (id, user_id, name, meal) VALUES ('77777777-0000-4000-8000-000000000002', :'A', 'Fault add', 'snack');
+COMMIT;
+ALTER TABLE public.nutrition_legacy_write_counts DROP CONSTRAINT zz_fault;
+SET ROLE service_role;
+INSERT INTO rr SELECT 'h_after', row_to_json(h)::text FROM public.nutrition_legacy_monitor_health h;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT v::jsonb FROM rr WHERE k='h_before') - 'last_failure_day'
+       IS DISTINCT FROM '{"triggers_enabled":true,"counter_present":true,"no_failures":true}'::jsonb
+  THEN RAISE EXCEPTION 'M2 health before %', (SELECT v FROM rr WHERE k='h_before'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.food_logs WHERE id = '77777777-0000-4000-8000-000000000002')
+     OR (SELECT string_agg(error_code || ':' || n, ',') FROM public.nutrition_legacy_monitor_failures) IS DISTINCT FROM '23514:1'
+     OR (SELECT v::jsonb->>'no_failures' FROM rr WHERE k='h_after') IS DISTINCT FROM 'false'
+     OR has_table_privilege('authenticated', 'public.nutrition_legacy_monitor_health', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.nutrition_legacy_monitor_failures', 'SELECT')
+  THEN RAISE EXCEPTION 'M2 % %', (SELECT v FROM rr WHERE k='h_after'),
+         (SELECT string_agg(error_code || ':' || n, ',') FROM public.nutrition_legacy_monitor_failures); END IF;
+  RAISE NOTICE 'PASS M2 counter failure: save succeeds, failure recorded and warned, health view false, no client access';
+END $$;
+DELETE FROM public.food_logs WHERE id = '77777777-0000-4000-8000-000000000002';

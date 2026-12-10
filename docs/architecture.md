@@ -71,6 +71,12 @@ The pure candidate-reranking intelligence behind every food search — extracted
   Every food passes `offToFood`, which accepts energy anywhere between "fiber and sugar alcohols count
   zero" and every-carb Atwater. A failed or rate-capped lookup marks the response degraded, so it is
   never stored in `usda_search_cache`. Covered by `off-search.test.js`.
+- **Provider values in member logs are client-asserted (review 2026-12-09, draft #192).** A stored
+  USDA / Open Food Facts value records which food the member picked, not proof of the provider's
+  numbers. The Coach, analytics and any cross-member feature must not treat them as verified provider
+  data or pool them as a reference dataset. A provider log with `grams` NULL passed only the
+  weight-free panel checks. Provable values need signed provider snapshots (not authorized).
+  Details: `docs/nutrition-write-boundary-release.md` §1.
 - **Nutrition data validation — PERMANENT REQUIREMENT (owner decision 2026-12-03; implementation in open PR #159 and draft #185, not yet live).** No externally
   sourced nutrition panel reaches a member unless it passes the shared rules in `api/_panel.js`.
   This binds every current and future external food data provider (USDA, Open Food Facts, any
