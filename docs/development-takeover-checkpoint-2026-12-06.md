@@ -554,3 +554,18 @@ Review group G in #183 `3712f0a` against the 177-row reference and the current P
 - **Release gate:** Effi/trainer decides the shortlist, equipment/ability conditions and which replacements are Related. Resolve aliases (Step-Up, Fly, Good Morning, Kickback), validate instructions, library coverage and shared eligibility, and map needs across every planned adaptive Program plus custom Routines and Quick Sessions. This is the trainer decision package, not closure of QA-09 or a production migration proposal. Approval of the exact guarded release 3 SQL and its tested recovery is separate.
 - **Gym Visual 5.1.6-L:** Once requirements and release 3 are final, compile one canonical ID → matching Gym Visual video ID list, with unmatched rows explicit. Verify the actual apparatus, body position, ROM, knee angle, unilateral loading, jump/step intent and both approved band-chest setups. A bench fly cannot demonstrate the floor fly; a Farmer Carry cannot demonstrate the suitcase variation. Record male-model asset, paid-app licence/source and coverage for every published Program exercise. Missing required clips remain a G7 launch/copy-lock dependency; text stays available in the interim. Separate owner approval for any bulk order/spending.
 - **Handoff:** Consolidated independent review is complete. #195 and unwired #196 are ready for exact-head merge approval; p5_1 and p5_2 are ready for individual gated production approval. p5_3 passed the SQL review and needs live settings/ACL preflight plus its own approval; p5_4 matches the blob at approved `7350b1b` and needs its own gated application decision after p5_3. Nutrition client fixes and final integration CI remain open. No PostgreSQL validation rerun. This handoff branch is the only branch updated by this review.
+
+## Checkpoint 2026-12-10 (f) — Claude; owner approvals received for #195, p5_1, #196, nutrition fixes, release 3
+
+Owner approvals (this session only): merge #195 at `11274e4`; apply ONLY p5_1 (SHA-256 `7d4feb78…434a`) via
+tracked migration after Codex's read-only preconditions; merge unwired #196 at `b41acdf`; fix the two
+demonstrated #192 bugs, then prepare #185 and one integrated main-targeted nutrition package (each needs its own
+exact-head merge approval); guarded draft preparation of the ten release-3 exercises. p5_2/p5_3/p5_4, catalog
+migration/publication, Gym Visual spend, activation, recovery execution and permission changes are NOT approved.
+
+- **#195 merged** at exact head `11274e4` (verify green, 0 behind main) → main `b9d2464`. Protocol §8.3 now in force:
+  this file is the one handoff record; one writer per branch; checkpoint before each substantial step.
+- **Branch ownership (Claude):** #196 `feat/adaptive-p6-equipment-gate`, #192/#189 nutrition stack, #185, new
+  release-3 draft branch, this handoff branch. Codex does not push to them until handed over here.
+- **Next:** p5_1 read-only preconditions → apply → verify → record version; then #196 merge; then nutrition fixes;
+  then release-3 draft.
