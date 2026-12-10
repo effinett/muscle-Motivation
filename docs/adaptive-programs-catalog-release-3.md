@@ -130,6 +130,16 @@ one targeted PostgreSQL 17.6 run on the final pair (full reference fixture, trig
 REPLAY, recovery including timestamps, referenced-addition refusal, edited-addition refusal, drift with no writes)
 is required before production approval.
 
+**Local re-check of the revised pair (PostgreSQL 16, synthetic replica with the `updated_at` trigger and a
+`program_routine_variants` stand-in; logic only, NOT the required 17.6 run).** FRESH 177 → 187 / 64 Bodyweight / md5
+`77ff364e…`; REPLAY no-op; recovery 187 → 177 and its replay no-op; every drift, partial, collision and
+referenced-addition case aborts with nothing written; new cases pass: an edited addition is refused (187 rows
+kept), a `program_routine_variants` reference is refused, the two touched rows' `updated_at` moves on apply and
+recovery (2 rows), the full-row fingerprint therefore differs after recovery, and re-applying then aborts until a
+new baseline is read. Scenario list for the single 17.6 run: FRESH with the actual SHA-256, REPLAY, recovery
+including timestamps, referenced-addition refusal, edited-addition refusal, variant-table reference refusal, and
+drift with no writes.
+
 **Recovery safeguards added 2026-12-10:** `program_routine_variants` (when it exists) is locked before its JSON
 columns are searched for the ten ids, so nothing can start using an addition between the check and the delete; and
 the recovery refuses to delete an addition that is no longer byte-identical to its approved row (a materially edited
