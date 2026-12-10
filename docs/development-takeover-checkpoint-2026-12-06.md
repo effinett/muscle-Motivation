@@ -745,3 +745,11 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - **#200** (docs, `7e09647`, `verify` green, not merged): survey now reads the full 187 catalog (gap exercises 28 → 24), release-3 doc status = applied, Phase 5 storage notes updated (p5_4's 51 referenced exercises are all original rows, so prior evidence carries forward).
 - **#178** prepared at `d8c81fef6be43ce21a1312c5f33d32c512648f6c`: merged current main (one test-file conflict resolved by keeping both tests), updated the release-3 sequencing test to assert the final bands-only-or-bands+anchor gate; `verify` success, mergeable clean. Awaiting separate exact-head approval.
 - No other merges, flags, activation, recovery or production changes. p5_1 still held.
+
+### (q) 2026-12-10 — #178 and #200 merged; Phase 5 preflight updated (agent: Claude Code)
+
+- Before merging #178, confirmed live in production that Band Chest Press carries both setups ("Anchored:" and "Wrapped:" in instructions, "never on your neck" in tips). Both heads were current with main `7d8f338`, mergeable clean.
+- **#178** `d8c81fef…` squash-merged → main `cca7f4f5f96c0efa6684214adaa4cfea74465858` (its `verify` was superseded/cancelled by the next merge; the head's own `verify` had passed). Bands-only OR bands+anchor gate is now live in code.
+- **#200** `7e09647f…` merged after a trial merge onto the post-#178 main (survey regenerates identically; full suite green except the 4 local SDK-missing tests) → main `96483a902c6291bce255f5c652f1ffb82bdd252b`: `verify` success, Vercel deployment completed. The #178 deployment also completed.
+- **PR #201** (`4afccf7`, docs only, awaiting CI/approval): Phase 5 approval preflight now names latest migration `20261210183917` and the 187-row catalog (md5 `77ff364e…7c15`); roadmap marks release 3 RELEASED. No p5 SQL changed and no safeguard weakened: the p5 files check only their own objects and p5_4's 51 referenced exercises, all original rows. Prior 94/94 evidence carries forward.
+- No other merges, migrations, activation or publication. p5_1 still held pending the `mm_private` API-exposure confirmation.
