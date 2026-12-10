@@ -450,3 +450,11 @@ inactive: 6 pending migrations with rollbacks; flags off):
 - **Fixtures #4 (draft, `ci/validate-nutrition-boundary`):** separate PG 17.6 workflow for the nutrition boundary only — no fixture checkout, no secrets, allowlisted #193 `33c670e` + #192 `705d155`, exact count gate. Kept apart from #2's Adaptive Programs pin. Needs review + approval to merge and to run.
 - **Fixtures #2/#3:** independent security review in progress (frozen heads `5e793c1`, `0b8352d`). #2 still contains its hard "blocked until broker isolation verified" step; Phase 5 validation stays gated on this chain.
 - **For Codex:** review #192 @ `705d155` and fixtures #4. Nothing merged, migrated, deployed or activated.
+
+## Checkpoint 2026-12-09 (night) — fixtures security review
+
+- Independent security review of fixtures #2 (`5e793c1`) and #3 (`0b8352d`): container machinery sound (seccomp filter, inspect gate, sanitizer allowlist, hash pins all verified locally); #2 "not ready" (container runner never wired into its workflow; legacy iptables path behind the gate), #3 "ready after fixes".
+- **#3 → `b6c3b4a`:** F4 fixture-absence check via local object store (main with fixture merged in), F5 `validation/**` trigger, F10 `-I` everywhere + explicit inspect gate, F12 comment. Rehearsal run 48463046290 **success**.
+- **#2 → `2fd9e63`:** container-host.sh is the only path, legacy path deleted; reviewed staging from pinned fixture commit `c029b17` (3 hash-checked files); main-only dispatch behind `fixture-validation` environment; gate kept. Open: owner must create/protect the environment before lifting the gate; integrated synthetic rehearsal with the design's negative cases (F6); minor F7/F8/F9 in shared scripts (keep #2/#3 byte-identical; #3 pins container-host.sh hash).
+- Follow-up independent review requested for #4 and the #2 rewrite.
+- Catalog audit step 1 (read-only production fingerprint of `public.exercises`) was refused by the session's permission check; awaiting owner approval.
