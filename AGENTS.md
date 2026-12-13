@@ -186,6 +186,12 @@ The agent does this **without asking**:
 4. Push the branch and open a PR to `main`. PR body = the short report below.
 5. Report the PR link. **Do not merge.** Effi (or an explicit instruction from Effi) merges.
 
+**Exception (owner-approved 2026-12-13): supervised `/unslop` sessions.** In a session where Effi
+typed `/unslop` himself, steps 1–5 do not run automatically: nothing is committed, pushed, opened
+as a PR or deployed unless Effi asks for it in that session. The skill's limits are in
+`.claude/skills/unslop/MUSCLE-MOTIVATION.md`. This file, including §3, stays authoritative; every
+other task, `/ship` included, follows this workflow unchanged.
+
 **Still requires Effi's explicit approval, every time** (unchanged by this workflow): merging,
 deploys/promotions/rollbacks, Supabase migrations or data writes, Stripe writes, env vars or
 deployment config, package installs, deleting files/branches/data, force-push, and anything in §3
