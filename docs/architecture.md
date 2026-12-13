@@ -712,7 +712,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
 
-### Adaptive goal Programs engine — `program-variants.js` (`Planned`; not loaded by any page, roadmap 4.3.9H phase 2)
+### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 
 - Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
   Reads two shared modules: the equipment-free allowlist from `exercise-filters.js` and `estimate` /
@@ -753,9 +753,14 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `isDirty` gates the write (`profile.html` adds `equipment` to the existing update only when `PROFILE_EQUIPMENT_CHECKLIST` is on and the
   list changed; the column itself arrives with p5_2). `SessionLoader.loadSession` decides baseline / variant / blocked for one session
   from the flag, entitlement, the person's inventory and the variant rows (`null` rows = load failure = blocked); `resolveToday` keeps a
-  started workout's stored setup; `setupOptions` lists the today-only chips. `workout.html` carries the choice in `&setup=` and
-  `localStorage wkt_setup_<id>` only — never the profile. Tests: `equipment-checklist.test.js`, `profile-equipment.test.js`,
-  `session-loader.test.js`, `today-setup.test.js`.
+  started workout's stored setup. After Program authorization, `session-variants.js` reads a single published
+  platform home Routine scoped to the parent. Train preview and Start call `SessionLoader.preparePilot` with
+  the signed-in profile and the beginner's completed Program count. The engine selects the authored experience
+  and frequency/length plan before adaptation. An unavailable home session blocks a home launch.
+  Start rechecks access and stores the home Routine in `workouts.template_id`. Gym inserts stay unchanged.
+  Resume uses the saved exercise targets even with the flag off. A fresh access check gates home Add and Swap.
+  The URL carries the selected setup for one launch. The local cache cannot override the saved Routine.
+  See `rep-range-flow.test.js`, `session-loader.test.js`, `today-setup.test.js` and `profile-equipment.test.js`.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;

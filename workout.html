@@ -1629,6 +1629,7 @@
 <script src="program-variants.js"></script>
 <script src="session-equipment.js"></script>
 <script src="session-loader.js"></script>
+<script src="session-variants.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -1687,6 +1688,7 @@
           window.location.replace('onboarding.html');
           return;
         }
+        if (ADAPTIVE_EQUIPMENT_GATE === true && profile.id === currentUser.id) sessionProfile = profile;
         var defaultName;
         if (profile && profile.training_split) {
           var day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
@@ -2169,14 +2171,18 @@
   async function checkActiveWorkout() {
     // Most recent unfinished workout, regardless of age — an unfinished session
     // must never become an invisible orphan. Resume/discard is the only way out.
-    var { data } = await supabaseClient
+    var { data, error } = await supabaseClient
       .from('workouts').select('*')
       .eq('user_id', currentUser.id).eq('completed', false)
       .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) return false;
     if (data) {
       currentWorkout = data;
       await loadExercisesForWorkout(data.id);
-      restoreTodaySetup(currentWorkout);   // Phase 6 draft: a resumed workout keeps the setup it started with
+      if (ADAPTIVE_EQUIPMENT_GATE === true && data.program_slug === 'muscle_gain') {
+        await restoreProgramSetup(data);
+      }
+      restoreTodaySetup(currentWorkout);
       showActiveView();
     }
   }
@@ -2212,6 +2218,8 @@
     await Promise.all(exercises.map(function(ex) {
       return Promise.all([loadLastPerf(ex), loadExerciseHistory(ex)]);
     }));
+    // A saved home prescription must never inherit gym ranges, including during rollback.
+    if (currentWorkout.program_slug === 'muscle_gain' && currentWorkout.template_id) return;
     // Resumed program workout → restore goal ranges from its template.
     await applyTemplateRanges(currentWorkout.program_slug, currentWorkout.session_key);
   }
@@ -2645,13 +2653,15 @@
     try {
       var res = await supabaseClient
         .from('program_routines')
-        .select('session_key, sort_order, length_plan, programs!inner(slug), workout_templates!inner(id, name, exercises)')
+        .select((typeof ADAPTIVE_EQUIPMENT_GATE !== 'undefined' && ADAPTIVE_EQUIPMENT_GATE === true &&
+          programSlug === 'muscle_gain' ? 'id, ' : '') + 'session_key, sort_order, length_plan, programs!inner(slug), workout_templates!inner(id, name, exercises)')
         .eq('session_key', sessionKey)
         .eq('programs.slug', programSlug)
         .maybeSingle();
       if (res.error || !res.data || !res.data.workout_templates) return null;
       var routine = res.data.workout_templates;
       return {
+        programRoutineId: res.data.id,
         routineId: routine.id,
         session_name: routine.name,
         // Normalized through the ONE shared contract — no Program-specific
@@ -3213,6 +3223,44 @@
   // loader that arrives with profiles.equipment (never read before that column exists).
   var ADAPTIVE_EQUIPMENT_GATE = false;
   var sessionProfile = { equipment: undefined, gym_access: null };
+  async function pilotInputs(slug, key, sess) {
+    if (slug !== 'muscle_gain' || ['push', 'pull', 'legs'].includes(key)) return null;
+    if (typeof readHomeVariants !== 'function' || typeof SessionLoader === 'undefined' || !SessionLoader.isPilot(slug, key) ||
+        !sess || !sess.programRoutineId || !currentUser.id || sessionProfile.id !== currentUser.id) return {};
+    var variants = await readHomeVariants(supabaseClient, sess.programRoutineId);
+    var completed = null;
+    if (variants && variants.length && sessionProfile.training_experience === 'beginner') {
+      try {
+        var r = await supabaseClient.from('workouts').select('id', { count: 'exact', head: true })
+          .eq('user_id', currentUser.id).eq('program_slug', slug).eq('completed', true);
+        if (!r.error) completed = r.count;
+      } catch (e) { /* unknown progress blocks the home plan */ }
+    }
+    return { enabled: true, entitled: true, programSlug: slug, sessionKey: key, profile: sessionProfile,
+      programRoutineId: sess.programRoutineId, variants: variants, completedInProgram: completed };
+  }
+
+  function resolvePilot(inputs, setup, minutes) {
+    if (!inputs.enabled || typeof WorkoutDuration === 'undefined') {
+      return { status: 'blocked', message: 'We couldn’t load this workout. Please try again.' };
+    }
+    return SessionLoader.preparePilot(Object.assign({}, inputs, { requestedSetup: setup, lengthMin: minutes }));
+  }
+
+  // The workout owns the setup, even on another device. A revoked or replaced mapping
+  // disables new picks while keeping the existing log accessible. Never rebuild on resume.
+  async function restoreProgramSetup(w) {
+    w.today_setup = w.template_id ? 'home' : 'gym';
+    if (!w.template_id) return;
+    w.adaptive_variant = true;
+    w.adaptive_entitled = false;
+    if (sessionProfile.id !== currentUser.id || typeof readHomeVariants !== 'function') return;
+    var auth = await authorizeProgramSession(w.program_slug, w.session_key);
+    if (!auth.allowed) return;
+    var rows = await readHomeVariants(supabaseClient, auth.session.programRoutineId);
+    w.adaptive_entitled = !!(rows && rows.length === 1 && rows[0].routine_id === w.template_id);
+  }
+
   // If SessionEquipment alone failed to load, an enabled adaptive session cannot prove any pick, so it is
   // blocked with a clear message (never "offer everything"). With the flag off, or outside an adaptive
   // session, only today's equipment-free rule applies, exactly as before.
@@ -3259,7 +3307,7 @@
   // Phase 6 draft (4.3.9H) — today-only setup. The choice rides in the URL for ONE workout, is remembered
   // for a resume of that workout, and is never written to the profile. A workout that has started never
   // changes it: the Train chips exist only before Start. OFF with the gate; nothing renders until the
-  // variant loader (after the owner approves p5_1–p5_4) fills recommendedLaunch.variants.
+  // authorized variant read fills recommendedLaunch.variants.
   var chosenTodaySetup = null;
   var TODAY_SETUP_LABELS = { gym: 'Gym', home: 'Home' };
   function readTodaySetupParam() {
@@ -3289,6 +3337,7 @@
     chosenTodaySetup = (chosenTodaySetup === setup) ? null : setup;
     var wrap = document.getElementById('todaySetupWrap');
     if (wrap) wrap.innerHTML = todaySetupHtml();
+    if (typeof renderLengthPreview === 'function') renderLengthPreview();
   }
 
   // §16 — completed work is never silently reattributed to a different exercise.
@@ -4638,8 +4687,6 @@
 
   async function startProgramSession(programSlug, sessionKey, mode) {
     mode = (mode === 'progression') ? 'progression' : 'optional';
-    // Phase 4.3.9G: today's length (Train's chips put it in the URL) or the
-    // usual one, which boot copies from the profile before launching.
     var lengthMin = null;
     if (typeof WorkoutDuration !== 'undefined') {
       var lenParam = null;
@@ -4659,51 +4706,64 @@
 
     // Resume/discard safety (Priority 5): if an unfinished workout already
     // exists, resume IT instead of overwriting it with this new session.
-    await checkActiveWorkout();
+    var checked = await checkActiveWorkout();
+    if (checked === false && ADAPTIVE_EQUIPMENT_GATE === true && programSlug === 'muscle_gain') {
+      showToast('We couldn’t check for an unfinished workout. Please try again.');
+      showStartView();
+      return;
+    }
     if (currentWorkout) {
       showToast('You have an unfinished workout — finish or discard it before starting another.');
       return;
     }
 
     var sessData = auth.session;
+    var todaySetup = readTodaySetupParam();
+    var pilot = ADAPTIVE_EQUIPMENT_GATE === true ? await pilotInputs(programSlug, sessionKey, sessData) : null;
+    var choice = pilot && resolvePilot(pilot, todaySetup, lengthMin);
+    if (choice && choice.status === 'blocked') {
+      showToast(choice.message);
+      showStartView();
+      return;
+    }
+    var home = choice && choice.status === 'variant';
+    todaySetup = choice ? choice.setup : null;
 
     var day = new Date().toLocaleDateString('en-US', { weekday: 'short' });
-    // Use template session_name if available, else derive a clean label from the key
     var sessLabel = sessData ? sessData.session_name : (SESSION_LABELS[sessionKey] || sessionKey.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); }));
-    var workoutName  = sessLabel + ' — ' + day;
-
+    var workoutName  = (home ? choice.name : sessLabel) + ' — ' + day;
     var { data: workout, error } = await supabaseClient
       .from('workouts')
-      .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug, session_key: sessionKey, mode: mode })
+      .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+        session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}) })
       .select().single();
     if (error) { showToast('Error starting workout.'); return; }
 
     currentWorkout = workout;
     exercises = [];
-    localStorage.setItem('wkt_start_' + workout.id, Date.now());
-    localStorage.setItem('wkt_prog_' + workout.id, programSlug);
-    localStorage.setItem('wkt_sess_' + workout.id, sessionKey);
-    // Phase 6 draft: today's setup is fixed for THIS workout at Start (flag off: nothing happens).
-    var todaySetup = readTodaySetupParam();
+    try {
+      localStorage.setItem('wkt_start_' + workout.id, Date.now());
+      localStorage.setItem('wkt_prog_' + workout.id, programSlug);
+      localStorage.setItem('wkt_sess_' + workout.id, sessionKey);
+    } catch (e) { /* continue saving the prescription */ }
+    if (home) {
+      currentWorkout.adaptive_variant = true;
+      currentWorkout.adaptive_entitled = true;
+    }
     if (todaySetup) {
       currentWorkout.today_setup = todaySetup;
       try { localStorage.setItem('wkt_setup_' + workout.id, todaySetup); } catch (e) { /* no storage */ }
     }
 
-    // The authorization gate guarantees sessData; the guard stays as a cheap
-    // defensive check so a future caller cannot reintroduce a blank launch.
     if (sessData) {
       var exList = sessData.exercises || [];
-      // Phase 4.3.9G: build the session toward its length. Applied before the
-      // client's own step-ups, which swap a slot by its exercise id.
-      var lenAdj = lengthMin ? lengthAdjustedSession(sessData, lengthMin) : null;
+      var lenAdj = home ? Object.assign({ planned: true }, choice.result)
+        : lengthMin ? lengthAdjustedSession(sessData, lengthMin) : null;
       if (lenAdj && lenAdj.planned) {
         exList = lenAdj.exercises;
-        localStorage.setItem('wkt_len_' + workout.id, String(lengthMin));
+        try { localStorage.setItem('wkt_len_' + workout.id, String(lengthMin)); } catch (e) { /* optional cache */ }
       }
-      // Bodyweight Exercise Progression v1: the client's accepted step-ups
-      // replace a slot for THIS client only. The Routine itself is untouched.
-      if (typeof BodyweightProgression !== 'undefined') {
+      if (!home && typeof BodyweightProgression !== 'undefined') {
         exList = BodyweightProgression.applySteps(exList, await loadProgressionSteps(programSlug));
       }
       for (var i = 0; i < exList.length; i++) {
@@ -4713,6 +4773,7 @@
         var { data: we } = await insertWorkoutExercise(
           { workout_id: workout.id, exercise_name: ex.name, order_index: i,
             exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id }, ptarget);
+        if (!we && home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
         if (!we) continue;
         var newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
           customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null, sets: [],
@@ -4721,20 +4782,21 @@
           // only — the insert above deliberately does not carry it. Guarded by
           // `typeof` like every other optional collaborator on this page, so a
           // context without the guidance helpers still logs normally.
-          programGuidance: (typeof programGuidanceEligible === 'function'
-            && programGuidanceEligible(programSlug)) ? readProgramGuidance(ex) : null };
+          programGuidance: ((home && typeof readProgramGuidance === 'function') ||
+            typeof programGuidanceEligible === 'function' && programGuidanceEligible(programSlug)) ? readProgramGuidance(ex) : null };
         await Promise.all([loadLastPerf(newEx), loadExerciseHistory(newEx)]);
         exercises.push(newEx);
         // Pre-fill the recommended weight on every straight set; reps stay blank
         // (the measured result). Set count honors the programmed/target logic.
         var prec  = recForExercise(newEx);
-        var pSets = (prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
+        var pSets = (!home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
         var pw    = prec ? prec.recommendedWeight : null;
         for (var s = 0; s < pSets; s++) {
           var { data: sd } = await supabaseClient
             .from('workout_sets')
             .insert({ workout_exercise_id: we.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
             .select().single();
+          if (!sd && home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
           if (sd) newEx.sets.push({ id: sd.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false });
         }
       }
@@ -5147,6 +5209,11 @@
     usualWorkoutMinutes = hasUsual ? um : 60;
     chosenWorkoutMinutes = usualWorkoutMinutes;
     recommendedLaunch = { slug: slug, key: key, sess: sess, hasUsual: hasUsual };
+    if (typeof ADAPTIVE_EQUIPMENT_GATE !== 'undefined' && ADAPTIVE_EQUIPMENT_GATE === true) {
+      chosenTodaySetup = null;
+      var pilot = await pilotInputs(slug, key, sess);
+      if (pilot) Object.assign(recommendedLaunch, { pilot: pilot, variants: pilot.variants, programRoutineId: pilot.programRoutineId });
+    }
     renderRecommended(slug, key, sess && sess.session_name);
     return true;
   }
@@ -5270,11 +5337,11 @@
     document.getElementById('recommendedWrap').innerHTML =
       '<div class="tpl-card">' +
         '<div class="tpl-info">' +
-          '<div class="tpl-name">' + esc(sname) + '</div>' +
+          '<div class="tpl-name" id="recommendedName">' + esc(sname) + '</div>' +
           '<div class="tpl-sub">' + esc(pname) + ' · Next up</div>' +
         '</div>' +
         '<div class="tpl-actions">' +
-          '<button class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
+          '<button id="recommendedStart" class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
         '</div>' +
       '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '') +
       '<div id="todaySetupWrap">' + (typeof todaySetupHtml === 'function' ? todaySetupHtml() : '') + '</div>';
@@ -5286,6 +5353,9 @@
   // length plan; every other session starts exactly as before.
   function lengthPickerHtml() {
     var L = recommendedLaunch;
+    if (L && L.pilot && (!L.sess || !L.sess.lengthPlan || typeof WorkoutDuration === 'undefined')) {
+      return '<div class="len-preview" id="lenPreview" aria-live="polite"></div>';
+    }
     if (!L || !L.sess || !L.sess.lengthPlan || typeof WorkoutDuration === 'undefined') return '';
     return '<div class="len-row" role="group" aria-label="Workout length">' +
       WorkoutDuration.LENGTHS.map(function (m) {
@@ -5306,7 +5376,7 @@
 
   function pickWorkoutLength(m) {
     chosenWorkoutMinutes = m;
-    var chips = document.querySelectorAll('#recommendedWrap .len-chip');
+    var chips = document.querySelectorAll('#recommendedWrap [aria-label="Workout length"] .len-chip');
     for (var i = 0; i < chips.length; i++) {
       var on = chips[i].textContent === m + ' min';
       chips[i].classList.toggle('is-on', on);
@@ -5318,8 +5388,18 @@
   function renderLengthPreview() {
     var el = document.getElementById('lenPreview');
     var L = recommendedLaunch;
-    if (!el || !L || !L.sess) return;
-    var r = lengthAdjustedSession(L.sess, chosenWorkoutMinutes);
+    if (!el || !L) return;
+    if (L.pilot) {
+      var choice = resolvePilot(L.pilot, chosenTodaySetup, chosenWorkoutMinutes);
+      L.blocked = choice.status === 'blocked';
+      L.resolvedSetup = choice.setup;
+      document.getElementById('recommendedStart').disabled = L.blocked;
+      document.getElementById('recommendedName').textContent = L.blocked ? 'Workout unavailable'
+        : choice.name || L.sess.session_name;
+      if (L.blocked) { el.textContent = choice.message; return; }
+    }
+    if (!L.sess) return;
+    var r = (choice && choice.result) || lengthAdjustedSession(L.sess, chosenWorkoutMinutes);
     if (!r) { el.innerHTML = ''; return; }
     // A session that lands under the chosen time needs no warning: the
     // summary's "About N min" already says it (owner decision 2026-12-01).
@@ -5355,7 +5435,9 @@
     // Phase 4.3.9G: the chosen length rides along for this session only.
     var L = recommendedLaunch;
     var len = (L && L.sess && L.sess.lengthPlan && chosenWorkoutMinutes) ? '&length=' + chosenWorkoutMinutes : '';
-    var su = (ADAPTIVE_EQUIPMENT_GATE === true && chosenTodaySetup) ? '&setup=' + encodeURIComponent(chosenTodaySetup) : '';
+    if (L && L.blocked) return;
+    var setup = (L && L.resolvedSetup) || chosenTodaySetup;
+    var su = (ADAPTIVE_EQUIPMENT_GATE === true && setup) ? '&setup=' + encodeURIComponent(setup) : '';
     window.location.href = 'workout.html?program=' + encodeURIComponent(slug) +
       '&session=' + encodeURIComponent(key) + '&mode=progression' + len + su;
   }

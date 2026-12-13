@@ -913,3 +913,128 @@ test('saved values always satisfy the migration CHECK', () => {
     assert.ok(ok, JSON.stringify([lo, hi, c]));
   }
 });
+
+// Adaptive Muscle Gain uses the same persisted targets and page harness as every other Program.
+// Only the entitled Routine join and the aggregate count are simulated here.
+function pilotPage(db, opts = {}) {
+  const W = makePage('workout.html', db);
+  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
+  const home = { id: a.variantId, program_routine_id: a.programRoutineId, setup: 'home',
+    routine_id: a.routineId, slot_spec: a.slotSpec, length_plan: { ...a.lengthPlan, overToleranceSec: 0 },
+    workout_templates: { id: a.routineId, visibility: 'published', is_platform: true, exercises: a.exercises, name: a.name } };
+  const gym = { programRoutineId: a.programRoutineId, session_name: 'Gym A', exercises: a.exercises, lengthPlan: a.lengthPlan };
+  W.currentUser = { id: USER };
+  W.sessionProfile = { id: USER, training_days: 3, training_experience: 'beginner', equipment: ['dumbbells'],
+    active_program: 'muscle_gain', workout_minutes: 60, ...opts.profile };
+  W.ADAPTIVE_EQUIPMENT_GATE = !opts.off;
+  W.showActiveView = W.showStartView = () => {};
+  W.loadProgressionSteps = async () => [];
+  W.loadProgramSession = async () => gym;
+  W.pcLoadCatalog = async () => [{}];
+  W.pcBySlug = () => ({});
+  W.loadPurchaseRowsOnce = async () => [];
+  W.resolveProgramAccess = () => ({ allowed: !opts.denied });
+  W.location.search = opts.search || '?length=60';
+  W.variantReads = 0;
+  const client = W.supabaseClient;
+  W.supabaseClient = { from(table) {
+    if (table === 'program_routine_variants') {
+      W.variantReads++;
+      const query = { select() { return this; }, eq(k, v) { this[k] = v; return this; },
+        then(resolve) {
+          const matches = this.program_routine_id === a.programRoutineId && this.setup === 'home';
+          resolve({ data: matches ? (opts.rows || [home]) : [] });
+        } };
+      return query;
+    }
+    const req = client.from(table);
+    const select = req.select;
+    if (table === 'workouts') req.select = function(cols, config) {
+      if (config && config.head) return { eq() { return this; }, count: opts.count === undefined ? 0 : opts.count };
+      return select.call(req, cols);
+    };
+    return req;
+  } };
+  W.homeFixture = home;
+  return W;
+}
+
+test('adaptive preview and Start agree, a second device and flag rollback keep saved targets', async () => {
+  const db = new FakeDB();
+  const W = pilotPage(db);
+  await W.renderActiveProgramSession(W.sessionProfile);
+  assert.equal(W.__elements.recommendedName.textContent, W.homeFixture.workout_templates.name);
+  W.pickTodaySetup('gym');
+  assert.equal(W.__elements.recommendedName.textContent, 'Gym A');
+  W.pickTodaySetup('home');
+  W.pickWorkoutLength(45);
+  const preview = W.__elements.lenPreview.innerHTML;
+  W.startRecommended('muscle_gain', 'full_a');
+  assert.match(W.location.href, /length=45&setup=home/);
+  W.location.search = W.location.href.slice(W.location.href.indexOf('?'));
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(W.variantReads, 2);
+  assert.equal(db.tables.workouts[0].template_id, W.homeFixture.routine_id);
+  assert.equal(db.tables.workouts[0].session_key, 'full_a');
+  assert.ok(db.tables.workout_exercises.length);
+  for (const e of db.tables.workout_exercises) {
+    assert.ok(preview.includes(W.esc(e.exercise_name) + ' · ' + e.target_sets + ' set'));
+    assert.equal(db.tables.workout_sets.filter(s => s.workout_exercise_id === e.id).length, e.target_sets);
+  }
+  const targets = page => JSON.stringify(page.exercises.map(e => [e.exercise_id, e.reps_low, e.reps_high, e.target_sets]));
+  for (const opts of [{ profile: { equipment: ['full_gym'], training_days: 6 } }, { denied: true }, { rows: [] }, { off: true }]) {
+    const fresh = pilotPage(db, { ...opts, search: '?setup=gym' });
+    fresh.localStorage.setItem('wkt_setup_' + db.tables.workouts[0].id, 'gym');
+    await fresh.checkActiveWorkout();
+    assert.equal(targets(fresh), targets(W));
+    if (!opts.off) {
+      assert.equal(fresh.currentWorkout.today_setup, 'home');
+      assert.equal(fresh.currentWorkout.adaptive_entitled, !opts.denied && !opts.rows);
+      assert.equal(fresh.gateAllowsId(BENCH.id), false);
+    } else assert.equal(fresh.variantReads, 0);
+  }
+  assert.equal(db.tables.workouts.length, 1);
+});
+
+test('adaptive Start rejects inaccessible, malformed and ineligible home sessions before writes', async () => {
+  for (const opts of [{ rows: [] }, { denied: true }, { count: null }, { profile: { id: 'other' } },
+    { profile: { equipment: ['resistance_bands'] } }, { profile: { training_experience: 'advanced' } },
+    { search: '?setup=other' }, { private: true }, { bad: true }, { wrong: true }]) {
+    const db = new FakeDB(), W = pilotPage(db, opts);
+    if (opts.private) W.homeFixture.workout_templates.visibility = 'private';
+    if (opts.bad) W.homeFixture.workout_templates.exercises = [];
+    if (opts.wrong) W.homeFixture.routine_id = 'different';
+    await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+    assert.equal(db.writes('workouts').length, 0, JSON.stringify(opts));
+    assert.ok(W.__toasts.length);
+    if (opts.denied || opts.profile?.id) assert.equal(W.variantReads, 0);
+  }
+});
+
+test('gym choice, legacy sessions and gate-off launch keep the baseline insert', async () => {
+  for (const opts of [{ search: '?setup=gym' }, { key: 'push' }, { off: true, search: '?setup=home' }]) {
+    const db = new FakeDB(), W = pilotPage(db, opts);
+    await W.startProgramSession('muscle_gain', opts.key || 'full_a', 'progression');
+    assert.equal(db.tables.workouts[0].template_id, undefined);
+    if (opts.off || opts.key) assert.equal(W.variantReads, 0);
+  }
+});
+
+test('pilot uses authored experience and frequency overrides and blocks an uncertain resume check', async () => {
+  const db = new FakeDB(), W = pilotPage(db);
+  const v = W.homeFixture;
+  const input = await W.pilotInputs('muscle_gain', 'full_a', { programRoutineId: v.program_routine_id });
+  const base = W.resolvePilot(input, 'home', 60);
+  const routine = structuredClone(v.workout_templates.exercises);
+  routine[0].name = 'Authored squat';
+  delete routine[0].beginner_option;
+  const plan = { ...v.length_plan, sessionPlans: [{ trainingDays: 3, lengthMin: 60, plan: { skipped: ['example'] } }] };
+  v.length_plan.experiencePlans = { beginner: { trainingDays: 3, routine, plan } };
+  assert.equal(W.resolvePilot(input, 'home', 60).result.exercises[0].name, 'Authored squat');
+  assert.notEqual(base.result.exercises[0].name, 'Authored squat');
+  assert.equal(W.ProgramVariants.sessionPlan(plan, { trainingDays: 3, lengthMin: 60 }).skipped[0], 'example');
+  assert.equal(W.ProgramVariants.sessionPlan(plan, { trainingDays: 2, lengthMin: 60 }), plan);
+  db.fail('workouts', 'select', { message: 'offline' });
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(db.writes('workouts').length, 0);
+});

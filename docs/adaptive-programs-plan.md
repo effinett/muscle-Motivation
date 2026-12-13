@@ -1,10 +1,11 @@
 # Adaptive goal Programs — architecture and pilot plan (4.3.9H)
 
-**Status (2026-12-03):** direction and pilot **approved by the owner** (2026-12-02); owner decisions
-D1–D13 incorporated below. **Phases 0, 1 and 2 are complete and merged** (PR #156, PR #158); the engine
-is not loaded by any page. Phase 3 waits for the owner's catalog batch approval. This is the
-engineering plan for review. Roadmap authority: `docs/ROADMAP.md` §4.3.9-L, item 4.3.9H. The owner's
-proposal (with the gym baseline tab) is the "Proposal: Fewer, Adaptive Programs" doc.
+**Checkpoint, 2026-12-13.** Phase 6 integration is under test with both switches off.
+[Owner handoff (aa)](https://github.com/effinett/muscle-Motivation/pull/179#issuecomment-7601077604)
+records Phase 5 through migration `20261210212809` with 13 private home Routines and 13 mappings.
+Do not reapply the pending SQL. The approved plan source is [#182](https://github.com/effinett/muscle-Motivation/pull/182)
+at `c934efc`. Its generator changes are separate from this runtime integration.
+The original design and historical baseline below predate that checkpoint.
 
 **Approved (owner, 2026-12-02):**
 
@@ -454,9 +455,9 @@ verify` green · Codex finds nothing blocking.
 | 1 Baseline lock — **done** (PR #158) | Fixture + strict test that fails if gym output changes | none | owner merges |
 | 2 Shared engine — **done** (PR #158) | `program-variants.js` + `program-variants.test.js`: equipment items, reference kit and 4 configurations, requirement table, `adapt`, fallbacks, equipment-independent experience rules, weekly evaluation and review triggers. Not loaded by any page | none | owner merges |
 | 3 Catalog additions — **done** (released 2026-12-04, migration `20261204142333`; record: `docs/adaptive-programs-phase3-dry-run.md` §10) | Migration for the 10 exercises, the 3 allowlist additions and household alternatives; review copy + dry run first | inserts 10 `exercises` rows | owner approves the batch, then applying |
-| 4 Home workouts — **approved in principle with conditions (owner 2026-12-06; `docs/adaptive-programs-phase4-conditions.md`); revision 4 (never over) proposed, `docs/adaptive-programs-phase4-rev4-proposal.md`** (catalog release 2 released 2026-12-05, migration `20261205231336`) | 13 slot specs (every length-plan addition slotted), generated Routines and length plans, 5,120-run report, the phase 4 review package (§7) | none | owner approves the 13 workouts |
-| 5 Storage — **PREPARED, NOT APPLIED (2026-12-06):** `docs/adaptive-programs-phase5-storage.md`; home Routines inserted private; isolated access test 94/94 | `program_routine_variants`, `profiles.equipment`, the `workout_templates_select` extension, home variant rows inserted | new table, column and policy path; inserts only | owner approves applying |
-| 6 Wiring — **DRAFTED against fixtures, activation off (2026-12-10):** `session-equipment.js` + `workout.html` seam, `ADAPTIVE_EQUIPMENT_GATE = false`. Variant selection (dumbbell minimum) is separate from per-exercise eligibility, so a bands-only home keeps band exercises; an adaptive session whose `SessionEquipment` fails to load fails closed. Built and tested, all off: `equipment-checklist.js` + Profile card (`PROFILE_EQUIPMENT_CHECKLIST = false`, writes `profiles.equipment` only after p5_2), `session-loader.js` (baseline / variant / blocked), Train today-only setup chips (URL + `localStorage`, never the profile). Real variant rows, `adaptive_variant` / `adaptive_entitled` and the equipment column need p5_1–p5_4, each separately approved | Train / workout load variants, today-only setup switch (designed with the length control and session chooser of the Training Experience Redesign, roadmap §10.17, so they are built once), Profile equipment checklist, Swap and picker gate (after the Swap ranking fix, roadmap §10.16c; one shared equipment-requirement source for the engine and the picker, so "Bodyweight" no longer implies no equipment, QA-09b); flag off except test account | none | owner merges (deploys) |
+| 4 Home workouts — approved | Scheduled Muscle Gain home plans in #182 | none | preserve approved plans |
+| 5 Storage — applied | See handoff (aa) above | 13 private home Routines and mappings | publication remains separate |
+| 6 Wiring — in progress | Train preview, Start, Resume, profile checklist and picker restrictions behind disabled switches | no schema change | verify account access, devices and rollback before any activation |
 | 7 Validation | 5,120-run matrix (hard checks pass, triggers explained), device review weeks, one full workout per day count, normal paying member test, an end-to-end mobile workout and Swap UI test on a designated test account (outstanding since phase 3; never on a real member's account), flag-off rollback, production parity check | read-only | owner signs off |
 
 Then: owner decides whether to enable for real home users. Bodyweight setup, Advanced level, Fat Loss,

@@ -1,10 +1,10 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Muscle Motivation — Session loader (roadmap 4.3.9H, phase 6 DRAFT)
+ * Muscle Motivation — Session loader (roadmap 4.3.9H, phase 6)
  *
  * Decides WHICH workout a person gets for a Program session, from what is already loaded:
  * the session's identity, the Program's variant rows (the shape of `program_routine_variants`),
  * the person's profile (frequency, usual length, equipment, experience) and today's setup choice.
- * It does not fetch, write or render. The page loads the rows (after the owner approves p5_1–p5_4)
+ * It does not fetch, write or render. With the gate enabled, the page loads entitled rows
  * and hands them in; this module returns one frozen answer.
  *
  *   status 'baseline' — the existing gym session, exactly as today (flag off, an equipment-free
@@ -79,7 +79,8 @@
     var adaptContext = null;
     if (status === 'variant') {
       adaptContext = freeze({ setup: 'home', inventory: ctx.inventory, experience: experienceOf(i.profile),
-        trainingDays: daysOf(i.profile), lengthMin: lengthMin, slots: variant.slot_spec });
+        trainingDays: daysOf(i.profile), completedInProgram: i.completedInProgram,
+        lengthMin: lengthMin, slots: variant.slot_spec });
     } else if (status === 'baseline') {
       adaptContext = freeze({ setup: 'gym', lengthMin: lengthMin });   // build → adapt, unchanged (baseline lock)
     }
@@ -106,7 +107,8 @@
     var programAdaptive = i.variants.length > 0;
     var mine = i.variants.filter(function (v) { return v && v.program_routine_id === i.programRoutineId; });
     // A Program with no variants, or a session that has none (legacy push/pull/legs): unmanaged, unchanged.
-    if (!programAdaptive || mine.length === 0) {
+    // A known pilot session with an empty RLS result must never switch a home user to the gym.
+    if (i.managed !== true && (!programAdaptive || mine.length === 0)) {
       return answer('baseline', 'gym', SE.resolveContext({ enabled: false }), null, i, { reason: programAdaptive ? 'gym_only_session' : 'no_variants' });
     }
     var today = resolveToday({ requested: i.requestedSetup, storedSetup: i.storedSetup, started: i.started });
@@ -132,6 +134,62 @@
     return PV.adaptSession(rows, gymPlan, loaded.adaptContext);
   }
 
+  // Only the 13 scheduled Muscle Gain sessions have a reviewed home version.
+  // Legacy push/pull/legs and other Programs retain their original launch path.
+  function isPilot(slug, key) {
+    return slug === 'muscle_gain' && /^(full_[abc]|(upper|lower|push|pull|legs)_[ab])$/.test(key);
+  }
+
+  // Accept only the one published platform Routine joined to the authorized parent.
+  // A missing row may be a private Routine or a revoked entitlement. Neither is a fallback.
+  function publishedHome(rows, parentId) {
+    if (!parentId || !Array.isArray(rows) || rows.length !== 1) return null;
+    var v = rows[0], t = v && v.workout_templates;
+    return v && v.id && v.program_routine_id === parentId && v.setup === 'home' &&
+      v.routine_id && t && t.id === v.routine_id && t.is_platform === true &&
+      t.visibility === 'published' ? v : null;
+  }
+
+  function validRows(rows) {
+    return Array.isArray(rows) && rows.length > 0 && rows.every(function (e) {
+      return e && typeof e.name === 'string' && e.name.trim() && typeof e.exercise_id === 'string' &&
+        e.exercise_id && Number.isInteger(e.sets) && e.sets > 0 && Number.isInteger(e.reps_low) &&
+        e.reps_low > 0 && Number.isInteger(e.reps_high) && e.reps_high >= e.reps_low &&
+        Number.isInteger(e.rest_sec) && e.rest_sec > 0;
+    });
+  }
+
+  // Preview and Start use exactly the same validation, order of operations and prescription.
+  // Keep the raw JSON (including beginner options) until after the engine has built the workout.
+  function preparePilot(input) {
+    var i = Object.assign({}, input, { managed: true });
+    var loaded = loadSession(i);
+    if (loaded.status !== 'variant') return loaded;
+    var c = loaded.adaptContext;
+    var fail = function () { return blocked(i, loaded.context, 'invalid_plan', MESSAGES.variants_unavailable); };
+    var v = publishedHome(i.variants, i.programRoutineId);
+    if (!v || !isPilot(i.programSlug, i.sessionKey)) return fail();
+    if (!SE.supportsHomePlan(loaded.context)) {
+      return blocked(i, loaded.context, 'home_minimum', 'This home workout needs dumbbells. Check your equipment in Profile or choose Gym.');
+    }
+    if (!c.trainingDays || Number(i.profile.training_days) !== c.trainingDays ||
+        (c.experience !== 'beginner' && c.experience !== 'intermediate')) {
+      return blocked(i, loaded.context, 'profile', 'Check your training days and experience in Profile. This home plan is for beginners and intermediates.');
+    }
+    if (c.experience === 'beginner' && (!Number.isInteger(c.completedInProgram) || c.completedInProgram < 0)) return fail();
+    var t = v.workout_templates, plan = v.length_plan;
+    if (!validLength(i.lengthMin) || typeof t.name !== 'string' || !t.name.trim() || !validRows(t.exercises) ||
+        !plan || plan.overToleranceSec !== 0 || !Array.isArray(plan.essential) || !plan.essential.length ||
+        !v.slot_spec || typeof v.slot_spec !== 'object' || Array.isArray(v.slot_spec)) return fail();
+    try {
+      var result = build(loaded, t.exercises);
+      if (!result || !result.fits || !Number.isFinite(result.estimateMin) || result.lengthMin !== c.lengthMin ||
+          !Array.isArray(result.unresolved) || result.unresolved.length || !validRows(result.exercises) ||
+          !result.exercises.every(function (e) { return SE.canUseRow(loaded.context, { id: e.exercise_id }); })) return fail();
+      return freeze(Object.assign({}, loaded, { result: result, name: t.name }));
+    } catch (e) { return fail(); }
+  }
+
   // The setups a person can pick for TODAY for one session: the gym baseline plus every setup that has a
   // variant row for it. Empty when there are no variants (nothing to switch between).
   function setupOptions(variants, programRoutineId) {
@@ -143,7 +201,8 @@
     return out.length ? ['gym'].concat(out) : [];
   }
 
-  var api = { MESSAGES: MESSAGES, LENGTHS: LENGTHS, resolveToday: resolveToday, loadSession: loadSession, build: build, setupOptions: setupOptions };
+  var api = { MESSAGES: MESSAGES, LENGTHS: LENGTHS, resolveToday: resolveToday, loadSession: loadSession, build: build,
+    setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot };
   root.SessionLoader = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
