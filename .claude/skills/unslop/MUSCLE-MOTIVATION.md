@@ -1,7 +1,14 @@
 # Muscle Motivation rules for Unslop
 
 These rules override everything else in this skill. They were written for the Muscle Motivation
-repository and are not part of the original unslop skill (see NOTICE.md).
+repository and are not part of the original unslop skill (see NOTICE.md). `AGENTS.md` stays
+authoritative over this file and the skill; its §8.1 exception covers supervised `/unslop`
+sessions.
+
+**Not a security sandbox.** The `/unslop`-only setting and these rules are instructions to Claude,
+not a technical barrier. They don't stop someone from reading these files, from a prompt that
+itself starts with `/unslop`, or from a session that ignores them. The real controls are the repo's
+branch protection, CI and Effi's own review and merge.
 
 ## When this skill may run
 
@@ -13,18 +20,20 @@ repository and are not part of the original unslop skill (see NOTICE.md).
   `/unslop` and do nothing else.
 - If you find yourself inside `/ship`, a scheduled task, a review loop or any run without Effi
   present, stop and do nothing with this skill.
-- Never commit, push, open a pull request, merge or deploy as part of an unslop run. Work on a
-  separate `design/unslop-<page>` branch, never `main`, and show Effi the diff before any commit,
-  per AGENTS.md.
+- Never commit, push, open a pull request, merge or deploy unless Effi asks for it in that session
+  (AGENTS.md §8.1 exception). Never on `main`; show Effi the diff before any commit.
 
 ## Mode
 
-- **Polish mode is the default and the ceiling.** Fix only the signs the audit finds, one page at a
-  time, with surgical edits. Never rewrite a file.
+- **Polish mode is an absolute ceiling.** Fix only the signs the audit finds, one page at a time,
+  with surgical edits. Never rewrite a file. Skip "heavy slop" mode and the full nine-pass process
+  in SKILL.md.
 - Bigger ideas (a new layout, a new hero, a new section, restructuring a page) go into the report as
-  suggestions only. Redesigning an entire page needs Effi's explicit approval for that page first.
-- Always stop after the audit and wait for Effi's answer before editing (step 4 of SKILL.md), even
-  if a request says "just do it".
+  suggestions only. A whole-page redesign is never done inside Unslop: it needs a separate task that
+  Effi explicitly approves.
+- **Audit first, then stop.** Until Effi explicitly approves the audit's fixes, make no edits and
+  create no files, mockups, reconstructions or copies of any page. This holds even if a request
+  says "just do it".
 
 ## The direction is fixed
 
@@ -72,13 +81,18 @@ Never edit, move or reformat:
 Changes stay in presentation: CSS and the markup of the page Effi named. If a fix would need any of
 the files above, stop and put it in the report instead.
 
-## No paid services or new dependencies
+## Inputs, network and services
 
-- Never generate images, and never call fal, Replicate, OpenAI images, Higgsfield or any other paid
-  or metered service, even if one is connected. Where unslop would generate a visual, write the
-  prompt in the report and leave the existing visual in place.
-- Never run `npm install` (or add Playwright, ffmpeg or anything else) in this repository. Use
-  `scripts/snapshot.mjs` only if Playwright is already available in the environment; otherwise
-  judge from the code and from screenshots Effi provides.
-- The story video feature is not installed in this project. Skip the "Record" step and the
-  Story video section.
+- **Inputs are only the existing application source and screenshots Effi supplies.** Snapshotting
+  live sites, rebuilding a page from a screenshot, and any automated browser workflow (Playwright,
+  headless Chrome, browser tools) are disabled. Skip those parts of SKILL.md step 1 and the render
+  checks in steps 5–6; judge from the code and Effi's screenshots.
+- No external network requests of any kind for this skill, including fetching live pages, fonts,
+  images or references.
+- No generated assets: no images, illustrations, renders or videos, by any tool. Where unslop
+  would add a visual, describe the idea in the report and leave the existing visual in place.
+- Never call, offer, configure or connect an image-generation service or MCP server (fal,
+  Replicate, OpenAI images, Higgsfield or any other), paid or free.
+- No new dependencies: never run `npm install` or add Playwright, ffmpeg or anything else.
+- The snapshot script and the story-video feature are not installed in this project. Skip the
+  "Record" step and the Story video section.
