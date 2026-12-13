@@ -1,2 +1,5 @@
 # Database recovery files are for GitHub/restores only; do not serve them from the website.
 supabase/
+
+# Agent tooling (skills, hooks) is for development only; do not serve it from the website.
+.claude/
