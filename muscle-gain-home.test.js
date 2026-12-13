@@ -285,13 +285,15 @@ test('the owner review package is current (regenerate with: node benchmarks/musc
   assert.ok(!/UNEXPLAINED/.test(R.build()), 'every review trigger has a written explanation');
 });
 
-test('revision 4 proposal: never over the chosen length, and the proposal doc is current', () => {
+test('revision 4 (default): never over the chosen length, and the proposal doc is current', () => {
   const r4 = require('./benchmarks/muscle-gain-home-matrix.js').run({ revision: 4 });
   assert.strictEqual(r4.passed, r4.runs);
   assert.ok(r4.results.every((r) => r.maxOver <= 0), 'no session past the chosen length');
-  // Revision 3 stays the default (what p5_4 embeds) until revision 4 is approved.
-  assert.ok(Object.values(H.generate()).every((s) => s.plan.overToleranceSec == null));
+  // Revision 4 is the default and what p5_4 embeds (approved 2026-12-06); revision 3
+  // stays reproducible only for the proposal's before/after comparison.
+  assert.ok(Object.values(H.generate()).every((s) => s.plan.overToleranceSec === 0));
   assert.ok(Object.values(H.generate({ revision: 4 })).every((s) => s.plan.overToleranceSec === 0));
+  assert.ok(Object.values(H.generate({ revision: 3 })).every((s) => s.plan.overToleranceSec == null));
   const P = require('./benchmarks/muscle-gain-home-rev4-proposal.js');
   assert.strictEqual(require('fs').readFileSync(P.FILE, 'utf8'), P.report() + '\n',
     'regenerate with: node benchmarks/muscle-gain-home-rev4-proposal.js --write');

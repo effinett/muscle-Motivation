@@ -142,7 +142,14 @@ const EXPLAIN = {
   'excess Back week_direct': 'Intermediate, 6 days × 45 min with a pull-up bar: 22 direct back sets a week against 21 in the gym, because chin-ups and the two-arm row fit one more set. Within normal limits; acceptable.',
   'volume Core': 'Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan\'s first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.',
   'recovery Back back_to_back': '3 days × 60 min with a bench but no bands or loop band: the chin-up becomes a Dumbbell Bent-Over Row on two consecutive full-body days, so back gets 6+ direct sets on back-to-back days. The approved last-resort restructure; resolves with a loop band or band + anchor.',
-  'recovery Biceps session_sets': '6 days × 60 min with bands but no anchor or bench: with no row variety left, spare time goes to curls (6 direct sets against 5). Acceptable for a pull day.'
+  'recovery Biceps session_sets': '6 days × 60 min with bands but no anchor or bench: with no row variety left, spare time goes to curls (6 direct sets against 5). Acceptable for a pull day.',
+  'volume Triceps': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): at 30 minutes the Triceps Kickback (5–6 days, both push days) and the Dumbbell Shoulder Press (4 days, Upper A) no longer fit, so triceps are trained only through the pressing. 60% of the gym week or more, every kit and level at 4–6 days × 30 min; none at 45 minutes or longer.',
+  'coverage lunge': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 6 days × 30 min, every kit: the Walking Lunge (and the Bulgarian Split Squat on Legs A) no longer fits either leg day, so the week has no lunge. Quads and glutes keep the squat and the hinge; the lunge returns at 45 minutes.',
+  'coverage carry': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 3 days × 45 min without sliders: the Farmer Carry is Full C\'s first trim and no longer fits. It returns at 60 minutes.',
+  'coverage isolation': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 3 days × 30 min without sliders: Full C\'s Hamstring Walkout, the week\'s only isolation exercise, no longer fits. With sliders the Slider Leg Curl fits and the week is not flagged.',
+  'volume Hamstrings': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 3 days × 30 min without sliders: the same cut removes the week\'s only hamstring exercise, and these 30-minute full-body sessions have no hinge, so the week has **no hamstring work** (0 effective sets against the gym\'s 2). The largest single trade-off of revision 4; flagged for the owner\'s final review. Remedies, none applied: sliders, a 45-minute session, or a trim order that keeps the walkout at another muscle\'s expense.',
+  'coverage vertical_push': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 4 days × 30 min, some kits: Upper A\'s Dumbbell Shoulder Press no longer fits, so the week has no overhead press; shoulders keep the lateral raise and the pressing. Back volume was kept instead (proposal §3).',
+  'coverage core': 'Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of coverage and volume): 2–3 days × 30 min, some kits: Full B\'s Dead Bug no longer fits, so the week has no core exercise; the essentials fill the 30 minutes and core returns at 45.'
 };
 
 function triggerKey(x) { return x.kind + ' ' + (x.group || x.pattern) + (x.measure ? ' ' + x.measure : ''); }
@@ -163,14 +170,16 @@ function build() {
 
   const before = JSON.parse(fs.readFileSync(BEFORE_FILE, 'utf8'));
   const after = snapshot();
-  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 3)');
+  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 4)');
   p();
   p('> **Generated** by `node benchmarks/muscle-gain-home-report.js --write` from the draft in');
   p('> `benchmarks/muscle-gain-home.js`. Do not edit by hand; `muscle-gain-home.test.js` fails if this');
   p('> file differs from a fresh run. **Nothing here is published:** no page loads these workouts, no');
   p('> migration writes them, and no production Program is changed (roadmap 4.3.9H, plan §7).');
-  p('> Revision 3 uses the 177-exercise catalog (release 2, live since 2026-12-05: ');
-  p('> `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog.');
+  p('> Revision 4 (never over the selected length, approved 2026-12-06 subject to the owner\'s final review of the');
+  p('> coverage and volume trade-offs in §9) uses the 177-exercise catalog (release 2, live since 2026-12-05:');
+  p('> `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog;');
+  p('> `docs/adaptive-programs-phase4-rev4-proposal.md` compares it with revision 3.');
   p();
   p('## 1. Result');
   p();
@@ -180,7 +189,7 @@ function build() {
   p('| Matrix | ' + full.runs.toLocaleString('en-US') + ' weekly runs = 2 levels × 5 day counts × 4 lengths × ' + M.combos().length + ' equipment combinations (the loop band doubles the earlier 2,560) |');
   p('| Hard checks, full volume | ' + full.passed + ' / ' + full.runs + ' pass |');
   p('| Hard checks, beginner first-two-weeks ramp | ' + ramp.passed + ' / ' + ramp.runs + ' pass |');
-  p('| Longest session over its length | ' + Math.max.apply(null, full.results.map((r) => r.maxOver)) + ' min (limit ' + (W.OVER_TOLERANCE_SEC / 60) + '), detailed estimate |');
+  p('| Longest session over its length | ' + Math.max.apply(null, full.results.map((r) => r.maxOver)) + ' min (limit 0: never over the selected length), detailed estimate |');
   p('| reviewSlots gate (§10.16) | 0 errors in all 13 workouts |');
   p('| Weeks with review triggers | ' + full.triggers.length + ' / ' + full.runs + '; reference kit C: ' +
     full.triggers.filter((t) => t.items === KITS[1].items.join('+')).length + ' / 40, fully equipped D: ' +
@@ -193,7 +202,7 @@ function build() {
   p();
   p('**Hard checks** (any failure blocks): every exercise possible with the combination; the generated');
   p('schedule equals the approved split for the day count (written out independently, not read from the');
-  p('generator); every exercise belongs to its session\'s workout; every session within its length (+2 min,');
+  p('generator); every exercise belongs to its session\'s workout; every session within its length (never over,');
   p('detailed estimate); no unresolved exercise; no exercise twice in a session; no exercise above ' + PV.EXERCISE_SETS_MAX + ' sets;');
   p('every essential that can be done is kept at or above its minimum sets after substitutions;');
   p('no ability-gated exercise (' + [...M.ABILITY_GATED].join(', ') + ') in a beginner week; no weight or');
@@ -274,7 +283,7 @@ function build() {
   p('timed as performed (longer), while the two-arm row and the two-leg hip thrust replace one-sided');
   p('exercises (shorter). The length plan decides what fits; every session still ends within its length.');
   p();
-  p('## 3. What changed in revision 3');
+  p('## 3. What changed in revisions 3 and 4');
   p();
   p('1. **Catalog release 2** (live since 2026-12-05): Dumbbell Bent-Over Row is the first option for every row slot');
   p('   without a bench and the last-resort restructure for a vertical pull; Floor Dumbbell Pullover covers');
@@ -297,6 +306,10 @@ function build() {
   p('6. **Rear delts before arm sets** (flag review, 2026-12-05): Upper A\'s trim now takes the curl and the');
   p('   triceps extension to 2 sets before it cuts the rear-delt exercise. Shoulder flags 156 weeks → 20; no');
   p('   added volume, no rest change, no new flag. The calf, chest and core flags were reviewed and kept (§9).');
+  p('7. **Revision 4: never over the selected length** (owner decision 2026-12-06, option B). Every home plan has');
+  p('   `overToleranceSec: 0`, so the length plan trims each session to end within the chosen length instead of up');
+  p('   to 2 minutes past it. Same exercises, order and rest; only what the trim gives up at 30–60 minutes differs.');
+  p('   The new review triggers are explained in §9 and compared session by session in the revision 4 proposal.');
   p();
   p('## 4. Decisions');
   p();
@@ -313,6 +326,10 @@ function build() {
   p();
   p('**Approved 2026-12-05 (flag review):** the rear-delt priority in Upper A\'s trim, and the calf, chest');
   p('and core trade-offs as explained in §9, for the pilot. No exercise or set is added just to fill time.');
+  p();
+  p('**Approved 2026-12-06:** revision 4, never over the selected length, subject to the owner\'s final review');
+  p('of the coverage and volume trade-offs (§9, and the revision 4 proposal). Strict duration is the standard for');
+  p('future Programs; the live gym Muscle Gain plans keep their 2-minute tolerance pending a separate review.');
   p();
   p('**Released 2026-12-05:** catalog release 2 (`docs/adaptive-programs-catalog-release-2.md` §10).');
   p();
@@ -332,8 +349,8 @@ function build() {
   p('| Equipment setup | `setup_sec` per exercise: 30 s for a door anchor, 20 s for a loop band |');
   p('| Timed sets | the prescribed top time, per side when unilateral |');
   p();
-  p('Your length preference is kept: an adapted session must end within ' + (W.OVER_TOLERANCE_SEC / 60) + ' min of the chosen length, and');
-  p('a plan with `overToleranceSec: 0` (never longer than chosen) is honoured — tested. Each workout table');
+  p('Your length preference is kept: every home plan sets `overToleranceSec: 0`, so an adapted session never');
+  p('ends past the chosen length (the engine default, still used by the live gym plans, is ' + (W.OVER_TOLERANCE_SEC / 60) + ' min) — tested. Each workout table');
   p('in §6 shows the gym minutes under both estimates beside the home minutes. The gym\'s own switch to the');
   p('detailed estimate is tracked separately (roadmap 4.3.9H) and not proposed here.');
   p();
@@ -414,6 +431,8 @@ function build() {
   p();
   p('## 12. Still outstanding before Phase 5');
   p();
+  p('- The owner\'s final review of revision 4\'s coverage and volume trade-offs (§9; the hamstring week at');
+  p('  3 days × 30 min without sliders first), then p5_4\'s approval with its regenerated fingerprint.');
   p('- Ability-based vertical pull for every experience level (with equipment setup, Phase 6).');
   p('- The end-to-end mobile workout and Swap test on a dedicated test account (instructions:');
   p('  `docs/test-account-mobile-e2e.md`).');

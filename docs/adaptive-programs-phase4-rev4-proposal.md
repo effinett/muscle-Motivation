@@ -1,11 +1,11 @@
 # Phase 4 revision 4 proposal: never over the selected length (Muscle Gain home)
 
-> **Generated** by `node benchmarks/muscle-gain-home-rev4-proposal.js --write`. **For the owner's approval.**
+> **Generated** by `node benchmarks/muscle-gain-home-rev4-proposal.js --write`. **For the owner's approval.** Approved 2026-12-06, subject to the owner's final review of the
+> coverage and volume trade-offs (§1, §3; the hamstring week first). Revision 4 is now the default and what p5_4 embeds.
 > Owner decision 2026-12-06 (PR #173, option B): never exceed the selected estimated duration; re-author the
 > affected 30- and 45-minute plans prioritising essential movements, appropriate rest and weekly muscle
 > coverage, without forcing volume or movement patterns into a workout to satisfy a benchmark. Revision 3
-> stays the default (and what p5_4 embeds) until this is approved; then the Phase 4 package and p5_4 are
-> regenerated. Ability gating applies to every experience level in both revisions (engine, 2026-12-06).
+> remains reproducible with `generate({ revision: 3 })` for this comparison only. Ability gating applies to every experience level in both revisions (engine, 2026-12-06).
 
 ## 1. Result
 
@@ -155,13 +155,17 @@ accepted rather than forced:
 - **Lunge** (6 days × 30): quads and glutes are trained by the squat and the hinge every leg day.
 - **Overhead press** (4 days × 30, some kits): shoulders keep the lateral raise and pressing; back volume is kept instead.
 - **Core** (2–3 days × 30, some kits): the essentials fill the 30 minutes; core returns at 45.
-- **Isolation** (3 days × 30): a hamstring accessory; the hinge still trains the hamstrings.
+- **Isolation and hamstrings** (3 days × 30, no sliders): the Hamstring Walkout is the week's only hamstring
+  exercise and no longer fits, and these 30-minute full-body sessions have no hinge, so the week has no
+  hamstring work (0 effective sets against the gym's 2). **For the owner's final review**: sliders, a
+  45-minute session or a trim order that keeps the walkout would each restore it.
 - **Carry** (3 days × 45): the Farmer Carry is the first trim of its session in both revisions; at 45 minutes it no longer fits.
 
-## 4. Decision requested
+## 4. Decision
 
-Approve revision 4 as the Muscle Gain home workouts. On approval: the default switches to revision 4, the
-Phase 4 review package and p5_4 are regenerated, and p5_4's approval is requested with its new fingerprint.
+Approved 2026-12-06 as the Muscle Gain home workouts, subject to the owner's final review of the trade-offs
+above. The default is now revision 4, the Phase 4 review package and p5_4 are regenerated, and p5_4's
+approval is requested with its new fingerprint once that review is done.
 Strict duration becomes the standard for future Programs; the live gym Muscle Gain plans (2-minute
 tolerance) get a separate review and are not changed.
 

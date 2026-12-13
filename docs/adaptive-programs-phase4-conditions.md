@@ -9,7 +9,7 @@
 | # | Condition (owner wording, condensed) | Status | When it must be met |
 |---|---|---|---|
 | C1 | Ability-based chin-up and every other ability-gated exercise selection apply to **every experience level**, not only beginners | **Implemented in the engine 2026-12-06** (§2). Recording a person's abilities is phase 6 | Before activation (phase 8) |
-| C2 | Review the two-minute duration tolerance against the established **never over the selected length** principle | **Decided 2026-12-06: option B.** Revision 4 proposal ready for approval: `docs/adaptive-programs-phase4-rev4-proposal.md` | Before p5_4 (it embeds the length plans) |
+| C2 | Review the two-minute duration tolerance against the established **never over the selected length** principle | **Decided 2026-12-06: option B. Revision 4 approved 2026-12-06**, subject to the owner's final review of the coverage and volume trade-offs: `docs/adaptive-programs-phase4-rev4-proposal.md`. Now the default; p5_4 regenerated | Before p5_4 (it embeds the length plans) |
 | C3 | Keep the 13 workouts as the **baseline**; after catalog release 3, a **targeted** optimization is allowed where genuinely better substitutions become available | Recorded | After catalog release 3; each change goes through the normal review |
 
 ## 2. C1: ability gating today
@@ -93,7 +93,12 @@ for every future Program's length plans. The live **gym** Muscle Gain plans (2-m
   evaluated. Neither was adopted: each cost more weekly muscle volume than it recovered in movement
   patterns, and weekly muscle coverage is the priority.
 - No volume, pattern or rest is forced in.
-- On approval, the Phase 4 package and p5_4 are regenerated.
+- **Approved 2026-12-06**, subject to the owner's final review of the coverage and volume trade-offs. Revision 4
+  is now the default; the Phase 4 package and p5_4 were regenerated the same day (p5_4 sha256
+  `c2dba8de0eedd11bf545766922afa54066a94d1dc170b5c5060c87097d885d41`; only `overToleranceSec: 0` changes).
+- **Largest trade-off for that review:** at 3 days × 30 min without sliders the Hamstring Walkout no longer
+  fits and those sessions have no hinge, so the week has no hamstring work (128 of 5,120 weeks). Remedies:
+  sliders, a 45-minute session, or a trim order that keeps the walkout at another muscle's expense.
 
 ## 4. C3: baseline and later optimization
 
