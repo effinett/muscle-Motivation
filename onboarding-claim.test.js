@@ -180,8 +180,11 @@ test('the discard never blocks a redirect', () => {
 });
 
 test('signup still routes to onboarding with the draft intact', () => {
-  // The claim depends on arriving at onboarding.html holding the draft.
-  assert.match(AUTH_CODE, /data\.session[\s\S]{0,160}?'onboarding\.html'/);
+  // The claim depends on arriving at onboarding.html holding the draft. With
+  // "Confirm email" ON (security remediation D1) a sign-up has no session yet:
+  // the draft stays in this tab and the tab continues once the link is opened.
+  assert.match(AUTH_CODE, /outcome\.kind === 'signed_in'[\s\S]{0,160}?'onboarding\.html'/);
+  assert.match(AUTH_CODE, /event !== 'SIGNED_IN' \|\| !verifyPending[\s\S]{0,400}?routeAfterAuth/);
   const signup = AUTH_CODE.slice(AUTH_CODE.indexOf('async function handleSignup'));
   assert.ok(!/clearDraft|discardStaleDraft/.test(signup),
     'signup must never discard the draft it is about to claim');
@@ -192,7 +195,7 @@ test('Google OAuth still returns to onboarding', () => {
 });
 
 test('auth mechanics are otherwise unchanged', () => {
-  // Confirmation stays OFF — the claim depends on signUp returning a session.
+  // Confirmation may be ON or OFF (security remediation D1); both paths are pinned above.
   assert.match(AUTH_CODE, /signUp\(\{/);
   assert.match(AUTH_CODE, /signInWithPassword\(/);
   assert.match(AUTH_CODE, /isPasswordPwned\(/);

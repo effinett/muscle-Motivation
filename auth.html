@@ -373,6 +373,20 @@
         <p class="auth-footer"><a href="#" onclick="showLoginFromForgot(); return false;">← Back to sign in</a></p>
       </div>
 
+      <!-- Email confirmation (sign-up, unconfirmed sign-in, expired link) -->
+      <div id="verifyPanel" style="display:none;">
+        <p id="verifyCopy" style="font-size:14px; color:var(--grey); margin-bottom:12px; line-height:1.5;"></p>
+        <p style="font-size:13px; color:var(--grey); margin-bottom:18px; line-height:1.5;">
+          Open the link on this device. Using Muscle Motivation from your Home Screen? After confirming, come back here and sign in.
+        </p>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="verifyEmail" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <button class="btn-primary" id="resendBtn" onclick="handleResend()">Resend Confirmation Email</button>
+        <p class="auth-footer"><a href="#" onclick="showLoginFromVerify(); return false;">I've confirmed — sign in</a></p>
+      </div>
+
     </div><!-- end auth-box -->
 
     <a href="index.html" class="back-link">← Back to musclemotivation.fit</a>
@@ -385,6 +399,7 @@
 <!-- Load CDN first, then supabase.js -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="supabase.js"></script>
+<script src="auth-flow.js"></script>
 <script src="onboarding-draft.js"></script>
 <script src="analytics-core.js"></script>
 <script src="checkout-intent.js"></script>
@@ -435,12 +450,52 @@
   }
 
   // Redirect if already logged in — runs after all scripts are guaranteed loaded
+  // Captured before supabase-js finishes reading the URL, so an expired or used
+  // email link (Supabase appends #error_code=otp_expired…) can still be explained.
+  var AUTH_RETURN_HASH = window.location.hash;
+  var AUTH_RETURN_SEARCH = window.location.search;
+
+  // True while the "check your email" panel waits for a confirmation. If the
+  // link is opened in another tab of this browser, supabase-js broadcasts the
+  // new session here, and this tab — which still holds the onboarding draft —
+  // continues the sign-up.
+  var verifyPending = false;
+
+  // Where every confirmation and resend link returns. auth.html already routes
+  // a signed-in visitor onward and explains an expired link. Must be listed in
+  // Supabase Auth → URL Configuration → Redirect URLs.
+  function confirmRedirectUrl() {
+    return window.location.origin + '/auth.html';
+  }
+
   window.addEventListener('load', function() {
+    var linkErr = (typeof AuthFlow !== 'undefined')
+      ? AuthFlow.parseRedirectError(AUTH_RETURN_HASH, AUTH_RETURN_SEARCH) : null;
+    if (linkErr) {
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) { /* cosmetic */ }
+      if (linkErr.expiredLink) showVerify(AuthFlow.EXPIRED_LINK, '', 'error');
+      else showMsg('That sign-in link could not be used. Please try again.');
+    }
+
     getSession().then(async function(session) {
       if (!session) return;
       var profile = await getProfile(session.user.id);
       routeAfterAuth(profile);
     });
+
+    if (supabaseClient) {
+      supabaseClient.auth.onAuthStateChange(function (event) {
+        if (event !== 'SIGNED_IN' || !verifyPending) return;
+        verifyPending = false;
+        // Never call Supabase inside this callback (supabase-js lock); defer.
+        setTimeout(function () {
+          getSession().then(async function (s) {
+            if (!s) return;
+            routeAfterAuth(await getProfile(s.user.id));
+          });
+        }, 0);
+      });
+    }
   });
 
   // Tab switching
@@ -481,7 +536,12 @@
       var profile = await getProfile(session.user.id);
       routeAfterAuth(profile);
     } catch (e) {
-      showMsg(e.message || 'Login failed. Please try again.');
+      // An unconfirmed account gets the resend panel, not a dead end.
+      if (AuthFlow.needsConfirmation(e)) {
+        setLoading('loginBtn', false, 'Sign In');
+        return showVerify(AuthFlow.message(e, 'login'), email, 'error');
+      }
+      showMsg(AuthFlow.message(e, 'login'));
     }
     setLoading('loginBtn', false, 'Sign In');
   }
@@ -568,24 +628,27 @@
       return showMsg('That password has appeared in a known data breach. Please choose a different one.');
     }
     try {
-      const { data, error } = await supabaseClient.auth.signUp({
+      const result = await supabaseClient.auth.signUp({
         email, password,
-        options: { data: { full_name: name } }
+        options: { data: { full_name: name }, emailRedirectTo: confirmRedirectUrl() }
       });
-      if (error) throw error;
-      // "Confirm email" is OFF in Supabase, so signUp returns an active session and the
-      // user is already authenticated. Send them straight into onboarding instead of
-      // telling them to check an email that is never sent.
-      if (data && data.session) {
+      // With "Confirm email" OFF, a new address returns a session: continue to
+      // onboarding as before. With it ON (security remediation D1), there is no
+      // session until the link is opened. An address that already has an
+      // account gets the SAME neutral panel either way (AuthFlow, finding R-4).
+      const outcome = AuthFlow.signupOutcome(result);
+      if (outcome.kind === 'signed_in') {
         mmFunnel('signup_completed', 'email');
         window.location.href = 'onboarding.html';
         return;
       }
-      // Fallback path: only reached if email confirmation gets turned on later
-      // (signUp then returns no session until the user confirms).
-      showMsg('Account created! Check your email to confirm, then sign in.', 'success');
+      if (outcome.kind === 'check_email') {
+        setLoading('signupBtn', false, 'Create My Account');
+        return showVerify(outcome.message, email, 'success');
+      }
+      showMsg(outcome.message);
     } catch (e) {
-      showMsg(e.message || 'Signup failed. Please try again.');
+      showMsg(AuthFlow.message(e, 'signup'));
     }
     setLoading('signupBtn', false, 'Create My Account');
   }
@@ -601,7 +664,7 @@
       });
       if (error) throw error;
     } catch (e) {
-      showMsg(e.message || 'Google sign-in failed.');
+      showMsg(AuthFlow.errorCode(e) ? AuthFlow.message(e, 'login') : 'Google sign-in failed. Please try again.');
     }
   }
 
@@ -641,9 +704,60 @@
       // Neutral wording so we never reveal whether an account exists.
       showMsg('If an account exists for that email, a reset link is on its way. Check your inbox (and spam).', 'success');
     } catch (e) {
-      showMsg(e.message || 'Could not send the reset email. Please try again.');
+      showMsg(AuthFlow.message(e, 'forgot'));
     }
     setLoading('forgotBtn', false, 'Send Reset Link');
+  }
+
+  // ── Email confirmation ─────────────────────────────────────
+  // One panel for three moments: just signed up, tried to sign in before
+  // confirming, or came back on an expired/used link. Same neutral copy rules.
+  function showVerify(text, email, type) {
+    document.querySelector('.auth-tabs').style.display = 'none';
+    document.querySelector('.social-btn').style.display = 'none';
+    document.querySelector('.divider').style.display = 'none';
+    document.getElementById('loginForm').style.display = 'none';
+    document.getElementById('signupForm').style.display = 'none';
+    document.getElementById('forgotForm').style.display = 'none';
+    document.getElementById('verifyPanel').style.display = 'block';
+    document.getElementById('verifyCopy').textContent = text;
+    if (email) document.getElementById('verifyEmail').value = email;
+    clearMsg();
+    verifyPending = true;
+  }
+
+  function showLoginFromVerify() {
+    verifyPending = false;
+    var typed = document.getElementById('verifyEmail').value.trim();
+    document.querySelector('.auth-tabs').style.display = '';
+    document.querySelector('.social-btn').style.display = '';
+    document.querySelector('.divider').style.display = '';
+    document.getElementById('verifyPanel').style.display = 'none';
+    switchTab('login');
+    if (typed) document.getElementById('loginEmail').value = typed;
+  }
+
+  async function handleResend() {
+    const email = document.getElementById('verifyEmail').value.trim();
+    if (!email) return showMsg('Please enter your email address.');
+    setLoading('resendBtn', true, 'Resend Confirmation Email');
+    try {
+      const { error } = await supabaseClient.auth.resend({
+        type: 'signup', email,
+        options: { emailRedirectTo: confirmRedirectUrl() }
+      });
+      if (error) throw error;
+      showMsg(AuthFlow.RESEND_SENT, 'success');
+    } catch (e) {
+      // Rate limits and captcha are worth saying; anything about the account is not.
+      var code = AuthFlow.errorCode(e);
+      if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || code === 'captcha_failed') {
+        showMsg(AuthFlow.message(e, 'resend'));
+      } else {
+        showMsg(AuthFlow.RESEND_SENT, 'success');
+      }
+    }
+    setLoading('resendBtn', false, 'Resend Confirmation Email');
   }
 
  function togglePassword(inputId, button) {
@@ -662,6 +776,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     if (document.getElementById('forgotForm').style.display !== 'none') { handleForgot(); return; }
+    if (document.getElementById('verifyPanel').style.display !== 'none') { handleResend(); return; }
     const loginVisible = document.getElementById('loginForm').style.display !== 'none';
     if (loginVisible) handleLogin(); else handleSignup();
   });

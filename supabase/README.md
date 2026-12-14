@@ -21,6 +21,13 @@ separately from the encrypted private backup, never from this repository.
 not part of the rebuild order. A pending file moves into `migrations/` with its applied version only after
 the owner approves applying it and it has been applied with `apply_migration`.
 
+Security remediation (audit finding X-1, PR A) adds three **owner-run, SQL-editor** files that are not
+schema migrations and never move into `migrations/`: `pending/security_legacy_account_review.sql`
+(read-only, counts only), `pending/security_legacy_reverify.sql` (**customer-impacting, owner approval
+required**: marks selected legacy email-only accounts unconfirmed so Supabase's pre-account-takeover
+defence applies to them; snapshots every changed value) and its `_recovery.sql`. Their checks run on a
+disposable local PostgreSQL with a synthetic fixture: `pending/security_check/run.sh`.
+
 - `pending/phase_439h_home_catalog_additions_2_recovery.sql` — the recovery for `20261205231336`
   (below): deletes exactly those seven rows and gives the alias back to Dumbbell Row, only from the exact
   post-release state and only while nothing references them; aborts otherwise. Owner approval only; never
