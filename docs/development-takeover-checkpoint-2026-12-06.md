@@ -793,3 +793,13 @@ migration/publication, Gym Visual spend, activation, recovery execution and perm
 - Owner approved p5_4 (#182 file, sha256 `1b5bfc13…5b35`). Local copy re-verified byte-exact (123,700 bytes, 246 lines). Preconditions re-read immediately before: latest `20261210193455`; variants 0 rows; `workout_templates_select` md5 `ac3036dc…` (the reviewed post-p5_3 text); 4 `workout_templates` policies; variants grants `authenticated:SELECT` only; helper md5 unchanged; 16 gym Muscle Gain Routines; 68 published platform Routines; 0 profiles with equipment. All hold.
 - **Not applied.** `apply_migration` takes the SQL only as inline text, and this file is about 70,000 tokens. I cannot re-emit it in one call without either exceeding this turn's context or risking a silent transcription error. A typo inside the inserted Routine data would not be caught by the file's own guards (they compare against the payload itself), so I stopped rather than apply an unverifiable copy. Splitting the file would change the approved migration. Nothing was written to production.
 - Options for Effi: (1) apply the exact file through the Supabase SQL editor or CLI from a #182 checkout, then I verify; (2) start a fresh session so the whole file fits in context for one `apply_migration` call, verified afterwards by a payload fingerprint; (3) authorize a verified chunked transport (a separate approval, since it changes how the approved SQL is delivered).
+
+### (w) 2026-12-14 — security remediation PRs A–D opened (agent: Claude)
+
+- Source: `MM_SECURITY_AUTH_AUDIT.md` (2026-12-14, main `bff8d9b`); owner approved D1–D4. Claude owns these four branches; no overlap with Adaptive Programs, nutrition or Design work (no open PR touches the same files).
+- **#206** `fix/auth-email-verification-readiness` @ `8b3a142` — email-confirmation readiness, neutral sign-up, `signOut({scope:'others'})` after reset; owner-run SQL in `supabase/pending/security_legacy_*` (not applied).
+- **#207** `fix/protect-paid-program-content` @ `1bcc2da` — paid guides served by `/api/program-guide` after server-side entitlement; `.vercelignore` stops deploying `docs/`, `benchmarks/`, tests.
+- **#208** `fix/admin-mfa-aal2` @ `a4456bd` — Routine Studio requires aal2 (TOTP).
+- **#209** `fix/auth-abuse-protection` @ `231253d` — stacked on #206: Turnstile-ready auth calls (site key empty = off), shared password policy, cross-tab sign-out.
+- Local: `npm test` green apart from the 4 `ai-food-parse` tests that need `@anthropic-ai/sdk` (npm ci blocked in sandbox); gates exit 0; browser smoke A 19/19, B 20/20, C 11/11, D 13/13; SQL check 13/13.
+- Nothing merged, deployed or configured. Next: owner config steps in `MM_SECURITY_REMEDIATION_REPORT.md` §8, then reviews.
