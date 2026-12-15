@@ -128,6 +128,9 @@
           <p class="sub" style="margin-bottom:12px">Can't scan it? Enter this key in the app:
             <code id="mfaSecret" style="overflow-wrap:anywhere"></code></p>
         </div>
+        <div id="mfaChoose" hidden>
+          <div class="field"><label for="mfaFactor">Authenticator</label><select id="mfaFactor"></select></div>
+        </div>
         <div class="field"><label for="mfaCode">6-digit code from your authenticator app</label>
           <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
         <div class="btns"><button class="btn-primary" id="mfaGo" onclick="mfaSubmit()">Verify</button></div>
@@ -411,6 +414,7 @@ async function mfaEnroll(backup) {
   var e = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: AdminMfa.friendlyName() });
   if (e.error || !e.data) throw e.error || new Error('enroll failed');
   mfaState = { mode: 'enroll', factorId: e.data.id, backup: !!backup };
+  document.getElementById('mfaChoose').hidden = true;
   mfaShow(backup
     ? 'Scan this code with a second authenticator app (for example on another phone), then enter the 6-digit code it shows.'
     : 'Admin actions need two-step verification. Scan this code with an authenticator app (Google Authenticator, 1Password, Authy…), then enter the 6-digit code it shows.');
@@ -424,7 +428,13 @@ async function startMfa() {
   if (f.error) throw f.error;
   var p = AdminMfa.plan(f.data);
   if (p.mode === 'challenge') {
-    mfaState = { mode: 'challenge', factorId: p.factorId };
+    var picker = document.getElementById('mfaFactor');
+    picker.replaceChildren();
+    p.factors.forEach(function (factor, i) {
+      picker.add(new Option(factor.friendly_name || ('Authenticator ' + (i + 1)), factor.id));
+    });
+    document.getElementById('mfaChoose').hidden = p.factors.length < 2;
+    mfaState = { mode: 'challenge' };
     document.getElementById('mfaEnroll').hidden = true;
     mfaShow('Enter the 6-digit code from your authenticator app to continue.');
     return;
@@ -442,10 +452,14 @@ async function mfaSubmit() {
   var btn = document.getElementById('mfaGo');
   btn.disabled = true;
   try {
-    var r = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: mfaState.factorId, code: code });
+    var factorId = mfaState.mode === 'challenge' ? document.getElementById('mfaFactor').value : mfaState.factorId;
+    var r = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: factorId, code: code });
     if (r.error) { msg.textContent = 'That code didn’t work. Check the time on your phone and try the newest code.'; return; }
     document.getElementById('mfa').hidden = true;
     document.getElementById('mfaEnroll').hidden = true;
+    document.getElementById('mfaQr').removeAttribute('src');
+    document.getElementById('mfaSecret').textContent = '';
+    mfaState = null;
     await boot();
   } catch (e) {
     msg.textContent = 'Could not verify right now. Try again.';

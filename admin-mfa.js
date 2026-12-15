@@ -17,7 +17,7 @@
     return !!probe && probe.status === 403 && !!probe.body && probe.body.code === 'mfa_required';
   }
 
-  // From supabase.auth.mfa.listFactors() data: challenge the first VERIFIED
+  // From supabase.auth.mfa.listFactors() data: offer each VERIFIED
   // authenticator; otherwise enroll, first removing abandoned (unverified)
   // TOTP enrolments so a new QR code can be issued.
   function plan(factors) {
@@ -26,7 +26,7 @@
     var verified = totp.concat(all).filter(function (f) {
       return f && f.status === 'verified' && (f.factor_type === 'totp' || f.factorType === 'totp' || !f.factor_type);
     });
-    if (verified.length) return { mode: 'challenge', factorId: verified[0].id, count: dedupe(verified).length };
+    if (verified.length) return { mode: 'challenge', factors: dedupe(verified) };
     var stale = all.filter(function (f) {
       return f && f.status !== 'verified' && (f.factor_type === 'totp' || f.factorType === 'totp');
     }).map(function (f) { return f.id; });
@@ -44,7 +44,7 @@
 
   function friendlyName(now) {
     var d = new Date(typeof now === 'number' ? now : Date.now());
-    return 'Routine Studio ' + d.toISOString().slice(0, 16).replace('T', ' ');
+    return 'Routine Studio ' + d.toISOString().replace('T', ' ');
   }
 
   var AdminMfa = { isMfaRequired: isMfaRequired, plan: plan, validCode: validCode, friendlyName: friendlyName };

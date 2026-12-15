@@ -85,7 +85,8 @@ function verifiedTokenClaims(token) {
 
 // aal2 = password/OAuth sign-in plus a verified second factor in THIS session.
 function hasAal2(claims, userId) {
-  return !!claims && claims.sub === userId && claims.aal === 'aal2';
+  return !!claims && claims.sub === userId && claims.aal === 'aal2' &&
+    Array.isArray(claims.amr) && claims.amr.some(entry => entry && entry.method === 'totp');
 }
 
 // Server-only allowlist. Unset or empty ⇒ nobody is authorized.

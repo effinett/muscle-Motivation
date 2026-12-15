@@ -24,18 +24,19 @@ const MEMBER = 'bbbbbbbb-0000-0000-0000-000000000002';
 
 const TOKENS = {
   author_aal1: jwt({ sub: AUTHOR, aal: 'aal1', role: 'authenticated' }),
-  author_aal2: jwt({ sub: AUTHOR, aal: 'aal2', role: 'authenticated' }),
+  author_phone: jwt({ sub: AUTHOR, aal: 'aal2', amr: [{ method: 'mfa/phone' }] }),
+  author_aal2: jwt({ sub: AUTHOR, aal: 'aal2', amr: [{ method: 'totp' }], role: 'authenticated' }),
   member_aal2: jwt({ sub: MEMBER, aal: 'aal2', role: 'authenticated' }),
   member_aal1: jwt({ sub: MEMBER, aal: 'aal1', role: 'authenticated' }),
   author_noaal: jwt({ sub: AUTHOR, role: 'authenticated' }),
   // Valid for AUTHOR per Supabase (stubbed) but the payload names someone else.
-  author_subswap: jwt({ sub: MEMBER, aal: 'aal2' }),
+  author_subswap: jwt({ sub: MEMBER, aal: 'aal2', amr: [{ method: 'totp' }] }),
   not_a_jwt: 'opaque-token-value',
 };
 // What Supabase Auth says each token belongs to (stub of /auth/v1/user).
 const OWNER = {
   [TOKENS.author_aal1]: AUTHOR, [TOKENS.author_aal2]: AUTHOR, [TOKENS.member_aal2]: MEMBER,
-  [TOKENS.member_aal1]: MEMBER, [TOKENS.author_noaal]: AUTHOR, [TOKENS.author_subswap]: AUTHOR,
+  [TOKENS.member_aal1]: MEMBER, [TOKENS.author_noaal]: AUTHOR, [TOKENS.author_phone]: AUTHOR, [TOKENS.author_subswap]: AUTHOR,
   [TOKENS.not_a_jwt]: AUTHOR,
 };
 
@@ -94,7 +95,7 @@ test('author with aal1 → 403 mfa_required, no data touched, for every action',
 });
 
 test('missing aal claim or a non-JWT token fails closed', async () => {
-  for (const t of [TOKENS.author_noaal, TOKENS.not_a_jwt]) {
+  for (const t of [TOKENS.author_noaal, TOKENS.author_phone, TOKENS.not_a_jwt]) {
     const r = await call(t);
     assert.strictEqual(r.statusCode, 403);
     assert.strictEqual(r.body.code, 'mfa_required');
@@ -150,7 +151,7 @@ test('claims are read only after Supabase Auth validates the token', () => {
 
 test('plan: a verified authenticator is challenged', () => {
   const p = AdminMfa.plan({ totp: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] });
-  assert.deepStrictEqual(p, { mode: 'challenge', factorId: 'f1', count: 1 });
+  assert.deepStrictEqual(p, { mode: 'challenge', factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] });
 });
 
 test('plan: no verified factor → enroll, clearing abandoned unverified TOTP enrolments', () => {
@@ -177,10 +178,33 @@ test('studio shows MFA only on the server\'s mfa_required answer and verifies vi
   const s = read('routine-studio.html');
   assert.match(s, /<script src="admin-mfa\.js"><\/script>/);
   assert.match(s, /if \(AdminMfa\.isMfaRequired\(probe\)\) \{ await startMfa\(\); return; \}/);
-  assert.match(s, /mfa\.challengeAndVerify\(\{ factorId: mfaState\.factorId, code: code \}\)/);
+  assert.match(s, /mfa\.challengeAndVerify\(\{ factorId: factorId, code: code \}\)/);
   assert.match(s, /mfa\.enroll\(\{ factorType: 'totp'/);
   assert.match(s, /id="mfaBackupBtn"/, 'a backup authenticator can be added (lock-out protection)');
   assert.ok(!/localStorage|sessionStorage/.test(s), 'no MFA state in browser storage');
   assert.ok(!/aal2/.test(s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')),
     'the page never decides aal2 itself');
+});
+
+test('a returning author can choose the second authenticator', async () => {
+  const elements = {};
+  const picker = { replaceChildren() {}, add(option) { this.value ||= option.value; } };
+  const factors = ['first', 'backup'].map(id => ({ id, factor_type: 'totp', status: 'verified' }));
+  let request;
+  const ctx = {
+    document: { getElementById: id => id === 'mfaFactor' ? picker : (elements[id] ||= {}) },
+    Option: function (label, value) { this.value = value; },
+    window: { addEventListener() {} }, AdminMfa, watchSignedOut() {},
+    supabaseClient: { auth: { mfa: {
+      listFactors: async () => ({ data: { all: factors, totp: factors } }),
+      challengeAndVerify: async input => { request = input; return { error: true }; },
+    } } },
+  };
+  require('node:vm').runInNewContext(read('routine-studio.html').split('<script>').pop().split('</script>')[0], ctx);
+  await ctx.startMfa();
+  assert.strictEqual(elements.mfaChoose.hidden, false);
+  picker.value = 'backup';
+  elements.mfaCode.value = '123456';
+  await ctx.mfaSubmit();
+  assert.strictEqual(request.factorId, 'backup');
 });
