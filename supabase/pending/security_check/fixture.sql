@@ -1,7 +1,6 @@
--- SYNTHETIC FIXTURE. Drops and recreates auth/public test tables: refuses to run on anything that looks like Supabase.
+-- Synthetic fixture for a fresh local test database.
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('supabase_admin','authenticator','supabase_auth_admin')) THEN RAISE EXCEPTION 'refusing: this looks like a Supabase database'; END IF; END $$;
-DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS security_ops CASCADE;
-DROP TABLE IF EXISTS public.purchases, public.profiles;
+-- Use an empty disposable database. Existing schemas/tables make setup fail.
 DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE SCHEMA auth;
@@ -35,3 +34,10 @@ INSERT INTO auth.identities (user_id, provider, created_at) VALUES
  ('00000000-0000-0000-0000-000000000007','email',now()-'30d'::interval);
 INSERT INTO public.purchases VALUES ('00000000-0000-0000-0000-000000000002','muscle_gain');
 INSERT INTO public.profiles VALUES ('00000000-0000-0000-0000-000000000006', true), ('00000000-0000-0000-0000-000000000001', false);
+
+ALTER TABLE auth.users ADD COLUMN encrypted_password text DEFAULT 'fixture-old';
+CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid REFERENCES auth.users);
+CREATE TABLE auth.refresh_tokens (user_id text, session_id uuid REFERENCES auth.sessions ON DELETE CASCADE);
+INSERT INTO auth.sessions SELECT id, id FROM auth.users;
+INSERT INTO auth.refresh_tokens SELECT id::text, id FROM auth.users;
+INSERT INTO auth.refresh_tokens SELECT id::text, NULL FROM auth.users;

@@ -176,3 +176,23 @@ test('session storage is unchanged: one default client, no custom storage', () =
   assert.match(s, /createClient\(SUPABASE_URL, SUPABASE_ANON\);/);
   assert.ok(!/storageKey|storage:|persistSession|flowType/.test(s));
 });
+
+test('a stalled response body is aborted after headers arrive', { timeout: 1000 }, async () => {
+  const hit = await PasswordPolicy.isPwned('Synthetic1', {
+    subtle: webcrypto.subtle, timeoutMs: 10,
+    fetch: async (_, { signal }) => ({
+      ok: true,
+      text: () => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout')))),
+    }),
+  });
+  assert.strictEqual(hit, false);
+});
+
+test('Routine Studio subscribes to cross-tab sign-out', () => {
+  const { ctx, listeners } = loadSupabaseJs(null);
+  const startup = read('routine-studio.html').match(/^watchSignedOut\(\);$/m);
+  assert.ok(startup);
+  vm.runInContext(startup[0], ctx);
+  listeners[0]('SIGNED_OUT');
+  assert.strictEqual(ctx.window.location.replaced, 'auth.html');
+});

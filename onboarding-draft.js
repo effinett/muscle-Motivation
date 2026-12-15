@@ -202,12 +202,16 @@
         Array.isArray(parsed.answers)) return null;
 
     var answers = sanitizeAnswers(parsed.answers);
-    return {
+    var draft = {
       v: DRAFT_VERSION,
       updatedAt: updatedAt,
       step: inRange(parsed.step, 1, 5) ? Math.round(+parsed.step) : 1,
       answers: answers
     };
+    if (typeof parsed.confirmationEmail === 'string' && parsed.confirmationEmail) {
+      draft.confirmationEmail = parsed.confirmationEmail;
+    }
+    return draft;
   }
 
   // Does the draft carry enough to compute a plan? The wizard's own required
@@ -307,12 +311,34 @@
 
   function hasStorage() { return storage() !== null; }
 
-  function loadDraft(now) {
+  // Keep the pending confirmation with the draft across reloads of this tab.
+  function bindConfirmation(email) {
+    var s = storage();
+    if (!s || !email) return;
+    try {
+      var draft = JSON.parse(s.getItem(DRAFT_KEY));
+      if (!draft || draft.confirmationEmail) return;
+      draft.confirmationEmail = email.trim().toLowerCase();
+      s.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (e) { clearDraft(); }
+  }
+
+  function storedDraft(now) {
     var s = storage();
     if (!s) return null;
-    try {
-      return readDraft(s.getItem(DRAFT_KEY), now);
-    } catch (e) { return null; }
+    try { return readDraft(s.getItem(DRAFT_KEY), now); } catch (e) { return null; }
+  }
+
+  function pendingConfirmation(now) {
+    var draft = storedDraft(now);
+    return draft && draft.confirmationEmail || null;
+  }
+
+  function loadDraft(now, email) {
+    var draft = storedDraft(now);
+    if (draft && draft.confirmationEmail &&
+        draft.confirmationEmail !== (email || '').trim().toLowerCase()) return null;
+    return draft;
   }
 
   function saveDraft(answers, step, now) {
@@ -351,6 +377,8 @@
     mergeIntoProfile: mergeIntoProfile,
     // storage access (browser only)
     hasStorage: hasStorage,
+    bindConfirmation: bindConfirmation,
+    pendingConfirmation: pendingConfirmation,
     loadDraft: loadDraft,
     saveDraft: saveDraft,
     clearDraft: clearDraft

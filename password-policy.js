@@ -49,19 +49,19 @@
     deps = deps || {};
     var f = deps.fetch || (typeof fetch === 'function' ? fetch : null);
     var subtle = deps.subtle || (root.crypto && root.crypto.subtle) || null;
+    var timer;
     try {
-      if (!f || !subtle) return false;
+      if (!f || !subtle || typeof AbortController !== 'function') return false;
       var buf = await subtle.digest('SHA-1', new TextEncoder().encode(pw));
       var hash = Array.from(new Uint8Array(buf))
         .map(function (b) { return b.toString(16).padStart(2, '0'); }).join('').toUpperCase();
       var prefix = hash.slice(0, 5), suffix = hash.slice(5);
-      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, deps.timeoutMs || 2500) : null;
+      var ctrl = new AbortController();
+      timer = setTimeout(function () { ctrl.abort(); }, deps.timeoutMs || 2500);
       var res = await f('https://api.pwnedpasswords.com/range/' + prefix, {
-        signal: ctrl ? ctrl.signal : undefined,
+        signal: ctrl.signal,
         headers: { 'Add-Padding': 'true' },   // padded response hides the real match count
       });
-      if (timer) clearTimeout(timer);
       if (!res || !res.ok) return false;
       var lines = (await res.text()).split('\n');
       for (var i = 0; i < lines.length; i++) {
@@ -74,6 +74,8 @@
       return false;
     } catch (e) {
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
