@@ -459,7 +459,7 @@
   // link is opened in another tab of this browser, supabase-js broadcasts the
   // new session here, and this tab — which still holds the onboarding draft —
   // continues the sign-up.
-  var verifyPending = false;
+  var verifyPending = OnboardingDraft.pendingConfirmation(Date.now());
 
   // Where every confirmation and resend link returns. auth.html already routes
   // a signed-in visitor onward and explains an expired link. Must be listed in
@@ -477,21 +477,29 @@
       else showMsg('That sign-in link could not be used. Please try again.');
     }
 
+    if (!linkErr && verifyPending) showVerify(AuthFlow.NEUTRAL_SIGNUP, verifyPending, 'success');
+
     getSession().then(async function(session) {
       if (!session) return;
+      if (verifyPending && (session.user.email || '').toLowerCase() !== verifyPending) return;
       var profile = await getProfile(session.user.id);
       routeAfterAuth(profile);
     });
 
     if (supabaseClient) {
-      supabaseClient.auth.onAuthStateChange(function (event) {
-        if (event !== 'SIGNED_IN' || !verifyPending) return;
-        verifyPending = false;
+      supabaseClient.auth.onAuthStateChange(function (event, session) {
+        if (event !== 'SIGNED_IN' || !verifyPending || !session || !session.user) return;
+        var expected = verifyPending;
+        var user = session.user;
+        if (!user.email || user.email.toLowerCase() !== expected) return;
         // Never call Supabase inside this callback (supabase-js lock); defer.
         setTimeout(function () {
           getSession().then(async function (s) {
-            if (!s) return;
-            routeAfterAuth(await getProfile(s.user.id));
+            if (verifyPending !== expected || !s || s.user.id !== user.id) return;
+            var profile = await getProfile(user.id);
+            if (verifyPending !== expected) return;
+            verifyPending = null;
+            routeAfterAuth(profile);
           });
         }, 0);
       });
@@ -723,11 +731,12 @@
     document.getElementById('verifyCopy').textContent = text;
     if (email) document.getElementById('verifyEmail').value = email;
     clearMsg();
-    verifyPending = true;
+    verifyPending = email ? email.trim().toLowerCase() : null;
+    if (verifyPending) OnboardingDraft.bindConfirmation(verifyPending);
   }
 
   function showLoginFromVerify() {
-    verifyPending = false;
+    verifyPending = null;
     var typed = document.getElementById('verifyEmail').value.trim();
     document.querySelector('.auth-tabs').style.display = '';
     document.querySelector('.social-btn').style.display = '';

@@ -1,16 +1,8 @@
--- security_legacy_reverify_recovery  (PENDING — RECOVERY for security_legacy_reverify.sql.)
--- Never run automatically; owner approval only. Restores the exact email_confirmed_at values
--- snapshotted before the reverify, for every account that has not confirmed since. Accounts
--- that already re-confirmed keep their new timestamp. Writes nothing else. One DO statement.
-DO $rec$
-DECLARE v_n int;
-BEGIN
-  IF to_regclass('security_ops.reverify_2026_12') IS NULL THEN
-    RAISE NOTICE 'reverify recovery: no snapshot table. No change.'; RETURN;
-  END IF;
-  UPDATE auth.users u SET email_confirmed_at = r.email_confirmed_at
-    FROM security_ops.reverify_2026_12 r
-   WHERE r.user_id = u.id AND u.email_confirmed_at IS NULL;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  RAISE NOTICE 'reverify recovery: % account(s) restored.', v_n;
-END $rec$;
+-- Read-only recovery status for the legacy credential retirement.
+-- Direct the affected customer to Forgot Password on auth.html. Their verified mailbox
+-- link opens reset-password.html. Verified Google sign-in is also available.
+-- Keep the ledger for retry protection. Passwords and revoked sessions cannot be restored.
+SELECT count(*) AS captured_accounts,
+       count(*) FILTER (WHERE coalesce(u.encrypted_password, '') = '') AS without_password
+  FROM security_ops.reverify_2026_12 r
+  JOIN auth.users u ON u.id = r.user_id;

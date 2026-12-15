@@ -772,7 +772,7 @@
         profile = await getProfile(currentUser.id);   // null on failure, never throws
       }
 
-      const draft = OnboardingDraft.loadDraft(Date.now());
+      const draft = OnboardingDraft.loadDraft(Date.now(), currentUser && currentUser.email);
       const state = OnboardingDraft.resolveOnboardingState({
         hasSession: !!session,
         onboardingComplete: !!(profile && profile.onboarding_complete),

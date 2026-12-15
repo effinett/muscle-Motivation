@@ -24,9 +24,11 @@ the owner approves applying it and it has been applied with `apply_migration`.
 Security remediation (audit finding X-1, PR A) adds three **owner-run, SQL-editor** files that are not
 schema migrations and never move into `migrations/`: `pending/security_legacy_account_review.sql`
 (read-only, counts only), `pending/security_legacy_reverify.sql` (**customer-impacting, owner approval
-required**: marks selected legacy email-only accounts unconfirmed so Supabase's pre-account-takeover
-defence applies to them; snapshots every changed value) and its `_recovery.sql`. Their checks run on a
-disposable local PostgreSQL with a synthetic fixture: `pending/security_check/run.sh`.
+required**). It clears each selected legacy password and revokes refreshable sessions once.
+It preserves the account and its confirmation timestamp. Users recover through their mailbox or
+verified Google sign-in. The ledger holds no passwords or tokens. The companion
+`_recovery.sql` reports recovery status. Re-running the repair preserves subsequent passwords
+and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
 - `pending/phase_439h_home_catalog_additions_2_recovery.sql` — the recovery for `20261205231336`
   (below): deletes exactly those seven rows and gives the alias back to Dumbbell Row, only from the exact

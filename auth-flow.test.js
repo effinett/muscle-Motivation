@@ -108,7 +108,7 @@ test('an unconfirmed sign-in opens the resend panel', () => {
 });
 
 test('a confirmation in another tab continues sign-up in this tab', () => {
-  assert.match(AUTH, /onAuthStateChange\(function \(event\)/);
+  assert.match(AUTH, /onAuthStateChange\(function \(event, session\)/);
   assert.match(AUTH, /event !== 'SIGNED_IN' \|\| !verifyPending/);
   assert.match(AUTH, /setTimeout\(function \(\) \{\s*getSession\(\)/, 'no Supabase call inside the callback');
 });
@@ -140,4 +140,23 @@ test('a password reset signs out every other session after the update succeeds',
 test('a failed revocation never masks a successful password change', () => {
   assert.match(RESET, /catch \(revokeErr\)/);
   assert.match(RESET, /revoked = false/);
+});
+
+test('pending answers are visible only to the intended email', () => {
+  const drafts = require('./onboarding-draft.js');
+  const map = new Map();
+  global.sessionStorage = {
+    getItem: key => map.get(key) || null, setItem: (key, value) => map.set(key, value),
+    removeItem: key => map.delete(key),
+  };
+  try {
+    drafts.saveDraft({ age: 35 }, 1, 100);
+    drafts.bindConfirmation('First@example.com');
+    drafts.bindConfirmation('other@example.com');
+    assert.strictEqual(drafts.pendingConfirmation(101), 'first@example.com');
+    assert.strictEqual(drafts.pendingConfirmation(101 + drafts.DRAFT_TTL_MS), null);
+    assert.strictEqual(drafts.loadDraft(101, 'other@example.com'), null);
+    assert.strictEqual(drafts.loadDraft(101), null);
+    assert.strictEqual(drafts.loadDraft(101, 'first@example.com').answers.age, 35);
+  } finally { delete global.sessionStorage; }
 });
