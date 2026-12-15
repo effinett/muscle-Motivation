@@ -52,7 +52,7 @@ function installFetch() {
     if (u.includes('/auth/v1/user')) {
       const token = (opts.headers.Authorization || '').replace('Bearer ', '');
       const id = state.users[token];
-      return id ? { ok: true, json: async () => ({ id }) } : { ok: false };
+      return id ? { ok: true, json: async () => ({ id }) } : { ok: false, status: 401 };
     }
     assert.strictEqual(opts.headers.Authorization, 'Bearer service', 'REST reads use the service role');
     if (state.restFails) return { ok: false, status: 500 };
@@ -378,5 +378,20 @@ test('client: network error, 5xx or a malformed body offer a retry', async () =>
     const btn = main.children.find((c) => c.tag === 'button');
     assert.ok(btn, 'retry button');
     btn.listeners.click(); assert.strictEqual(retries(), 1);
+  }
+});
+
+test('Auth outages are retryable and never return content', async () => {
+  for (const response of [null, { ok: false, status: 503 }, { ok: false, status: 429 }]) {
+    let calls = 0;
+    global.fetch = async () => {
+      calls++;
+      if (!response) throw new Error('offline');
+      return response;
+    };
+    const res = await call({});
+    assert.strictEqual(res.statusCode, 503);
+    assert.strictEqual(calls, 1);
+    assert.ok(!res.body.main);
   }
 });

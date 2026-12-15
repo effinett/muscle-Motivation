@@ -40,15 +40,14 @@ function env() {
 
 async function getUserFromToken(e, token) {
   if (!token) return null;
-  try {
-    const r = await fetch(`${e.url}/auth/v1/user`, {
-      headers: { apikey: e.anon, Authorization: `Bearer ${token}` },
-    });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
+  const r = await fetch(`${e.url}/auth/v1/user`, {
+    headers: { apikey: e.anon, Authorization: `Bearer ${token}` },
+  });
+  if (r.status === 401 || r.status === 403) return null;
+  if (!r.ok) throw new Error(`auth ${r.status}`);
+  const user = await r.json();
+  if (!user || !user.id) throw new Error('Invalid auth response');
+  return user;
 }
 
 async function svcGet(e, path) {
@@ -93,7 +92,12 @@ module.exports = async function handler(req, res) {
   }
 
   const auth = (req.headers && req.headers.authorization) || '';
-  const user = await getUserFromToken(e, auth.startsWith('Bearer ') ? auth.slice(7) : null);
+  let user;
+  try {
+    user = await getUserFromToken(e, auth.startsWith('Bearer ') ? auth.slice(7) : null);
+  } catch {
+    return send(res, 503, { error: 'Try again in a moment.' });
+  }
   if (!user || !user.id) return send(res, 401, { error: 'Not authenticated' });
 
   let program;
