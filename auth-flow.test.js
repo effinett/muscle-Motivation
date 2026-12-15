@@ -137,9 +137,126 @@ test('a password reset signs out every other session after the update succeeds',
   assert.ok(!/signOut\(\{ scope: 'global' \}\)/.test(RESET), 'never signs out the current session');
 });
 
-test('a failed revocation never masks a successful password change', () => {
-  assert.match(RESET, /catch \(revokeErr\)/);
-  assert.match(RESET, /revoked = false/);
+// Run the real handlers with isolated tab storage and no network.
+function authPage(html, auth) {
+  const vm = require('node:vm');
+  const fields = new Map();
+  const storage = new Map();
+  const redirects = [];
+  const user = { id: 'current' };
+  function field(id) {
+    if (!fields.has(id)) {
+      fields.set(id, {
+        style: {}, value: '', classList: { toggle() {} },
+        checkValidity: () => true, focus() {}
+      });
+    }
+    return fields.get(id);
+  }
+  const tab = vm.createContext({
+    sessionStorage: {
+      getItem: key => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key)
+    },
+    location: { origin: 'https://example.invalid', replace: url => redirects.push(url) },
+    document: { getElementById: field, querySelector: field, addEventListener() {} },
+    addEventListener() {},
+    setTimeout: callback => callback(),
+    getSession: async () => ({ user }),
+    getProfile: async () => ({ onboarding_complete: true }),
+    supabaseClient: { auth }
+  });
+  tab.window = tab;
+  vm.runInContext(read('onboarding-draft.js'), tab);
+  vm.runInContext(read('auth-flow.js'), tab);
+  vm.runInContext(html.split('<script>').pop().split('</script>')[0], tab);
+  tab.isPasswordPwned = async () => false;
+  return { tab, field, redirects };
+}
+
+test('reset warns on sign-out failure and retries only the sign-out', async () => {
+  let updates = 0;
+  let attempts = 0;
+  const { tab, field, redirects } = authPage(RESET, {
+    updateUser: async () => {
+      updates++;
+      return { data: { user: { id: 'current' } } };
+    },
+    signOut: async ({ scope }) => {
+      assert.equal(scope, 'others');
+      attempts++;
+      if (attempts === 1) return { error: { message: 'failed' } };
+      if (attempts === 2) throw new Error('offline');
+      return { error: null };
+    }
+  });
+  field('newPassword').value = field('confirmPassword').value = 'Synthetic123';
+  await tab.handleReset();
+  assert.match(field('resetMsg').textContent, /other devices may still be signed in/i);
+  assert.equal(field('retrySignOut').style.display, 'block');
+  await tab.finishReset();
+  assert.deepEqual(redirects, []);
+  await Promise.all([tab.finishReset(), tab.finishReset()]);
+  assert.equal(updates, 1);
+  assert.equal(attempts, 3);
+  assert.deepEqual(redirects, ['app.html']);
+});
+
+test('a retry cannot sign out devices for a different account', async () => {
+  let attempts = 0;
+  const { tab, field, redirects } = authPage(RESET, {
+    updateUser: async () => ({ data: { user: { id: 'current' } } }),
+    signOut: async () => { attempts++; throw new Error('offline'); }
+  });
+  field('newPassword').value = field('confirmPassword').value = 'Synthetic123';
+  await tab.handleReset();
+  tab.getSession = async () => ({ user: { id: 'another' } });
+  await tab.finishReset();
+  assert.equal(attempts, 1);
+  assert.deepEqual(redirects, []);
+  assert.match(field('resetMsg').textContent, /session ended or changed/);
+});
+
+test('resend reports delivery failures and keeps account responses neutral', async () => {
+  const auth = { resend: async () => { throw new Error('offline'); } };
+  const { tab, field } = authPage(AUTH, auth);
+  tab.showVerify('Check email', 'pending@example.invalid');
+  await tab.handleResend();
+  assert.match(field('authMsg').textContent, /Couldn.t send/);
+  assert.equal(field('resendBtn').disabled, false);
+  auth.resend = async () => ({ error: { code: 'unexpected_failure' } });
+  await tab.handleResend();
+  assert.match(field('authMsg').className, /error/);
+  for (const error of [{ code: 'user_not_found' }, null]) {
+    auth.resend = async () => ({ error });
+    await tab.handleResend();
+    assert.equal(field('verifyCopy').textContent, AuthFlow.RESEND_SENT);
+    assert.equal(field('authMsg').className, 'msg');
+  }
+});
+
+test('correcting an address preserves answers only after an accepted signup', async () => {
+  const auth = { signUp: async () => ({ error: { code: 'weak_password' } }) };
+  const { tab, field } = authPage(AUTH, auth);
+  const original = 'first@example.invalid';
+  const corrected = 'corrected@example.invalid';
+  const drafts = tab.OnboardingDraft;
+  drafts.saveDraft({ age: 35 }, 1, Date.now());
+  tab.showVerify('Check email', original);
+  assert.equal(field('verifyEmail').readOnly, true);
+  tab.correctSignupEmail();
+  field('signupName').value = 'Example';
+  field('signupPassword').value = 'Synthetic123';
+  field('signupEmail').value = corrected;
+  await tab.handleSignup();
+  assert.equal(drafts.pendingConfirmation(Date.now()), original);
+  auth.signUp = async () => ({ data: { session: null } });
+  await tab.handleSignup();
+  assert.equal(tab.verifyPending, corrected);
+  assert.equal(drafts.pendingConfirmation(Date.now()), corrected);
+  assert.equal(drafts.loadDraft(Date.now(), original), null);
+  assert.equal(drafts.loadDraft(Date.now(), corrected).answers.age, 35);
 });
 
 test('pending answers are visible only to the intended email', () => {

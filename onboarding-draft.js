@@ -312,12 +312,13 @@
   function hasStorage() { return storage() !== null; }
 
   // Keep the pending confirmation with the draft across reloads of this tab.
-  function bindConfirmation(email) {
+  function bindConfirmation(email, previousEmail) {
     var s = storage();
     if (!s || !email) return;
     try {
       var draft = JSON.parse(s.getItem(DRAFT_KEY));
-      if (!draft || draft.confirmationEmail) return;
+      // Only an explicit correction of this exact pending signup can move a draft.
+      if (!draft || (draft.confirmationEmail && draft.confirmationEmail !== previousEmail)) return;
       draft.confirmationEmail = email.trim().toLowerCase();
       s.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch (e) { clearDraft(); }
