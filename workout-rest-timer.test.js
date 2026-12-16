@@ -1,10 +1,6 @@
 'use strict';
 
-// Phase 4.3.1 — iPhone standalone-PWA safe-area fix for the rest-timer strip.
-// Static presentation-contract regression guard for the #restStrip open/closed
-// CSS in workout.html. Locks in the height-relative, safe-area-aware dismissal
-// so it can't regress to the brittle fixed translateY(100px) that left a sliver
-// above the iPhone home indicator.
+// Guard the timer's fixed viewport anchor and safe-area-aware dismissal.
 
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -21,6 +17,7 @@ function ruleBody(selectorRegex) {
 }
 
 // Closed/base rule: `.rest-strip {` but NOT `.rest-strip.show`, `.rest-strip-left`, etc.
+const dock = ruleBody(/\.rest-dock/);
 const closed = ruleBody(/\.rest-strip(?![.\w-])/);
 // Open rule.
 const show = ruleBody(/\.rest-strip\.show/);
@@ -46,7 +43,7 @@ test('closed state disables interaction and hides the panel', () => {
 });
 
 test('show state re-opens the panel to translateY(0) and re-enables interaction', () => {
-  assert.match(show, /transform:\s*translateX\(-50%\)\s*translateY\(\s*0\s*\)/, 'open: translateY(0)');
+  assert.match(show, /transform:\s*translateY\(\s*0\s*\)/, 'open: translateY(0)');
   assert.match(show, /visibility:\s*visible/, 'open: visibility: visible');
   assert.match(show, /pointer-events:\s*auto/, 'open: pointer-events: auto');
 });
@@ -59,9 +56,17 @@ test('visibility change is deferred until after the 0.3s transform slide-out', (
   assert.match(show, /transition:\s*transform\s+0\.3s\s+ease,\s*visibility\s+0s\s+linear\s+0s/, 'open: visibility restored with no delay');
 });
 
-test('open-state bottom anchor and placement are unchanged', () => {
-  assert.match(closed, /bottom:\s*24px/, 'bottom: 24px anchor preserved');
-  assert.match(closed, /position:\s*fixed/, 'position: fixed preserved');
+test('an unanimated viewport anchor centers the strip and lets touches pass through', () => {
+  assert.match(html, /<div class="rest-dock">\s*<div class="rest-strip" id="restStrip">/);
+  assert.match(dock, /bottom:\s*24px/);
+  assert.match(dock, /position:\s*fixed/);
+  assert.match(dock, /justify-content:\s*center/);
+  assert.match(dock, /pointer-events:\s*none/);
+  assert.doesNotMatch(dock, /\b(?:transform|transition|animation)\s*:/);
+  assert.doesNotMatch(closed, /position:\s*fixed/);
+});
+
+test('closed panel clears the 24px anchor and shadow', () => {
   // The 48px deliberate clearance (24px anchor + 24px border/shadow) is present.
   assert.match(closed, /translateY\(\s*calc\(\s*100%\s*\+\s*env\(\s*safe-area-inset-bottom[^)]*\)\s*\+\s*48px/, 'closed clearance = 100% + safe-area inset + 48px');
 });

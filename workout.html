@@ -575,18 +575,23 @@
     .btn-finish-bottom:hover { opacity: 0.85; }
 
     /* Rest timer strip */
+    .rest-dock {
+      /* Keep the viewport anchor independent of the panel's slide animation. */
+      position: fixed; bottom: 24px; left: 0; right: 0; z-index: 998;
+      display: flex; justify-content: center;
+      pointer-events: none;
+    }
     .rest-strip {
-      position: fixed; bottom: 24px; left: 50%;
       /* Closed: displace by the FULL rendered panel height (100%) so no sliver can
          ever linger, plus the iOS bottom safe-area inset, plus 48px of deliberate
          clearance (24px for the `bottom: 24px` anchor + 24px for the border/shadow
          overflow). This clears the iPhone home-indicator band in standalone PWA.
          Do NOT "simplify" back to a fixed translateY(100px) — that is height- and
          inset-blind and leaves a visible strip above the home indicator. */
-      transform: translateX(-50%) translateY(calc(100% + env(safe-area-inset-bottom, 0px) + 48px));
+      transform: translateY(calc(100% + env(safe-area-inset-bottom, 0px) + 48px));
       background: var(--green-bg); border: 1px solid var(--green-border);
       color: var(--green); padding: 10px 16px 10px 18px;
-      border-radius: 12px; z-index: 998;
+      border-radius: 12px;
       display: flex; align-items: center; gap: 16px;
       white-space: nowrap;
       /* Keep the panel visible through the 0.3s slide-out, then flip it to
@@ -597,7 +602,7 @@
       box-shadow: 0 4px 24px rgba(37,211,102,0.12);
     }
     .rest-strip.show {
-      transform: translateX(-50%) translateY(0);
+      transform: translateY(0);
       visibility: visible; pointer-events: auto;
       transition: transform 0.3s ease, visibility 0s linear 0s;
     }
@@ -1389,12 +1394,14 @@
 </div>
 
 <!-- Rest timer -->
-<div class="rest-strip" id="restStrip">
-  <div class="rest-strip-left">
-    <div class="rest-strip-label">Rest</div>
-    <div class="rest-strip-time" id="restTime">0:00</div>
+<div class="rest-dock">
+  <div class="rest-strip" id="restStrip">
+    <div class="rest-strip-left">
+      <div class="rest-strip-label">Rest</div>
+      <div class="rest-strip-time" id="restTime">0:00</div>
+    </div>
+    <button class="btn-rest-done" onclick="stopRest()">Done Resting</button>
   </div>
-  <button class="btn-rest-done" onclick="stopRest()">Done Resting</button>
 </div>
 
 <!-- Exercise Picker -->
