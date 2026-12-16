@@ -631,6 +631,11 @@ general product analytics. Browser global `MMAnalytics`; loaded by `index.html`,
 - Retention intent 180 days, no purge machinery. Covered by `analytics-core.test.js` and
   `funnel-wiring.test.js`.
 
+Email confirmation binds a pending onboarding draft to the submitted email in the originating
+tab's existing draft envelope. The auth listener checks the signed-in email and the current
+session's user ID. Onboarding checks the binding again before it restores or claims answers.
+The binding expires with the draft and stays out of funnel events.
+
 ### Shared Program page — `program-page.js` + `program.html` (Phase 4.3.9-L, 2026-11-17)
 
 - **One page for the six catalog Programs** (`home_strength`, `home_fat_loss`,
