@@ -933,7 +933,7 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 approved in principle with conditions 2026-12-06, `docs/adaptive-programs-phase4-conditions.md`: ability gating at every experience level before activation; duration tolerance under review against the never-over principle; the 13 workouts are the baseline, with targeted optimization allowed after catalog release 3. Option B decided 2026-12-06: never over the selected length, the standard for all future Programs; revision 4 proposal `docs/adaptive-programs-phase4-rev4-proposal.md` awaiting approval; ability gating at every level implemented in the engine; a separate review of the live gym Muscle Gain plans' 2-minute tolerance is scheduled, with no change until approved; phase 5 p5_1/p5_2 prepared for individual approval and p5_3 for security review, `docs/adaptive-programs-phase5-approval.md`; p5_4 held for the revised workouts).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 approved in principle with conditions 2026-12-06, `docs/adaptive-programs-phase4-conditions.md`: ability gating at every experience level before activation; duration tolerance under review against the never-over principle; the 13 workouts are the baseline, with targeted optimization allowed after catalog release 3. Option B decided 2026-12-06: never over the selected length, the standard for all future Programs; revision 4 proposal `docs/adaptive-programs-phase4-rev4-proposal.md` awaiting approval; ability gating at every level implemented in the engine; a separate review of the live gym Muscle Gain plans' 2-minute tolerance is scheduled, with no change until approved; phase 5 storage applied 2026-12-10, see `docs/adaptive-programs-phase5-approval.md`).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
@@ -1035,11 +1035,12 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
     setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
     they are built once.
-  - **Phase 5 storage: PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
+  - **Phase 5 storage applied 2026-12-10.** Four guarded migrations with recoveries
     (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
     read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
     2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,
-    replay and recovery, 94/94. Each migration needs its own approval; publication is a later step.
+    replay and recovery, 94/94. Production migration `20261210212809` matches the approved #182 payload.
+    Publication and activation are separate decisions.
   - **Catalog release 2: RELEASED 2026-12-05** (owner-approved; migration `20261205231336`, every release
     gate passed — record in `docs/adaptive-programs-catalog-release-2.md` §10).
     `docs/adaptive-programs-catalog-release-2.md` — Dumbbell Bent-Over Row, Floor Dumbbell Pullover,
@@ -1207,6 +1208,8 @@ Routines · programs · exercise history · workout history · consistency · re
 
 ### 4.4.5 — Nutrition intelligence
 Calorie/protein/macro targets · today's intake · food history · adherence patterns.
+
+Implement weekly live USDA integration monitoring (§10.5) and capture a baseline for 4.5.17.
 
 ### 4.4.6 — Progress intelligence
 Weight history · optional body-fat history · training adherence · nutrition adherence · progress trends.
@@ -1386,6 +1389,11 @@ purchases, onboarding data, personalization, Programs, Routines, Coach history, 
 before activation, not designed during an incident.
 
 ### 4.5.17 — Food Intelligence launch certification
+
+**Live USDA evidence (G5, approved 2026-12-16).** Before activation, record a successful run
+of all 14 live ranking checks on the release candidate (§10.5). Attach the commit, date and run
+link. Resolve ranking regressions and rerun. If the provider is unavailable, retry before sign-off.
+Keep the frozen and blind evaluations below independent of this live check.
 
 **Launch-blocking and able to fail.** Failing a locked threshold blocks activation (G5). It certifies
 **breadth of real-world coverage** — a different question from correctness on the existing corpus, which
@@ -2036,6 +2044,14 @@ No app-wide unsaved-work signal exists; the current protection is that service-w
 on explicit user acceptance. **Resolve in 4.3.5G.**
 
 ## 10.5 Nutrition open loops from shipped phases
+
+**Live USDA Integration Monitoring — planned 2026-12-16.** Medium priority now, required before
+launch. In 4.4.5, schedule a separate weekly run of the 14 live cases in `usda-search.test.js`
+on trusted code with a protected `USDA_API_KEY`. Keep ordinary PR checks offline and secret-free.
+Report passes, failures and skips. Flag missing credentials or skipped cases as incomplete.
+Distinguish provider outages and quota errors from changes in food ranking. Investigate regressions
+and repeat the affected checks. Use the full run for 4.5.17 and continue weekly monitoring after launch.
+
 Portion-correction persistence and gram-edit capture (5.4.13) · meal-context confidence gating, currently
 default-off (5.4.14) · word-order ranking sensitivity and yogurt fat-basis presentation (5.4.12).
 
