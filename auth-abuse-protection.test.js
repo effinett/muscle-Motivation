@@ -119,7 +119,10 @@ test('every CAPTCHA-checked Supabase call on auth.html sends the token and reset
   assert.match(s, /auth\.resend\(\{ type: 'signup', email, options: opts \}\)/);
   assert.strictEqual((s.match(/const opts = AuthCaptcha\.authOptions\(/g) || []).length, 4);
   assert.strictEqual((s.match(/if \(!opts\)/g) || []).length, 4);
-  assert.ok((s.match(/AuthCaptcha\.reset\(\)/g) || []).length >= 7);
+  for (const handler of ['handleLogin', 'handleSignup', 'handleForgot', 'handleResend']) {
+    const body = s.split('async function ' + handler + '()')[1].split('\n  }')[0];
+    assert.match(body, /AuthCaptcha\.reset\(\)/, handler);
+  }
   assert.match(s, /id="captchaBox" hidden/);
 });
 

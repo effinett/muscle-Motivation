@@ -279,7 +279,7 @@
       </div>
 
       <!-- Message -->
-      <div class="msg" id="authMsg"></div>
+      <div class="msg" id="authMsg" role="status"></div>
 
       <!-- Google -->
       <button class="social-btn" onclick="signInWithGoogle()">
@@ -383,10 +383,11 @@
           Open the link on this device. Using Muscle Motivation from your Home Screen? After confirming, come back here and sign in.
         </p>
         <div class="form-group">
-          <label>Email Address</label>
+          <label for="verifyEmail">Email Address</label>
           <input type="email" id="verifyEmail" placeholder="you@example.com" autocomplete="email">
         </div>
         <button class="btn-primary" id="resendBtn" onclick="handleResend()">Resend Confirmation Email</button>
+        <p class="auth-footer"><a href="#" onclick="correctSignupEmail(); return false;">Correct email and sign up again</a></p>
         <p class="auth-footer"><a href="#" onclick="showLoginFromVerify(); return false;">I've confirmed — sign in</a></p>
       </div>
 
@@ -465,6 +466,7 @@
   // new session here, and this tab — which still holds the onboarding draft —
   // continues the sign-up.
   var verifyPending = OnboardingDraft.pendingConfirmation(Date.now());
+  var correctingEmail = null;
 
   // Where every confirmation and resend link returns. auth.html already routes
   // a signed-in visitor onward and explains an expired link. Must be listed in
@@ -484,7 +486,7 @@
       ? AuthFlow.parseRedirectError(AUTH_RETURN_HASH, AUTH_RETURN_SEARCH) : null;
     if (linkErr) {
       try { history.replaceState(null, '', window.location.pathname); } catch (e) { /* cosmetic */ }
-      if (linkErr.expiredLink) showVerify(AuthFlow.EXPIRED_LINK, '', 'error');
+      if (linkErr.expiredLink) showVerify(AuthFlow.EXPIRED_LINK, verifyPending, 'error');
       else showMsg('That sign-in link could not be used. Please try again.');
     }
 
@@ -520,6 +522,7 @@
   // Tab switching
   function switchTab(tab) {
     const isLogin = tab === 'login';
+    if (isLogin) correctingEmail = null;
     document.getElementById('loginForm').style.display  = isLogin ? 'block' : 'none';
     document.getElementById('signupForm').style.display = isLogin ? 'none'  : 'block';
     document.getElementById('tabLogin').classList.toggle('active',  isLogin);
@@ -594,6 +597,7 @@
 
   // Email signup
   async function handleSignup() {
+    if (document.getElementById('signupBtn').disabled) return;
     const name     = document.getElementById('signupName').value.trim();
     const email    = document.getElementById('signupEmail').value.trim();
     const password = document.getElementById('signupPassword').value;
@@ -617,6 +621,10 @@
       // session until the link is opened. An address that already has an
       // account gets the SAME neutral panel either way (AuthFlow, finding R-4).
       const outcome = AuthFlow.signupOutcome(result);
+      if (outcome.kind !== 'error' && correctingEmail) {
+        OnboardingDraft.bindConfirmation(email, correctingEmail);
+        correctingEmail = null;
+      }
       if (outcome.kind === 'signed_in') {
         mmFunnel('signup_completed', 'email');
         window.location.href = 'onboarding.html';
@@ -704,7 +712,9 @@
     document.getElementById('forgotForm').style.display = 'none';
     document.getElementById('verifyPanel').style.display = 'block';
     document.getElementById('verifyCopy').textContent = text;
-    if (email) document.getElementById('verifyEmail').value = email;
+    const field = document.getElementById('verifyEmail');
+    field.value = email || '';
+    field.readOnly = !!email;
     clearMsg();
     verifyPending = email ? email.trim().toLowerCase() : null;
     if (verifyPending) OnboardingDraft.bindConfirmation(verifyPending);
@@ -721,28 +731,49 @@
     if (typed) document.getElementById('loginEmail').value = typed;
   }
 
+  function correctSignupEmail() {
+    // Resend only targets an existing signup. Submit a new signup for a typo.
+    const previous = verifyPending;
+    const typed = document.getElementById('verifyEmail').value.trim();
+    showLoginFromVerify();
+    switchTab('signup');
+    correctingEmail = previous;
+    const field = document.getElementById('signupEmail');
+    field.value = typed;
+    document.getElementById('signupPassword').value = '';
+    updatePasswordReqs();
+    field.focus();
+  }
+
   async function handleResend() {
-    const email = document.getElementById('verifyEmail').value.trim();
+    const button = document.getElementById('resendBtn');
+    if (button.disabled) return;
+    const field = document.getElementById('verifyEmail');
+    const email = verifyPending || field.value.trim().toLowerCase();
     if (!email) return showMsg('Please enter your email address.');
+    if (!field.checkValidity()) return showMsg('Enter a valid email address.');
+    clearMsg();
     const opts = AuthCaptcha.authOptions({ emailRedirectTo: confirmRedirectUrl() });
     if (!opts) return showMsg(AuthCaptcha.NEEDED);
     setLoading('resendBtn', true, 'Resend Confirmation Email');
+    let failure = null;
     try {
       const { error } = await supabaseClient.auth.resend({ type: 'signup', email, options: opts });
-      AuthCaptcha.reset();
-      if (error) throw error;
-      showMsg(AuthFlow.RESEND_SENT, 'success');
+      failure = error;
     } catch (e) {
-      // Rate limits and captcha are worth saying; anything about the account is not.
+      failure = e || new Error();
+    } finally {
       AuthCaptcha.reset();
-      var code = AuthFlow.errorCode(e);
-      if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || code === 'captcha_failed') {
-        showMsg(AuthFlow.message(e, 'resend'));
-      } else {
-        showMsg(AuthFlow.RESEND_SENT, 'success');
-      }
+      setLoading('resendBtn', false, 'Resend Confirmation Email');
     }
-    setLoading('resendBtn', false, 'Resend Confirmation Email');
+    // Ignore responses that arrive after the user left or changed the form.
+    if (document.getElementById('verifyPanel').style.display === 'none' ||
+        field.value.trim().toLowerCase() !== email) return;
+    const accountCodes = ['user_not_found', 'user_already_exists', 'email_exists', 'email_already_confirmed'];
+    if (failure && !accountCodes.includes(AuthFlow.errorCode(failure))) {
+      return showMsg(AuthFlow.message(failure, 'resend'));
+    }
+    showVerify(AuthFlow.RESEND_SENT, email, 'success');
   }
 
  function togglePassword(inputId, button) {
@@ -760,6 +791,7 @@
   // Enter key
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
+    if (e.target.closest('button, a')) return;
     if (document.getElementById('forgotForm').style.display !== 'none') { handleForgot(); return; }
     if (document.getElementById('verifyPanel').style.display !== 'none') { handleResend(); return; }
     const loginVisible = document.getElementById('loginForm').style.display !== 'none';
