@@ -170,8 +170,10 @@ function authPage(html, auth) {
   tab.window = tab;
   vm.runInContext(read('onboarding-draft.js'), tab);
   vm.runInContext(read('auth-flow.js'), tab);
+  vm.runInContext(read('auth-captcha.js'), tab);
+  vm.runInContext(read('password-policy.js'), tab);
+  tab.PasswordPolicy.isPwned = async () => false;
   vm.runInContext(html.split('<script>').pop().split('</script>')[0], tab);
-  tab.isPasswordPwned = async () => false;
   return { tab, field, redirects };
 }
 
@@ -276,4 +278,28 @@ test('pending answers are visible only to the intended email', () => {
     assert.strictEqual(drafts.loadDraft(101), null);
     assert.strictEqual(drafts.loadDraft(101, 'first@example.com').answers.age, 35);
   } finally { delete global.sessionStorage; }
+});
+
+test('resend requires a fresh CAPTCHA after both failure and success', async () => {
+  const tokens = [];
+  const { tab, field } = authPage(AUTH, {
+    resend: async ({ options }) => {
+      tokens.push(options.captchaToken);
+      if (tokens.length === 1) throw new Error('offline');
+      return { error: null };
+    }
+  });
+  let token = 'first';
+  tab.AuthCaptcha.authOptions = opts => token ? { ...opts, captchaToken: token } : null;
+  tab.AuthCaptcha.reset = () => { token = null; };
+  tab.showVerify('Check email', 'pending@example.invalid');
+  await tab.handleResend();
+  assert.match(field('authMsg').textContent, /Couldn.t send/);
+  await tab.handleResend();
+  assert.equal(field('authMsg').textContent, tab.AuthCaptcha.NEEDED);
+  token = 'second';
+  await tab.handleResend();
+  assert.equal(token, null);
+  assert.deepEqual(tokens, ['first', 'second']);
+  assert.equal(field('verifyCopy').textContent, AuthFlow.RESEND_SENT);
 });

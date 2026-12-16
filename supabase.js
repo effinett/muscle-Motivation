@@ -37,6 +37,24 @@ async function signOut() {
   window.location.href = 'auth.html';
 }
 
+// Protected pages follow a sign-out that happens elsewhere: another tab of this
+// browser (supabase-js broadcasts it), or a revoked session whose refresh fails
+// (e.g. after a password reset on another device signs out other sessions).
+// Without this, an open tab kept showing personal data until its next request
+// failed (security remediation S-4). Registered once, only by requireAuth().
+let mmSignedOutWatch = false;
+function watchSignedOut() {
+  if (mmSignedOutWatch || !supabaseClient) return;
+  mmSignedOutWatch = true;
+  try {
+    supabaseClient.auth.onAuthStateChange(function (event) {
+      if (event === 'SIGNED_OUT') window.location.replace('auth.html');
+    });
+  } catch (e) {
+    console.error('watchSignedOut error:', e);
+  }
+}
+
 async function requireAuth() {
   const session = await getSession();
 
@@ -45,6 +63,7 @@ async function requireAuth() {
     throw new Error('Not authenticated');
   }
 
+  watchSignedOut();
   return session;
 }
 

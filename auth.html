@@ -294,6 +294,9 @@
 
       <div class="divider">or</div>
 
+      <!-- Cloudflare Turnstile (security remediation PR D). Hidden unless a site key is configured. -->
+      <div id="captchaBox" hidden style="margin:0 0 16px; justify-content:center;"></div>
+
       <!-- Login Form -->
       <div id="loginForm">
         <div class="form-group">
@@ -401,6 +404,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="supabase.js"></script>
 <script src="auth-flow.js"></script>
+<script src="password-policy.js"></script>
+<script src="auth-captcha.js"></script>
 <script src="onboarding-draft.js"></script>
 <script src="analytics-core.js"></script>
 <script src="checkout-intent.js"></script>
@@ -471,6 +476,12 @@
   }
 
   window.addEventListener('load', function() {
+    if (typeof AuthCaptcha !== 'undefined' && AuthCaptcha.enabled()) {
+      AuthCaptcha.mount(document.getElementById('captchaBox')).catch(function () {
+        showMsg('The security check could not load. Check your connection and refresh the page.');
+      });
+    }
+
     var linkErr = (typeof AuthFlow !== 'undefined')
       ? AuthFlow.parseRedirectError(AUTH_RETURN_HASH, AUTH_RETURN_SEARCH) : null;
     if (linkErr) {
@@ -540,8 +551,10 @@
     const password = document.getElementById('loginPassword').value;
     if (!email || !password) return showMsg('Please fill in all fields.');
     setLoading('loginBtn', true, 'Sign In');
+    const opts = AuthCaptcha.authOptions({});
+    if (!opts) { setLoading('loginBtn', false, 'Sign In'); return showMsg(AuthCaptcha.NEEDED); }
     try {
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password, options: opts });
       if (error) throw error;
       var session = await getSession();
       var profile = await getProfile(session.user.id);
@@ -553,74 +566,33 @@
         return showVerify(AuthFlow.message(e, 'login'), email, 'error');
       }
       showMsg(AuthFlow.message(e, 'login'));
+    } finally {
+      AuthCaptcha.reset();   // Turnstile tokens are single-use
     }
     setLoading('loginBtn', false, 'Sign In');
   }
 
-  // Password policy — enforced entirely client-side (the Supabase dashboard for
-  // this project does not expose a server password policy). Required: at least
-  // 10 chars, one uppercase, one lowercase, one number. A symbol is encouraged
-  // but OPTIONAL. Returns a user-friendly error string, or null when acceptable.
+  // Password policy — shared with reset-password.html (password-policy.js). The
+  // same minimum must also be set in Supabase Auth so a direct API call cannot
+  // skip it (security remediation R-3); Supabase then answers weak_password.
   function passwordPolicyError(pw) {
-    if (pw.length < 10)         return 'Password must be at least 10 characters.';
-    if (!/[a-z]/.test(pw))      return 'Password must include a lowercase letter.';
-    if (!/[A-Z]/.test(pw))      return 'Password must include an uppercase letter.';
-    if (!/[0-9]/.test(pw))      return 'Password must include a number.';
-    return null;
+    return PasswordPolicy.error(pw);
   }
 
   // Live signup validation — reflects each rule's met/unmet state as the user
   // types (bound to the signup password field's oninput). The symbol row is
   // optional, so it lights up as a bonus but never blocks submission.
   function updatePasswordReqs() {
-    var pw = document.getElementById('signupPassword').value;
-    var checks = {
-      len:   pw.length >= 10,
-      upper: /[A-Z]/.test(pw),
-      lower: /[a-z]/.test(pw),
-      num:   /[0-9]/.test(pw),
-      sym:   /[^A-Za-z0-9]/.test(pw),
-    };
+    var checks = PasswordPolicy.checks(document.getElementById('signupPassword').value);
     Object.keys(checks).forEach(function (k) {
       var el = document.getElementById('pwreq-' + k);
       if (el) el.classList.toggle('met', checks[k]);
     });
   }
 
-  // Have I Been Pwned — Pwned Passwords k-anonymity check. The raw password NEVER
-  // leaves the browser: we SHA-1 it locally, send only the first 5 hex chars of the
-  // hash, and compare the returned suffixes here. Returns true only on a CONFIRMED
-  // breach match. FAILS OPEN — any error, timeout, or missing crypto returns false
-  // so signup is never blocked by the check being unavailable.
+  // Have I Been Pwned k-anonymity check (password-policy.js). Fails open.
   async function isPasswordPwned(pw) {
-    try {
-      if (!(window.crypto && crypto.subtle)) return false;   // insecure context → skip
-      const buf   = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(pw));
-      const hash  = Array.from(new Uint8Array(buf))
-        .map(function (b) { return b.toString(16).padStart(2, '0'); }).join('').toUpperCase();
-      const prefix = hash.slice(0, 5), suffix = hash.slice(5);
-
-      const ctrl  = new AbortController();
-      const timer = setTimeout(function () { ctrl.abort(); }, 2500);
-      const res   = await fetch('https://api.pwnedpasswords.com/range/' + prefix, {
-        signal: ctrl.signal,
-        headers: { 'Add-Padding': 'true' },   // padded response hides the real match count
-      });
-      clearTimeout(timer);
-      if (!res.ok) return false;               // fail open
-
-      const lines = (await res.text()).split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        const parts = lines[i].split(':');
-        if ((parts[0] || '').trim().toUpperCase() === suffix) {
-          // Padding entries carry a count of 0; a real breach hit is > 0.
-          return parseInt((parts[1] || '0').trim(), 10) > 0;
-        }
-      }
-      return false;
-    } catch (e) {
-      return false;                            // fail open on timeout / network / abort
-    }
+    return PasswordPolicy.isPwned(pw);
   }
 
   // Email signup
@@ -639,11 +611,11 @@
       setLoading('signupBtn', false, 'Create My Account');
       return showMsg('That password has appeared in a known data breach. Please choose a different one.');
     }
+    const opts = AuthCaptcha.authOptions({ data: { full_name: name }, emailRedirectTo: confirmRedirectUrl() });
+    if (!opts) { setLoading('signupBtn', false, 'Create My Account'); return showMsg(AuthCaptcha.NEEDED); }
     try {
-      const result = await supabaseClient.auth.signUp({
-        email, password,
-        options: { data: { full_name: name }, emailRedirectTo: confirmRedirectUrl() }
-      });
+      const result = await supabaseClient.auth.signUp({ email, password, options: opts });
+      AuthCaptcha.reset();
       // With "Confirm email" OFF, a new address returns a session: continue to
       // onboarding as before. With it ON (security remediation D1), there is no
       // session until the link is opened. An address that already has an
@@ -664,6 +636,7 @@
       }
       showMsg(outcome.message);
     } catch (e) {
+      AuthCaptcha.reset();
       showMsg(AuthFlow.message(e, 'signup'));
     }
     setLoading('signupBtn', false, 'Create My Account');
@@ -711,15 +684,17 @@
   async function handleForgot() {
     const email = document.getElementById('forgotEmail').value.trim();
     if (!email) return showMsg('Please enter your email address.');
+    const opts = AuthCaptcha.authOptions({ redirectTo: window.location.origin + '/reset-password.html' });
+    if (!opts) return showMsg(AuthCaptcha.NEEDED);
     setLoading('forgotBtn', true, 'Send Reset Link');
     try {
-      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/reset-password.html'
-      });
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, opts);
+      AuthCaptcha.reset();
       if (error) throw error;
       // Neutral wording so we never reveal whether an account exists.
       showMsg('If an account exists for that email, a reset link is on its way. Check your inbox (and spam).', 'success');
     } catch (e) {
+      AuthCaptcha.reset();
       showMsg(AuthFlow.message(e, 'forgot'));
     }
     setLoading('forgotBtn', false, 'Send Reset Link');
@@ -778,17 +753,17 @@
     if (!email) return showMsg('Please enter your email address.');
     if (!field.checkValidity()) return showMsg('Enter a valid email address.');
     clearMsg();
+    const opts = AuthCaptcha.authOptions({ emailRedirectTo: confirmRedirectUrl() });
+    if (!opts) return showMsg(AuthCaptcha.NEEDED);
     setLoading('resendBtn', true, 'Resend Confirmation Email');
     let failure = null;
     try {
-      const { error } = await supabaseClient.auth.resend({
-        type: 'signup', email,
-        options: { emailRedirectTo: confirmRedirectUrl() }
-      });
+      const { error } = await supabaseClient.auth.resend({ type: 'signup', email, options: opts });
       failure = error;
     } catch (e) {
       failure = e || new Error();
     } finally {
+      AuthCaptcha.reset();
       setLoading('resendBtn', false, 'Resend Confirmation Email');
     }
     // Ignore responses that arrive after the user left or changed the form.
