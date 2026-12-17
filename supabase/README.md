@@ -40,9 +40,12 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   the same rules `ramp-exposure.js` reads) and the BEFORE UPDATE trigger `workouts_prescription_immutable`, which
   rejects any change after INSERT — value to value, value to NULL, and NULL to value (no backfill of history), for
   every role including the service role. No policy or grant on `workouts` changes: `workouts_own` decides access. No
-  existing row changes. FRESH, REPLAY (verifies the column, the check text, the trigger and both function digests),
-  and abort on any partial or tampered state. Recovery removes all of it only while no workout has a snapshot.
-  Proven on disposable PostgreSQL 16 with synthetic accounts by `benchmarks/test-p6_1-prescription.sh` (48 checks;
+  existing row changes. FRESH, REPLAY and abort on any partial or tampered state. REPLAY verifies the column, the
+  check text, the trigger (no arguments, WHEN or column list), both function digests **and the full security state**
+  (round 4): language, SECURITY INVOKER, volatility, parallel safety, `search_path`, return type, owner, the exact
+  EXECUTE grantees (the trigger function: owner only, service role revoked too) and RLS with `workouts_own`.
+  Recovery locks `workouts` first, then removes all of it only while no workout has a snapshot.
+  Proven on disposable PostgreSQL 16 with synthetic accounts by `benchmarks/test-p6_1-prescription.sh` (61 checks, incl. a raw-JSON parity corpus with one documented stricter case;
   rerun on 17 before approval). **Deploy order:** the migration may be applied any time (a flags-off client never
   sends the column); a client with the flag on sends the snapshot in the Start INSERT and, if the column is absent,
   starts without it. **Rollback limit:** once one snapshot exists, roll forward; never edit or clear snapshots.
@@ -53,10 +56,28 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   (`mm_private.movement_abilities_valid`: exact keys, version 1, at most 50 items, codes = `session-loader.js`
   `ABILITY_CODES`, each code once, so a conflicting record cannot be stored). No policy or grant changes; the
   own-row profile policies decide access. Every existing profile stays NULL (today's behaviour). FRESH, verified
-  REPLAY (column, check text, function digest, anon privilege), abort on partial or tampered state. Recovery
-  refuses while any profile holds a stated ability. Proven on disposable PostgreSQL 16 by
-  `benchmarks/test-p6_2-abilities.sh` (36 checks; rerun on 17 before approval). No collection surface exists:
-  one needs its own approval. Owner approval for this file on its own.
+  REPLAY (column, check text, function digest and the full security state: language, SECURITY INVOKER,
+  volatility, parallel safety, `search_path`, owner, exact EXECUTE grantees, RLS), abort on partial or tampered
+  state. Recovery locks `profiles`, then refuses while any profile holds a stated ability. Proven on disposable
+  PostgreSQL 16 by `benchmarks/test-p6_2-abilities.sh` (45 checks; rerun on 17 before approval). No collection
+  surface exists: one needs its own approval. Owner approval for this file on its own.
+- `pending/phase_439h_p6_3_atomic_workout_start.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203,
+  owner round 4, 2026-12-17). Requires p6_1. Makes the whole Start one transaction: `public.start_workout(p jsonb)`
+  (plpgsql, **SECURITY INVOKER**, `search_path ''`, EXECUTE for `authenticated` only) validates the request shape
+  (exact keys; 1–40 exercises; ≤ 20 sets each; the owner and completion are never accepted from the client), takes
+  a per-user transaction lock, then creates the workout, every exercise and every set, or nothing. A retry with the
+  same client key returns `existing` (with `completed`); another unfinished workout returns `active_exists` (resume
+  it). Adds the nullable `workouts.start_key uuid` with the PLAIN constraint `UNIQUE (user_id, start_key)` (NULLs
+  distinct, so all history coexists) and the BEFORE INSERT OR UPDATE trigger `workouts_start_key_guard`: the key is
+  set only inside `start_workout` and never changed, by any role, so a key is evidence that the workout was created
+  whole. Its value is client-generated identity, never authorization: RLS decides every row. No policy or grant on a
+  table changes; no existing row changes. FRESH, REPLAY (column, constraint, trigger shape, both digests and the full
+  security state) and abort on partial or tampered state. Recovery locks `workouts`, then removes it only while no
+  workout has a key. Proven on disposable PostgreSQL 16 by `benchmarks/test-p6_3-start.sh` (81 checks: every
+  interruption boundary, lost responses, duplicate retries, two devices at once, cross-user, signed out, historical
+  rows, tampering, recovery). **Deploy order:** apply p6_1, then p6_3; the client uses the RPC only on the flag-on
+  adaptive path and, while it is absent (`PGRST202`), runs the direct inserts unchanged. Owner approval for this
+  file on its own.
 - `pending/phase_439h_home_catalog_additions_recovery.sql` — the recovery for `20261204142333` (below):
   deletes exactly those ten rows while nothing references them (all eight columns that store an exercise
   id are checked) and aborts otherwise. Owner approval only; never run automatically; once the additions

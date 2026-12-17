@@ -130,6 +130,23 @@ refuse "S13 REPLAY with a weakened check" "$MIG" "not the reviewed function"
 $P -c "CREATE OR REPLACE FUNCTION mm_private.workout_prescription_valid(p jsonb) RETURNS boolean LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = '' AS \$q\$$SRC\$q\$" >/dev/null
 out=$(run "$MIG"); echo "$out" | grep -q "p6_1 REPLAY" && ! echo "$out" | grep -q ERROR && pass "S13 restored state REPLAYs cleanly" || fail "S13 restore: $out"
 
+# Body digests alone are not enough: the security state is checked too (owner round 4).
+tamper() {  # $1 label, $2 tamper SQL, $3 undo SQL, $4 expected fragment
+  $P -c "$2" >/dev/null; refuse "S13 REPLAY with $1" "$MIG" "$4"; $P -c "$3" >/dev/null
+}
+tamper "the check made SECURITY DEFINER" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) SECURITY DEFINER" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) SECURITY INVOKER" "language, security"
+tamper "the trigger fn made SECURITY DEFINER" "ALTER FUNCTION mm_private.workout_prescription_immutable() SECURITY DEFINER" "ALTER FUNCTION mm_private.workout_prescription_immutable() SECURITY INVOKER" "language, security"
+tamper "a changed search_path" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) SET search_path = public" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) SET search_path = ''" "language, security"
+tamper "the check made VOLATILE" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) VOLATILE" "ALTER FUNCTION mm_private.workout_prescription_valid(jsonb) IMMUTABLE" "language, security"
+$P -c "CREATE ROLE intruder NOLOGIN" >/dev/null
+tamper "a different owner" "ALTER FUNCTION mm_private.workout_prescription_immutable() OWNER TO intruder" "ALTER FUNCTION mm_private.workout_prescription_immutable() OWNER TO postgres" "language, security"
+tamper "EXECUTE granted to anon" "GRANT EXECUTE ON FUNCTION mm_private.workout_prescription_valid(jsonb) TO anon" "REVOKE EXECUTE ON FUNCTION mm_private.workout_prescription_valid(jsonb) FROM anon" "EXECUTE grantees"
+tamper "the trigger fn executable by authenticated" "GRANT EXECUTE ON FUNCTION mm_private.workout_prescription_immutable() TO authenticated" "REVOKE EXECUTE ON FUNCTION mm_private.workout_prescription_immutable() FROM authenticated" "EXECUTE grantees"
+tamper "row-level security off" "ALTER TABLE public.workouts DISABLE ROW LEVEL SECURITY" "ALTER TABLE public.workouts ENABLE ROW LEVEL SECURITY" "row-level security"
+tamper "a trigger WHEN condition" "DROP TRIGGER workouts_prescription_immutable ON public.workouts; CREATE TRIGGER workouts_prescription_immutable BEFORE UPDATE ON public.workouts FOR EACH ROW WHEN (false) EXECUTE FUNCTION mm_private.workout_prescription_immutable()" "DROP TRIGGER workouts_prescription_immutable ON public.workouts; CREATE TRIGGER workouts_prescription_immutable BEFORE UPDATE ON public.workouts FOR EACH ROW EXECUTE FUNCTION mm_private.workout_prescription_immutable()" "WHEN condition"
+$P -c "DROP ROLE intruder" >/dev/null
+out=$(run "$MIG"); echo "$out" | grep -q "p6_1 REPLAY" && ! echo "$out" | grep -q ERROR && pass "S13 every tamper undone REPLAYs cleanly" || fail "S13 after tampers: $out"
+
 # ── The database accepts exactly what the app reads (ramp-exposure.js validSnapshot) ──
 CORPUS=$(node -e "
 const id='$SQ'; const it=(o)=>({v:1,items:[o]});
@@ -140,12 +157,26 @@ const c=[{v:1,items:[{exercise_id:id,name:'Goblet Squat',sets:3}]}, it({name:'Cu
  {v:1.0,items:[{name:'a',sets:1}]}, {v:'1',items:[{name:'a',sets:1}]}, {items:[{name:'a',sets:1}]}, {v:1}, [], null,
  {v:1,items:Array.from({length:40},()=>({name:'a',sets:1}))}, {v:1,items:[{name:'a',sets:1},'x']}];
 process.stdout.write(c.map((x)=>JSON.stringify(x)).join('\n'));")
+# Raw request bodies JSON.stringify cannot produce: overflow, duplicate keys (both readers keep the last),
+# exponent forms and a decimal that JavaScript rounds to an integer but PostgreSQL keeps exact.
+CORPUS="$CORPUS"$'\n''{"v":1,"items":[{"name":"a","sets":1e400}]}'$'\n''{"v":1,"items":[{"name":"a","sets":25,"sets":3}]}'$'\n''{"v":1,"items":[{"name":"a","sets":3,"sets":25}]}'
+CORPUS="$CORPUS"$'\n''{"v":2,"v":1,"items":[{"name":"a","sets":2}]}'$'\n''{"v":1,"items":[{"name":"a","sets":1e0}]}'$'\n''{"v":1,"items":[{"name":"a","sets":30e-1}]}'
+CORPUS="$CORPUS"$'\n''{"v":1,"items":[{"name":"a","sets":2.0000000000000001}]}'$'\n''{"v":1,"items":[{"name":"a","sets":-0}]}'
 JS=$(echo "$CORPUS" | node -e "const R=require('$REPO/ramp-exposure.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(s.split('\n').filter(Boolean).map(l=>R.validSnapshot(JSON.parse(l))?'t':'f').join(',')))")
 DB=$(echo "$CORPUS" | while IFS= read -r l; do q=${l//\'/\'\'}; $P -c "select case when mm_private.workout_prescription_valid('$q'::jsonb) then 't' else 'f' end"; done | paste -sd, -)
-expect "S14 database check and app reader agree on all $(echo "$CORPUS" | wc -l) corpus cases" "$DB" "$JS"
+# One documented divergence, in the safe direction only: 2.0000000000000001 is the integer 2 to JavaScript but an
+# exact non-integer to PostgreSQL, so the database refuses it (the app's own JSON.stringify of an integer never
+# produces it). The database never stores a snapshot the app cannot read.
+N=$(echo "$CORPUS" | wc -l); IDX=$(echo "$CORPUS" | grep -n '2.0000000000000001' | cut -d: -f1)
+JS_ADJ=$(echo "$JS" | awk -F, -v i="$IDX" 'BEGIN{OFS=","} {$i="f"; print}')
+expect "S14 database check and app reader agree on all $N corpus cases (one documented stricter case)" "$DB" "$JS_ADJ"
+expect "S14 the documented case: the app reader accepts it, the database refuses it" "$(echo "$JS" | cut -d, -f$IDX)$(echo "$DB" | cut -d, -f$IDX)" tf
+SAFE=t; for i in $(seq 1 $N); do [ "$(echo "$DB" | cut -d, -f$i)" = t ] && [ "$(echo "$JS" | cut -d, -f$i)" != t ] && SAFE=f; done
+expect "S14 the database never accepts a snapshot the app cannot read" "$SAFE" t
 
 # ── Recovery ──
 refuse "S15 recovery while snapshots exist" "$REC" "have a saved prescription snapshot"
+grep -q "LOCK TABLE public.workouts IN ACCESS EXCLUSIVE MODE" "$REC" && pass "S15 recovery locks workouts before its in-use check" || fail "S15 recovery has no lock"
 $P -c "DELETE FROM public.workouts WHERE prescription IS NOT NULL" >/dev/null
 out=$(run "$REC"); echo "$out" | grep -q "removed" && ! echo "$out" | grep -q ERROR && pass "S16 recovery removes everything once no snapshot exists" || fail "S16: $out"
 expect "S16 nothing left behind" "$($P -c "select count(*) from pg_proc where pronamespace='mm_private'::regnamespace") $($P -c "select count(*) from information_schema.columns where table_name='workouts' and column_name='prescription'")" "0 0"

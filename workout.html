@@ -1641,6 +1641,7 @@
 <script src="session-loader.js"></script>
 <script src="session-variants.js"></script>
 <script src="ramp-exposure.js"></script>
+<script src="workout-start.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -4819,6 +4820,14 @@
       }
     }
     var snap = sessData && typeof startPrescription === 'function' ? startPrescription(programSlug, exList) : null;
+    // p6_3 (pending migration): the adaptive pilot's Start is one database transaction, so an
+    // interruption leaves the whole workout or nothing. Flags off, snap is null: never reached.
+    if (snap && typeof WorkoutStart !== 'undefined' && exList && exList.length) {
+      var atomic = await atomicProgramStart({ programSlug: programSlug, sessionKey: sessionKey, mode: mode, home: home,
+        choice: choice, todaySetup: todaySetup, workoutName: workoutName, exList: exList, lenPlanned: lenPlanned,
+        lengthMin: lengthMin, snap: snap });
+      if (atomic !== 'fallback') return;
+    }
     var { data: workout, error } = await supabaseClient
       .from('workouts')
       .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
@@ -4894,6 +4903,129 @@
     // The Task #8 "plan is coming soon" fallback is gone by construction: a
     // session with no readable Routine is now DENIED before any write rather
     // than launched blank, so there is no empty program workout to explain.
+  }
+
+  // The in-memory and per-workout local state of a workout the atomic Start just
+  // created: the same statements as startProgramSession runs after its direct insert
+  // (kept there unchanged; workout-start.test.js checks the two stay identical).
+  function adoptStartedWorkout(workout, c) {
+    currentWorkout = workout;
+    exercises = [];
+    try {
+      localStorage.setItem('wkt_start_' + workout.id, Date.now());
+      localStorage.setItem('wkt_prog_' + workout.id, c.programSlug);
+      localStorage.setItem('wkt_sess_' + workout.id, c.sessionKey);
+    } catch (e) { /* continue saving the prescription */ }
+    if (c.home) {
+      currentWorkout.adaptive_variant = true;
+      currentWorkout.adaptive_entitled = true;
+    }
+    if (c.todaySetup) {
+      currentWorkout.today_setup = c.todaySetup;
+      try { localStorage.setItem('wkt_setup_' + workout.id, c.todaySetup); } catch (e) { /* no storage */ }
+    }
+    if (c.lenPlanned) {
+      try { localStorage.setItem('wkt_len_' + workout.id, String(c.lengthMin)); } catch (e) { /* optional cache */ }
+    }
+  }
+
+  function newStartKey() {
+    var c = typeof window !== 'undefined' ? window.crypto : null;
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    if (!c || typeof c.getRandomValues !== 'function') return '';   // no key → the direct path
+    var b = new Uint8Array(16); c.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function startKeyStore() { try { return window.sessionStorage; } catch (e) { return null; } }
+
+  // The whole Start through public.start_workout (p6_3, workout-start.js). Same exercises,
+  // targets, identity, recommended weights and set counts as the direct inserts below;
+  // only the writes move into one transaction. 'fallback' = the RPC is not deployed or
+  // the request does not fit it, and nothing was written: the caller runs the old path.
+  async function atomicProgramStart(c) {
+    var planned = [];
+    for (var i = 0; i < c.exList.length; i++) {
+      var ex = c.exList[i];
+      var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
+      var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high, ex.sets);
+      var newEx = { id: null, name: ex.name, exercise_id: pids.exercise_id,
+        customId: pids.user_exercise_id != null ? pids.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null, sets: [],
+        history: [], reps_low: ex.reps_low, reps_high: ex.reps_high, target_sets: ex.sets,
+        programGuidance: ((c.home && typeof readProgramGuidance === 'function') ||
+          typeof programGuidanceEligible === 'function' && programGuidanceEligible(c.programSlug)) ? readProgramGuidance(ex) : null };
+      await Promise.all([loadLastPerf(newEx), loadExerciseHistory(newEx)]);
+      var prec  = recForExercise(newEx);
+      var pSets = (!c.home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
+      var pw    = prec ? prec.recommendedWeight : null;
+      var weights = [];
+      for (var s = 0; s < pSets; s++) weights.push(pw);
+      planned.push({ newEx: newEx, name: ex.name, exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id,
+        reps_low: ptarget.reps_low, reps_high: ptarget.reps_high, target_sets: ptarget.target_sets, weights: weights });
+    }
+    var store = startKeyStore();
+    var key = WorkoutStart.startKey(store, c.programSlug, c.sessionKey, newStartKey);
+    var workoutFields = { name: c.workoutName, date: whLocalDate(), program_slug: c.programSlug, session_key: c.sessionKey,
+      mode: c.mode, template_id: c.home ? c.choice.identity.routineId : null, prescription: c.snap };
+    var payload = key && WorkoutStart.buildPayload({ startKey: key, workout: workoutFields, exercises: planned });
+    if (!payload) return 'fallback';
+
+    var out = null;
+    for (var tries = 1; tries <= 3; tries++) {
+      var res;
+      try { res = await supabaseClient.rpc('start_workout', { p: payload }); }
+      catch (e) { res = { data: null, error: { message: String(e && e.message || e), code: '' } }; }
+      out = WorkoutStart.classify(res);
+      if (out.kind === 'existing' && out.completed) {
+        // A key left from a Start that was finished since: never reopen it, start fresh.
+        WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
+        key = WorkoutStart.startKey(store, c.programSlug, c.sessionKey, newStartKey);
+        if (!key) return 'fallback';
+        payload.start_key = key;
+        continue;
+      }
+      if (out.kind === 'transient' && tries < 3) continue;   // same key: never a second workout
+      break;
+    }
+
+    if (out.kind === 'unavailable') { WorkoutStart.clearKey(store, c.programSlug, c.sessionKey); return 'fallback'; }
+    if (out.kind === 'refused' || (out.kind === 'existing' && out.completed)) {
+      WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
+      showToast('Error starting workout.');
+      return 'done';
+    }
+    if (out.kind === 'transient') {
+      // It may have committed. Keep the key (a retry stays idempotent) and look.
+      await checkActiveWorkout();
+      if (!currentWorkout) showToast('We couldn’t confirm your workout started. Check your connection and try again.');
+      else if (currentWorkout.start_key === key) WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
+      return 'done';
+    }
+    WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
+    if (out.kind === 'existing' || out.kind === 'active_exists') {
+      // A retry of a Start that already committed, or another device's unfinished
+      // workout: resume what the database holds, never rebuild it.
+      await checkActiveWorkout();
+      if (out.kind === 'active_exists') showToast('You have an unfinished workout — finish or discard it before starting another.');
+      else if (!currentWorkout) showToast('Error starting workout.');
+      return 'done';
+    }
+    var attached = WorkoutStart.attachIds(out, planned);
+    var row = await supabaseClient.from('workouts').select('*').eq('id', out.workoutId).maybeSingle();
+    if (!attached || !row || row.error || !row.data) {
+      await checkActiveWorkout();   // the workout is whole in the database: resume it from there
+      return 'done';
+    }
+    adoptStartedWorkout(row.data, { programSlug: c.programSlug, sessionKey: c.sessionKey, home: c.home, todaySetup: c.todaySetup,
+      lenPlanned: c.lenPlanned, lengthMin: c.lengthMin });
+    exercises = planned.map(function (p, idx) {
+      p.newEx.id = attached[idx].id;
+      p.newEx.sets = attached[idx].sets;
+      return p.newEx;
+    });
+    showActiveView();
+    return 'done';
   }
 
   // ── Custom Workout templates (Tier 2) ────────────────────────────

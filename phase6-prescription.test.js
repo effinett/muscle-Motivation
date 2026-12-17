@@ -36,7 +36,7 @@ test('it adds the column, the shape check and the BEFORE UPDATE trigger, and not
   assert.doesNotMatch(code, /\b(CREATE POLICY|ALTER POLICY|DROP POLICY|DISABLE ROW LEVEL|GRANT [A-Z, ]+ ON TABLE|UPDATE public\.workouts SET|DELETE FROM)\b/i);
   // Helpers are not callable by signed-out visitors; the trigger function by nobody.
   assert.match(code, /REVOKE ALL ON FUNCTION mm_private\.workout_prescription_valid\(jsonb\) FROM PUBLIC, anon;/);
-  assert.match(code, /REVOKE ALL ON FUNCTION mm_private\.workout_prescription_immutable\(\) FROM PUBLIC, anon, authenticated;/);
+  assert.match(code, /REVOKE ALL ON FUNCTION mm_private\.workout_prescription_immutable\(\) FROM PUBLIC, anon, authenticated, service_role;/);
   assert.match(code, /SET search_path = ''/);
 });
 

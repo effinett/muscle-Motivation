@@ -835,6 +835,21 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   on the day count nothing (a conflict). Rows without an id are never counted. Missing a week never resets the
   count, and the `rampWeeks × trainingDays` threshold is unchanged. A read failure is `null` and blocks the home
   plan. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
+- **Atomic Start (`workout-start.js`, p6_3 pending; owner round 4, 2026-12-17).** The direct Start writes the
+  workout, then each exercise, then each set, as separate requests, so an interruption could leave a workout with
+  part of its list, which Resume then treated as the session, and a lost response made a retry start a second
+  workout. On the flag-on adaptive path the page now builds the full list first (identity, saved targets,
+  recommended weights and set counts exactly as the direct inserts do) and sends it once to
+  `public.start_workout`, which writes all of it in one transaction or nothing. `workout-start.js` is pure:
+  `startKey` keeps one idempotency key per attempted Start in `sessionStorage` (a retry reuses it; it is cleared once
+  the Start is settled); `buildPayload` returns the exact request or null (never a partial list); `classify` reads
+  the answer (`created`, `existing`, `active_exists`, `unavailable` = not deployed, `transient` = may have
+  committed, so retry with the same key, `refused`); `attachIds` maps the saved ids back only when the answer
+  matches the request exactly. A stale key whose workout was finished is never reopened. `existing` and
+  `active_exists` resume what the database holds (never rebuilt). `unavailable` falls back to the unchanged direct
+  inserts; flags off, the RPC is never called. Trust model: server-enforced atomicity, client-authored content (as
+  p6_1). Tests: `workout-start.test.js`, `rep-range-flow.test.js` (FakeDB emulates the RPC, incl. faults at every
+  table and lost responses), `benchmarks/test-p6_3-start.sh` (real PostgreSQL).
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;

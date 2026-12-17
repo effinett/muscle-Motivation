@@ -5,6 +5,8 @@ DO $rec$
 BEGIN
   IF to_regclass('public.profiles') IS NULL THEN RAISE EXCEPTION 'p6_2 recovery aborted: public.profiles is missing.'; END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'movement_abilities') THEN
+    -- Lock first, so no answer can be saved between the check and the drop (owner round 4).
+    LOCK TABLE public.profiles IN ACCESS EXCLUSIVE MODE;
     IF EXISTS (SELECT 1 FROM public.profiles WHERE movement_abilities IS NOT NULL) THEN
       RAISE EXCEPTION 'p6_2 recovery aborted: % profiles have stated abilities; nothing removed.', (SELECT count(*) FROM public.profiles WHERE movement_abilities IS NOT NULL);
     END IF;

@@ -86,6 +86,17 @@ $P -c "CREATE OR REPLACE FUNCTION mm_private.movement_abilities_valid(p jsonb) R
 refuse "S8 REPLAY with a weakened check" "$MIG" "not the reviewed function"
 $P -c "CREATE OR REPLACE FUNCTION mm_private.movement_abilities_valid(p jsonb) RETURNS boolean LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = '' AS \$q\$$SRC\$q\$" >/dev/null
 out=$(run "$MIG"); echo "$out" | grep -q "p6_2 REPLAY" && ! echo "$out" | grep -q ERROR && pass "S8 restored state REPLAYs cleanly" || fail "S8 restore: $out"
+F="mm_private.movement_abilities_valid(jsonb)"
+tamper() { $P -c "$2" >/dev/null; refuse "S8 REPLAY with $1" "$MIG" "$4"; $P -c "$3" >/dev/null; }
+tamper "SECURITY DEFINER" "ALTER FUNCTION $F SECURITY DEFINER" "ALTER FUNCTION $F SECURITY INVOKER" "language, security"
+tamper "a changed search_path" "ALTER FUNCTION $F SET search_path = public" "ALTER FUNCTION $F SET search_path = ''" "language, security"
+tamper "VOLATILE" "ALTER FUNCTION $F VOLATILE" "ALTER FUNCTION $F IMMUTABLE" "language, security"
+$P -c "CREATE ROLE intruder NOLOGIN" >/dev/null
+tamper "a different owner" "ALTER FUNCTION $F OWNER TO intruder" "ALTER FUNCTION $F OWNER TO postgres" "language, security"
+tamper "EXECUTE granted to another role" "GRANT EXECUTE ON FUNCTION $F TO intruder" "REVOKE EXECUTE ON FUNCTION $F FROM intruder" "EXECUTE grantees"
+$P -c "DROP ROLE intruder" >/dev/null
+tamper "row-level security off" "ALTER TABLE public.profiles DISABLE ROW LEVEL SECURITY" "ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY" "row-level security"
+out=$(run "$MIG"); echo "$out" | grep -q "p6_2 REPLAY" && ! echo "$out" | grep -q ERROR && pass "S8 every tamper undone REPLAYs cleanly" || fail "S8 after tampers: $out"
 
 # Every record the database accepts is read by the loader exactly as stored; the loader's codes are the check's codes.
 CORPUS=$(node -e "
@@ -104,6 +115,7 @@ expect "S9 every accepted record is read by abilitiesOf exactly as stated" "$REA
 # Recovery.
 $P -c "UPDATE public.profiles SET movement_abilities = '$GOOD' WHERE id = '$A'" >/dev/null
 refuse "S10 recovery while a profile has stated abilities" "$REC" "have stated abilities"
+grep -q "LOCK TABLE public.profiles IN ACCESS EXCLUSIVE MODE" "$REC" && pass "S10 recovery locks profiles before its in-use check" || fail "S10 recovery has no lock"
 $P -c "UPDATE public.profiles SET movement_abilities = NULL" >/dev/null
 out=$(run "$REC"); echo "$out" | grep -q "removed" && ! echo "$out" | grep -q ERROR && pass "S11 recovery removes everything" || fail "S11: $out"
 expect "S11 no column, check or helper left" "$($P -c "select count(*) from information_schema.columns where table_name='profiles' and column_name='movement_abilities'")$($P -c "select count(*) from pg_proc where proname='movement_abilities_valid'")" 00

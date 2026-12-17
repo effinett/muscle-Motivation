@@ -65,6 +65,21 @@ BEGIN
   IF has_function_privilege('anon', 'mm_private.movement_abilities_valid(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'p6_2 aborted: anon can execute mm_private.movement_abilities_valid.';
   END IF;
+  -- The full security state, not just the body digest (owner round 4).
+  IF (SELECT count(*) FROM pg_proc f JOIN pg_language l ON l.oid = f.prolang
+       WHERE f.oid = 'mm_private.movement_abilities_valid(jsonb)'::regprocedure AND l.lanname = 'plpgsql' AND NOT f.prosecdef
+         AND f.provolatile = 'i' AND f.proparallel = 's' AND f.proconfig = ARRAY['search_path=""'] AND f.prorettype = 'boolean'::regtype
+         AND f.proowner = (SELECT nspowner FROM pg_namespace WHERE nspname = 'mm_private')) <> 1 THEN
+    RAISE EXCEPTION 'p6_2 aborted: mm_private.movement_abilities_valid''s language, security, volatility, search_path, return type or owner is not the reviewed one.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc f, aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) a
+              WHERE f.oid = 'mm_private.movement_abilities_valid(jsonb)'::regprocedure AND a.privilege_type = 'EXECUTE'
+                AND a.grantee <> f.proowner AND a.grantee NOT IN (SELECT oid FROM pg_roles WHERE rolname IN ('authenticated', 'service_role'))) THEN
+    RAISE EXCEPTION 'p6_2 aborted: mm_private.movement_abilities_valid EXECUTE grantees differ from the reviewed ones.';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.profiles'::regclass) THEN
+    RAISE EXCEPTION 'p6_2 aborted: row-level security is off on public.profiles.';
+  END IF;
   SELECT count(*) INTO v_set FROM public.profiles WHERE movement_abilities IS NOT NULL;
   RAISE NOTICE 'p6_2: verified (% profiles with a value).', v_set;
 END

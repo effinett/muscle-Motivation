@@ -15,6 +15,8 @@ BEGIN
     END IF;
     RAISE NOTICE 'p6_1 recovery: already absent. No change.'; RETURN;
   END IF;
+  -- Lock first, so no Start can save a snapshot between the check and the drop (owner round 4).
+  LOCK TABLE public.workouts IN ACCESS EXCLUSIVE MODE;
   SELECT count(*) INTO v_set FROM public.workouts WHERE prescription IS NOT NULL;
   IF v_set <> 0 THEN
     RAISE EXCEPTION 'p6_1 recovery refused: % workouts have a saved prescription snapshot.', v_set;

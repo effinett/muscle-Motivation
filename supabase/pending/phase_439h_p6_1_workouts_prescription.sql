@@ -91,7 +91,7 @@ BEGIN
       RETURN NEW;
     END
     $f$;
-    REVOKE ALL ON FUNCTION mm_private.workout_prescription_immutable() FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION mm_private.workout_prescription_immutable() FROM PUBLIC, anon, authenticated, service_role;
 
     ALTER TABLE public.workouts ADD COLUMN prescription jsonb;
     ALTER TABLE public.workouts ADD CONSTRAINT workouts_prescription_shape
@@ -123,6 +123,34 @@ BEGIN
   IF v_trg <> 1 THEN RAISE EXCEPTION 'p6_1 aborted: trigger workouts_prescription_immutable is missing, disabled or not the reviewed BEFORE UPDATE row trigger.'; END IF;
   SELECT md5(prosrc) INTO v_fn_valid FROM pg_proc WHERE oid = 'mm_private.workout_prescription_valid(jsonb)'::regprocedure;
   SELECT md5(prosrc) INTO v_fn_immut FROM pg_proc WHERE oid = 'mm_private.workout_prescription_immutable()'::regprocedure;
+  -- Body digests alone do not prove the security state: also language, SECURITY INVOKER, volatility,
+  -- parallel safety, search_path, owner, trigger shape, exact EXECUTE grantees and RLS (owner round 4).
+  SELECT count(*) INTO v_trg FROM pg_trigger t
+   WHERE t.tgrelid = 'public.workouts'::regclass AND t.tgname = 'workouts_prescription_immutable'
+     AND t.tgnargs = 0 AND t.tgqual IS NULL AND cardinality(t.tgattr::int2[]) = 0;
+  IF v_trg <> 1 THEN RAISE EXCEPTION 'p6_1 aborted: trigger workouts_prescription_immutable has arguments, a WHEN condition or a column list.'; END IF;
+  IF (SELECT count(*) FROM pg_proc f JOIN pg_language l ON l.oid = f.prolang
+       WHERE f.oid = 'mm_private.workout_prescription_valid(jsonb)'::regprocedure AND l.lanname = 'plpgsql' AND NOT f.prosecdef
+         AND f.provolatile = 'i' AND f.proparallel = 's' AND f.proconfig = ARRAY['search_path=""'] AND f.prorettype = 'boolean'::regtype
+         AND f.proowner = (SELECT nspowner FROM pg_namespace WHERE nspname = 'mm_private')) <> 1
+     OR (SELECT count(*) FROM pg_proc f JOIN pg_language l ON l.oid = f.prolang
+       WHERE f.oid = 'mm_private.workout_prescription_immutable()'::regprocedure AND l.lanname = 'plpgsql' AND NOT f.prosecdef
+         AND f.provolatile = 'v' AND f.proconfig = ARRAY['search_path=""'] AND f.prorettype = 'trigger'::regtype
+         AND f.proowner = (SELECT nspowner FROM pg_namespace WHERE nspname = 'mm_private')) <> 1 THEN
+    RAISE EXCEPTION 'p6_1 aborted: a helper''s language, security, volatility, search_path, return type or owner is not the reviewed one.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc f, aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) a
+              WHERE f.oid = 'mm_private.workout_prescription_valid(jsonb)'::regprocedure AND a.privilege_type = 'EXECUTE'
+                AND a.grantee <> f.proowner AND a.grantee NOT IN (SELECT oid FROM pg_roles WHERE rolname IN ('authenticated', 'service_role')))
+     OR EXISTS (SELECT 1 FROM pg_proc f, aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) a
+              WHERE f.oid = 'mm_private.workout_prescription_immutable()'::regprocedure AND a.privilege_type = 'EXECUTE' AND a.grantee <> f.proowner)
+     OR NOT has_function_privilege('authenticated', 'mm_private.workout_prescription_valid(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'p6_1 aborted: helper EXECUTE grantees differ from the reviewed ones.';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.workouts'::regclass)
+     OR NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.workouts'::regclass AND polname = 'workouts_own') THEN
+    RAISE EXCEPTION 'p6_1 aborted: row-level security or the workouts_own policy is missing on public.workouts.';
+  END IF;
   IF v_fn_valid IS DISTINCT FROM c_valid_md5 THEN
     RAISE EXCEPTION 'p6_1 aborted: mm_private.workout_prescription_valid is not the reviewed function (md5 %).', v_fn_valid;
   END IF;
