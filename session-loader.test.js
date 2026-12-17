@@ -157,3 +157,10 @@ test('setupOptions: gym baseline plus each variant setup for THIS session; nothi
   assert.deepStrictEqual(SL.setupOptions(dup, 'pr-' + key), ['gym', 'home'], 'a setup is listed once');
   assert.deepStrictEqual(SL.setupOptions([{ program_routine_id: 'pr-' + key, setup: 7 }], 'pr-' + key), []);
 });
+
+test('fitOf: personalized only for a session in the weekly plan; unknown schedule is standard', () => {
+  const SLm = require('./session-loader.js');
+  assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: ['full_a', 'full_b'] }), 'personalized');
+  assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: ['upper_a', 'lower_a'] }), 'standard');
+  for (const k of [undefined, null, 'full_a', {}]) assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: k }), 'standard');
+});

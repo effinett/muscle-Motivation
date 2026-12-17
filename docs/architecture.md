@@ -760,12 +760,27 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   from the flag, entitlement, the person's inventory and the variant rows (`null` rows = load failure = blocked); `resolveToday` keeps a
   started workout's stored setup. After Program authorization, `session-variants.js` reads a single published
   platform home Routine scoped to the parent. Train preview and Start call `SessionLoader.preparePilot` with
-  the signed-in profile and the beginner's completed Program count. The engine selects the authored experience
-  and frequency/length plan before adaptation. An unavailable home session blocks a home launch.
+  the signed-in profile and the beginner's **qualifying** Program sessions (`ramp-exposure.js`, below). The engine
+  selects the authored experience and frequency/length plan before adaptation. An unavailable home session blocks a
+  home launch. A session in the person's weekly plan (`getScheduleForDays`) is `fit: 'personalized'`; any other
+  session (an optional extra from the Program page) is `fit: 'standard'` — the Routine's base plan, through exactly
+  the same equipment, ability, length, safety and entitlement checks — and the page says "Standard session". A
+  valid build that runs over the length or leaves a slot unfilled is blocked as `no_fit`; `preparePilot` then names
+  only the lengths that pass the same checks, plus Gym, and nothing is written.
   Start rechecks access and stores the home Routine in `workouts.template_id`. Gym inserts stay unchanged.
   Resume uses the saved exercise targets even with the flag off. A fresh access check gates home Add and Swap.
   The URL carries the selected setup for one launch. The local cache cannot override the saved Routine.
   See `rep-range-flow.test.js`, `session-loader.test.js`, `today-setup.test.js` and `profile-equipment.test.js`.
+- **Beginner ramp exposure (`ramp-exposure.js`, owner-approved 2026-12-17).** `completedInProgram` is the
+  number of distinct local days (`workouts.date`, saved at Start, so time zones and DST cannot split a day) with a
+  qualifying session: same Program and a Program session key (scheduled, optional, gym or home alike); saved as
+  completed; at least one row with a saved `target_sets` (legacy rows give no evidence); ≥ ⅔ of prescribed
+  working sets done (ticked, reps > 0, not warm-up, each row capped at its own target); and every prescribed
+  compound movement pattern (squat, hinge, lunge, horizontal/vertical push/pull, from the catalog) with at least
+  half its sets done (minimum 1). No compound pattern known → no count. Duplicate ids count once; missing a week
+  never resets. A read failure is `null` and blocks the home plan. The threshold (`rampWeeks × trainingDays`) is
+  unchanged. Known limit: coverage reads the rows as saved, so a Swap to a different pattern changes what the
+  workout prescribed. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;

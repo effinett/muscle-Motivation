@@ -7,6 +7,12 @@ Do not reapply the pending SQL. The approved plan source is [#182](https://githu
 at `c934efc`. Its generator changes are separate from this runtime integration.
 The original design and historical baseline below predate that checkpoint.
 
+**Update, 2026-12-17 (owner handoff on #203 and #179).** Claude Code continues #203. Main (with #212) is merged in.
+Beginner ramp progress now counts qualifying sessions only (`ramp-exposure.js`; rules in `docs/architecture.md`).
+Optional sessions outside the weekly plan are built and checked like scheduled ones and labelled "Standard
+session"; a session that cannot fit is blocked and only working lengths, or Gym, are offered. Both switches stay
+off. No SQL, migration, publication or production change.
+
 **Approved (owner, 2026-12-02):**
 
 1. Move toward fewer, goal-based Programs that adapt to the person, instead of one Program per

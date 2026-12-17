@@ -915,7 +915,7 @@ test('saved values always satisfy the migration CHECK', () => {
 });
 
 // Adaptive Muscle Gain uses the same persisted targets and page harness as every other Program.
-// Only the entitled Routine join and the aggregate count are simulated here.
+// Only the entitled Routine join and the ramp-progress read are simulated here.
 function pilotPage(db, opts = {}) {
   const W = makePage('workout.html', db);
   const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
@@ -949,8 +949,15 @@ function pilotPage(db, opts = {}) {
     }
     const req = client.from(table);
     const select = req.select;
+    // Beginner ramp progress: the saved Program workouts read by qualifyingExposure.
+    // `count: null` simulates a read failure (unknown progress blocks the home plan).
     if (table === 'workouts') req.select = function(cols, config) {
-      if (config && config.head) return { eq() { return this; }, count: opts.count === undefined ? 0 : opts.count };
+      if (/workout_exercises\(/.test(cols)) {
+        W.exposureReads = (W.exposureReads || 0) + 1;
+        const q = { eq() { return this; }, order() { return this; }, limit() { return this; },
+          then(resolve) { resolve(opts.count === null ? { data: null, error: { message: 'offline' } } : { data: opts.exposure || [] }); } };
+        return q;
+      }
       return select.call(req, cols);
     };
     return req;
@@ -1037,4 +1044,86 @@ test('pilot uses authored experience and frequency overrides and blocks an uncer
   db.fail('workouts', 'select', { message: 'offline' });
   await W.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(db.writes('workouts').length, 0);
+});
+
+// Phase 6 WP4 (owner-approved 2026-12-17): optional sessions meet the same
+// checks as scheduled ones; an extra outside the weekly plan is labelled the
+// standard session; a session that cannot be built fails safely and names only
+// lengths that pass the same checks.
+test('an optional session outside the weekly plan is the standard session, validated and labelled', async () => {
+  const db = new FakeDB();
+  const W = pilotPage(db, { profile: { training_days: 4 }, search: '?length=60' });   // 4 days: upper/lower; full_a is an extra
+  const input = await W.pilotInputs('muscle_gain', 'full_a', { programRoutineId: W.homeFixture.program_routine_id });
+  assert.deepEqual([...input.scheduleKeys], ['upper_a', 'lower_a', 'upper_b', 'lower_b']);
+  const choice = W.resolvePilot(input, 'home', 60);
+  assert.equal(choice.status, 'variant');
+  assert.equal(choice.fit, 'standard');
+  await W.startProgramSession('muscle_gain', 'full_a', 'optional');
+  assert.equal(db.tables.workouts.length, 1);
+  assert.equal(db.tables.workouts[0].mode, 'optional');
+  assert.ok(W.__toasts.some((t) => /^Standard session/.test(t)), W.__toasts.join(' | '));
+  // Start saves exactly what the resolver built.
+  assert.equal(JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.target_sets])),
+    JSON.stringify(choice.result.exercises.map((e) => [e.exercise_id, e.sets])));
+  // The scheduled case is personalized and shows no standard label.
+  const S = pilotPage(new FakeDB());
+  const sIn = await S.pilotInputs('muscle_gain', 'full_a', { programRoutineId: S.homeFixture.program_routine_id });
+  assert.equal(S.resolvePilot(sIn, 'home', 60).fit, 'personalized');
+});
+
+test('a home session that cannot fit fails safely and offers only lengths that pass', async () => {
+  const db = new FakeDB();
+  const W = pilotPage(db, { profile: { training_experience: 'intermediate' }, search: '?length=30' });
+  // Make every row essential with a long rest so 30 minutes cannot hold it.
+  const t = W.homeFixture.workout_templates;
+  t.exercises = t.exercises.map((e) => ({ ...e, sets: 4, rest_sec: 180 }));
+  W.homeFixture.length_plan = { ...W.homeFixture.length_plan, essential: t.exercises.map((e) => e.exercise_id),
+    minSets: Object.fromEntries(t.exercises.map((e) => [e.exercise_id, 4])), trim: [], add: [] };
+  const input = await W.pilotInputs('muscle_gain', 'full_a', { programRoutineId: W.homeFixture.program_routine_id });
+  const r = W.resolvePilot(input, 'home', 30);
+  assert.equal(r.status, 'blocked');
+  assert.equal(r.reason, 'no_fit');
+  assert.ok(r.alternatives.gym);
+  for (const m of r.alternatives.lengths) assert.equal(W.resolvePilot(input, 'home', m).status, 'variant', m + ' min');
+  for (const m of [30, 45, 60, 90].filter((x) => !r.alternatives.lengths.includes(x))) {
+    assert.equal(W.resolvePilot(input, 'home', m).status, 'blocked', m + ' min must not be offered');
+  }
+  assert.match(r.message, /30 min/);
+  await W.startProgramSession('muscle_gain', 'full_a', 'optional');
+  assert.equal(db.writes('workouts').length, 0, 'nothing unsuitable is launched');
+  assert.ok(W.__toasts.includes(r.message));
+});
+
+test('resume keeps the saved prescription after the length, schedule and experience change', async () => {
+  const db = new FakeDB();
+  const W = pilotPage(db, { search: '?length=60&setup=home' });
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  const saved = JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.reps_low, e.reps_high, e.target_sets]));
+  for (const opts of [{ search: '?length=30' }, { profile: { training_days: 2 } }, { profile: { training_experience: 'intermediate' } },
+    { profile: { training_days: 5, workout_minutes: 90 }, search: '?length=90&setup=gym' }]) {
+    const fresh = pilotPage(db, opts);
+    await fresh.checkActiveWorkout();
+    assert.equal(JSON.stringify(fresh.exercises.map((e) => [e.exercise_id, e.reps_low, e.reps_high, e.target_sets])), saved, JSON.stringify(opts));
+    assert.equal(fresh.currentWorkout.today_setup, 'home');
+  }
+  assert.equal(db.tables.workouts.length, 1);
+});
+
+test('beginner ramp reads qualifying sessions, not raw completed rows', async () => {
+  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
+  const full = (id, day, n) => ({ id, program_slug: 'muscle_gain', session_key: 'full_a', date: day, completed: true,
+    workout_exercises: a.exercises.map((e) => ({ exercise_id: e.exercise_id, target_sets: e.sets,
+      workout_sets: Array.from({ length: e.sets }, (_, k) => ({ reps: 10, completed: k < n, is_warmup: false })) })) });
+  // Six completed rows: two skipped everything, two on one day, two genuine on their own days.
+  const exposure = [full('a', '2026-12-01', 4), full('b', '2026-12-01', 4), full('c', '2026-12-02', 0),
+    full('d', '2026-12-03', 0), full('e', '2026-12-04', 4), full('f', '2026-12-04', 4)];
+  const W = pilotPage(new FakeDB(), { exposure });
+  W.exerciseLibrary = require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG;   // the catalog's movement_pattern
+  const input = await W.pilotInputs('muscle_gain', 'full_a', { programRoutineId: W.homeFixture.program_routine_id });
+  assert.equal(W.exposureReads, 1);
+  assert.equal(input.completedInProgram, 2);
+  const unknown = pilotPage(new FakeDB(), { count: null });
+  const u = await unknown.pilotInputs('muscle_gain', 'full_a', { programRoutineId: unknown.homeFixture.program_routine_id });
+  assert.equal(u.completedInProgram, null);
+  assert.equal(unknown.resolvePilot(u, 'home', 60).status, 'blocked');
 });

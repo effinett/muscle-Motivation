@@ -161,7 +161,33 @@
 
   // Preview and Start use exactly the same validation, order of operations and prescription.
   // Keep the raw JSON (including beginner options) until after the engine has built the workout.
+  // Is this session part of the person's weekly plan? `scheduleKeys` is the
+  // page's schedules.js answer for their training days. A scheduled session is
+  // 'personalized' (its frequency- and experience-specific authoring applies);
+  // any other session (an optional extra from the Program page) is 'standard':
+  // the Routine's base plan, still checked for equipment, ability, length,
+  // safety and entitlement exactly like a scheduled one. With no schedule to
+  // check against it is 'standard' — never a claim that cannot be shown.
+  function fitOf(i) {
+    var keys = Array.isArray(i.scheduleKeys) ? i.scheduleKeys : null;
+    return keys && keys.indexOf(i.sessionKey) !== -1 ? 'personalized' : 'standard';
+  }
+
   function preparePilot(input) {
+    var first = preparePilotAt(input);
+    if (first.status !== 'blocked' || first.reason !== 'no_fit' || input.noAlternatives === true) return first;
+    // Fail safely, then offer only lengths that pass the same checks.
+    var asked = validLength(input.lengthMin) || validLength(input.profile && input.profile.workout_minutes) || 60;
+    var lengths = LENGTHS.filter(function (m) {
+      return m !== asked &&
+        preparePilotAt(Object.assign({}, input, { lengthMin: m })).status === 'variant';
+    });
+    var msg = 'This home workout can’t be built for ' + asked + ' min with your equipment. ' +
+      (lengths.length ? 'Try ' + lengths.join(' or ') + ' min, or choose Gym.' : 'Choose Gym for today.');
+    return freeze(Object.assign({}, first, { message: msg, alternatives: freeze({ lengths: lengths, gym: true }) }));
+  }
+
+  function preparePilotAt(input) {
     var i = Object.assign({}, input, { managed: true });
     var loaded = loadSession(i);
     if (loaded.status !== 'variant') return loaded;
@@ -181,13 +207,18 @@
     if (!validLength(i.lengthMin) || typeof t.name !== 'string' || !t.name.trim() || !validRows(t.exercises) ||
         !plan || plan.overToleranceSec !== 0 || !Array.isArray(plan.essential) || !plan.essential.length ||
         !v.slot_spec || typeof v.slot_spec !== 'object' || Array.isArray(v.slot_spec)) return fail();
-    try {
-      var result = build(loaded, t.exercises);
-      if (!result || !result.fits || !Number.isFinite(result.estimateMin) || result.lengthMin !== c.lengthMin ||
-          !Array.isArray(result.unresolved) || result.unresolved.length || !validRows(result.exercises) ||
-          !result.exercises.every(function (e) { return SE.canUseRow(loaded.context, { id: e.exercise_id }); })) return fail();
-      return freeze(Object.assign({}, loaded, { result: result, name: t.name }));
-    } catch (e) { return fail(); }
+    var result;
+    try { result = build(loaded, t.exercises); } catch (e) { return fail(); }
+    if (!result || !Number.isFinite(result.estimateMin) || result.lengthMin !== c.lengthMin ||
+        !Array.isArray(result.unresolved) || !validRows(result.exercises) ||
+        !result.exercises.every(function (e) { return SE.canUseRow(loaded.context, { id: e.exercise_id }); })) return fail();
+    // A valid build that runs over the length, or leaves a slot this equipment
+    // cannot fill, is never launched: it is blocked as `no_fit`, and
+    // preparePilot names the lengths that do work.
+    if (!result.fits || result.unresolved.length) {
+      return blocked(i, loaded.context, 'no_fit', MESSAGES.variants_unavailable);
+    }
+    return freeze(Object.assign({}, loaded, { result: result, name: t.name, fit: fitOf(i) }));
   }
 
   // The setups a person can pick for TODAY for one session: the gym baseline plus every setup that has a
@@ -202,7 +233,7 @@
   }
 
   var api = { MESSAGES: MESSAGES, LENGTHS: LENGTHS, resolveToday: resolveToday, loadSession: loadSession, build: build,
-    setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot };
+    setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot, fitOf: fitOf };
   root.SessionLoader = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

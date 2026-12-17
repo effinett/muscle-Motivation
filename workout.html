@@ -1637,6 +1637,7 @@
 <script src="session-equipment.js"></script>
 <script src="session-loader.js"></script>
 <script src="session-variants.js"></script>
+<script src="ramp-exposure.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -3237,16 +3238,38 @@
     var variants = await readHomeVariants(supabaseClient, sess.programRoutineId);
     var completed = null;
     if (variants && variants.length && sessionProfile.training_experience === 'beginner') {
-      try {
-        var r = await supabaseClient.from('workouts').select('id', { count: 'exact', head: true })
-          .eq('user_id', currentUser.id).eq('program_slug', slug).eq('completed', true);
-        if (!r.error) completed = r.count;
-      } catch (e) { /* unknown progress blocks the home plan */ }
+      completed = await qualifyingExposure(slug);
     }
+    // The person's weekly sessions decide 'personalized' vs 'standard' (session-loader fitOf).
+    var scheduleKeys = typeof getScheduleForDays === 'function' ? getScheduleForDays(slug, sessionProfile.training_days) : null;
     return { enabled: true, entitled: true, programSlug: slug, sessionKey: key, profile: sessionProfile,
-      programRoutineId: sess.programRoutineId, variants: variants, completedInProgram: completed };
+      programRoutineId: sess.programRoutineId, variants: variants, completedInProgram: completed, scheduleKeys: scheduleKeys };
   }
 
+  // Beginner ramp progress: qualifying sessions only (ramp-exposure.js), never a
+  // raw count of completed rows. Null when it cannot be read, which blocks the
+  // home plan rather than guessing. The newest 100 completed Program workouts
+  // are read; the ramp ends long before that (rampWeeks × trainingDays ≤ 12).
+  // Program sessions: every scheduled key (schedules.js) plus the legacy push/pull/legs days.
+  async function qualifyingExposure(slug) {
+    if (typeof RampExposure === 'undefined' || typeof getAllSessionsForProgram !== 'function' || slug !== 'muscle_gain') return null;
+    var sessionKeys = getAllSessionsForProgram(slug).concat(['push', 'pull', 'legs']);
+    try {
+      var r = await supabaseClient.from('workouts')
+        .select('id, program_slug, session_key, date, completed, workout_exercises(exercise_id, target_sets, workout_sets(reps, completed, is_warmup))')
+        .eq('user_id', currentUser.id).eq('program_slug', slug).eq('completed', true)
+        .order('date', { ascending: false }).limit(100);
+      if (r.error || !Array.isArray(r.data)) return null;
+      var patterns = {};
+      (exerciseLibrary || []).forEach(function (e) {
+        if (e && !e.user_created && e.id != null) patterns[e.id] = e.movement_pattern || null;
+      });
+      return RampExposure.countQualifying(RampExposure.fromRows(r.data), { programSlug: slug,
+        sessionKeys: sessionKeys, patternOf: function (id) { return patterns[id] || null; } });
+    } catch (e) { return null; }
+  }
+
+  var STANDARD_SESSION_NOTE = 'Standard session: this workout isn’t in your weekly plan, so it uses the Program’s standard version, checked for your equipment and experience.';
   function resolvePilot(inputs, setup, minutes) {
     if (!inputs.enabled || typeof WorkoutDuration === 'undefined') {
       return { status: 'blocked', message: 'We couldn’t load this workout. Please try again.' };
@@ -4735,6 +4758,8 @@
     }
     var home = choice && choice.status === 'variant';
     todaySetup = choice ? choice.setup : null;
+    // An extra session outside the weekly plan is the standard version, and says so.
+    if (home && choice.fit === 'standard') showToast(STANDARD_SESSION_NOTE);
 
     var day = new Date().toLocaleDateString('en-US', { weekday: 'short' });
     var sessLabel = sessData ? sessData.session_name : (SESSION_LABELS[sessionKey] || sessionKey.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); }));
@@ -5402,7 +5427,7 @@
       L.resolvedSetup = choice.setup;
       document.getElementById('recommendedStart').disabled = L.blocked;
       document.getElementById('recommendedName').textContent = L.blocked ? 'Workout unavailable'
-        : choice.name || L.sess.session_name;
+        : (choice.name || L.sess.session_name) + (choice.fit === 'standard' ? ' · Standard session' : '');
       if (L.blocked) { el.textContent = choice.message; return; }
     }
     if (!L.sess) return;
