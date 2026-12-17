@@ -6,7 +6,7 @@
  * publication and any Gym Visual purchase.
  *
  * The single source for the rows. The pending migration
- * (supabase/pending/phase_439h_home_catalog_additions_3.sql) and its recovery are generated from
+ * (supabase/migrations/20261210183917_phase_439h_home_catalog_additions_3.sql, applied) and its recovery are generated from
  * this file by benchmarks/build-home-catalog-migration-3.js, and the tests prove they match, so the
  * reviewed rows, the SQL and the fixtures cannot drift.
  *
