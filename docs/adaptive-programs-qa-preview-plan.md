@@ -38,6 +38,11 @@ Today a Vercel preview of any branch would talk to **production**.
 
 ## 2. Environment identity
 
+> **Superseded in part (2026-12-17, round 3).** The value-editing "QA ONLY" commit below is replaced by
+> the environment boundary in draft #218: `app-config.js`, `scripts/qa-preflight.js` and
+> `docs/qa-environment-boundary.md`. A QA build now only adds an uncommitted overlay, script tags, one
+> reviewed host and a host-scoped CSP rule. Flags-on behaviour and the never-merge rule are unchanged.
+
 - **Branch.** One throwaway branch, `qa/adaptive-preview-<date>`, cut from the integration candidate:
   main, then #203, #214, and #216 in its synthetic configuration.
 - **What the branch changes.** It differs from the candidate in exactly one commit, labelled

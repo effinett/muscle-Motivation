@@ -1069,12 +1069,44 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **#182:** reconciled; supersede it with a selective port (§4 of the reconciliation record).
     - **QA preview:** a flags-on QA preview plan, planning only (`docs/adaptive-programs-qa-preview-plan.md`).
     - **#180:** offline dependency assessment, planning only (`docs/offline-reliability-dependency-assessment.md`).
+    **Third round (owner authorization 2026-12-17, after #212 `a6e2119`, #213 `b7fe6e9` and #214 `965d61a` merged).
+    Nothing further is merged, applied or activated, and the flags stay OFF in production.** Status by kind:
+    - **Merged:** #212, #213, #214.
+    - **Draft PRs, awaiting review:**
+      - **#217:** the programming reconciliation; applied history recorded in `migrations/`, 94 files.
+      - **#203:** session integration. It is rebased on #217. Hardened in this round: p6_1, prescription
+        snapshot written at Start, DB-enforced immutability, a trust model. Added: ability-aware loading,
+        tested across 20,640 builds, and the p6_2 proposal.
+      - **#216:** release 4, retargeted to main, guard carries the production fingerprint.
+      - **#218:** QA environment boundary and preflight.
+      - **#219:** offline outbox prototype.
+      - **#215:** these documents.
+    - **Synthetic only:**
+      - **p6_1:** disposable PostgreSQL, 48 checks;
+      - **p6_2:** disposable PostgreSQL, 36 checks;
+      - **release 4 dry run:** S0–S9 on a 187/193-row synthetic catalog;
+      - **QA preflight:** synthetic environments;
+      - **offline prototype:** 21 node tests, plus 5 IndexedDB checks in headless Chromium.
+    - **Production-verified (read-only, ChatGPT, 2026-12-17):**
+      - **History:** 94 migration entries; five statements match the repository, p5_4 being #182's
+        `1b5bfc13…`.
+      - **Variant rows:** the 13 rows match the applied fixture.
+      - **Exercise catalog:** 187 rows, 64 Bodyweight, id md5 `77ff364e…`, full-row fingerprint `ae39e8d3…`.
+      - **The 94th entry:** `20261125200034`, #143's day splits (md5 of the trimmed file matches). Its
+        `schedules.js` change is not on main, which is a product decision.
+    - **Pending migrations, each needing its own approval:**
+      - **release 4:** SQL `6f6c1ca2…`, recovery `a44a2fea…`;
+      - **p6_1:** `88c9a7ee…`, recovery `bb6ad22f…`;
+      - **p6_2:** `8d1dff0d…`, recovery `6987dd80…`.
+    - **Device certification:** none done (`docs/adaptive-programs-device-certification.md`).
+    - **Approval-gated, still open:** every merge, migration, QA environment, Vercel Preview scope,
+      branch-protection change and flag activation. The order is in §13; the next sequence is in the #179
+      checkpoint.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
-    per handoff (aa). The 13 home Routines are private; nothing is published or activated. The repository still holds
-    main's stale p5_4 (`1c2ebbb2…`, never replay), and the five applied files (with release 3) remain in `pending/`.
-    Main's generator is pre-revision 4. See `docs/adaptive-programs-p182-reconciliation.md`, which recommends
-    superseding #177 and #182 with a selective port; that needs owner approval.
+    per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
+    the stale p5_4 (`1c2ebbb2…`, never replay) and the five applied files still sit in `pending/`. Draft #217 moves them, adds
+    #143's applied day splits, and ports the approved generator (`docs/adaptive-programs-p182-reconciliation.md` §5).
     *The 2026-12-06 record follows:* **PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
     (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
     read path with identical conditions, and the 13 home Routines inserted **private** (owner decision

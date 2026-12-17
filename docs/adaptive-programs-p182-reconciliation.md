@@ -101,3 +101,52 @@ programming in the repository.
 5. Handoff (aa) counts **94** production history entries after p5_4. The repository has 88 in
    `migrations/` plus the 5 above, which makes 93. One applied entry is not identified in the repository.
    The fresh read in §3.4 should name it.
+
+## 5. Outcome — round 3 (owner authorization 2026-12-17)
+
+**Fresh read-only production evidence.** ChatGPT read this on 2026-12-17 under the owner's
+authorization and recorded it on #179, #203, #215, #216 and #180. Claude Code made no production read.
+
+- `supabase_migrations.schema_migrations` holds **94** entries.
+- Five stored statements match the repository files after normalization. Normalization strips leading
+  SQL line comments, surrounding whitespace and an optional final semicolon. The five:
+  - `20261210183917`, catalog release 3;
+  - `20261210192956`, p5_1;
+  - `20261210193146`, p5_2;
+  - `20261210193455`, p5_3, matching main;
+  - `20261210212809`, p5_4, matching #182 at `c934efc`.
+- The 13 `program_routine_variants` rows match `benchmarks/muscle-gain-home-applied-p5_4.json` by
+  canonical JSON.
+- `public.exercises` has 187 rows and 64 Bodyweight, with sorted-id md5
+  `77ff364e3477aeb2761242c3a23a7c15`. The full-row fingerprint is
+  `ae39e8d34880b94dda2c34c6d9843113`, computed with
+  `md5(string_agg(row_to_json(e)::text, '|' ORDER BY e.id::text COLLATE "C"))`.
+
+The "last recorded" production column in §1 is therefore now **verified** for these items.
+
+**Discrepancy 5 resolved.** The 94th entry is `20261125200034` `phase_439l_advanced_day_splits`, with
+stored statement md5 `2c224f8fc049c7a3beaa9b3753adaa5b`.
+
+- Its source is #143 (`feat/advanced-day-splits`, `d9a150c`, open and unmerged): the file
+  `supabase/migrations/20261125200034_phase_439l_advanced_day_splits.sql`.
+- `md5(file.trim())` equals the stored md5 exactly; the raw file md5 is `5490694f…`, because of the
+  trailing newline. So the source is established, not inferred.
+- #143's `schedules.js` change is **not** on main: the two Advanced Programs' 2/3/5/6-day splits. The
+  18 private Routines it created are unused until it is. That is a product decision, recorded and not
+  implemented here.
+
+**The selective port is done in draft #217** (`feat/programming-reconciliation`, base main).
+
+- **Code.** It carries #177/#182's generator, fixtures, tests and engine support, without duplicating
+  #203's `selectAuthored` refactor.
+- **Hashes pinned by tests.**
+  - `generate()` = `6fa52db0…534f`; `816941a1` is pinned as **not** approved.
+  - The builder reproduces `1b5bfc13…` (p5_4) and recovery `5e16c38b…` byte for byte.
+  - A write that would overwrite applied history with different bytes is refused, so a regeneration
+    cannot produce stale SQL.
+- **Migration history.** The six applied files moved into `migrations/` with exact bytes: release 3,
+  p5_1, p5_2, p5_3, p5_4 from `c934efc`, and day-splits from `d9a150c`. There are now 94 files,
+  matching production's 94 entries. The stale pending p5_4 (`1c2ebbb2…`) is removed.
+- **Not regenerated.** `schema/current-schema.sql` is marked as behind production by p5_1–p5_3. Its
+  grant lines need a read-only catalog read and are not hand-written.
+- #177 and #182 stay open. Closing them is the owner's choice, after #217 merges.
