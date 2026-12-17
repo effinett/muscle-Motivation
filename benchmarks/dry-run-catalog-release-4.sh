@@ -9,8 +9,9 @@
 # synthetic replica cannot match, so it must abort on the full-row fingerprint guard — a stale or foreign
 # fingerprint always fails closed, before any write. Every other
 # migration scenario runs a scratch copy generated with build({ fullFp }) re-pointed at the replica's
-# fingerprint (written outside the repository). The recovery has no fingerprint constant, so it runs
-# UNMODIFIED.
+# fingerprint (written outside the repository). The recovery carries the same recorded fingerprint (owner
+# round 4), so S0 also runs it UNMODIFIED (must abort) and every other recovery scenario runs a scratch copy
+# from buildRecovery({ fullFp }) re-pointed the same way.
 #
 #   PG_BIN=/usr/lib/postgresql/16/bin bash benchmarks/dry-run-catalog-release-4.sh
 set -u
@@ -57,9 +58,13 @@ for (const e of C) console.log('insert into public.exercises (id,name,category,e
 $P -d base -q -f $WORK/base.sql >/dev/null
 BASEFP=$($P -d base -c "$FP")
 node -e "process.stdout.write(require('$REPO/benchmarks/build-home-catalog-migration-4.js').build({ fullFp: '$BASEFP' }))" > $WORK/mig-test.sql
+node -e "process.stdout.write(require('$REPO/benchmarks/build-home-catalog-migration-4.js').buildRecovery({ fullFp: '$BASEFP' }))" > $WORK/rec-test.sql
+RECT=$WORK/rec-test.sql
 echo "== S0 the synthetic replica, and the UNMODIFIED file (must abort: the recorded production fingerprint is not this catalog) =="
 state base; echo "full-row fingerprint $BASEFP"
 copy d0; run d0 $MIG
+echo "   …and the UNMODIFIED recovery on the replica (must abort on the same guard, writing nothing):"
+run d0 $REC
 echo "== S1 FRESH, then REPLAY (scratch copy re-pointed at the replica fingerprint) =="
 copy d1; run d1 $WORK/mig-test.sql; run d1 $WORK/mig-test.sql
 echo "   existing rows before vs after:"
@@ -73,15 +78,15 @@ copy d3; $P -d d3 -c "update public.exercises set tips = tips || ' edited' where
 run d3 $WORK/mig-test.sql
 echo "== S4 recovery refused while referenced (workout history, then a prescription snapshot) =="
 $P -d d1 -c "insert into public.workout_exercises (exercise_id) values ('922aec08-32a9-4bb7-a89b-4984e5e99e08')" >/dev/null
-run d1 $REC
+run d1 $RECT
 $P -d d1 -c "delete from public.workout_exercises; insert into public.workouts (prescription) values ('{\"v\":1,\"items\":[{\"exercise_id\":\"364b98f9-64fa-44d9-b56e-446ddb63282d\",\"sets\":3}]}')" >/dev/null
-run d1 $REC
+run d1 $RECT
 echo "== S5 recovery refused for an edited addition =="
 $P -d d1 -c "delete from public.workouts; update public.exercises set tips = tips || ' edited' where name = 'Band Upright Row'" >/dev/null
-run d1 $REC
+run d1 $RECT
 $P -d d1 -c "update public.exercises set tips = replace(tips, ' edited', '') where name = 'Band Upright Row'" >/dev/null
 echo "== S6 recovery, then recovery again =="
-run d1 $REC; run d1 $REC
+run d1 $RECT; run d1 $RECT
 echo "   content equals the replica again:"; $P -d d1 -c "$FP"
 echo "== S7 an existing alias collides with a new alias (fingerprint re-pointed, so the collision check is reached) =="
 copy d7; $P -d d7 -c "update public.exercises set aliases = aliases || '{band front raises}' where name = 'Front Raise'" >/dev/null
@@ -93,5 +98,17 @@ run d8 $WORK/mig-test.sql
 echo "== S9 recovery refused while a Phase 5 variant references an addition =="
 copy d9; run d9 $WORK/mig-test.sql >/dev/null
 $P -d d9 -c "insert into public.program_routine_variants (slot_spec) values ('{\"x\":{\"options\":[{\"exercise_id\":\"8c09ef4f-58ae-48d4-b7c9-35072a8fdf32\"}]}}')" >/dev/null
-run d9 $REC
+run d9 $RECT
+echo "== S10 REPLAY with an ORIGINAL row edited after the release (counts, ids, md5 and the six all still match) =="
+copy d10; run d10 $WORK/mig-test.sql >/dev/null
+$P -d d10 -c "update public.exercises set tips = tips || ' edited' where name = 'Front Raise'" >/dev/null
+run d10 $WORK/mig-test.sql
+echo "== S11 recovery RELEASED with an original row edited (must refuse; nothing deleted) =="
+run d10 $RECT
+echo "== S12 recovery no-op on a baseline whose original row was edited (must refuse, not certify it) =="
+copy d12; $P -d d12 -c "update public.exercises set tips = tips || ' edited' where name = 'Front Raise'" >/dev/null
+run d12 $RECT
+echo "== S13 the recovery with no recorded fingerprint fails closed in every state =="
+node -e "process.stdout.write(require('$REPO/benchmarks/build-home-catalog-migration-4.js').buildRecovery({ fullFp: 'UNREAD' }))" > $WORK/rec-unread.sql
+copy d13; run d13 $WORK/rec-unread.sql; run d13 $WORK/mig-test.sql >/dev/null; run d13 $WORK/rec-unread.sql
 as_pg "$BIN/pg_ctl -D $WORK/data stop >/dev/null"; rm -rf "$WORK"

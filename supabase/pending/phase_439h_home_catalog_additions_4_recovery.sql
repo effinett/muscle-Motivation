@@ -11,8 +11,9 @@
 -- rolling forward, never by this script.
 --
 -- States: RELEASED (exact 193-row post-state, the 6 ids with their approved names and rows,
--- no references) → delete 6, verify 187 and the full-row fingerprint of every other row;
--- ALREADY BASELINE (exact 187, none of the 6) → verified no-op; anything else aborts.
+-- the other 187 rows equal to the recorded full-row fingerprint k_fp_before, no references) → delete
+-- 6, verify 187 rows and the fingerprint again; ALREADY BASELINE (exact 187, none of the
+-- 6, fingerprint k_fp_before) → verified no-op; anything else aborts (k_fp_before is recorded).
 -- Release 4 only inserted, so no existing row's updated_at moves either way.
 -- One DO statement: it commits or rolls back as one.
 DO $rec$
@@ -24,7 +25,8 @@ DECLARE
   k_bw_after  CONSTANT int  := 64;
   k_md5_before CONSTANT text := '77ff364e3477aeb2761242c3a23a7c15';
   k_md5_after  CONSTANT text := 'f7f94a46d0b70444093d687ec0aa1641';
-  v_total int; v_bw int; v_md5 text; v_present int; v_named int; v_deleted int;
+  k_fp_before  CONSTANT text := 'ae39e8d34880b94dda2c34c6d9843113';
+  v_total int; v_bw int; v_md5 text; v_present int; v_named int; v_deleted int; v_fp text;
   v_refs text; v_extra int; v_exact int; v_fp_before text; v_fp_after text;
 BEGIN
   LOCK TABLE public.exercises IN SHARE ROW EXCLUSIVE MODE;
@@ -44,8 +46,16 @@ BEGIN
          count(*) FILTER (WHERE id = ANY (k_ids))
     INTO v_total, v_bw, v_md5, v_present FROM public.exercises;
 
+  IF k_fp_before = 'UNREAD' THEN
+    RAISE EXCEPTION 'h6 recovery aborted: no full-row fingerprint has been recorded; regenerate this file first.';
+  END IF;
+  SELECT md5(string_agg(row_to_json(e)::text, '|' ORDER BY e.id::text COLLATE "C")) INTO v_fp
+    FROM public.exercises e WHERE NOT (e.id = ANY (k_ids));
   IF v_total = k_before AND v_bw = k_bw_before AND v_md5 = k_md5_before AND v_present = 0 THEN
-    RAISE NOTICE 'h6 recovery: catalog already at the 187-row state. No write performed.';
+    IF v_fp IS DISTINCT FROM k_fp_before THEN
+      RAISE EXCEPTION 'h6 recovery aborted: the catalog has the 187 ids but a row differs from the reviewed read (fingerprint %, expected %); not the baseline.', v_fp, k_fp_before;
+    END IF;
+    RAISE NOTICE 'h6 recovery: catalog already at the 187-row state (fingerprint verified). No write performed.';
     RETURN;
   END IF;
   IF NOT (v_total = k_after AND v_bw = k_bw_after AND v_md5 = k_md5_after AND v_present = 6) THEN
@@ -62,6 +72,9 @@ BEGIN
       ('364b98f9-64fa-44d9-b56e-446ddb63282d'::uuid,'Band Upright Row')) a(id, name) ON a.id = e.id AND a.name = e.name;
   IF v_named <> 6 THEN
     RAISE EXCEPTION 'h6 recovery aborted: only % of the 6 additions still carry their approved names.', v_named;
+  END IF;
+  IF v_fp IS DISTINCT FROM k_fp_before THEN
+    RAISE EXCEPTION 'h6 recovery aborted: an original exercise row changed since the reviewed read (fingerprint %, expected %); roll forward instead.', v_fp, k_fp_before;
   END IF;
   -- An addition edited since release holds work this script would silently delete. Refuse; roll forward instead.
   SELECT count(*) INTO v_exact
@@ -160,7 +173,7 @@ BEGIN
   END IF;
   SELECT md5(string_agg(row_to_json(e)::text, '|' ORDER BY e.id::text COLLATE "C"))
     INTO v_fp_after FROM public.exercises e;
-  IF v_fp_after IS DISTINCT FROM v_fp_before THEN
+  IF v_fp_after IS DISTINCT FROM v_fp_before OR v_fp_after IS DISTINCT FROM k_fp_before THEN
     RAISE EXCEPTION 'h6 recovery aborted: an existing exercise row changed.';
   END IF;
 

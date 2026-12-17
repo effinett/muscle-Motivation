@@ -15,7 +15,8 @@
 --   FRESH  — exact 187-row state: count, Bodyweight count, sorted-id md5 AND the full-row
 --            fingerprint of all 187 rows; none of the 6 ids or names present; no name/alias
 --            collision → insert 6, verify.
---   REPLAY — exact 193-row post-state, all 6 byte-identical → verified no-op, writes nothing.
+--   REPLAY — exact 193-row post-state, all 6 byte-identical, and the 187 original rows still
+--            match k_fp_before (full-row fingerprint) → verified no-op, writes nothing.
 --   Every other state (PARTIAL / DIVERGED) aborts before any write.
 -- One DO statement: it commits or rolls back as one.
 DO $mig$
@@ -123,6 +124,15 @@ BEGIN
   ------------------------------------------------------------------ REPLAY
   IF v_total = k_after AND v_ids = k_n AND v_names = k_n AND v_exact = k_n
      AND v_bw = k_bw_after AND v_md5 = k_md5_after AND v_upper = 0 THEN
+    -- The 187 original rows must be exactly the reviewed ones too, not just the same ids.
+    IF k_fp_before = 'UNREAD' THEN
+      RAISE EXCEPTION 'h6 aborted: REPLAY cannot verify the original rows without a recorded full-row fingerprint.';
+    END IF;
+    SELECT md5(string_agg(row_to_json(e)::text, '|' ORDER BY e.id::text COLLATE "C")) INTO v_fp
+      FROM public.exercises e WHERE e.id NOT IN (SELECT id FROM _h6_expected);
+    IF v_fp IS DISTINCT FROM k_fp_before THEN
+      RAISE EXCEPTION 'h6 aborted (DIVERGED): the additions are present but an original exercise row changed since the reviewed read (fingerprint %, expected %).', v_fp, k_fp_before;
+    END IF;
     RAISE NOTICE 'h6 REPLAY: already applied — % rows verified byte-identical, % total, % Bodyweight, md5 %. No write performed.',
       k_n, v_total, v_bw, v_md5;
     RETURN;

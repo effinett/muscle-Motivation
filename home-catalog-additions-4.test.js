@@ -60,6 +60,33 @@ test('the pending SQL and recovery are generated from the reviewed rows, and sta
   }
 });
 
+test('REPLAY and the recovery verify the original 187 rows by their full-row fingerprint, not just counts and ids', () => {
+  const sql = fs.readFileSync(B4.FILE, 'utf8');
+  const replay = sql.slice(sql.indexOf('-- REPLAY'), sql.indexOf("RAISE NOTICE 'h6 REPLAY"));
+  // REPLAY: every original row (all ids except the six) must hash to the recorded fingerprint before the no-op.
+  assert.match(replay, /IF k_fp_before = 'UNREAD' THEN\s+RAISE EXCEPTION/);
+  assert.match(replay, /SELECT md5\(string_agg\(row_to_json\(e\)::text, '\|' ORDER BY e\.id::text COLLATE "C"\)\) INTO v_fp\s+FROM public\.exercises e WHERE e\.id NOT IN \(SELECT id FROM _h6_expected\);\s+IF v_fp IS DISTINCT FROM k_fp_before THEN\s+RAISE EXCEPTION 'h6 aborted \(DIVERGED\)/);
+  const rec = fs.readFileSync(B4.RECOVERY_FILE, 'utf8');
+  assert.match(rec, /k_fp_before  CONSTANT text := 'ae39e8d34880b94dda2c34c6d9843113';/);
+  const fpAt = rec.indexOf('FROM public.exercises e WHERE NOT (e.id = ANY (k_ids));');
+  const noop = rec.indexOf("RAISE NOTICE 'h6 recovery: catalog already");
+  assert.ok(fpAt > 0 && fpAt < noop, 'the no-op is certified only after the originals are fingerprinted');
+  assert.match(rec.slice(fpAt, noop), /IF v_fp IS DISTINCT FROM k_fp_before THEN\s+RAISE EXCEPTION/, 'a baseline with an edited row is not certified');
+  const released = rec.indexOf('IF v_fp IS DISTINCT FROM k_fp_before THEN', noop);
+  assert.ok(released > noop && released < rec.indexOf('DELETE FROM public.exercises'), 'RELEASED refuses an edited original before any delete');
+  assert.match(rec, /IF v_fp_after IS DISTINCT FROM v_fp_before OR v_fp_after IS DISTINCT FROM k_fp_before THEN/);
+  assert.ok(rec.indexOf("IF k_fp_before = 'UNREAD' THEN") < rec.indexOf('IF v_total = k_before'), 'no fingerprint: every state aborts');
+  // The guards are generated, not hand-edited: the options re-point both files the same way.
+  assert.match(B4.buildRecovery({ fullFp: 'feedface' }), /k_fp_before  CONSTANT text := 'feedface';/);
+  assert.match(B4.buildRecovery({ fullFp: B4.UNREAD }), /k_fp_before  CONSTANT text := 'UNREAD';/);
+  // The dry run proves each refusal on a disposable replica.
+  const dry = fs.readFileSync(path.join(__dirname, 'benchmarks', 'dry-run-catalog-release-4.sh'), 'utf8');
+  for (const s of ['S10 REPLAY with an ORIGINAL row edited', 'S11 recovery RELEASED with an original row edited',
+    'S12 recovery no-op on a baseline whose original row was edited', 'S13 the recovery with no recorded fingerprint', 'run d0 $REC']) {
+    assert.ok(dry.includes(s), s);
+  }
+});
+
 test('193-row synthetic catalog: valid, no duplicate names or aliases, family vocabulary kept', () => {
   assert.equal(C.length, 187);
   assert.equal(NEW.length, 193);
