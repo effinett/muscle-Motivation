@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const R = require('./benchmarks/home-catalog-additions-3.js');
 const G = require('./benchmarks/build-home-catalog-migration-3.js');
 const EF = require('./exercise-filters.js');
@@ -20,13 +21,19 @@ const LIVE = R.withoutRelease3(EXERCISE_CATALOG);
 const norm = (x) => EX.normalizeExerciseName(x);
 const byId = (cat, id) => cat.find((e) => e.id === id);
 
-test('both pending files are exactly what the generator builds, live only in supabase/pending', () => {
+test('the applied migration and its pending recovery are exactly what the generator builds', () => {
   assert.strictEqual(SQL, G.build());
   assert.strictEqual(REC, G.buildRecovery());
-  assert.ok(G.FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions_3.sql'));
+  // Applied 2026-12-10 as 20261210183917; the production statement was verified equal to this file
+  // (read-only, 2026-12-17). The migration sits under its version; only the unapplied recovery is pending.
+  assert.ok(G.FILE.endsWith('supabase/migrations/20261210183917_phase_439h_home_catalog_additions_3.sql'));
   assert.ok(G.RECOVERY_FILE.endsWith('supabase/pending/phase_439h_home_catalog_additions_3_recovery.sql'));
-  // Draft: nothing of release 3 sits in supabase/migrations (it is applied only with owner approval).
-  assert.deepStrictEqual(fs.readdirSync('supabase/migrations').filter((f) => /additions_3/.test(f)), []);
+  assert.deepStrictEqual(fs.readdirSync('supabase/migrations').filter((f) => /additions_3/.test(f)),
+    ['20261210183917_phase_439h_home_catalog_additions_3.sql']);
+  assert.deepStrictEqual(fs.readdirSync('supabase/pending').filter((f) => /additions_3/.test(f)),
+    ['phase_439h_home_catalog_additions_3_recovery.sql']);
+  assert.strictEqual(crypto.createHash('sha256').update(SQL).digest('hex'),
+    '8a87219bf8cd01fc10f2fdd3fba1829378553844c5b0a57d0a9f694f754f66c3');
 });
 
 test('the migration inserts ten and updates only two existing rows; no delete, DDL or other table', () => {
