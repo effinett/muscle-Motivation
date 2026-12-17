@@ -10,7 +10,8 @@
  *     retries), a per-workout seq, and the base revision the device last confirmed.
  *   - apply(): the snapshot change and its outbox entry commit in ONE store transaction, or neither does.
  *     The caller may say "saved on this device" only after apply() resolves.
- *   - sync(): single-flight per workout across tabs (a lease in the same store), sends in seq order, stops
+ *   - sync(): single-flight per workout across tabs AND within a tab (a fenced lease per run, in the same store:
+ *     run id + rising epoch, renewed before each send, checked before every write and before release), sends in seq order, stops
  *     at the first failure, and removes an entry only after the server acknowledges it. The server dedupes
  *     by opId, so a retry after a lost response is acknowledged, never applied twice.
  *   - A remote change by another device since the confirmed revision is a conflict: sync stops, keeps
@@ -212,69 +213,123 @@
       });
     }
 
-    // Lease: one tab syncs a workout at a time. Expires so a closed tab cannot block forever.
-    function takeLease(workoutId, holder) {
+    // Lease with fencing: one sync RUN holds a workout at a time. Every run has its own id (newId(), so two
+    // sync() calls in one tab are distinct holders) and a fencing epoch one above the last epoch seen for the
+    // workout. The lease record is never deleted on release (holder cleared, epoch kept), so epochs only rise.
+    // Expiry exists only so a crashed tab cannot block forever; SAFETY never depends on time: every write a
+    // run makes after a network round-trip first checks, in the same transaction, that it still holds the
+    // lease (same run id and epoch). A run that lost it discards the late response; the server's opId dedupe
+    // makes the next holder's resend harmless.
+    function leaseOk(l, run) { return !!l && l.holder === run.id && l.epoch === run.epoch; }
+    function takeLease(workoutId, label) {
+      var run = { id: newId(), epoch: 0, label: label || deviceId };
       return store.tx('readwrite', function (api) {
         var k = leaseKey(account, workoutId);
         return api.get(k).then(function (l) {
-          if (l && l.holder !== holder && l.until > now()) return false;
-          return api.put(k, { holder: holder, until: now() + LEASE_MS }).then(function () { return true; });
+          var t = now();
+          // A lease further ahead than LEASE_MS can only come from a clock moved back: treat it as expired.
+          var live = l && l.holder && l.until > t && l.until - t <= LEASE_MS;
+          if (live) return null;
+          run.epoch = (l && typeof l.epoch === 'number' ? l.epoch : 0) + 1;
+          return api.put(k, { holder: run.id, epoch: run.epoch, label: run.label, until: t + LEASE_MS }).then(function () { return run; });
         });
       });
     }
-    function dropLease(workoutId, holder) {
+    function holds(api, workoutId, run) { return api.get(leaseKey(account, workoutId)).then(function (l) { return leaseOk(l, run); }); }
+    // Renewed before every send, so a healthy run never looks expired to another tab.
+    function renewLease(workoutId, run) {
       return store.tx('readwrite', function (api) {
         var k = leaseKey(account, workoutId);
-        return api.get(k).then(function (l) { return l && l.holder === holder ? api.del(k) : null; });
+        return api.get(k).then(function (l) {
+          if (!leaseOk(l, run)) return false;
+          l.until = now() + LEASE_MS;
+          return api.put(k, l).then(function () { return true; });
+        });
+      });
+    }
+    function dropLease(workoutId, run) {
+      return store.tx('readwrite', function (api) {
+        var k = leaseKey(account, workoutId);
+        return api.get(k).then(function (l) {
+          if (!leaseOk(l, run)) return null;            // never release another run's lease
+          return api.put(k, { holder: null, epoch: l.epoch, until: 0 });
+        });
       });
     }
 
-    function sync(workoutId, holder) {
-      holder = holder || deviceId;
-      var report = { sent: 0, acked: 0, duplicates: 0, status: null, error: null };
-      return takeLease(workoutId, holder).then(function (got) {
-        if (!got) { report.status = 'busy'; return report; }
+    function sync(workoutId, label) {
+      var report = { sent: 0, acked: 0, duplicates: 0, status: null, error: null, epoch: null };
+      return takeLease(workoutId, label).then(function (run) {
+        if (!run) { report.status = 'busy'; return report; }
+        report.epoch = run.epoch;
+        function lost() { report.status = 'lease_lost'; return report; }
         function next() {
-          return store.tx('readonly', function (api) {
-            return Promise.all([readSnap(api, workoutId), api.list(opPrefix(account, workoutId))]);
-          }).then(function (r) {
-            var snap = r[0], ops = r[1];
-            if (!snap) { report.status = 'none'; return report; }
-            if (snap.attention) { report.status = 'needs_attention'; return report; }
-            if (!ops.length) { report.status = 'synced'; return report; }
-            var op = ops[0][1];
-            var sent = clone(op);
-            sent.baseRevision = snap.confirmedRevision;
-            report.sent++;
-            return Promise.resolve().then(function () { return remote.applyOp(sent); }).then(function (res) {
-              if (res.status === 'conflict') {
-                return store.tx('readwrite', function (api) {
-                  return readSnap(api, workoutId).then(function (s) {
-                    s.attention = { reason: res.reason || 'remote_changed', opId: op.opId, remoteRevision: res.revision };
-                    return api.put(snapKey(account, workoutId), s);
-                  });
-                }).then(function () { report.status = 'needs_attention'; return report; });
-              }
-              if (res.status !== 'applied' && res.status !== 'duplicate') throw new Error('unexpected response ' + res.status);
-              if (res.status === 'duplicate') report.duplicates++;
-              // Acknowledged: drop the entry and record the confirmed revision, together.
-              return store.tx('readwrite', function (api) {
-                return readSnap(api, workoutId).then(function (s) {
-                  s.confirmedRevision = Math.max(s.confirmedRevision, res.revision);
-                  return api.put(snapKey(account, workoutId), s).then(function () { return api.del(opKey(account, workoutId, op.seq)); });
-                });
-              }).then(function () { report.acked++; return next(); });
-            }, function (err) {
-              // Network failure or lost response: keep the entry (same opId next time) and stop here.
-              return store.tx('readwrite', function (api) {
-                var k = opKey(account, workoutId, op.seq);
-                return api.get(k).then(function (cur) { if (cur) { cur.attempts++; cur.lastError = String(err && err.message || err); return api.put(k, cur); } });
-              }).then(function () { report.status = 'retry'; report.error = String(err && err.message || err); return report; });
-            });
+          return renewLease(workoutId, run).then(function (ok) {
+            if (!ok) return lost();
+            return store.tx('readonly', function (api) {
+              return Promise.all([readSnap(api, workoutId), api.list(opPrefix(account, workoutId))]);
+            }).then(function (r) { return send(r[0], r[1]); });
           });
         }
-        return next().then(function (r) { return dropLease(workoutId, holder).then(function () { return r; }); },
-          function (e) { return dropLease(workoutId, holder).then(function () { throw e; }); });
+        function send(snap, ops) {
+          if (!snap) { report.status = 'none'; return report; }
+          if (snap.attention) { report.status = 'needs_attention'; return report; }
+          if (!ops.length) { report.status = 'synced'; return report; }
+          var op = ops[0][1];
+          var key = opKey(account, workoutId, op.seq);
+          var sent = clone(op);
+          sent.baseRevision = snap.confirmedRevision;
+          report.sent++;
+          // Every write after the round-trip: still our lease, and the entry still there with the same opId.
+          function fenced(api) {
+            return Promise.all([holds(api, workoutId, run), api.get(key), readSnap(api, workoutId)]).then(function (r) {
+              return { ok: r[0] && !!r[1] && r[1].opId === op.opId && !!r[2], lease: r[0], snap: r[2] };
+            });
+          }
+          return Promise.resolve().then(function () { return remote.applyOp(sent); }).then(function (res) {
+            res = res || {};
+            if (res.status === 'conflict') {
+              var stale = false;
+              return store.tx('readwrite', function (api) {
+                return fenced(api).then(function (f) {
+                  if (!f.ok) { stale = true; return null; }   // a late conflict for a run that lost the lease is ignored
+                  f.snap.attention = { reason: res.reason || 'remote_changed', opId: op.opId, remoteRevision: res.revision };
+                  return api.put(snapKey(account, workoutId), f.snap);
+                });
+              }).then(function () { if (stale) return lost(); report.status = 'needs_attention'; return report; });
+            }
+            if (res.status !== 'applied' && res.status !== 'duplicate') throw new Error('unexpected response ' + res.status);
+            // Strict ack matching: the acknowledgement must name this opId and carry a revision.
+            if (res.opId !== op.opId || typeof res.revision !== 'number' || !isFinite(res.revision)) {
+              report.status = 'retry'; report.error = 'acknowledgement does not match the operation sent'; return report;
+            }
+            var stale2 = false;
+            // Acknowledged: drop the entry and record the confirmed revision (never lower), together.
+            return store.tx('readwrite', function (api) {
+              return fenced(api).then(function (f) {
+                if (!f.ok) { stale2 = true; return null; }
+                f.snap.confirmedRevision = Math.max(f.snap.confirmedRevision, res.revision);
+                return api.put(snapKey(account, workoutId), f.snap).then(function () { return api.del(key); });
+              });
+            }).then(function () {
+              if (stale2) return lost();
+              if (res.status === 'duplicate') report.duplicates++;
+              report.acked++;
+              return next();
+            });
+          }, function (err) {
+            // Network failure or lost response: keep the entry (same opId next time) and stop here.
+            var msg = String(err && err.message || err);
+            return store.tx('readwrite', function (api) {
+              return fenced(api).then(function (f) {
+                if (!f.ok) return null;
+                return api.get(key).then(function (cur) { cur.attempts++; cur.lastError = msg; return api.put(key, cur); });
+              });
+            }).then(function () { report.status = 'retry'; report.error = msg; return report; });
+          });
+        }
+        return next().then(function (r) { return dropLease(workoutId, run).then(function () { return r; }); },
+          function (e) { return dropLease(workoutId, run).then(function () { throw e; }); });
       });
     }
 
@@ -342,7 +397,7 @@
       if (!ww || ww.owner !== op.account) return Promise.resolve({ status: 'conflict', reason: 'not_owner' });  // RLS
       if (seen[op.opId]) return Promise.resolve(Object.assign({}, seen[op.opId], { status: 'duplicate' }));
       if (ww.revision !== op.baseRevision && ww.lastDevice !== op.deviceId) {
-        return Promise.resolve({ status: 'conflict', reason: ww.completed ? 'finished_elsewhere' : 'remote_changed', revision: ww.revision });
+        return Promise.resolve({ status: 'conflict', reason: ww.completed ? 'finished_elsewhere' : 'remote_changed', revision: ww.revision, opId: op.opId });
       }
       if (ww.completed && op.type !== 'workout.finish') return Promise.resolve({ status: 'conflict', reason: 'finished_elsewhere', revision: ww.revision });
       var p = op.payload;
@@ -356,7 +411,7 @@
       }
       if (op.type === 'workout.finish' && !ww.completed) { ww.completed = true; ww.effects++; }   // PR + Program advance, once
       ww.revision++; ww.lastDevice = op.deviceId;
-      var res = { status: 'applied', revision: ww.revision };
+      var res = { status: 'applied', revision: ww.revision, opId: op.opId };
       seen[op.opId] = res;
       if (mode === 'lose_response') { mode = null; return Promise.reject(new Error('response lost after commit')); }
       return Promise.resolve(res);

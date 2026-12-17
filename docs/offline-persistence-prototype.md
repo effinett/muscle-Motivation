@@ -17,13 +17,14 @@
   - `fakeRemote()`, a server that dedupes by operation id, keeps a revision and the last writer, and
     runs completion side effects once.
 - **`workout-outbox.test.js`** (21 tests). Covers every behaviour below, on the memory store.
-- **`benchmarks/offline-idb-browser.js`** (5 checks). Runs the IndexedDB adapter in **real headless
+- **`benchmarks/offline-idb-browser.js`** (6 checks). Runs the IndexedDB adapter in **real headless
   Chromium 158**, served on loopback. It covers:
   - rollback of a thrown transaction;
   - snapshot, prescription and outbox surviving a reload;
   - a lost response acknowledged on retry;
   - two tabs appending distinct, ordered seqs;
-  - a live lease respected across tabs.
+  - a live lease respected across tabs;
+  - a late success from a run that lost its lease changing nothing (round 4 fencing).
 
   It is not in `npm test`, because it needs a browser.
 
@@ -48,7 +49,7 @@
 | Account isolation | other accounts' keys are never read; a record naming another account is refused; the server refuses a non-owner (RLS) | isolation, ownership |
 | Cleanup | removed only when finished, fully synced and not in conflict | cleanup |
 | Schema versions | a snapshot from a newer app version is refused and left intact | schema test |
-| Multi-tab | one store queue gives distinct seqs; a store lease with expiry gives one sync at a time; dedupe covers a lost lease | two tabs, lease expiry; browser 4–5 |
+| Multi-tab | one store queue gives distinct seqs; a fenced store lease gives one sync run at a time (§3a); dedupe covers a lost lease | two tabs, lease expiry, the 12 `fencing:` tests; browser 4–6 |
 
 ## 3. Guarantees, and what is NOT guaranteed
 
@@ -75,6 +76,47 @@
   revocation and shared devices remain #180's product and security decision.
 - **The real server.** `fakeRemote()` models the required behaviour. Today's database has **no**
   operation-id storage or dedupe (see §5). `workout.html` generates no client ids.
+
+## 3a. Lease fencing (owner round 4 WP6)
+
+The round-3 lease gave one sync at a time only while every request finished within the lease. A run
+whose lease expired mid-request could still, when its late response arrived, delete an entry, rewrite
+`confirmedRevision`, flag a conflict or delete the next holder's lease. Fixed in `workout-outbox.js`:
+
+- **Unique run ownership.** Every `sync()` call takes the lease as a new run (`newId()`), so two calls
+  in one tab are distinct holders and one of them is `busy`. The label argument is diagnostic only.
+- **Fencing epoch.** Each takeover writes epoch = last epoch + 1. Release clears the holder and keeps
+  the epoch (the record is not deleted), so epochs only rise.
+- **Renewal.** The lease is renewed before every send. A run that cannot renew stops (`lease_lost`).
+- **Fenced writes.** Every write after a round-trip — ack, conflict flag, attempt count — first checks,
+  in the same transaction, that the run still holds the lease (same id and epoch), that the entry
+  still exists, and that it has the same `opId`. Otherwise the response is discarded. Release is
+  fenced the same way, so a stale run never releases another run's lease.
+- **Strict ack matching.** An acknowledgement must name the `opId` sent and carry a numeric
+  revision; otherwise the entry is kept (`retry`).
+- **Monotonic revision.** `confirmedRevision = max(stored, acked)`.
+- **Clocks.** Time is used only for expiry (liveness), never for safety. A lease more than `LEASE_MS`
+  ahead can only come from a clock moved back, so it is treated as expired. A clock moved forward can
+  at worst cause an early takeover, which fencing makes harmless. The server's `opId` dedupe makes
+  the next holder's resend of an in-flight entry a duplicate, never a second apply.
+
+Tested (memory store, `workout-outbox.test.js`, 12 `fencing:` tests):
+
+- late success, late conflict and late network failure from a run that lost its lease;
+- same-tab concurrency;
+- epochs across release, crash and takeover;
+- renewal keeping a healthy long run;
+- clock moved back and forward;
+- strict ack mismatch and missing revision;
+- duplicate acks;
+- sign-out with discard and eviction mid-request;
+- account switch mid-request;
+- retry after a crashed lease holder (completion effects exactly once).
+
+The core scenario also runs in real Chromium IndexedDB (browser check 6).
+
+Not covered: two *devices* need no lease (server revisions decide, §3). The Web Locks API remains a
+recommended addition, not a substitute (§4).
 
 ## 4. IndexedDB versus localStorage
 

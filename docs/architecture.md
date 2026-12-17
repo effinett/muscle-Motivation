@@ -876,6 +876,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   transaction (injected store: `memoryStore()` with IndexedDB semantics, `idbStore()`), single-flight sync with a
   store lease, removal only on server ack, idempotency by client `opId`, conflicts by server revision
   (`needs_attention`, never overwrite), and no operation may carry `prescription` or `target_sets`.
+- Lease fencing (round 4): unique run id + rising epoch, renewed before each send, checked in the same transaction before every post-round-trip write and before release; acks must name the `opId`; `confirmedRevision` never decreases (`docs/offline-persistence-prototype.md` §3a).
 - Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
   Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
 

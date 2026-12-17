@@ -74,7 +74,37 @@ const SETUP = `(() => {
     const { ob } = ${SETUP}; return (await ob.sync(W, 'tab-1')).status; })()`);
   check('IndexedDB: a tab that sees a live lease held by another tab does not sync', lease === 'busy', lease);
 
-  // 5. Persistent storage request (may be denied: never promised).
+  // 5. Lease fencing in real IndexedDB (owner round 4 WP6): A's lease expires mid-request, B takes over and
+  //    syncs, a new entry is queued, then A's late success arrives — it must change nothing.
+  const r5 = await page.evaluate(`(async () => {
+    const W = '00000000-0000-4000-8000-0000000000f5', A = '00000000-0000-4000-8000-00000000000a';
+    const base = WorkoutOutbox.fakeRemote(); base.start(W, A, [{ rowId: 'r1', exercise_id: 'e1', name: 'Goblet Squat', target_sets: 3 }]);
+    const held = []; let holding = false;
+    const slow = { applyOp: (op) => { const res = base.applyOp(op); res.catch(() => {}); return holding ? new Promise((ok, no) => held.push(() => res.then(ok, no))) : res; } };
+    const store = WorkoutOutbox.idbStore(indexedDB, 'mm-proto-fence');
+    let t = 1000000, n = 0;
+    const mk = (dev) => WorkoutOutbox.createOutbox({ store, remote: slow, account: A, deviceId: dev, clock: () => t, newId: () => dev + '-' + (++n) });
+    const a = mk('tab-a'), b = mk('tab-b');
+    await a.begin({ workoutId: W, startedAt: 1, exercises: [{ rowId: 'r1', exercise_id: 'e1', name: 'Goblet Squat', target_sets: 3 }], revision: 1 });
+    await a.apply(W, 'set.put', { setId: 's1', rowId: 'r1', reps: 10, weight: 30, done: true, set_number: 1 });
+    holding = true;
+    const aRun = a.sync(W, 'A');
+    for (let i = 0; i < 50 && !held.length; i++) await new Promise((r) => setTimeout(r, 5));
+    t += 15001; holding = false;
+    const bRes = await b.sync(W, 'B');
+    await b.apply(W, 'set.put', { setId: 's2', rowId: 'r1', reps: 9, weight: 30, done: true, set_number: 2 });
+    const before = await b.state(W);
+    held.shift()();
+    const aRes = await aRun;
+    const after = await b.state(W);
+    const lease = await store.tx('readonly', (api) => api.get('l|' + A + '|' + W));
+    return { a: aRes.status, b: bRes.status, dup: bRes.duplicates, revBefore: before.snapshot.confirmedRevision, revAfter: after.snapshot.confirmedRevision,
+      pending: after.pending, leaseHolder: lease.holder, leaseEpoch: lease.epoch, serverSets: Object.keys(base.workout(W).sets).length };
+  })()`);
+  check('IndexedDB: a late success from a run that lost its lease changes nothing (revision, queue, lease)',
+    r5.a === 'lease_lost' && r5.b === 'synced' && r5.dup === 1 && r5.revAfter === r5.revBefore && r5.pending === 1 && r5.leaseHolder === null && r5.leaseEpoch === 2 && r5.serverSets === 1, r5);
+
+  // 6. Persistent storage request (may be denied: never promised).
   const persisted = await page.evaluate('navigator.storage && navigator.storage.persist ? navigator.storage.persist() : "unsupported"');
   console.log('INFO  navigator.storage.persist() →', persisted, '(headless Chromium; device behaviour differs and is not established here)');
   console.log('INFO  browser', browser.version());
