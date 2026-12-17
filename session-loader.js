@@ -51,6 +51,34 @@
   function experienceOf(profile) { var e = profile && profile.training_experience; return EXPERIENCE.indexOf(e) !== -1 ? e : null; }
   function daysOf(profile) { var d = parseInt(profile && profile.training_days, 10); return d >= 2 && d <= 6 ? d : null; }
 
+  // Demonstrated movement abilities (owner round 3, 2026-12-17). Kept apart from equipment,
+  // experience and Program eligibility: owning a pull-up bar proves nothing about a pull-up,
+  // and no level implies an ability. The only source is an explicit record on the profile,
+  //   profiles.movement_abilities = { v: 1, items: [{ code, can: true | false }] }
+  // (proposal p6_2, NOT applied; no app writes it yet). Until it exists, every profile has none
+  // and every ability-gated movement keeps its slot's options or fallback (fail closed).
+  // Codes are the engine's ABILITY_REQUIREMENTS codes; anything else is ignored. A code recorded
+  // both ways is unknown. A malformed record is none at all.
+  var ABILITY_CODES = (function () {
+    var out = [];
+    var req = PV && PV.ABILITY_REQUIREMENTS ? PV.ABILITY_REQUIREMENTS : {};
+    Object.keys(req).forEach(function (k) { var c = req[k] && req[k].ability; if (c && out.indexOf(c) === -1) out.push(c); });
+    return Object.freeze(out.sort());
+  })();
+  var MAX_ABILITY_ITEMS = 50;
+  function abilitiesOf(profile) {
+    var m = profile && profile.movement_abilities;
+    if (!m || typeof m !== 'object' || Array.isArray(m) || m.v !== 1 || !Array.isArray(m.items) ||
+        m.items.length > MAX_ABILITY_ITEMS) return Object.freeze([]);
+    var yes = {}, no = {};
+    m.items.forEach(function (it) {
+      if (!it || typeof it !== 'object' || typeof it.code !== 'string' || typeof it.can !== 'boolean') return;
+      if (ABILITY_CODES.indexOf(it.code) === -1) return;
+      (it.can ? yes : no)[it.code] = true;
+    });
+    return Object.freeze(ABILITY_CODES.filter(function (c) { return yes[c] && !no[c]; }));
+  }
+
   // Today's setup choice. A started workout never changes: it keeps what it began with (or nothing).
   // A request that is not a known setup is passed through unchanged so SessionEquipment blocks it
   // (it is never silently ignored in favour of the profile).
@@ -80,7 +108,7 @@
     if (status === 'variant') {
       adaptContext = freeze({ setup: 'home', inventory: ctx.inventory, experience: experienceOf(i.profile),
         trainingDays: daysOf(i.profile), completedInProgram: i.completedInProgram,
-        lengthMin: lengthMin, slots: variant.slot_spec });
+        lengthMin: lengthMin, slots: variant.slot_spec, abilities: abilitiesOf(i.profile) });
     } else if (status === 'baseline') {
       adaptContext = freeze({ setup: 'gym', lengthMin: lengthMin });   // build → adapt, unchanged (baseline lock)
     }
@@ -266,7 +294,7 @@
 
   var api = { MESSAGES: MESSAGES, LENGTHS: LENGTHS, resolveToday: resolveToday, loadSession: loadSession, build: build,
     setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot, fitOf: fitOf,
-    fitBasis: fitBasis, gymConfirmed: gymConfirmed };
+    fitBasis: fitBasis, gymConfirmed: gymConfirmed, abilitiesOf: abilitiesOf, ABILITY_CODES: ABILITY_CODES };
   root.SessionLoader = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

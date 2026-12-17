@@ -43,6 +43,16 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   sends the column); a client with the flag on sends the snapshot in the Start INSERT and, if the column is absent,
   starts without it. **Rollback limit:** once one snapshot exists, roll forward; never edit or clear snapshots.
   Owner approval for this file on its own.
+- `pending/phase_439h_p6_2_profiles_movement_abilities.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203,
+  2026-12-17). Requires p5_1 (`mm_private`). Adds the nullable `profiles.movement_abilities jsonb` (abilities the
+  person states: `{v:1, items:[{code, can}]}`) and the CHECK `profiles_movement_abilities_shape`
+  (`mm_private.movement_abilities_valid`: exact keys, version 1, at most 50 items, codes = `session-loader.js`
+  `ABILITY_CODES`, each code once, so a conflicting record cannot be stored). No policy or grant changes; the
+  own-row profile policies decide access. Every existing profile stays NULL (today's behaviour). FRESH, verified
+  REPLAY (column, check text, function digest, anon privilege), abort on partial or tampered state. Recovery
+  refuses while any profile holds a stated ability. Proven on disposable PostgreSQL 16 by
+  `benchmarks/test-p6_2-abilities.sh` (36 checks; rerun on 17 before approval). No collection surface exists:
+  one needs its own approval. Owner approval for this file on its own.
 - `pending/phase_439h_home_catalog_additions_2_recovery.sql` — the recovery for `20261205231336`
   (below): deletes exactly those seven rows and gives the alias back to Dumbbell Row, only from the exact
   post-release state and only while nothing references them; aborts otherwise. Owner approval only; never

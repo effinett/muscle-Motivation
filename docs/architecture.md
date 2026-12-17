@@ -903,6 +903,18 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   are gated too, for every level: an unknown ability is never a demonstrated one, so the slot's options or
   fallback are used. The gate applies to every adapted setup except `gym` (trainer-written gym Routines are
   not adapted by ability; their review is separate).
+  **Loading (owner round 3, 2026-12-17).** `session-loader.js` passes `abilities: abilitiesOf(profile)` to the
+  home build. The only source is an explicit, versioned record the person states,
+  `profiles.movement_abilities = {v:1, items:[{code, can}]}` (pending proposal p6_2, not applied; no page reads
+  or writes it, and it reaches the loader only through the flag-gated `sessionProfile`). Codes are
+  `ABILITY_CODES` (derived from `ABILITY_REQUIREMENTS`); unknown codes, malformed items, a malformed record and
+  a code stated both ways all grant nothing; nothing is inferred from equipment, experience or eligibility.
+  `ability-loading.test.js` runs every applied p5_4 row × 2–6 days × beginner/intermediate × 30–90 min × five
+  kits × no/all/each ability (20,640 builds): every gated pick has its ability and its equipment, length is
+  never exceeded, and primary coverage changes only where the written session wins back — a fallback stand-in
+  pattern the written session lacks (full_b: the written Chin-Up returns, the row its `move_sets` fallback
+  supplied goes) or a pattern the authored `lengthPlan.trim` cuts before the restored gated exercise (upper_a at
+  30 min: Shoulder Press before Chin-Up).
   `ITEMS` gains `loop_band` (a pull-up assistance band; ordinary bands never stand in for it).
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
