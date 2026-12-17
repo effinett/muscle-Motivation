@@ -714,14 +714,21 @@
     // is the COMPLETED set count (or all logged sets when none were ticked).
     var targetSets    = resolveTargetSets(input, history);
     var completedSets = lastWorking.length;
+    // Was the last session finished? Judge it against the set count THAT
+    // session prescribed (its saved target), not today's: a workout-length
+    // choice can prescribe 2 sets one day and 4 the next, and a finished 2-set
+    // day is finished. A legacy row with no saved target gives no evidence, so
+    // today's target stays the bar (the previous, cautious rule).
+    var lastPrescribed = last ? num(last.targetSets) : null;
+    var finishedBar = (lastPrescribed !== null && lastPrescribed > 0) ? Math.round(lastPrescribed) : targetSets;
 
     var action, recWeight, recReps, note;
     var inc = weightIncrement(equip, name);
 
-    // ── Incomplete session: completed fewer sets than the target ─────────────
-    // Hold the weight, keep the SAME target set count, and ask the user to
+    // ── Incomplete session: completed fewer sets than it prescribed ──────────
+    // Hold the weight, keep TODAY's target set count, and ask the user to
     // finish all sets before earning a weight increase. Never reduce the target.
-    if (completedSets < targetSets) {
+    if (completedSets < finishedBar) {
       recWeight = base;
       recReps = Math.min(high, Math.max(low, isFinite(maxReps) ? maxReps : low));
       return {
@@ -744,8 +751,9 @@
       };
     }
 
-    // Weight only increases when the top of the range is hit across ALL target
-    // sets — guaranteed here because completedSets >= targetSets.
+    // Weight only increases when the top of the range is hit across ALL the sets
+    // the last session prescribed — guaranteed here because completedSets >=
+    // finishedBar (its saved target, or today's target for a legacy row).
     var allHitHigh = repsArr.length > 0 && minReps >= high;
 
     if (allHitHigh) {
