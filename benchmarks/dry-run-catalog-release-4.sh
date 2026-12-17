@@ -5,7 +5,9 @@
 # no customer data, nothing remote. The replica has the production table definition, the referencing
 # tables, program_routine_variants and the proposed workouts.prescription column.
 #
-# S0 runs the UNMODIFIED pending migration: it must abort on the UNREAD fingerprint guard. Every other
+# S0 runs the UNMODIFIED pending migration: it carries the production fingerprint (2026-12-17), which the
+# synthetic replica cannot match, so it must abort on the full-row fingerprint guard — a stale or foreign
+# fingerprint always fails closed, before any write. Every other
 # migration scenario runs a scratch copy generated with build({ fullFp }) re-pointed at the replica's
 # fingerprint (written outside the repository). The recovery has no fingerprint constant, so it runs
 # UNMODIFIED.
@@ -55,7 +57,7 @@ for (const e of C) console.log('insert into public.exercises (id,name,category,e
 $P -d base -q -f $WORK/base.sql >/dev/null
 BASEFP=$($P -d base -c "$FP")
 node -e "process.stdout.write(require('$REPO/benchmarks/build-home-catalog-migration-4.js').build({ fullFp: '$BASEFP' }))" > $WORK/mig-test.sql
-echo "== S0 the synthetic replica, and the UNMODIFIED file (must abort: fingerprint UNREAD) =="
+echo "== S0 the synthetic replica, and the UNMODIFIED file (must abort: the recorded production fingerprint is not this catalog) =="
 state base; echo "full-row fingerprint $BASEFP"
 copy d0; run d0 $MIG
 echo "== S1 FRESH, then REPLAY (scratch copy re-pointed at the replica fingerprint) =="
@@ -81,4 +83,15 @@ $P -d d1 -c "update public.exercises set tips = replace(tips, ' edited', '') whe
 echo "== S6 recovery, then recovery again =="
 run d1 $REC; run d1 $REC
 echo "   content equals the replica again:"; $P -d d1 -c "$FP"
+echo "== S7 an existing alias collides with a new alias (fingerprint re-pointed, so the collision check is reached) =="
+copy d7; $P -d d7 -c "update public.exercises set aliases = aliases || '{band front raises}' where name = 'Front Raise'" >/dev/null
+node -e "process.stdout.write(require('$REPO/benchmarks/build-home-catalog-migration-4.js').build({ fullFp: '$($P -d d7 -c "$FP")' }))" > $WORK/mig-d7.sql
+run d7 $WORK/mig-d7.sql
+echo "== S8 atomic: a failure on the last insert leaves nothing behind =="
+copy d8; $P -d d8 -c "create function fail6() returns trigger language plpgsql as \$\$begin if new.name = 'Band Upright Row' then raise exception 'synthetic failure'; end if; return new; end\$\$; create trigger fail6 before insert on public.exercises for each row execute function fail6()" >/dev/null
+run d8 $WORK/mig-test.sql
+echo "== S9 recovery refused while a Phase 5 variant references an addition =="
+copy d9; run d9 $WORK/mig-test.sql >/dev/null
+$P -d d9 -c "insert into public.program_routine_variants (slot_spec) values ('{\"x\":{\"options\":[{\"exercise_id\":\"8c09ef4f-58ae-48d4-b7c9-35072a8fdf32\"}]}}')" >/dev/null
+run d9 $REC
 as_pg "$BIN/pg_ctl -D $WORK/data stop >/dev/null"; rm -rf "$WORK"

@@ -7,7 +7,7 @@
 -- progression are keyed by exercise id and are untouched. No Routine, Program, publication or user state.
 -- Program eligibility: none of the 6 is equipment-free or in any Program (k_equipment_free is empty).
 --
--- GUARD: k_fp_before is the sentinel 'UNREAD', so FRESH ALWAYS ABORTS. Regenerate
+-- GUARD: k_fp_before is a recorded fingerprint; regenerate
 -- this file with the full-row fingerprint from a fresh, approved read-only production read before any
 -- approval to apply it.
 --
@@ -28,7 +28,7 @@ DECLARE
   k_tokens     CONSTANT int  := 19;
   k_md5_before CONSTANT text := '77ff364e3477aeb2761242c3a23a7c15';
   k_md5_after  CONSTANT text := 'f7f94a46d0b70444093d687ec0aa1641';
-  k_fp_before  CONSTANT text := 'UNREAD';
+  k_fp_before  CONSTANT text := 'ae39e8d34880b94dda2c34c6d9843113';
   k_equipment_free      CONSTANT uuid[] := ARRAY[]::uuid[];
   k_bodyweight_not_free CONSTANT uuid[] := ARRAY[]::uuid[];
   v_total int; v_bw int; v_ids int; v_exact int; v_ins int; v_upper int;

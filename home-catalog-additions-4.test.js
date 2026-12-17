@@ -38,8 +38,16 @@ test('the pending SQL and recovery are generated from the reviewed rows, and sta
   assert.equal(fs.readFileSync(B4.FILE, 'utf8'), B4.build());
   assert.equal(fs.readFileSync(B4.RECOVERY_FILE, 'utf8'), B4.buildRecovery());
   const sql = fs.readFileSync(B4.FILE, 'utf8');
-  assert.match(sql, /k_fp_before  CONSTANT text := 'UNREAD';/, 'no production fingerprint has been read');
-  assert.match(sql, /IF k_fp_before = 'UNREAD' THEN\s+RAISE EXCEPTION/);
+  // The guard carries the fingerprint of the 2026-12-17 read-only production read, and re-computes it with
+  // exactly the algorithm that read used (row_to_json text, '|' delimiter, id::text COLLATE "C").
+  assert.equal(B4.BEFORE.fullFp, 'ae39e8d34880b94dda2c34c6d9843113');
+  assert.match(sql, /k_fp_before  CONSTANT text := 'ae39e8d34880b94dda2c34c6d9843113';/);
+  assert.match(sql, /SELECT md5\(string_agg\(row_to_json\(e\)::text, '\|' ORDER BY e\.id::text COLLATE "C"\)\) INTO v_fp FROM public\.exercises e;\s+IF v_fp IS DISTINCT FROM k_fp_before THEN\s+RAISE EXCEPTION/);
+  assert.doesNotMatch(sql, /jsonb|to_jsonb|row_to_json\(e\)::jsonb/, 'never a JSONB or differently delimited hash');
+  // The fingerprint is checked before the collision check and before any write.
+  assert.ok(sql.indexOf('IF v_fp IS DISTINCT FROM k_fp_before') < sql.indexOf('INSERT INTO public.exercises'));
+  // Without a recorded fingerprint the generator still fails closed.
+  assert.match(B4.build({ fullFp: B4.UNREAD }), /IF k_fp_before = 'UNREAD' THEN\s+RAISE EXCEPTION/);
   assert.equal(B4.BEFORE.md5, B4.md5Ids(C.map((e) => e.id)), 'the recorded 187-row md5 is the fixture');
   assert.equal(B4.BEFORE.total, C.length);
   assert.equal(B4.BEFORE.bodyweight, C.filter((e) => e.equipment === 'Bodyweight').length);
@@ -153,6 +161,11 @@ test('no new Program eligibility: nothing equipment-free, no Program, physical r
   }
   assert.deepEqual(ER.physicalRequirement(ROW['Cable Front Raise'].id).kind, 'unknown');
   assert.deepEqual(ER.physicalRequirement(ROW['Plate Front Raise'].id).kind, 'unknown');
+  // 'Plate' (owner review item 4) is a display string only: it normalizes exactly like the proposal's 'Other',
+  // gets no filter chip, and no home kit item can satisfy it (gym only, fail closed).
+  assert.equal(ES.normalizeEquipment('Plate'), ES.normalizeEquipment('Other'));
+  assert.ok(!EF.EQUIPMENT.some((o) => o.key === ES.normalizeEquipment('Plate')));
+  assert.equal(PV.canPerform(ROW['Plate Front Raise'].id, Object.keys(PV.ITEMS || {})), false);
   assert.deepEqual(ER.physicalRequirement(ROW['Cable Upright Row'].id).kind, 'unknown');
   assert.equal(PV.canPerform(ROW['Band Front Raise'].id, ['resistance_bands']), true);
   assert.equal(PV.canPerform(ROW['Band Upright Row'].id, ['resistance_bands']), true);

@@ -9,9 +9,9 @@
  *   REPLAY — exact 193-row post-state, all 6 byte-identical → verified no-op.
  *   Anything else aborts before any write.
  *
- * GUARD: the full-row fingerprint can only come from a fresh read-only production read
- * (row_to_json of every exercises row, ordered by id). Until that read is approved, done and recorded
- * in BEFORE.fullFp, the generated SQL carries the sentinel 'UNREAD' and FRESH always aborts.
+ * GUARD: the full-row fingerprint comes from a read-only production read (row_to_json of every exercises
+ * row, ordered by id), recorded in BEFORE.fullFp (2026-12-17). Without a recorded value the generated SQL
+ * carries the sentinel 'UNREAD' and FRESH always aborts.
  *
  *   node benchmarks/build-home-catalog-migration-4.js          # print
  *   node benchmarks/build-home-catalog-migration-4.js --write  # write both pending files
@@ -30,9 +30,12 @@ const RECOVERY_FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_4
 
 // Production as recorded after release 3 (migration 20261210183917, verified 2026-12-10): 187 rows, 64
 // Bodyweight, sorted-id md5 77ff364e…7c15 (equal to md5Ids of the 187-row fixture, checked by the tests).
-// fullFp: NOT READ. It must come from a fresh, approved read-only production query; until then the
-// sentinel makes FRESH abort, so this file can never be applied as generated.
-const BEFORE = { total: 187, bodyweight: 64, md5: '77ff364e3477aeb2761242c3a23a7c15', fullFp: null };
+// fullFp: read 2026-12-17 by an owner-approved, read-only production query (recorded on PR #216 and in the
+// handoff checkpoint), with exactly the algorithm the guard re-computes:
+//   SELECT md5(string_agg(row_to_json(e)::text, '|' ORDER BY e.id::text COLLATE "C")) FROM public.exercises e;
+// Same read: 187 rows, 64 Bodyweight, sorted-id md5 77ff364e…7c15. Any change to any column of any row since
+// that read makes FRESH abort; a new read means regenerating this file and re-approving it.
+const BEFORE = { total: 187, bodyweight: 64, md5: '77ff364e3477aeb2761242c3a23a7c15', fullFp: 'ae39e8d34880b94dda2c34c6d9843113' };
 const UNREAD = 'UNREAD';
 
 const md5Ids = (ids) => crypto.createHash('md5').update(ids.slice().sort().join(',')).digest('hex');
