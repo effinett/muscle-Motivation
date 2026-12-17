@@ -22,6 +22,17 @@ const S = require('./muscle-gain-home-phase5.js');
 const H = require('./muscle-gain-home.js');
 
 const DIR = path.join(__dirname, '..', 'supabase', 'pending');
+const MIGRATIONS = path.join(__dirname, '..', 'supabase', 'migrations');
+// All four migrations are APPLIED (p5_1–p5_3 and p5_4 on 2026-12-10; each stored statement was verified
+// equal to its file, read-only, 2026-12-17). An applied file lives in supabase/migrations under its
+// version and is history: it is never regenerated with different bytes. Recoveries stay in pending/.
+const APPLIED = {
+  'phase_439h_p5_1_program_routine_variants.sql': '20261210192956',
+  'phase_439h_p5_2_profiles_equipment.sql': '20261210193146',
+  'phase_439h_p5_3_routine_read_policy.sql': '20261210193455',
+  'phase_439h_p5_4_muscle_gain_home_variants.sql': '20261210212809'
+};
+const pathOf = (f) => (APPLIED[f] ? path.join(MIGRATIONS, APPLIED[f] + '_' + f) : path.join(DIR, f));
 const KEYS = Object.keys(S.PROGRAM_ROUTINE_IDS);
 const lit = (s) => "'" + s.replace(/'/g, "''") + "'";
 
@@ -604,20 +615,25 @@ function build() {
   return out;
 }
 
-module.exports = { DIR, FILES, build, rows, referencedExerciseIds };
+module.exports = { DIR, MIGRATIONS, APPLIED, pathOf, FILES, build, rows, referencedExerciseIds };
 
 if (require.main === module) {
   const built = build();
   const check = process.argv.includes('--check');
   let stale = 0;
   Object.keys(built).forEach((f) => {
-    const p = path.join(DIR, f);
+    const p = pathOf(f);
     if (check) {
       if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== built[f]) { console.log('stale: ' + f); stale++; }
+    } else if (APPLIED[f] && fs.existsSync(p) && fs.readFileSync(p, 'utf8') !== built[f]) {
+      // Applied history is never rewritten: a different build means the programming drifted
+      // from what production holds (for example a stale generator). Fix the source instead.
+      console.error('refused: ' + path.relative(process.cwd(), p) + ' is applied history and the build differs');
+      stale++;
     } else {
       fs.writeFileSync(p, built[f]);
       console.log('wrote ' + path.relative(process.cwd(), p));
     }
   });
-  if (check && stale) process.exit(1);
+  if (stale) process.exit(1);
 }

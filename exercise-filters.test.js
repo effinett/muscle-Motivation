@@ -631,12 +631,12 @@ const h4Ids = (name) => {
 };
 const H4_FREE = h4Ids('k_equipment_free');
 const H4_NOT_FREE = h4Ids('k_bodyweight_not_free');
-// Catalog release 3 (draft, PENDING — not applied): read the same two lists from the pending SQL.
+// Catalog release 3 (applied 2026-12-10 as 20261210183917): read the same two lists from its SQL.
 const MIGRATION_H5 = require('node:fs').readFileSync(require('node:path').join(__dirname,
-  'supabase/pending/phase_439h_home_catalog_additions_3.sql'), 'utf8');
+  'supabase/migrations/20261210183917_phase_439h_home_catalog_additions_3.sql'), 'utf8');
 const h5Ids = (name) => {
   const m = MIGRATION_H5.match(new RegExp('\\b' + name + ' +CONSTANT uuid\\[\\] := ARRAY\\[([^\\]]*)\\]::uuid\\[\\];'));
-  assert.ok(m, name + ' is declared in the release 3 pending migration');
+  assert.ok(m, name + ' is declared in the release 3 migration');
   return m[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
 };
 const H5_FREE = h5Ids('k_equipment_free');

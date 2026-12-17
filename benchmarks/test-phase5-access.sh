@@ -16,7 +16,9 @@ fail() { echo "FAIL  $1"; FAIL=1; }
 expect() { [ "$2" = "$3" ] && pass "$1 ($2)" || fail "$1: got '$2', expected '$3'"; }
 # Run SQL as a role with a JWT subject (in a rolled-back transaction).
 as() { $P -d $DB -c "begin; set local role $1; select set_config('request.jwt.claims','{\"sub\":\"$2\",\"role\":\"$1\"}',true) is null; $3; rollback;" | tail -1; }
-run() { $P -d $DB -f "$PEND/$1" 2>&1 | grep -E "NOTICE|ERROR" | sed 's/^psql:[^:]*:[0-9]*: //' | head -3; }
+# The four migrations are applied history (supabase/migrations/<version>_<name>); recoveries stay pending.
+src() { if [ -f "$PEND/$1" ]; then echo "$PEND/$1"; else ls "$REPO"/supabase/migrations/*_"$1"; fi; }
+run() { $P -d $DB -f "$(src "$1")" 2>&1 | grep -E "NOTICE|ERROR" | sed 's/^psql:[^:]*:[0-9]*: //' | head -3; }
 # A refusal must be an ERROR naming the reason, and must leave the database unchanged.
 STATE="select md5(coalesce((select string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\") from workout_templates w),'') || coalesce((select string_agg(polrelid::regclass::text||polname||polcmd::text||polpermissive::text||polroles::regrole[]::text||coalesce(pg_get_expr(polqual, polrelid),''), '|' order by 1) from pg_policy),'') || coalesce((select string_agg(table_name||column_name||udt_name, ',' order by table_name, column_name) from information_schema.columns where table_schema='public'),'') || coalesce((select string_agg(table_name||grantee||privilege_type, ',' order by 1) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated')),'') || coalesce((select string_agg(relname||relrowsecurity::text, ',' order by relname) from pg_class where relnamespace='public'::regnamespace and relkind='r'),'') || coalesce(to_regprocedure('mm_private.platform_routine_published(uuid)')::text,'-') || coalesce(to_regnamespace('mm_private')::text,'-') || coalesce((select string_agg(row_to_json(pf)::text, ',' order by id) from profiles pf),''))"
 refuse() {
@@ -41,7 +43,7 @@ dropdb -h /tmp -p 5433 --if-exists $DB; createdb -h /tmp -p 5433 $DB
 pg_dump -h /tmp -p 5433 -d d8 -t public.exercises --no-owner --no-acl | $P -d $DB >/dev/null
 $P -d $DB -f "$REPO/benchmarks/phase5-test-schema.sql" >/dev/null
 $P -d $DB -f "$REPO/benchmarks/phase5-test-rows.sql" >/dev/null
-echo "== files"; (cd "$PEND" && sha256sum phase_439h_p5_*.sql)
+echo "== files"; (cd "$REPO/supabase" && sha256sum migrations/*_phase_439h_p5_*.sql pending/phase_439h_p5_*_recovery.sql)
 expect "exercise catalog" "$($P -d $DB -c 'select count(*) from exercises')" 177
 GYM0=$($P -d $DB -c "$GYMFP"); OTHERWT0=$($P -d $DB -c "select md5(string_agg(row_to_json(w)::text,'|' order by id::text collate \"C\")) from workout_templates w")
 expect "policy text equals the reviewed production text" \
