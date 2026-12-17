@@ -5,6 +5,18 @@
 > a separate approval of the exact rows, the generated SQL and its recovery, and the code entries in
 > section 5. Rows: `benchmarks/catalog-proposal-4.js`. Synthetic validation: `catalog-proposal-4.test.js`.
 
+> **Amended 2026-12-17 (owner decisions on #214/#215), and superseded for implementation by #216.**
+> - Dumbbell Upright Row is **close**: its grip detail is `independent`, meaning independent hand paths.
+>   Treat it as direct only if equivalence is shown and reviewed.
+> - Plate Front Raise uses the equipment tag `Plate`.
+> - The Upright Row text asks for controlled execution and a comfortable range. It never asks anyone to
+>   go higher.
+>
+> `benchmarks/catalog-proposal-4.js` holds the same rows and text as #216's
+> `benchmarks/home-catalog-additions-4.js`. The test `catalog-proposal-4.test.js` checks that they
+> agree whenever release 4 is present. Where the text below says otherwise, the amendment wins. Release 4
+> still needs its own SQL approval.
+
 ## 1. The gap
 
 Front Raise (Dumbbell, Front Delts, isolation) and Upright Row (Barbell, Shoulders + Traps,
@@ -20,9 +32,9 @@ this proposal keeps it that way.
 |---|---|---|---|---|---|
 | 1 | Cable Front Raise | Cable | — (gym only) | **direct** to Front Raise | no |
 | 2 | Band Front Raise | Band | resistance bands | **close** (resistance: elastic) | yes |
-| 3 | Plate Front Raise | Other | — (gym only) | **close** (grip: two hands on one plate) | no |
+| 3 | Plate Front Raise | Plate | — (gym only) | **close** (grip: two hands on one plate) | no |
 | 4 | Cable Upright Row | Cable | — (gym only) | **direct** to Upright Row | no |
-| 5 | Dumbbell Upright Row | Dumbbell | dumbbells | **direct** to Upright Row | yes |
+| 5 | Dumbbell Upright Row | Dumbbell | dumbbells | **close** (grip: independent hand paths; amended 2026-12-17) | yes |
 | 6 | Band Upright Row | Band | resistance bands | **close** (resistance: elastic) | yes |
 
 None is equipment-free, and none is classified Bodyweight. Catalog 187 → 193 if all six are approved.
@@ -146,7 +158,7 @@ These checks run on a sandboxed copy of the real engine with the section 5 entri
 - **`exercise-core.js` `FAMILY_BY_NAME`:**
   - `cable front raise`, `band front raise` and `plate front raise` → `front-raise`
   - `cable upright row`, `dumbbell upright row` and `band upright row` → `upright-row`
-- **`exercise-core.js` `VARIANT_DETAIL_BY_NAME`:** `plate front raise` → `{ grip: 'plate' }`.
+- **`exercise-core.js` `VARIANT_DETAIL_BY_NAME`:** `plate front raise` → `{ grip: 'plate' }`; `dumbbell upright row` → `{ grip: 'independent' }` (amended).
 - **`exercise-requirements.js` `REQUIREMENTS`** (#214):
   - Band Front Raise and Band Upright Row: `[['resistance_bands']]`
   - Dumbbell Upright Row: `[['dumbbells']]`
@@ -159,7 +171,7 @@ These checks run on a sandboxed copy of the real engine with the section 5 entri
 ## 6. Needs a trainer decision
 
 1. Approve or reject each of the six rows, its text, and its class (section 2).
-2. Dumbbell Upright Row: is it *direct* (proposed) or *close* (freer hand path)?
+2. Dumbbell Upright Row: **decided 2026-12-17: close** unless direct equivalence is demonstrated and reviewed.
 3. Is Plate Front Raise worth adding at all? It is gym-only, and Cable Front Raise already covers
    the gym.
 4. Programming need. In the production Routine snapshot (`benchmarks/program-exercises-2026-12-06.json`)

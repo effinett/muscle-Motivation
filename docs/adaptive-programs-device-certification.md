@@ -6,6 +6,8 @@
 
 ## 0. Preconditions (owner gates)
 
+Isolation, fixture accounts, credentials and the ordered run sheet: `docs/adaptive-programs-qa-preview-plan.md`. A default Vercel preview talks to production (§1 there), so do not use one for these steps.
+
 - **Build:** a preview build of the integrated branch (#203 with #213 and #214) with
   `ADAPTIVE_EQUIPMENT_GATE = true` **in that preview only**. Production keeps both switches off.
   Flipping them for a preview, or pointing a preview at non-production data, needs the owner's approval.

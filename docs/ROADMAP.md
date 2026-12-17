@@ -1050,7 +1050,32 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     **no insertion approved**). Device certification steps: `docs/adaptive-programs-device-certification.md`
     (nothing certified yet). Activation still requires the owner gates already recorded (non-author access
     and denial on approved test data, real-device resume, rollback, partial-write recovery).
-  - **Phase 5 storage: PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
+    **Second round (owner grant 2026-12-17, after #213 merged at `b7fe6e9`). Still IN PROGRESS: nothing is
+    merged, applied or activated, and the flags stay OFF.**
+    - **#214:** four independent attributes: tag, physical requirement, ability and Program eligibility.
+      Unassisted Pistol Squat is in the No equipment filter (48) but stays outside the equipment-free Program
+      pool. Unknown requirements fail closed. All 187 rows were audited (48 none, 60 items, 6 apparatus,
+      73 unknown). Notes are derived from the requirements. Negative Chin-Up now needs a bar and a step.
+    - **#203, ramp:** an exposure counts only against the prescription recorded at Start, through a
+      proposed nullable `workouts.prescription` (`supabase/pending/phase_439h_p6_1_*`, **not applied**,
+      own approval). Until that column exists the count is 0. Calendar dates are validated, and duplicate
+      days resolve deterministically.
+    - **#203, optional sessions:** personalized wherever the Program authors a plan; otherwise labelled as the
+      validated standard session. Gym is offered only when the profile confirms a gym and the gym session
+      fits. A 2,080-combination matrix is tested.
+    - **#216 (draft, stacked on #214):** guarded catalog release 4 with the six Front Raise / Upright Row rows.
+      Dumbbell Upright Row is close. It is tested on a synthetic 193-row catalog. **SQL is not approved,
+      and it needs the live fingerprint read.**
+    - **#182:** reconciled; supersede it with a selective port (§4 of the reconciliation record).
+    - **QA preview:** a flags-on QA preview plan, planning only (`docs/adaptive-programs-qa-preview-plan.md`).
+    - **#180:** offline dependency assessment, planning only (`docs/offline-reliability-dependency-assessment.md`).
+  - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
+    p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
+    per handoff (aa). The 13 home Routines are private; nothing is published or activated. The repository still holds
+    main's stale p5_4 (`1c2ebbb2…`, never replay), and the five applied files (with release 3) remain in `pending/`.
+    Main's generator is pre-revision 4. See `docs/adaptive-programs-p182-reconciliation.md`, which recommends
+    superseding #177 and #182 with a selective port; that needs owner approval.
+    *The 2026-12-06 record follows:* **PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
     (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
     read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
     2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,

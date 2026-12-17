@@ -16,7 +16,12 @@ const { EXERCISE_CATALOG: C } = require('./benchmarks/exercise-fixtures.js');
 // The exercise-core entries the release would add, applied to a sandboxed copy of the real engine.
 const FAMILY_ADD = " 'cable upright row': 'upright-row', 'dumbbell upright row': 'upright-row', 'band upright row': 'upright-row'," +
   " 'cable front raise': 'front-raise', 'band front raise': 'front-raise', 'plate front raise': 'front-raise',";
-const DETAIL_ADD = " 'plate front raise': { grip: 'plate' },";
+const DETAIL_ADD = " 'plate front raise': { grip: 'plate' }, 'dumbbell upright row': { grip: 'independent' },";
+// Catalog release 4 (PR #216) is the guarded implementation of this proposal. Once its package is in the
+// repository, the "not yet anywhere" checks no longer apply and the two must agree instead.
+const R4_FILE = path.join(__dirname, 'benchmarks', 'home-catalog-additions-4.js');
+const R4 = fs.existsSync(R4_FILE) ? require(R4_FILE) : null;
+const SUPERSEDED = R4 ? 'superseded by catalog release 4 (#216): see the agreement test' : false;
 function patchedEngine() {
   let core = fs.readFileSync(path.join(__dirname, 'exercise-core.js'), 'utf8');
   const f1 = "'upright row': 'upright-row',", f2 = "'arnold press': { grip: 'rotating' },";
@@ -31,7 +36,7 @@ const NEW = C.concat(P.ROWS);
 const by = (n, cat = NEW) => { const e = cat.find((x) => x.name === n); assert.ok(e, n); return e; };
 const norm = (s) => ES.normalizeExerciseName(s);
 
-test('proposal only: no row is in the live catalog, the fixtures or any SQL', () => {
+test('proposal only: no row is in the live catalog, the fixtures or any SQL', { skip: SUPERSEDED }, () => {
   assert.equal(C.length, 187);
   const ids = P.ROWS.map((r) => r.id);
   ids.forEach((id) => assert.ok(!C.some((e) => e.id === id), id));
@@ -67,7 +72,7 @@ test('rows are valid, match their family vocabulary and duplicate nothing', () =
   assert.equal(new Set(all).size, all.length, 'no duplicates inside the proposal');
 });
 
-test('without the exercise-core entries the rows join no family (the release must ship them)', () => {
+test('without the exercise-core entries the rows join no family (the release must ship them)', { skip: SUPERSEDED }, () => {
   P.PROPOSED_SUITABILITY.filter((s) => /Front Raise/.test(s.to)).forEach((s) => {
     assert.equal(ES.classifySuitability(by(s.from), by(s.to)).class, 'not_replacement', s.to);
   });
@@ -97,7 +102,9 @@ test('with the proposed entries, each relationship is the one proposed, in both 
   const fr = E.SUB.findSubstitutions({ name: 'Front Raise', exerciseId: by('Front Raise').id }, NEW);
   assert.equal(JSON.stringify(fr.best.map((c) => c.name)), JSON.stringify(['Cable Front Raise', 'Band Front Raise', 'Plate Front Raise']));
   const ur = E.SUB.findSubstitutions({ name: 'Upright Row', exerciseId: by('Upright Row').id }, NEW);
-  assert.equal(JSON.stringify(ur.best.map((c) => c.name)), JSON.stringify(['Dumbbell Upright Row', 'Cable Upright Row', 'Band Upright Row']));
+  // Owner 2026-12-17: Dumbbell Upright Row is close (grip), so the direct Cable version leads, and the band
+  // version (same movement, elastic load) ranks before the grip change, by the engine's existing rule.
+  assert.equal(JSON.stringify(ur.best.map((c) => c.name)), JSON.stringify(['Cable Upright Row', 'Band Upright Row', 'Dumbbell Upright Row']));
 });
 
 test('containment: for all 187 existing exercises, the additions only join lists', () => {
@@ -136,4 +143,11 @@ test('requirements: three home versions, cable and plate stay gym-only, none equ
     [P.ID.BAND_FRONT_RAISE, P.ID.DUMBBELL_UPRIGHT_ROW, P.ID.BAND_UPRIGHT_ROW].sort());
   // A band-only home gains a front raise and an upright row; the reference kit already has dumbbells.
   assert.equal(PV.canPerform(by('Front Raise').id, ['resistance_bands']), false, 'today: nothing for a band-only home');
+});
+
+test('release 4, when present, implements exactly this proposal', { skip: R4 ? false : 'release 4 not in this tree' }, () => {
+  const strip = (r) => { const o = Object.assign({}, r); delete o.is_active; delete o.is_assisted; return o; };
+  assert.deepEqual(R4.ROWS.map(strip), P.ROWS.map(strip));
+  assert.deepEqual(R4.REQUIREMENT_ADDITIONS, P.PROPOSED_REQUIREMENTS);
+  assert.deepEqual(R4.SUITABILITY, P.PROPOSED_SUITABILITY.map((x) => ({ from: x.from, to: x.to, class: x.class })));
 });
