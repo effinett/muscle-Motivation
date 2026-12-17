@@ -2323,7 +2323,7 @@ not. Done together with the QA-10 audit (§10.17), which reviews the classificat
 **one comprehensive model**; every exercise added later receives its relationships and validation through
 the same model.
 
-**Status (2026-12-17): ranking IMPLEMENTED in a draft PR, awaiting review and merge (not live).** Within one
+**Status (2026-12-17): ranking IMPLEMENTED in draft PR #212, awaiting review and merge (not live).** Within one
 class, between same-family candidates: emphasis match, then fewer movement differences (angle/position,
 grip, stance, laterality, range, leverage, emphasis), then fewer other differences (difficulty, resistance
 type), then the metadata score. Variant details recorded where the name misses them (overhead and lying
