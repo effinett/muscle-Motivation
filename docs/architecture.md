@@ -380,6 +380,35 @@ loaded on `workout.html` AFTER `exercise-core.js` (reuses its `normalizeEquipmen
   metadata filter — never assigned a fabricated split/movement/equipment. This
   never weakens the Phase 4.2.1H lifecycle/ownership rules (the caller passes only
   the user's ACTIVE customs; archived/foreign customs are simply absent).
+- **Shared equipment requirements (`exercise-requirements.js`, 4.3.9H phase 6, owner-approved 2026-12-17; corrected the same day).**
+  The one requirement model. It keeps four attributes independent:
+  1. **Resistance type** — the catalog classification; *Bodyweight* is one (a pull-up is bodyweight and needs a bar).
+  2. **Physical requirements** — `physicalRequirement(id)` → `none` (the reviewed pool plus
+     `NO_EQUIPMENT_OUTSIDE_POOL`: today only the unassisted Pistol Squat) · `items` (home-kit
+     `REQUIREMENTS`, any-of lists of `program-variants.js` ITEMS) · `apparatus` (`APPARATUS`: six Bodyweight
+     rows with no reviewed home option — Dips, Box Jump, Back Extension, Inverted Row, Ab Wheel Rollout,
+     Single-Leg Hip Thrust — gym only) · `unknown` (everything else: barbell, cable, machine, Smith,
+     customs, unknown ids → gym only). Optional assistance (a band for a chin-up) is a separate exercise
+     row, never a requirement of the unassisted one.
+  3. **Difficulty / ability** — the catalog `difficulty` and `program-variants.js` `ABILITY_REQUIREMENTS`; never encoded here.
+  4. **Program eligibility** — the reviewed pool `EQUIPMENT_FREE_EXERCISE_IDS` (47, moved verbatim from
+     `exercise-filters.js`, alias `EQUIPMENT_FREE_PROGRAM_POOL`). It feeds equipment-free Programs, the
+     adaptive bodyweight setup and `canPerform` with no kit. Needing nothing never admits a row to it:
+     the Pistol Squat is in the general **No equipment** chip and nowhere else.
+  `REQUIREMENTS` moved verbatim from `program-variants.js` (which reads the same object) with one
+  correction: Negative Chin-Up is `[['pull_up_bar','step']]`, because its instructions start from a box or
+  stair. That only narrows eligibility, and the approved generated programming hash is unchanged. Tests
+  pin the table minus that key to main's bytes. Requirement notes are **derived**:
+  `noteFor(id, equipmentTag)` reads the gate, drops the item the tag already names, and returns null
+  when the tag alone is one approved option. A note therefore never claims more than the rule checks
+  (the old hand-written "bench or sturdy support" for Bench Dip was broader than the `flat_bench` rule).
+  Load order is before `exercise-filters.js` and `program-variants.js` (`workout.html`, `profile.html`);
+  if the module is missing, the pool and table are empty and everything fails closed. The picker's
+  **No equipment** chip (`no_equipment`, last in Equipment) uses `needsNoEquipment(row)` (48 today). It is
+  never true for customs or inactive rows and is OR'd with the other equipment chips. **Bodyweight** is
+  unchanged (64). Tests: `exercise-requirements.test.js` audits all 187, the four-attribute
+  independence, the picker, equipment-free Programs and search, Swap lists for the bodyweight and home
+  setups, customs, and fail-closed loads.
 - **Equipment-free Program sessions (`Live`, Phase 4.3.9B).** `isEquipmentFreeProgram(slug)`
   (Bodyweight Foundations only) and `isEquipmentFreeExercise(row)` are the ONE rule
   Swap and the manual picker share: an exercise qualifies only when it is in the

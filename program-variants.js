@@ -114,90 +114,15 @@
   }
 
   // ── Per-exercise requirements (R5), reviewed 2026-12-03 ──────────────────
-  // exercise_id → any-of [ all-of [items] ]. Exercises on the reviewed
-  // equipment-free allowlist (exercise-filters.js) need nothing and are not
-  // repeated here. Anything else that is absent is unavailable outside a full
-  // gym (fail closed): Inverted Row, Dips, Box Jump, Back Extension, Ab Wheel
-  // Rollout and Pistol Squat stay out until reviewed.
-  var DB = ['dumbbells'];
-  var REQUIREMENTS = freezeDeep({
-    // Dumbbells only
-    '5f9b8812-feca-4bbd-92ab-2df3a752ef39': [DB], // Arnold Press
-    'a3882f86-1868-4143-8a8b-494880366993': [DB], // Bicep Curl
-    '1815fccc-48d2-41f2-966a-8e67f8ee9fd6': [DB], // Concentration Curl
-    '6107df4c-5295-4268-9dc5-46e922ca9db9': [DB], // Dumbbell Romanian Deadlift
-    'c06a8a91-151b-428d-9144-9e9730ca4652': [DB], // Dumbbell Row (hand braced on the knee)
-    '3180d0e0-3cd1-4bed-b699-cf8cb9a4a2ac': [DB], // Dumbbell Shoulder Press
-    '9beb1336-4ba4-49bd-936d-f64abc0c94d9': [DB], // Dumbbell Shrug
-    '889e224a-c534-48b4-a5f8-55d8bada6af3': [DB], // Dumbbell Squat
-    'ced48a22-86f4-445c-a0c7-1e490791dbb4': [DB], // Farmer Carry
-    'd230aa81-cd32-42f5-9505-34855af61f04': [DB], // Front Raise
-    '72f1d568-5da2-4351-8bac-9656c99f3557': [DB], // Goblet Squat
-    'f19396bd-a73c-442e-a705-9439c6d5b575': [DB], // Hammer Curl
-    'd327531a-34fa-4ffa-a019-5bd03db30c57': [DB], // Lateral Raise
-    '1b4b6bf8-83df-4c8e-836a-48f1fea82d8d': [DB], // Overhead Tricep Extension
-    'd215f1b8-3c36-45d9-9767-0517b5f29232': [DB], // Rear Delt Fly
-    '38afdd22-387a-4b76-a895-e815ea24f28c': [DB], // Single-Leg Romanian Deadlift
-    '62d76b3c-e7ee-4cfe-871d-f302d0b6bf72': [DB], // Triceps Kickback
-    'ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88': [DB], // Walking Lunge
-    // Dumbbells + a bench (or a step where either works)
-    '1afc0077-569c-4120-aee3-18d821056a15': [['dumbbells', 'flat_bench']], // Dumbbell Press
-    'd4b9f7e6-06f3-4caf-aaee-977061ee9258': [['dumbbells', 'flat_bench']], // Dumbbell Fly
-    'd37f2707-82db-4e79-ae7f-e313bd805780': [['dumbbells', 'adjustable_bench']], // Incline Dumbbell Press
-    '1b45741b-4326-4158-ac56-ede5744d3e54': [['dumbbells', 'adjustable_bench']], // Chest-Supported Dumbbell Row
-    '820e77e6-ea59-4767-987f-618f6f7cfc01': [['dumbbells', 'adjustable_bench']], // Incline Dumbbell Curl
-    '0b493aa0-a10c-4b39-97c1-38a9ba394fab': [['dumbbells', 'adjustable_bench']], // Spider Curl
-    '19b2ab5c-b3ad-444c-8d44-a42b3700765a': [['dumbbells', 'flat_bench'], ['dumbbells', 'step']], // Bulgarian Split Squat
-    'eb94f2b0-c6a9-443c-a597-e56006fa3127': [['dumbbells', 'step'], ['dumbbells', 'flat_bench']], // Dumbbell Step-Up
-    // Bodyweight, but needs support (not on the equipment-free allowlist)
-    'b3661213-09f8-45bf-83fa-72edebca5001': [['flat_bench']], // Bench Dip
-    'eecf2677-57d4-4bc1-a0e9-bd3ffe59ab15': [['flat_bench'], ['step']], // Decline Push-Up (feet raised)
-    'c6b852dd-8773-4417-9244-b51989a308b1': [['flat_bench'], ['step']], // Incline Push-Up (hands raised)
-    '9daedcaa-e007-488f-8a4d-17957361b10e': [['pull_up_bar']], // Chin-Up
-    '39e89b3b-bc0c-4cf3-b78f-dff5fcdc6481': [['pull_up_bar']], // Pull-Up
-    '5df17fbb-fe7e-4a33-bc4b-a8be97e3d9e5': [['pull_up_bar']], // Hanging Knee Raise
-    'd06aa93c-276f-4b9e-ad8f-3477c96f4f4e': [['pull_up_bar']], // Hanging Leg Raise
-    // Bands
-    '2c6c689e-c443-4a2f-afc7-05aae25ff549': [['resistance_bands', 'door_anchor']], // Band Row
-    // Band Chest Press: anchored behind on a door, or the band wrapped behind the
-    // upper back (no anchor), as the Program pages promise (reconciled 2026-12-06).
-    '6d7b582c-02cd-4a69-9c4d-490c15a6abc2': [['resistance_bands', 'door_anchor'], ['resistance_bands']], // Band Chest Press
-    '7033cf0a-6ce8-4008-a698-b6e10fc497f2': [['resistance_bands']], // Band Bicep Curl
-    '4331a223-ad04-4b87-9f36-817ee2b8dea5': [['resistance_bands']], // Band Lateral Raise
-    '66255be0-4c5d-4ea1-9b75-02029ab88d4b': [['resistance_bands']], // Band Pull-Apart
-    '72f01eeb-6e45-4165-b575-154917a1aa8d': [['resistance_bands']], // Band Squat
-    'eb428a86-18d8-42cc-b7bf-f2808897bf74': [['resistance_bands', 'door_anchor']], // Band Triceps Extension (high-anchored pushdown)
-    '00ac1d4d-cb22-46ab-89ac-0fb1618110cc': [['resistance_bands']], // Standing Hip Abduction
-    // Other
-    '1d49b4cb-7006-4a4b-99ed-390d0f7c2072': [['kettlebell']], // Kettlebell Swing
-    // 4.3.9H phase 3 catalog additions (pending migration phase_439h_home_catalog_additions).
-    // The two bodyweight calf raises and Brisk Walk need nothing: they are on the
-    // equipment-free allowlist, not here.
-    '78e38f1f-b560-40e7-ac1d-770e56b2f96e': [DB], // Dumbbell Floor Press
-    'b3f2adba-39c3-44f2-bf28-899aabc2308d': [['resistance_bands', 'door_anchor']], // Band Lat Pulldown (anchor high)
-    'a3694127-7d5e-47e7-a3ed-2107972f94ee': [['dumbbells', 'flat_bench']], // Dumbbell Pullover
-    '2b6979a0-e50b-47ae-92db-a4c0b81d5c1d': [['sliders']], // Slider Leg Curl (bodyweight resistance, not equipment-free)
-    // Band Leg Extension: bands, the anchor fixed LOW, and a supported seat.
-    '39138948-2515-4918-8135-27e4cbfedcf8': [['resistance_bands', 'door_anchor', 'flat_bench'],
-                                             ['resistance_bands', 'door_anchor', 'sturdy_chair']],
-    '74914ea0-30e3-4852-91a2-194763d810f2': [DB], // Standing Dumbbell Calf Raise
-    '58a46efc-d166-47be-8b9e-2b26211e2e59': [DB], // Single-Leg Dumbbell Calf Raise
-    // 4.3.9H catalog release 2 (migration 20261205231336, live since 2026-12-05).
-    // Hamstring Walkout and Close-Grip Push-Up need nothing: equipment-free allowlist.
-    'a654e83f-dc8a-43d9-a860-2faa0ba9872b': [DB], // Dumbbell Bent-Over Row
-    '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover
-    '5a710af9-c11c-4ab3-91b9-7e12354d8260': [['dumbbells', 'flat_bench']], // Dumbbell Hip Thrust (upper back on a bench)
-    '1cd73169-7ed1-4a13-b07d-b664f2b97201': [['pull_up_bar', 'loop_band']], // Band-Assisted Chin-Up (a loop band, not any band)
-    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']], // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
-    // 4.3.9H catalog release 3 (DRAFT, migration not applied). The four equipment-free additions (Bent-Knee
-    // Calf Raise, Donkey Kick, Side-Lying Hip Abduction, Bodyweight Good Morning) need nothing: allowlist.
-    'a7631ecc-4ea3-475a-99ec-30f03f58020a': [DB], // Suitcase Carry
-    'b4b4da00-7f90-49fa-87b5-43fcd13540ec': [['resistance_bands', 'door_anchor', 'ankle_strap']], // Standing Band Hip Adduction (anchor LOW + ankle strap)
-    '868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a': [['step']], // Bodyweight Step-Up (a stable elevated surface; not equipment-free)
-    '9e8aa6e2-0ce5-4fa8-9b05-ce76c6714ca8': [['resistance_bands', 'door_anchor']], // Band Face Pull (anchor HIGH)
-    '75e29e34-abb8-4c5d-b1f0-f894a9777e0d': [['resistance_bands', 'door_anchor', 'ankle_strap']], // Band Glute Kickback (anchor LOW + ankle strap)
-    'b907586a-bbb3-4c22-b767-24ba009adf41': [DB]  // Floor Dumbbell Fly (floor, no bench)
-  });
+  // exercise_id → any-of [ all-of [items] ]. The table lives in
+  // exercise-requirements.js (moved verbatim 2026-12-17), the one requirement
+  // model shared with the picker and equipment-free Programs. Missing module →
+  // empty table → every non-free exercise is unavailable outside a full gym.
+  var REQUIREMENTS = (function () {
+    var r = (root && root.ExerciseRequirements) ||
+      (typeof require === 'function' ? (function () { try { return require('./exercise-requirements.js'); } catch (e) { return null; } })() : null);
+    return r && r.REQUIREMENTS ? r.REQUIREMENTS : freezeDeep({});
+  })();
 
   // Exercises that need a demonstrated ability, not just equipment (owner review
   // 2026-12-04). The engine never chooses one unless ctx.abilities records it;

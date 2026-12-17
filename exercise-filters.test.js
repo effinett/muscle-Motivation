@@ -508,10 +508,12 @@ test('CP4b: the Mobility chip exists once, last in Movement, and no prior chip c
     'isolation=Isolation', 'core=Core', 'mobility=Mobility'
   ]);
   assert.equal(EF.MOVEMENTS.filter((m) => m.label === 'Mobility').length, 1);
-  // Split and equipment vocabularies are untouched by CP4b.
+  // Split and equipment vocabularies are untouched by CP4b. The one later
+  // equipment addition is No equipment (owner-approved 2026-12-17), appended
+  // last so every earlier chip keeps its key, label and position.
   assert.deepEqual(EF.SPLITS.map((s) => s.key), ['push', 'pull', 'legs', 'upper', 'lower', 'full', 'core']);
   assert.deepEqual(EF.EQUIPMENT.map((e) => e.key),
-    ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'smith', 'kettlebell', 'band']);
+    ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'smith', 'kettlebell', 'band', 'no_equipment']);
   assert.deepEqual(EF.activeChips({ movements: ['mobility'] }),
     [{ category: 'movements', key: 'mobility', label: 'Mobility' }]);
 });
