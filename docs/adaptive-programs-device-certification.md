@@ -8,6 +8,18 @@
 
 Isolation, fixture accounts, credentials and the ordered run sheet: `docs/adaptive-programs-qa-preview-plan.md`. A default Vercel preview talks to production (§1 there), so do not use one for these steps.
 
+**Round 4 additions (2026-12-17), all owner gates:**
+
+- **Fail-closed environment boundary (#218) merged.** Without it a preview cannot be told apart from
+  production. With it, an unconfigured preview shows "not connected" and its API routes answer 503.
+- **Vercel Preview scope remediation done** (`docs/security/vercel-preview-security-plan.md`, steps 1–2
+  at least). Preview must hold no service role, no live Stripe and no paid AI before any device run.
+- **QA project and fixture accounts approved.** Fixture accounts must be listed in
+  `scripts/qa-fixture-accounts.json`, and `scripts/qa-preflight.js` must be green on the preview.
+- **For §7: atomic Start applied to the QA project** (`supabase/pending/phase_439h_p6_3_atomic_workout_start.sql`,
+  after p6_1, from #203). Without it the page falls back to the old multi-request Start, and §7's
+  "one workout" expectation is only as strong as the existing guards.
+
 - **Build:** a preview build of the integrated branch (#203 with #213 and #214) with
   `ADAPTIVE_EQUIPMENT_GATE = true` **in that preview only**. Production keeps both switches off.
   Flipping them for a preview, or pointing a preview at non-production data, needs the owner's approval.
@@ -127,8 +139,17 @@ iOS Safari, the iOS PWA and the Android PWA.
   duplicate exercises after reconnecting and reopening.
 - Tapping Start twice quickly creates one workout.
 
-**Automated:** the blocked-launch tests and partial-save guards (harness). **Device-only:** real
-radio loss and double taps.
+**Automated:**
+- the blocked-launch tests and partial-save guards (harness);
+- with p6_3, `benchmarks/test-p6_3-start.sh` (80 checks on disposable PostgreSQL 16):
+  - one transaction for workout, exercises and sets;
+  - a lost response retried with the same key returns the same workout;
+  - a concurrent two-device race creates one workout;
+  - malformed payloads write nothing;
+- `rep-range-flow.test.js` p6_3 cases (client retry and classification).
+
+**Device-only:** real radio loss and double taps. With p6_3 applied, also check that after a
+mid-Start loss and reconnect, reopening shows the one started workout (not "partly saved").
 
 ## 8. Offline logging and reconnect
 
@@ -141,7 +162,8 @@ radio loss and double taps.
 never silently drops it.
 
 **Device-only** (offline workout reliability is its own roadmap item; record the current behaviour
-honestly).
+honestly). The synthetic outbox prototype (#219: atomic local commit, opId dedupe, fenced cross-tab
+lease) is **not wired**. Its tests are evidence for the design only, never a pass for this step.
 
 ## 9. Equipment restrictions (Swap and picker)
 

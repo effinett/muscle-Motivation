@@ -1102,6 +1102,34 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **Approval-gated, still open:** every merge, migration, QA environment, Vercel Preview scope,
       branch-protection change and flag activation. The order is in §13; the next sequence is in the #179
       checkpoint.
+    **Fourth round: consolidation (owner authorization 2026-12-17, after #217 merged at `6a6af7d`).** Nothing
+    further is merged, applied, deployed or activated, and the flags stay OFF. Status by kind:
+    - **Draft PRs, all containing `main` and awaiting review:**
+      - **#203:** atomic Start (p6_3) and security-state replay checks on p6_1 and p6_2.
+      - **#216:** release 4; the original-row fingerprint is enforced in REPLAY and in every recovery state.
+      - **#218:** a fail-closed environment boundary on 18 pages and all 11 API routes.
+      - **#219:** a fenced sync lease.
+      - **#220:** the `main` ruleset proposal, the Vercel Preview plan and the p5 schema snapshot.
+      - **#221:** the Advanced day-splits review, not activated.
+      - **#215:** these documents.
+    - **Synthetic, on the integrated tree (main plus all seven):**
+      - `npm run verify` green: 4,275 passed, 16 skipped (14 live-USDA, 2 superseded by #216);
+      - p6_1: 61 checks; p6_2: 45; p6_3: 80; snapshot fidelity: 14;
+      - release 4 dry run: S0–S13;
+      - IndexedDB: 6 checks; QA boundary: 44 browser checks.
+      - Programming hash `6fa52db0…534f` and p5_4 `1b5bfc13…5b35` unchanged; 94 migration files, none modified.
+    - **Pending migrations, each needing its own approval:**
+      - release 4: `af2406a2…d60d`, recovery `c062106a…96e6`;
+      - p6_1: `e871bf38…bafd`, recovery `dd8374d3…9d8c`;
+      - p6_2: `0d04dca1…293d`, recovery `c3b2681b…4652`;
+      - p6_3: `8f8f5733…440e`, recovery `c00a07b6…ed44` (requires p6_1).
+    - **Findings recorded, not changed:**
+      - `main` has no required PR and no up-to-date rule; the docs are corrected (§2.2).
+      - Preview holds production secrets, which is exposure, not evidence of access
+        (`docs/security/vercel-preview-security-plan.md`).
+      - `TRUNCATE` is granted to `anon`/`authenticated` on three tables (`supabase/README.md`).
+      - #143's split Routines are private, so its `schedules.js` change would break sessions
+        (`docs/advanced-day-splits-review.md`).
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
