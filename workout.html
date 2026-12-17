@@ -1615,6 +1615,9 @@
 <!-- Shared exercise-discovery filters (Phase 4.2.1I) — split/movement/equipment
      membership + search-plus-filter composition for the picker. Loads after
      exercise-core (reuses its normalization/equipment vocab). -->
+<!-- Shared equipment requirements (4.3.9H phase 6): the equipment-free pool, home-kit
+     requirements and requirement notes. Loads before exercise-filters.js and program-variants.js. -->
+<script src="exercise-requirements.js"></script>
 <script src="exercise-filters.js"></script>
 <!-- Shared exercise-logging reliability core (Phase 4.2.1J) — ID-first logged
      identity (previous-performance/history/live-PR), chronological previous-
@@ -3754,7 +3757,10 @@
       '<button type="button" class="picker-item" data-name="' + esc(name) + '" data-id="' + esc(id || '') +
         '" onclick="selectExercise(this.dataset.name, this.dataset.id)">' +
         '<div class="picker-item-text"><div class="picker-item-name">' + esc(name) + '</div>' +
-        '<div class="picker-item-cat">' + esc(category || '') + (equipment ? ' · ' + esc(equipment) : '') + '</div></div>' +
+        '<div class="picker-item-cat">' + esc(category || '') + (equipment ? ' · ' + esc(equipment) : '') +
+          // A Bodyweight exercise that still needs a bar, bench or box says so (exercise-requirements.js).
+          (id && typeof ExerciseRequirements !== 'undefined' && ExerciseRequirements.noteFor(id)
+            ? ' · ' + esc(ExerciseRequirements.noteFor(id)) : '') + '</div></div>' +
         '<span class="picker-item-plus"><i data-lucide="plus" style="width:16px;height:16px;" aria-hidden="true"></i></span>' +
       '</button>' +
       // Phase 4.3.6J: a THIRD distinct control. Favorite toggles preference and

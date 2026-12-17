@@ -91,6 +91,7 @@
   // Equipment filter keys are exercise-core's normalized equipment vocabulary
   // (so 'smith' is distinct from 'machine', 'band' is Resistance Band). Only
   // types the catalog actually uses are exposed.
+  var NO_EQUIPMENT = 'no_equipment';
   var EQUIPMENT = [
     { key: 'barbell',    label: 'Barbell' },
     { key: 'dumbbell',   label: 'Dumbbell' },
@@ -99,7 +100,11 @@
     { key: 'bodyweight', label: 'Bodyweight' },
     { key: 'smith',      label: 'Smith Machine' },
     { key: 'kettlebell', label: 'Kettlebell' },
-    { key: 'band',       label: 'Resistance Band' }
+    { key: 'band',       label: 'Resistance Band' },
+    // Not a resistance type: "needs no equipment or apparatus" (owner-approved
+    // 2026-12-17). Membership is isEquipmentFreeExercise — the reviewed pool —
+    // so a pull-up (Bodyweight, needs a bar) is under Bodyweight but never here.
+    { key: NO_EQUIPMENT,  label: 'No equipment' }
   ];
 
   // Fast key→label lookups + category order for serialization/rendering.
@@ -278,8 +283,12 @@
       if (!mv || f.movements.indexOf(mv) === -1) return false;
     }
     if (f.equipment.length) {
+      // OR within the category: a resistance-type chip matches the row's
+      // classification; No equipment matches the reviewed equipment-free pool.
       var eq = getExerciseEquipment(ex);
-      if (!eq || f.equipment.indexOf(eq) === -1) return false;
+      var byType = !!eq && f.equipment.indexOf(eq) !== -1;
+      var byFree = f.equipment.indexOf(NO_EQUIPMENT) !== -1 && isEquipmentFreeExercise(ex);
+      if (!byType && !byFree) return false;
     }
     return true;
   }
@@ -478,50 +487,14 @@
    * that needs equipment through Swap or the manual picker. This section is the
    * ONE place that decides it; Swap and discovery both consume it.
    *
-   * The catalog's own equipment classification is necessary but not sufficient:
-   * Pull-Up, Dips, Bench Dip, Box Jump and others are stored as Bodyweight yet
-   * need a bar, bench or box. So an exercise qualifies only when it is BOTH
-   * classified bodyweight by getExerciseEquipment AND in the reviewed
-   * equipment-free pool: the 38 exercises approved for Phase 4.3.9B CP4d and
-   * guarded by migration 20261003000515 (its k_pool, in the same order), then
-   * the 3 approved for roadmap 4.3.9H phase 3 (owner, 2026-12-03: Standing and
-   * Single-Leg Bodyweight Calf Raise, Brisk Walk), recorded as k_equipment_free
-   * in migration phase_439h_home_catalog_additions. Every other
-   * Bodyweight-classified row is a reviewed exclusion: CP4d's 14, plus 4.3.9H's
-   * k_bodyweight_not_free (Slider Leg Curl: bodyweight resistance, but it needs
-   * sliders). A new catalog row is never admitted without review. */
-  var EQUIPMENT_FREE_EXERCISE_IDS = [
-    '784a0508-84c3-42a6-98b1-c00cc780e5cd', 'a1bb3980-ae49-48ce-a0b5-91bffd5daeda',
-    'dfb48ed7-a1b9-4dc3-91c2-eabf52c821ac', 'c3d81925-04dc-4caf-b5ef-5b42740028e8',
-    'b1f4c7a2-3e58-4d91-9c26-7a0d8e5f1b34', 'c320bf46-9f16-4483-bd2f-9ae9e88b7ad5',
-    'be4abe1a-93fa-4e87-9250-2627fe45ad3c', '9c8998ab-9713-43f4-940b-5f8feec39d3c',
-    'd3b6e9c4-5a7a-4f13-9e48-2c0f1a7b3d56', 'a224a468-28c0-4ba2-b6f9-c8a3f45d2147',
-    '694c48ac-9251-4fa7-bb25-23353048963c', 'ed45d50d-5411-4e47-8309-97314b94adfb',
-    'e3f12784-cf40-4aa5-ae41-6770416c4d1f', '97501496-7f81-4552-82ab-d3f326b8ff06',
-    'd2812c92-d4c6-420c-b2d9-d2c5757871c9', 'a7942454-736c-4d84-980d-39b40298a1b2',
-    'eee8a605-10d6-41ad-9b79-65d626b598db', 'ff15ede3-a361-415a-8e20-6a7244bad0b3',
-    'da2d9535-6e82-4790-84c9-8e1a0d549718', 'c2a5d8b3-4f69-4e02-8d37-1b9e0f6a2c45',
-    '7948f9c4-2ec1-432b-ad79-7f27c5961577', '53c57e39-51e9-42e5-991a-3357bd610b4a',
-    '6962172b-18eb-4def-88d3-acc67c62f9ce', '7fae5cd2-712d-4df2-982d-850091d10329',
-    '1b836b2c-af56-40a6-9afe-023c3ccd5361', '41fe1cb7-ffc7-48a0-8ad4-c0b4d46c0fa5',
-    '6d50c3a6-0dde-46e4-bc3a-508c2f358803', 'ead731d6-bfdd-4119-bd0b-bb3092457e69',
-    '44ebe984-c8e9-4842-8617-7f54f1179d2b', 'b2168db4-fb33-4dd0-a8e2-ab5fa81677e4',
-    '4b0b5faa-4704-4959-a550-c01de705a540', 'fd10bcf3-a09f-41fe-aca5-7996972d496f',
-    '04429fae-c385-47dd-91ec-7e1fe3a4a83c', 'a3ffb069-e0ea-4d01-a038-f9f72b1dd7fe',
-    '0d28f8c9-7485-4b0a-9552-b56cf3c556bf', '0b519d3f-6a32-4883-955c-ad9c87f7385f',
-    'c84d3609-cca3-4652-a1ee-b119105aac1a', 'e4015387-bed0-43e2-9129-4ca3c2b67414',
-    // 4.3.9H phase 3 (owner-approved 2026-12-03)
-    '67b27413-bf52-4b97-948b-6fe80dbfc8db', '87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3',
-    '445751b6-cf79-4253-ae21-92fbb71b1d57',
-    // 4.3.9H catalog release 2 (owner-approved 2026-12-04; live since 2026-12-05):
-    // Hamstring Walkout, Close-Grip Push-Up.
-    'c12c6fa0-e0cd-442f-8115-6ce0b8983ec2', 'b2993bba-0903-45e1-8754-f0cca728f47d',
-    // 4.3.9H catalog release 3 (DRAFT, not applied; same rule: an id not yet in the catalog matches
-    // nothing): Standing Bent-Knee Calf Raise, Bodyweight Donkey Kick, Side-Lying Hip Abduction,
-    // Bodyweight Good Morning. Bodyweight Step-Up needs a step and is a reviewed exclusion.
-    '1f5a3ef0-90b7-4838-ad92-fafbee193b7a', '5e8a4b0f-49f8-4934-baf6-5fef814b736f',
-    '52a4da76-6108-408d-a98a-ba1efdbc5b7f', '2330c564-65e0-4041-961d-5079b79592cc'
-  ];
+   * An exercise qualifies only when it is BOTH classified bodyweight by
+   * getExerciseEquipment AND in the reviewed equipment-free pool. The pool and
+   * its review history live in exercise-requirements.js (moved verbatim,
+   * 2026-12-17), the one requirement model every consumer shares. If that module
+   * is missing, the pool is empty and nothing qualifies (fail closed). */
+  var REQ = (root && root.ExerciseRequirements) ||
+    (typeof require === 'function' ? (function () { try { return require('./exercise-requirements.js'); } catch (e) { return null; } })() : null);
+  var EQUIPMENT_FREE_EXERCISE_IDS = REQ && Array.isArray(REQ.EQUIPMENT_FREE_EXERCISE_IDS) ? REQ.EQUIPMENT_FREE_EXERCISE_IDS.slice() : [];
   var EQUIPMENT_FREE_SET = Object.create(null);
   EQUIPMENT_FREE_EXERCISE_IDS.forEach(function (id) { EQUIPMENT_FREE_SET[id] = true; });
 
@@ -548,7 +521,7 @@
   var ExerciseFilters = {
     // vocabularies
     SPLITS: SPLITS, MOVEMENTS: MOVEMENTS, EQUIPMENT: EQUIPMENT, CATEGORIES: CATEGORIES,
-    SPLITLESS_PATTERNS: SPLITLESS_PATTERNS,
+    SPLITLESS_PATTERNS: SPLITLESS_PATTERNS, NO_EQUIPMENT: NO_EQUIPMENT,
     // membership
     getExerciseSplits: getExerciseSplits,
     getExerciseMovement: getExerciseMovement,

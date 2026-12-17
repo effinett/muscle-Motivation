@@ -380,6 +380,20 @@ loaded on `workout.html` AFTER `exercise-core.js` (reuses its `normalizeEquipmen
   metadata filter — never assigned a fabricated split/movement/equipment. This
   never weakens the Phase 4.2.1H lifecycle/ownership rules (the caller passes only
   the user's ACTIVE customs; archived/foreign customs are simply absent).
+- **Shared equipment requirements (`exercise-requirements.js`, 4.3.9H phase 6, owner-approved 2026-12-17).**
+  The one requirement model. *Bodyweight* is a resistance type (the catalog classification);
+  *equipment-free* means no equipment or apparatus is needed — a pull-up is bodyweight and needs a bar.
+  The module holds the reviewed equipment-free pool (`EQUIPMENT_FREE_EXERCISE_IDS`, moved verbatim from
+  `exercise-filters.js`) and the home-kit `REQUIREMENTS` (moved verbatim from `program-variants.js`; it
+  re-exports the same object), plus `NOTES`: a plain-language requirement note for each of the 17
+  catalog exercises classified Bodyweight that still need something (bar, bench, box, wheel, sliders;
+  Pistol Squat needs nothing but stays out of the pool as an advanced skill). Hashes of the moved
+  data are pinned to main `a6e2119`. Loaded before `exercise-filters.js` and `program-variants.js`
+  (`workout.html`, `profile.html`); if it is missing, the pool and table are empty and everything
+  fails closed. The picker gains a **No equipment** chip (`no_equipment`, last in Equipment; membership
+  is `isEquipmentFreeExercise`, OR with the other equipment chips), the **Bodyweight** chip is
+  unchanged (64 exercises), and a picker row shows the note. Tests: `exercise-requirements.test.js`
+  (all 187, Swap lists filtered by the bodyweight and home setups, fail-closed loads).
 - **Equipment-free Program sessions (`Live`, Phase 4.3.9B).** `isEquipmentFreeProgram(slug)`
   (Bodyweight Foundations only) and `isEquipmentFreeExercise(row)` are the ONE rule
   Swap and the manual picker share: an exercise qualifies only when it is in the
