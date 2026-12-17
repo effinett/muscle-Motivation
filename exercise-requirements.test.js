@@ -42,7 +42,9 @@ test('the pool moved verbatim; the requirement table moved verbatim except one d
 
 test('the Negative Chin-Up correction narrows eligibility only, and the approved programming is unchanged', () => {
   const H = require('./benchmarks/muscle-gain-home.js');
-  assert.equal(sha(H.generate()), '816941a1e3c1e6061bd96b59763dc425823ab2576587ec18947930c64ef22280');
+  // The owner-approved programming (#182 c934efc, applied as p5_4 20261210212809). Corrected 2026-12-17:
+  // this test first pinned 816941a1…, which is main's older pre-revision-4 draft, not the approved baseline.
+  assert.equal(sha(H.generate()), '6fa52db0ce612f3cb2d47ce7f4179c58ada2045e4f6654616ff3fd290216534f');
   assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar']), false, 'a bar alone is no longer enough');
   assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar', 'step']), true);
   assert.equal(ER.noteFor(NEG_CHIN, 'Bodyweight'), 'Needs a pull-up bar and a step or sturdy box.');

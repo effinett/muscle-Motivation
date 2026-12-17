@@ -23,7 +23,9 @@ const crypto = require('node:crypto');
 const { ROWS, EQUIPMENT_FREE_IDS, BODYWEIGHT_NOT_FREE_IDS, ALIAS_DROPS, TEXT_UPDATES } = require('./home-catalog-additions-3.js');
 const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
 
-const FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_439h_home_catalog_additions_3.sql');
+// Applied 2026-12-10 as 20261210183917 (production statement verified equal to this file, read-only
+// 2026-12-17): the migration lives in supabase/migrations under its version; the recovery stays pending.
+const FILE = path.join(__dirname, '..', 'supabase', 'migrations', '20261210183917_phase_439h_home_catalog_additions_3.sql');
 const RECOVERY_FILE = path.join(__dirname, '..', 'supabase', 'pending', 'phase_439h_home_catalog_additions_3_recovery.sql');
 
 // Production, read-only 2026-12-10 15:2x UTC (version 20261205231336 is the latest): 177 rows, 59

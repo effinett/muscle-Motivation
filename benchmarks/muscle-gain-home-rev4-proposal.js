@@ -5,9 +5,9 @@
  * length) across the full matrix, lists every session that changes, and records
  * the trim re-orderings that were evaluated and why each was or was not adopted.
  *
- * For the owner's approval. Nothing here changes revision 3, which p5_4 embeds,
- * until revision 4 is approved; then the default switches and the Phase 4
- * package and p5_4 are regenerated.
+ * Approved 2026-12-06 (subject to the owner's final review of the trade-offs):
+ * revision 4 is the default and what p5_4 embeds; revision 3 is reproduced with
+ * generate({ revision: 3 }) for this comparison only.
  *
  *   node benchmarks/muscle-gain-home-rev4-proposal.js           print
  *   node benchmarks/muscle-gain-home-rev4-proposal.js --write   write the doc
@@ -58,7 +58,7 @@ function withMoves(moves) {
 }
 
 function sessionDiffs() {
-  const r3 = H.generate(), r4 = H.generate({ revision: 4 });
+  const r3 = H.generate({ revision: 3 }), r4 = H.generate({ revision: 4 });
   const out = [];
   for (const len of [30, 45, 60, 90]) for (const key of H.SESSION_KEYS) for (const [kit, items] of Object.entries(KITS)) {
     for (const exp of ['beginner', 'intermediate']) {
@@ -73,7 +73,7 @@ function sessionDiffs() {
 }
 
 function report() {
-  const r3 = M.run({}), r4 = M.run({ revision: 4 });
+  const r3 = M.run({ revision: 3 }), r4 = M.run({ revision: 4 });
   const ramp4 = M.run({ revision: 4, ramp: true });
   const t3 = tally(r3), t4 = tally(r4);
   const L = [];
@@ -81,12 +81,12 @@ function report() {
   const over = (r) => r.results.filter((x) => x.maxOver > 0).length;
   p('# Phase 4 revision 4 proposal: never over the selected length (Muscle Gain home)');
   p();
-  p('> **Generated** by `node benchmarks/muscle-gain-home-rev4-proposal.js --write`. **For the owner\'s approval.**');
+  p('> **Generated** by `node benchmarks/muscle-gain-home-rev4-proposal.js --write`. **For the owner\'s approval.** Approved 2026-12-06, subject to the owner\'s final review of the');
+  p('> coverage and volume trade-offs (§1, §3; the hamstring week first). Revision 4 is now the default and what p5_4 embeds.');
   p('> Owner decision 2026-12-06 (PR #173, option B): never exceed the selected estimated duration; re-author the');
   p('> affected 30- and 45-minute plans prioritising essential movements, appropriate rest and weekly muscle');
   p('> coverage, without forcing volume or movement patterns into a workout to satisfy a benchmark. Revision 3');
-  p('> stays the default (and what p5_4 embeds) until this is approved; then the Phase 4 package and p5_4 are');
-  p('> regenerated. Ability gating applies to every experience level in both revisions (engine, 2026-12-06).');
+  p('> remains reproducible with `generate({ revision: 3 })` for this comparison only. Ability gating applies to every experience level in both revisions (engine, 2026-12-06).');
   p();
   p('## 1. Result');
   p();
@@ -117,7 +117,8 @@ function report() {
   p();
   p('**Reading it.** Revision 3 used up to 2 minutes past the length to keep one more accessory; revision 4');
   p('trims it, so most new flags are an accessory muscle (triceps, calves, quads isolation, core) a little below');
-  p('the gym week at 30–60 minutes. No essential lift is cut or taken below its minimum sets, and rest is');
+  p('the gym week at 30–60 minutes. The 2- and 3-day 30-minute plans lower selected per-session floors');
+  p('to two sets to retain hamstring work; all applicable floors are enforced and rest is');
   p('unchanged. The gym comparison week is built with the same 2-minute tolerance as the live gym plans, so part');
   p('of each gap is the gym week itself running over; the separate gym review (§4) would narrow it.');
   p();
@@ -125,7 +126,9 @@ function report() {
   p();
   p('Every session whose exercises or sets differ between the revisions, for the reference kit (C) and');
   p('dumbbells only (A), beginner and intermediate. Rest, exercise choice and order are unchanged; only what');
-  p('the length plan trims to fit differs. Estimated minutes in brackets.');
+  p('the length plan trims to fit differs. Estimated minutes in brackets. Full-body examples here use');
+  p('the three-day frequency; the two-day short-week correction is reviewed separately in');
+  p('`docs/adaptive-programs-short-week-correction.md`.');
   p();
   const diffs = sessionDiffs();
   p('| Length | Session | Kit | Level | Revision 3 | Revision 4 |');
@@ -133,7 +136,7 @@ function report() {
   diffs.forEach((d) => p('| ' + d.len + ' | ' + d.key + ' | ' + d.kit + ' | ' + d.exp + ' | ' + d.fa + ' (' + d.a.estimateMin + ') | ' + d.fb + ' (' + d.b.estimateMin + ') |'));
   p();
   p('**' + diffs.length + ' session variants change**, ' + diffs.filter((d) => d.len <= 45).length + ' of them at 30 or 45 minutes.');
-  p('Revision 4 never adds an exercise or a set, and never shortens rest.');
+  p('The corrected 30-minute plans retain hamstring work by redistributing sets; rest is not shortened.');
   p();
   p('## 3. Re-orderings evaluated (not adopted)');
   p();
@@ -158,13 +161,15 @@ function report() {
   p('- **Lunge** (6 days × 30): quads and glutes are trained by the squat and the hinge every leg day.');
   p('- **Overhead press** (4 days × 30, some kits): shoulders keep the lateral raise and pressing; back volume is kept instead.');
   p('- **Core** (2–3 days × 30, some kits): the essentials fill the 30 minutes; core returns at 45.');
-  p('- **Isolation** (3 days × 30): a hamstring accessory; the hinge still trains the hamstrings.');
+  p('- **Hamstrings** (2–3 days × 30): proposed short-week floors reserve time for a hinge or curl.');
+  p('  The change and its weekly volume trade-offs require owner review; calves may still be absent.');
   p('- **Carry** (3 days × 45): the Farmer Carry is the first trim of its session in both revisions; at 45 minutes it no longer fits.');
   p();
-  p('## 4. Decision requested');
+  p('## 4. Decision');
   p();
-  p('Approve revision 4 as the Muscle Gain home workouts. On approval: the default switches to revision 4, the');
-  p('Phase 4 review package and p5_4 are regenerated, and p5_4\'s approval is requested with its new fingerprint.');
+  p('Approved 2026-12-06 as the Muscle Gain home workouts, subject to the owner\'s final review of the trade-offs');
+  p('above. The default is now revision 4, the Phase 4 review package and p5_4 are regenerated, and p5_4\'s');
+  p('approval is requested with its new fingerprint once that review is done.');
   p('Strict duration becomes the standard for future Programs; the live gym Muscle Gain plans (2-minute');
   p('tolerance) get a separate review and are not changed.');
   p();

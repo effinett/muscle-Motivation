@@ -5,9 +5,9 @@ customer data, no auth users and no credentials.
 
 | Path | What it is |
 |---|---|
-| `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. |
+| `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. **Behind production by p5_1–p5_3** (see "Applied history recorded 2026-12-17"). |
 | `schema/baseline-pre-2026-06-09.sql` | Objects created before migration tracking began (`profiles`, `handle_new_user` + `on_auth_user_created`, `rls_auto_enable` + `ensure_rls`). Only needed to replay history. |
-| `migrations/` | The 88 migrations applied to production (as of 2026-12-05), with their original version numbers. History, not a rebuild script — see below. |
+| `migrations/` | The 94 migrations applied to production (as of 2026-12-17, equal to production's 94 history entries), with their original version numbers. History, not a rebuild script — see below. |
 
 ## Rebuild the structure on a new Supabase project
 
@@ -49,13 +49,14 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
 ## Why the migrations are not a rebuild script
 
 Replaying `baseline` + `migrations/` in order rebuilds the same structure (verified),
-but twenty-two migrations are guarded **data** migrations that assert production row state
+but twenty-five migrations are guarded **data** migrations that assert production row state
 and deliberately abort on an empty database; they contain no structural changes:
 `20260825142638`, `20260904042551`, `20260920231151`, `20260929030347`, `20260930032337`,
 `20261002024350`, `20261002173108`, `20261003000515`, `20261005041336`, `20261116183238`,
 `20261117192044`, `20261117204221`, `20261118005437`,
 `20261118044157`, `20261118052821`, `20261119070922`, `20261126182616`, `20261129053249`, `20261129061351`,
-`20261130153827`, `20261204142333`, `20261205231336`.
+`20261130153827`, `20261204142333`, `20261205231336`, `20261125200034`, `20261210183917`,
+`20261210212809`.
 
 `20261002173108` (`phase_439b_cp4c_bodyweight_guidance_pike_lean`) updates the exercise
 JSON arrays of two Bodyweight Foundations Routines (Full Body A and B) under exact-state
@@ -230,3 +231,34 @@ text applied (sha256 `15a31cae…`, matched against `supabase_migrations.schema_
 applying), which is why its first line still reads "PENDING — not applied". Release record:
 `docs/adaptive-programs-catalog-release-2.md` §10. Recovery:
 `pending/phase_439h_home_catalog_additions_2_recovery.sql`. Data only.
+
+### Applied history recorded 2026-12-17 (repository files only)
+
+Six migrations were applied to production but their files had not been moved here. A read-only production
+check on 2026-12-17 compared each stored statement with the file below: equal after removing leading SQL
+line comments, surrounding whitespace and an optional final semicolon. Every file keeps its exact historical
+bytes, comments included (some first lines still read "PENDING — not applied", as release 1 and 2 do). No
+migration was re-run, edited or regenerated; the repository move changes nothing in any database.
+
+| Version | File | sha256 | Source of the bytes | Kind |
+|---|---|---|---|---|
+| `20261125200034` | `20261125200034_phase_439l_advanced_day_splits.sql` | `ac1081e0…d757` | PR #143 `d9a150c` (unmerged); stored statement md5 `2c224f8fc049c7a3beaa9b3753adaa5b` equals the md5 of this file with surrounding whitespace trimmed | data: 18 private Advanced Routines + 18 links |
+| `20261210183917` | `20261210183917_phase_439h_home_catalog_additions_3.sql` | `8a87219b…66c3` | main (was `pending/`) | data: catalog release 3 |
+| `20261210192956` | `20261210192956_phase_439h_p5_1_program_routine_variants.sql` | `7d4feb78…434a` | main (was `pending/`) | **structure**: `program_routine_variants`, `mm_private` |
+| `20261210193146` | `20261210193146_phase_439h_p5_2_profiles_equipment.sql` | `99a31f29…9d10` | main (was `pending/`) | **structure**: `profiles.equipment` |
+| `20261210193455` | `20261210193455_phase_439h_p5_3_routine_read_policy.sql` | `a7489f1f…1734` | main (was `pending/`) | **policy**: `workout_templates_select` second read path |
+| `20261210212809` | `20261210212809_phase_439h_p5_4_muscle_gain_home_variants.sql` | `1b5bfc13…5b35` | PR #182 `c934efc` (the approved payload) | data: 13 private home Routines + 13 variants |
+
+- **Stale payload removed:** main's `pending/phase_439h_p5_4_muscle_gain_home_variants.sql` (`1c2ebbb2…`) was
+  the older, un-revised draft and was never applied. It is deleted; never recreate or replay it.
+  `benchmarks/build-muscle-gain-home-phase5.js` now writes into this folder and refuses to overwrite an applied
+  file with different bytes.
+- **Recoveries stay in `pending/`, unapplied:** release 3 and p5_1–p5_4.
+- **Day splits (`20261125200034`):** the routines exist in production, but #143's `schedules.js` change is not
+  merged, so Advanced Muscle and Advanced Home Strength still schedule only the four Upper/Lower sessions and the
+  18 private Routines are unused. Whether to ship that mapping is a separate product decision.
+- **Not yet in `schema/current-schema.sql`:** the structure of p5_1, p5_2 and p5_3. Their grant lines depend on
+  the live catalog's default privileges, so they are not written here by hand. Regenerating the snapshot needs a
+  read-only catalog read of `program_routine_variants`, `mm_private.platform_routine_published(uuid)`,
+  `profiles.equipment` and the `workout_templates_select` policy. Until then the snapshot describes production as
+  of `20261205231336` plus the data-only migrations after it.
