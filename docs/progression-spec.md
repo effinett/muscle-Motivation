@@ -143,7 +143,7 @@ A plateau means the user has had enough chances to progress at this load.
 
 **Unchanged:** double-progression gate (`minReps ≥ high` → increase, reset to
 `low`), in-range hold + rep nudges, `incomplete` branch (completed < target →
-hold, keep target count), most-common/heavier-tie base selection, nearest-5
+hold, keep target count; amended 2026-12-17 below), most-common/heavier-tie base selection, nearest-5
 rounding, bodyweight handling.
 
 ---
@@ -240,7 +240,7 @@ all prior sessions.
 | Bodyweight exercise | Weight blank; reps blank; set count still pre-created |
 | Increase lands on unloadable number | Pre-fill rounded value; user edits once |
 | `deloadSuggested` | Weight held; badge + one-tap drop to `deloadWeight` |
-| Last session incomplete (sets < target) | `hold`, keep target set count |
+| Last session incomplete (completed < the set count THAT session prescribed; legacy rows with no saved target: < today's target) | `hold`, keep today's target set count |
 | Last session pyramided/mixed weights | Engine uses most-common/heavier base |
 | Below floor, single session | `hold` (no auto-reduce) |
 | Resume in-progress workout | No pre-fill, no overwrite |
@@ -293,3 +293,25 @@ all prior sessions.
 - Resume → values preserved.
 - Finish → only sets with reps contribute to history/PRs.
 - Regression spot-check: program launch, dashboard launch, discard, history.
+
+---
+
+## Amendment 2026-12-17 — judge the last session by its own prescription
+
+Owner-approved (PR #179 handoff 2026-12-17). `analyze()` decides whether the last
+session was finished by comparing its completed sets with **the set count that
+session prescribed** (`workout_exercises.target_sets`, carried as
+`history[i].targetSets`), not with today's target. A 4.3.9G length choice can
+prescribe 2 sets one day and 4 the next; a finished 2-set day at the top of the
+range now earns the normal increase, and today keeps its own 4-set prescription.
+
+- **Legacy rows** (no saved target) keep the previous rule: today's target is the
+  bar. Completeness is never inferred without the saved prescription.
+- **Longer → shorter:** 3 of 4 prescribed is unfinished even if today asks for 3.
+- **Unchanged:** the progression strategy (double progression, rep nudges), load
+  steps, the plateau/decline rules (which already read saved targets), set-count
+  resolution and the duration model. No sets are added.
+- **Parity:** across 200,000 seeded inputs the result differs from the previous
+  engine only when the newest session's saved target differs from today's.
+  Tests: `progression-historical-prescription.test.js`.
+
