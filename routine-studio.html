@@ -116,10 +116,34 @@
 
     <div id="gate" class="gate">Checking access…</div>
 
+    <!-- Two-step verification (security remediation PR C). Shown only after the
+         server has said this account IS an author but the session is not aal2. -->
+    <div id="mfa" hidden>
+      <div class="label">Two-Step Verification</div>
+      <div class="card">
+        <p id="mfaIntro" style="margin-top:0"></p>
+        <div id="mfaEnroll" hidden>
+          <img id="mfaQr" alt="Authenticator setup QR code" width="180" height="180"
+               style="background:#fff;border-radius:8px;padding:8px;display:block;margin:8px 0" />
+          <p class="sub" style="margin-bottom:12px">Can't scan it? Enter this key in the app:
+            <code id="mfaSecret" style="overflow-wrap:anywhere"></code></p>
+        </div>
+        <div id="mfaChoose" hidden>
+          <div class="field"><label for="mfaFactor">Authenticator</label><select id="mfaFactor"></select></div>
+        </div>
+        <div class="field"><label for="mfaCode">6-digit code from your authenticator app</label>
+          <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
+        <div class="btns"><button class="btn-primary" id="mfaGo" onclick="mfaSubmit()">Verify</button></div>
+        <p id="mfaMsg" class="sub" style="margin:10px 0 0"></p>
+      </div>
+    </div>
+
     <div id="studio" hidden>
       <div class="label">Platform Routines</div>
       <div id="list"><div class="empty">Loading…</div></div>
       <div class="btns"><button class="btn-primary" onclick="newDraft()">New Draft</button></div>
+      <div class="btns"><button class="btn-ghost" id="mfaBackupBtn" onclick="mfaAddBackup()">Add Backup Authenticator</button></div>
+      <p class="sub" id="mfaFactorNote"></p>
 
       <div id="editor" hidden>
         <div class="label">Edit Routine</div>
@@ -172,9 +196,11 @@
 <script src="supabase.js"></script>
 <script src="routine-core.js"></script>
 <script src="routine-lifecycle.js"></script>
+<script src="admin-mfa.js"></script>
 <script>
 /* No privileged value lives in this file. The allowlist is server-only; this
    page merely calls the API and renders whatever it is allowed to see. */
+watchSignedOut();
 var current = null;
 var token = null;
 
@@ -368,23 +394,125 @@ function doUnpublish() {
     });
 }
 
+/* ── two-step verification (security remediation PR C) ──────────────────────
+   The server is the control: /api/routine-admin refuses any author whose session
+   is not aal2. This UI only helps an author get there. Lost device: a project
+   owner removes the factor in the Supabase dashboard (Authentication → Users →
+   the user → MFA factors), then the author enrolls again here. Add a backup
+   authenticator while signed in to avoid that. */
+var mfaState = null;   // { mode: 'challenge'|'enroll', factorId, backup }
+
+function mfaShow(intro) {
+  document.getElementById('gate').hidden = true;
+  document.getElementById('studio').hidden = true;
+  document.getElementById('mfa').hidden = false;
+  document.getElementById('mfaIntro').textContent = intro;
+  document.getElementById('mfaMsg').textContent = '';
+  document.getElementById('mfaCode').value = '';
+}
+
+async function mfaEnroll(backup) {
+  var e = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: AdminMfa.friendlyName() });
+  if (e.error || !e.data) throw e.error || new Error('enroll failed');
+  mfaState = { mode: 'enroll', factorId: e.data.id, backup: !!backup };
+  document.getElementById('mfaChoose').hidden = true;
+  mfaShow(backup
+    ? 'Scan this code with a second authenticator app (for example on another phone), then enter the 6-digit code it shows.'
+    : 'Admin actions need two-step verification. Scan this code with an authenticator app (Google Authenticator, 1Password, Authy…), then enter the 6-digit code it shows.');
+  document.getElementById('mfaQr').src = e.data.totp.qr_code;
+  document.getElementById('mfaSecret').textContent = e.data.totp.secret;
+  document.getElementById('mfaEnroll').hidden = false;
+}
+
+async function startMfa() {
+  var f = await supabaseClient.auth.mfa.listFactors();
+  if (f.error) throw f.error;
+  var p = AdminMfa.plan(f.data);
+  if (p.mode === 'challenge') {
+    var picker = document.getElementById('mfaFactor');
+    picker.replaceChildren();
+    p.factors.forEach(function (factor, i) {
+      picker.add(new Option(factor.friendly_name || ('Authenticator ' + (i + 1)), factor.id));
+    });
+    document.getElementById('mfaChoose').hidden = p.factors.length < 2;
+    mfaState = { mode: 'challenge' };
+    document.getElementById('mfaEnroll').hidden = true;
+    mfaShow('Enter the 6-digit code from your authenticator app to continue.');
+    return;
+  }
+  for (var i = 0; i < p.staleIds.length; i++) {
+    await supabaseClient.auth.mfa.unenroll({ factorId: p.staleIds[i] });   // abandoned, never verified
+  }
+  await mfaEnroll(false);
+}
+
+async function mfaSubmit() {
+  var code = document.getElementById('mfaCode').value.trim();
+  var msg = document.getElementById('mfaMsg');
+  if (!AdminMfa.validCode(code)) { msg.textContent = 'Enter the 6-digit code.'; return; }
+  var btn = document.getElementById('mfaGo');
+  btn.disabled = true;
+  try {
+    var factorId = mfaState.mode === 'challenge' ? document.getElementById('mfaFactor').value : mfaState.factorId;
+    var r = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: factorId, code: code });
+    if (r.error) { msg.textContent = 'That code didn’t work. Check the time on your phone and try the newest code.'; return; }
+    document.getElementById('mfa').hidden = true;
+    document.getElementById('mfaEnroll').hidden = true;
+    document.getElementById('mfaQr').removeAttribute('src');
+    document.getElementById('mfaSecret').textContent = '';
+    mfaState = null;
+    await boot();
+  } catch (e) {
+    msg.textContent = 'Could not verify right now. Try again.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function mfaAddBackup() {
+  try { await mfaEnroll(true); }
+  catch (e) { alert('Could not start backup setup. Try again.'); }
+}
+
+async function showFactorNote() {
+  try {
+    var f = await supabaseClient.auth.mfa.listFactors();
+    var n = (f.data && f.data.totp ? f.data.totp : []).filter(function (x) { return x.status === 'verified'; }).length;
+    document.getElementById('mfaFactorNote').textContent = n > 1
+      ? n + ' authenticators set up.'
+      : 'One authenticator set up. Add a backup so a lost phone can’t lock you out.';
+  } catch (e) { /* informational only */ }
+}
+
+async function boot() {
+  var { data } = await supabaseClient.auth.getSession();
+  if (!data || !data.session) { location.href = 'auth.html'; return; }
+  token = data.session.access_token;
+  // The server decides. A non-author simply gets 403 and sees nothing; an
+  // author without two-step verification gets 403 mfa_required.
+  var probe = await api('list');
+  if (AdminMfa.isMfaRequired(probe)) { await startMfa(); return; }
+  if (probe.status === 403) {
+    document.getElementById('gate').textContent =
+      'This account is not a platform author.';
+    return;
+  }
+  if (!probe.ok) {
+    document.getElementById('gate').textContent = 'Could not verify access.';
+    return;
+  }
+  document.getElementById('gate').hidden = true;
+  document.getElementById('studio').hidden = false;
+  renderList((probe.body && probe.body.routines) || []);
+  showFactorNote();
+}
+
 window.addEventListener('load', function () {
   (async function () {
     try {
-      var { data } = await supabaseClient.auth.getSession();
-      if (!data || !data.session) { location.href = 'auth.html'; return; }
-      token = data.session.access_token;
-      // The server decides. A non-author simply gets 403 and sees nothing.
-      var probe = await api('list');
-      if (probe.status === 403) {
-        document.getElementById('gate').textContent =
-          'This account is not a platform author.';
-        return;
-      }
-      document.getElementById('gate').hidden = true;
-      document.getElementById('studio').hidden = false;
-      renderList((probe.body && probe.body.routines) || []);
+      await boot();
     } catch (e) {
+      document.getElementById('gate').hidden = false;
       document.getElementById('gate').textContent = 'Could not verify access.';
     }
   })();

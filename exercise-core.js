@@ -846,9 +846,10 @@
    * that two exercises are the same movement. Pure and symmetric. */
   var SUITABILITY_CLASSES = ['direct', 'close', 'related', 'not_replacement'];
 
-  // Reviewed: a variant that deliberately shortens the range of motion. Used to
-  // mark a meaningful difference and as a late tie-break, never as a reason to
-  // override equipment, experience or suitability.
+  // Reviewed: a variant that deliberately shortens the range of motion. It marks a
+  // meaningful difference (`range_of_motion`, which Swap counts as a movement difference
+  // inside one family, QA-02) and is a late tie-break after the score. It never changes
+  // eligibility, the class, an equipment filter or an experience rule.
   var REDUCED_RANGE_BY_NAME = { 'dumbbell floor press': 1, 'floor dumbbell pullover': 1, 'floor dumbbell fly': 1 };
 
   // Reviewed differences inside a family that the name and difficulty don't show:
@@ -863,7 +864,7 @@
     'incline treadmill walk': { level: 1 }, 'treadmill run': { level: 2 },
     'romanian deadlift': { emphasis: 'hip_hinge' }, 'stiff leg deadlift': { emphasis: 'hip_hinge' },
     'dumbbell romanian deadlift': { emphasis: 'hip_hinge' }, 'single leg romanian deadlift': { emphasis: 'hip_hinge' },
-    'conventional deadlift': { emphasis: 'floor_pull' }, 'sumo deadlift': { emphasis: 'floor_pull' },
+    'conventional deadlift': { emphasis: 'floor_pull' }, 'sumo deadlift': { emphasis: 'floor_pull', stance: 'wide' },
     'trap bar deadlift': { emphasis: 'floor_pull' },
     'lateral lunge': { emphasis: 'frontal_plane' }, 'forward lunge': { emphasis: 'sagittal' },
     'reverse lunge': { emphasis: 'sagittal' }, 'split squat': { emphasis: 'sagittal' },
@@ -874,14 +875,35 @@
     // knees straighten, so it also loads hip extension — close to a leg curl,
     // never direct. Assisted and eccentric chin-ups are easier levels of the
     // chin-up; the close-grip push-up shifts the push-up to the triceps.
-    'leg curl': { emphasis: 'knee_flexion' }, 'seated leg curl': { emphasis: 'knee_flexion' },
+    'leg curl': { emphasis: 'knee_flexion', position: 'unspecified' }, 'seated leg curl': { emphasis: 'knee_flexion' },
     'lying leg curl': { emphasis: 'knee_flexion' }, 'slider leg curl': { emphasis: 'knee_flexion' },
     'hamstring walkout': { emphasis: 'hip_extension' },
-    'chin up': { emphasis: 'full_rep' }, 'pull up': { emphasis: 'full_rep' }, 'assisted pull up': { emphasis: 'full_rep' },
+    'chin up': { emphasis: 'full_rep' }, 'pull up': { emphasis: 'full_rep' }, 'assisted pull up': { emphasis: 'full_rep', level: 1 },
     'band assisted chin up': { emphasis: 'full_rep', level: 1 }, 'negative chin up': { emphasis: 'eccentric', level: 1 },
     'close grip push up': { level: 2, grip: 'close' },
     // Release 3 (draft): the step-up family member list for the lunge family's emphasis.
-    'bodyweight step up': { emphasis: 'sagittal' }
+    'bodyweight step up': { emphasis: 'sagittal' },
+    // QA-02 movement-similarity model (roadmap §10.16c): variant details the name words miss.
+    // position = arm or body position that changes the movement (it overrides the position word
+    // read from the name): an overhead extension loads the triceps in a stretched shoulder
+    // position, a skull crusher works lying with the arms forward, a pushdown keeps the arms at
+    // the sides; a preacher or spider curl fixes the upper arm in front of the body.
+    // grip = an Arnold press rotates the grip through the press. stance = a sumo deadlift's wide
+    // stance changes the pull from the floor. Each one makes a pair close, never related.
+    // position 'unspecified' (the generic machine Leg Curl, lying or seated) still differs from a named
+    // position for the class, but is no evidence of a different movement when ranking.
+    'overhead tricep extension': { position: 'overhead' }, 'overhead cable triceps extension': { position: 'overhead' },
+    'skull crusher': { position: 'lying' }, 'triceps kickback': { position: 'bent' },
+    'preacher curl': { position: 'arm_supported' }, 'spider curl': { position: 'arm_supported' },
+    'arnold press': { grip: 'rotating' },
+    // Rows, from each row's catalog aliases: bent over (hip hinged, torso free), seated, chest
+    // supported, or inverted under a bar. The name alone marked only one of the five bent-over rows.
+    'barbell row': { position: 'bent' }, 't bar row': { position: 'bent' }, 'pendlay row': { position: 'bent' },
+    'smith machine row': { position: 'bent' }, 'dumbbell bent over row': { position: 'bent' },
+    'seated cable row': { position: 'seated' }, 'machine row': { position: 'seated' },
+    'single arm cable row': { position: 'seated' }, 'band row': { position: 'seated' },
+    'chest supported row': { position: 'chest_supported' }, 'chest supported dumbbell row': { position: 'chest_supported' },
+    'inverted row': { position: 'inverted' }
   };
 
   // Reviewed movement actions (owner coaching decisions 2026-12-09). A pair whose two actions are
@@ -1052,15 +1074,34 @@
     var ra = DIFFICULTY_RANK[a.difficulty] || 0, rb = DIFFICULTY_RANK[b.difficulty] || 0;
     if (ra && rb && ra !== rb) d.push('difficulty');
     if (isReducedRange(a) !== isReducedRange(b)) d.push('range_of_motion');
-    if (!!a.is_bodyweight !== !!b.is_bodyweight) d.push('resistance');
+    // Resistance type (owner definition of close, 2026-12-04): bodyweight vs external load, and elastic
+    // (band) vs constant load — a band's tension rises through the rep and is matched and progressed
+    // differently, so a band version is a close alternative, never a direct replacement.
+    if (!!a.is_bodyweight !== !!b.is_bodyweight || elastic(a) !== elastic(b)) d.push('resistance');
     if (timed(a) !== timed(b)) d.push('tracking');
     var va = deriveVariantSignals(a), vb = deriveVariantSignals(b);
-    if (va.position !== vb.position) d.push('position');
     var da = variantDetail(a), db = variantDetail(b);
+    if ((da.position || va.position) !== (db.position || vb.position)) d.push('position');
     if ((da.grip || va.grip) !== (db.grip || vb.grip)) d.push('grip');
+    if (da.stance !== db.stance) d.push('stance');
     if (da.level !== db.level) d.push('leverage');
     if (da.emphasis !== db.emphasis) d.push('emphasis');
     return d;
+  }
+  function elastic(ex) { return normalizeEquipment(ex && ex.equipment) === 'band'; }
+
+  // The differences above that change the MOVEMENT itself (QA-02, roadmap §10.16c). Difficulty and
+  // resistance type are real differences, but the movement is kept: an equipment or load swap of the
+  // same variant is closer than the same equipment at a different angle, grip or stance.
+  var MOVEMENT_DIFFERENCES = ['target', 'laterality', 'range_of_motion', 'tracking', 'position', 'grip',
+    'stance', 'leverage', 'emphasis'];
+  function movementDifferenceCount(differences, a, b) {
+    var list = (differences || []).filter(function (x) { return MOVEMENT_DIFFERENCES.indexOf(x) !== -1; });
+    if (a && b && list.indexOf('position') !== -1 &&
+        (variantDetail(a).position === 'unspecified' || variantDetail(b).position === 'unspecified')) {
+      list = list.filter(function (x) { return x !== 'position'; });
+    }
+    return list.length;
   }
 
   function classifySuitability(a, b) {
@@ -1259,6 +1300,8 @@
     SUITABILITY_INCOMPATIBLE_ACTIONS: INCOMPATIBLE_ACTIONS,
     SUITABILITY_RELATED_GROUPS: RELATED_GROUPS,
     classifySuitability: classifySuitability,
+    MOVEMENT_DIFFERENCES: MOVEMENT_DIFFERENCES,
+    movementDifferenceCount: movementDifferenceCount,
     isReducedRange: isReducedRange,
     // validation
     validateExerciseCatalog: validateExerciseCatalog,

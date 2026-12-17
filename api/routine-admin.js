@@ -17,6 +17,14 @@
  * FAILS CLOSED. With ROUTINE_ADMIN_USER_IDS unset every action is refused, so
  * an unconfigured deployment grants nobody anything.
  *
+ * TWO-STEP VERIFICATION (security remediation PR C, owner decision D4): an
+ * allowlisted author must also hold an aal2 session — signed in AND verified
+ * with an authenticator app (Supabase TOTP MFA). The `aal` claim is read from
+ * the bearer token only AFTER Supabase Auth has validated that exact token
+ * (/auth/v1/user), and its `sub` must match the verified user. Nothing the
+ * browser sends in the body, a header or storage can satisfy it. Non-authors
+ * get the same plain 403 as before, so the MFA requirement reveals nothing.
+ *
  * Required configuration (set in Vercel, never committed):
  *   ROUTINE_ADMIN_USER_IDS  comma-separated Supabase auth user ids
  *   SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY  (already set)
@@ -60,6 +68,25 @@ async function getUserFromToken(token) {
   } catch {
     return null;
   }
+}
+
+// Claims of a token that Supabase Auth has ALREADY validated (signature, expiry,
+// live session) via getUserFromToken. Never call this on an unverified token.
+function verifiedTokenClaims(token) {
+  try {
+    const part = String(token).split('.')[1];
+    if (!part) return null;
+    const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+// aal2 = password/OAuth sign-in plus a verified second factor in THIS session.
+function hasAal2(claims, userId) {
+  return !!claims && claims.sub === userId && claims.aal === 'aal2' &&
+    Array.isArray(claims.amr) && claims.amr.some(entry => entry && entry.method === 'totp');
 }
 
 // Server-only allowlist. Unset or empty ⇒ nobody is authorized.
@@ -364,6 +391,12 @@ module.exports = async function handler(req, res) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
+    // Authors must have completed two-step verification in this session.
+    if (!hasAal2(verifiedTokenClaims(token), user.id)) {
+      console.warn(`routine-admin: author without aal2 user=${user.id}`);
+      return res.status(403).json({ error: 'Two-step verification required', code: 'mfa_required' });
+    }
+
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const action = typeof body.action === 'string' ? body.action : '';
     const run = Object.prototype.hasOwnProperty.call(ACTIONS, action) ? ACTIONS[action] : null;
@@ -384,5 +417,7 @@ module.exports = async function handler(req, res) {
 
 /* Exported for tests — pure helpers only, never the service-role client. */
 module.exports.isPlatformAuthor = isPlatformAuthor;
+module.exports.verifiedTokenClaims = verifiedTokenClaims;
+module.exports.hasAal2 = hasAal2;
 module.exports.buildPatch = buildPatch;
 module.exports.cleanTags = cleanTags;

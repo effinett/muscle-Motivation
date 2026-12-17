@@ -204,7 +204,7 @@ Suitability is the gym exercise → home exercise class. Session tables show kit
 | 3 | Barbell Row 4×6–10, 150s | Chest-Supported Dumbbell Row | 8–12 | 150s | close | Dumbbell Bent-Over Row, Dumbbell Row |  |  |
 | 4 | Romanian Deadlift 3×8–12, 90s | Dumbbell Romanian Deadlift | 8–12 | 90s | close |  |  |  |
 | 5 | Bicep Curl 3×10–15, 60s | Bicep Curl | 10–15 | 60s | same |  |  |  |
-| 6 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | direct | Triceps Kickback |  |  |
+| 6 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | close | Triceps Kickback |  |  |
 | 7 | Plank 3×30–60 s, 60s | Plank | 30–60 s | 60s | same |  |  |  |
 | +1 | Lat Pulldown 3×8–12, 90s | Chin-Up | 5–10 | 90s | close | Band Lat Pulldown, Band-Assisted Chin-Up, Negative Chin-Up | Band-Assisted Chin-Up 5–10 (never the written exercise) | sets move to Chest-Supported Dumbbell Row (+2, max 5 total); else Dumbbell Bent-Over Row |
 | +2 | Lateral Raise 3×12–20, 60s | Lateral Raise | 12–20 | 60s | same |  |  |  |
@@ -265,7 +265,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells + f
 | +1 | Romanian Deadlift 3×8–12, 90s | Dumbbell Romanian Deadlift | 8–12 | 90s | close |  |  |  |
 | +2 | Lat Pulldown 3×8–12, 90s | Chin-Up | 5–10 | 90s | close | Band Lat Pulldown, Band-Assisted Chin-Up, Negative Chin-Up | Band-Assisted Chin-Up 5–10 (never the written exercise) | sets move to Chest-Supported Dumbbell Row (+2, max 5 total); else Dumbbell Bent-Over Row |
 | +3 | Bicep Curl 3×10–15, 60s | Bicep Curl | 10–15 | 60s | same |  |  |  |
-| +4 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | direct | Triceps Kickback |  |  |
+| +4 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | close | Triceps Kickback |  |  |
 | +5 | Lateral Raise 3×12–20, 60s | Lateral Raise | 12–20 | 60s | same |  |  |  |
 
 Rows marked + are added only at longer lengths. Written equipment: dumbbells; dumbbells + bench; bands; sliders; pull-up bar; bands + door anchor.
@@ -291,7 +291,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells; du
 | 4 | Lat Pulldown 3×8–12, 90s | Chin-Up | 5–10 | 90s | close | Band Lat Pulldown, Band-Assisted Chin-Up, Negative Chin-Up | Band-Assisted Chin-Up 5–10 (never the written exercise) | sets move to Chest-Supported Dumbbell Row (+2, max 5 total); else Dumbbell Bent-Over Row |
 | 5 | Face Pull 3×12–20, 60s | Band Pull-Apart | 15–20 | 60s | related | Rear Delt Fly |  |  |
 | 6 | Bicep Curl 3×10–15, 60s | Bicep Curl | 10–15 | 60s | same |  |  |  |
-| 7 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | direct | Triceps Kickback |  |  |
+| 7 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | close | Triceps Kickback |  |  |
 | 8 | Plank 3×30–60 s, 60s | Plank | 30–60 s | 60s | same |  |  |  |
 | +1 | Incline Dumbbell Press 3×8–12, 90s | Incline Dumbbell Press | 8–12 | 90s | same | Dumbbell Press, Dumbbell Floor Press, Push-Up |  |  |
 | +2 | Lateral Raise 3×12–20, 60s | Lateral Raise | 12–20 | 60s | same |  |  |  |
@@ -403,7 +403,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells; du
 | 2 | Overhead Press 3×6–10, 120s | Dumbbell Shoulder Press | 8–12 | 120s | close |  |  |  |
 | 3 | Lateral Raise 3×12–20, 60s | Lateral Raise | 12–20 | 60s | same |  |  |  |
 | 4 | Cable Fly 3×12–15, 60s | Dumbbell Fly | 10–15 | 60s | direct |  |  | sets move to Dumbbell Press (+2, max 5 total) |
-| 5 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | direct | Triceps Kickback |  |  |
+| 5 | Tricep Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | close | Triceps Kickback |  |  |
 | 6 | Overhead Tricep Extension 2×10–15, 60s | Overhead Tricep Extension | 10–15 | 60s | same |  |  |  |
 | 7 | Plank 3×30–60 s, 60s | Plank | 30–60 s | 60s | same |  |  |  |
 | +1 | Incline Dumbbell Press 3×8–12, 90s | Incline Dumbbell Press | 8–12 | 90s | same | Dumbbell Press, Dumbbell Floor Press, Push-Up |  |  |
@@ -487,7 +487,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells; du
 | 2 | Machine Shoulder Press 3×8–12, 90s | Dumbbell Shoulder Press | 8–12 | 90s | direct |  |  |  |
 | 3 | Pec Deck 3×10–15, 60s | Dumbbell Fly | 10–15 | 60s | direct |  |  | sets move to Incline Dumbbell Press (+2, max 5 total) |
 | 4 | Cable Lateral Raise 3×12–20, 60s | Lateral Raise | 12–20 | 60s | close |  |  |  |
-| 5 | Rope Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | direct | Triceps Kickback |  |  |
+| 5 | Rope Pushdown 3×10–15, 60s | Band Triceps Extension | 10–15 | 60s | close | Triceps Kickback |  |  |
 | 6 | Overhead Cable Triceps Extension 2×10–15, 60s | Overhead Tricep Extension | 10–15 | 60s | close |  |  |  |
 | 7 | Cable Crunch 3×10–15, 60s | Crunches | 12–20 | 60s | close |  |  |  |
 | +1 | Close-Grip Bench Press 3×8–12, 90s | Close-Grip Push-Up | 8–15 | 90s | close |  | Knee Push-Up 8–15 |  |
@@ -515,7 +515,7 @@ Rows marked + are added only at longer lengths. Written equipment: dumbbells + b
 | 3 | Single-Arm Cable Row 3×10–12, 60s | Dumbbell Row (each side) | 10–12 | 60s | close | Dumbbell Bent-Over Row |  |  |
 | 4 | Reverse Pec Deck 3×12–20, 60s | Rear Delt Fly | 12–20 | 60s | close | Band Pull-Apart |  |  |
 | 5 | Incline Dumbbell Curl 3×10–12, 60s | Incline Dumbbell Curl | 10–12 | 60s | same | Bicep Curl, Concentration Curl, Hammer Curl |  |  |
-| 6 | Cable Curl 2×12–15, 60s | Band Bicep Curl | 12–15 | 60s | direct | Bicep Curl, Concentration Curl, Hammer Curl |  | sets move to Incline Dumbbell Curl (+2, max 5 total) |
+| 6 | Cable Curl 2×12–15, 60s | Band Bicep Curl | 12–15 | 60s | close | Bicep Curl, Concentration Curl, Hammer Curl |  | sets move to Incline Dumbbell Curl (+2, max 5 total) |
 | 7 | Hanging Leg Raise 3×8–12, 60s | Hanging Knee Raise | 10–15 | 60s | close | Lying Leg Raise | Lying Leg Raise 10–15 |  |
 | +1 | Dumbbell Row 3×8–12, 90s | Band Row | 10–15 | 90s | close | Dumbbell Bent-Over Row, Dumbbell Row |  |  |
 | +2 | Incline Treadmill Walk 1×10–15 min, — | Brisk Walk | 10–15 min | 90s | close |  |  |  |
@@ -844,7 +844,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | Bench Press → Dumbbell Press | close (same_family_with_differences) |
 | Bicep Curl → Incline Dumbbell Curl | close (same_family_with_differences) |
 | Cable Crunch → Crunches | close (same_family_with_differences) |
-| Cable Curl → Band Bicep Curl | direct (same_family) |
+| Cable Curl → Band Bicep Curl | close (same_family_with_differences) |
 | Cable Fly → Dumbbell Fly | direct (same_family) |
 | Cable Lateral Raise → Lateral Raise | close (same_family_with_differences) |
 | Chest-Supported Row → Chest-Supported Dumbbell Row | direct (same_family) |
@@ -869,7 +869,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | Pec Deck → Dumbbell Fly | direct (same_family) |
 | Reverse Pec Deck → Rear Delt Fly | close (same_family_with_differences) |
 | Romanian Deadlift → Dumbbell Romanian Deadlift | close (same_family_with_differences) |
-| Rope Pushdown → Band Triceps Extension | direct (same_family) |
+| Rope Pushdown → Band Triceps Extension | close (same_family_with_differences) |
 | Seated Cable Row → Band Row | close (same_family_with_differences) |
 | Seated Cable Row → Chest-Supported Dumbbell Row | close (same_family_with_differences) |
 | Seated Calf Raise → Single-Leg Dumbbell Calf Raise | related (reviewed_different_action) |
@@ -879,7 +879,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | Standing Calf Raise → Single-Leg Dumbbell Calf Raise | close (same_family_with_differences) |
 | Standing Calf Raise → Standing Dumbbell Calf Raise | direct (same_family) |
 | Straight-Arm Pulldown → Dumbbell Pullover | close (reviewed_same_action) |
-| Tricep Pushdown → Band Triceps Extension | direct (same_family) |
+| Tricep Pushdown → Band Triceps Extension | close (same_family_with_differences) |
 
 Restructures (a related substitute, listed apart): Chin-Up → Dumbbell Row, the last resort when there
 is no bar, no bands and no row in the session.

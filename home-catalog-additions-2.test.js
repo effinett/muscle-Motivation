@@ -219,7 +219,9 @@ test('suitability: walkout is close to a leg curl (hip-extension difference), ne
   assert.strictEqual(c('Close-Grip Push-Up', 'Knee Push-Up').class, 'close', 'the beginner regression');
   assert.strictEqual(c('Chin-Up', 'Band-Assisted Chin-Up').class, 'close');
   assert.strictEqual(c('Chin-Up', 'Negative Chin-Up').class, 'close');
-  assert.strictEqual(c('Barbell Row', 'Dumbbell Bent-Over Row').class, 'close');
+  // Proposal §3.1 intended direct (same bent-over row, dumbbells); the earlier 'close' came only from the
+  // word "Bent" in one name. The QA-02 model records the position for every row (roadmap §10.16c).
+  assert.strictEqual(c('Barbell Row', 'Dumbbell Bent-Over Row').class, 'direct');
   assert.strictEqual(c('Straight-Arm Pulldown', 'Floor Dumbbell Pullover').class, 'close');
   assert.ok(c('Dumbbell Pullover', 'Floor Dumbbell Pullover').differences.includes('range_of_motion'));
   assert.strictEqual(c('Hip Thrust', 'Dumbbell Hip Thrust').class, 'close');

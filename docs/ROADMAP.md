@@ -2323,6 +2323,20 @@ not. Done together with the QA-10 audit (§10.17), which reviews the classificat
 **one comprehensive model**; every exercise added later receives its relationships and validation through
 the same model.
 
+**Status (2026-12-17): ranking IMPLEMENTED in draft PR #212, awaiting review and merge (not live).** Within one
+class, between same-family candidates: emphasis match, then fewer movement differences (angle/position,
+grip, stance, laterality, range, leverage, emphasis), then fewer other differences (difficulty, resistance
+type), then the metadata score. Variant details recorded where the name misses them (overhead and lying
+triceps extensions, arm-supported curls, every row's position, Arnold press grip, sumo stance, assisted
+pull-up level); a band version is a resistance-type difference (close, never direct). Bench Press now
+offers Dumbbell Press, Machine Chest Press and Smith Machine Bench Press before the decline and incline
+presses. §10.16 eligibility unchanged and pinned: who is offered, and in which tier, is identical to main
+for all 187 exercises; some pairs' labels move from direct to close (same Best tier). Approved Phase 4
+workouts unchanged (labels only in the review package). QA-10 classification groups A–F shipped
+2026-12-09 (`a1c13bb`); still open: Front Raise and Upright Row have no genuine replacement (catalog gap,
+separate catalog approval) and the owner's trainer sign-off of the whole pair list
+(`docs/catalog-replacement-pairs.tsv`, draft #183).
+
 ## 10.17 Mobile QA round 1 — record and findings QA-01 to QA-12 — **RECORDED 2026-12-05; placements APPROVED 2026-12-06 (owner, with the conditions below)**
 
 ### Round 1 result — **COMPLETE WITH DOCUMENTED EXCEPTIONS** (owner, 2026-12-05)

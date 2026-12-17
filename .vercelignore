@@ -1,2 +1,18 @@
 # Database recovery files are for GitHub/restores only; do not serve them from the website.
 supabase/
+
+# Agent tooling (skills, hooks) is for development only; do not serve it from the website.
+.claude/
+
+# Development-only material is not part of the website (security remediation PR B, audit A-3).
+# docs/ and benchmarks/ contain complete Program programming and internal notes; tests, eval
+# fixtures, scripts and agent instructions are never needed by a page or an /api function.
+docs/
+benchmarks/
+nutrition-evaluation/
+scripts/
+reports/
+.github/
+*.test.js
+AGENTS.md
+CLAUDE.md

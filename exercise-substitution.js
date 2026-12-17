@@ -96,6 +96,43 @@
     }
     return { class: 'not_replacement', basis: 'suitability_unavailable', differences: [] };
   }
+  // How many of a candidate's differences change the movement itself (angle, grip, stance, laterality,
+  // range, emphasis…), from exercise-core's one model. Unavailable → 0, so ordering falls back to the
+  // score exactly as before.
+  function movementDistance(differences, source, cand) {
+    if (_EI && typeof _EI.movementDifferenceCount === 'function') return _EI.movementDifferenceCount(differences, source, cand);
+    return 0;
+  }
+  function otherDifferenceCount(differences) {
+    var movement = (_EI && _EI.MOVEMENT_DIFFERENCES) || [];
+    return (differences || []).filter(function (x) { return movement.indexOf(x) === -1; }).length;
+  }
+
+  // The ranking key (see the ordering note in findSubstitutions). Candidates are the scored objects
+  // findSubstitutions builds; every component is a number or a string, compared in this order.
+  var SAME_FAMILY = /^same_family/;
+  function rankKey(c) {
+    var fam = SAME_FAMILY.test(String(c.basis || ''));
+    var diffs = c.differences || [];
+    return [
+      CLASS_RANK[c.suitability] != null ? CLASS_RANK[c.suitability] : 9,
+      fam ? 0 : 1,
+      fam && diffs.indexOf('emphasis') >= 0 ? 1 : 0,
+      fam ? (c.movementDistance || 0) : 0,
+      fam ? (c.otherDifferences || 0) : 0,
+      -(Number(c.score) || 0),
+      c.reducedRange ? 1 : 0,
+      lc(c.name),
+      String(c.id)
+    ];
+  }
+  function compareCandidates(a, b) {
+    var ka = rankKey(a), kb = rankKey(b);
+    for (var i = 0; i < ka.length; i++) {
+      if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+    }
+    return 0;
+  }
   function reducedRange(ex) {
     return !!(_EI && typeof _EI.isReducedRange === 'function' && _EI.isReducedRange(ex));
   }
@@ -380,32 +417,32 @@
         tier: CLASS_TIER[suit.class],
         score: sc.score,
         matched: sc.matched,
+        movementDistance: movementDistance(suit.differences, source, cand),
+        otherDifferences: otherDifferenceCount(suit.differences),
         reducedRange: reducedRange(cand)
       });
     }
 
-    // Deterministic ordering: suitability class (direct before close), then a reviewed movement-emphasis
-    // match before an emphasis difference (movement before equipment, roadmap §10.16c; owner decision
-    // 2026-12-09: Slider Leg Curl before Hamstring Walkout), then the
-    // metadata score (equipment, difficulty, laterality…), then full range of
-    // motion before a reduced-range variant, then name, then id. Range of motion
-    // never outranks suitability or the score, and the name is only the final
-    // tie-break. Same inputs always produce the same order.
-    scored.sort(function (a, b) {
-      if (CLASS_RANK[a.suitability] !== CLASS_RANK[b.suitability]) return CLASS_RANK[a.suitability] - CLASS_RANK[b.suitability];
-      // Only between two members of the same curated family: a cross-family match carries no emphasis
-      // detail, so letting it win here would rank it above a closer same-family variant.
-      var fam = /^same_family/;
-      if (fam.test(a.basis) && fam.test(b.basis)) {
-        var ea = a.differences.indexOf('emphasis') >= 0, eb = b.differences.indexOf('emphasis') >= 0;
-        if (ea !== eb) return ea ? 1 : -1;
-      }
-      if (b.score !== a.score) return b.score - a.score;
-      if (a.reducedRange !== b.reducedRange) return a.reducedRange ? 1 : -1;
-      var an = lc(a.name), bn = lc(b.name);
-      if (an !== bn) return an < bn ? -1 : 1;
-      return String(a.id) < String(b.id) ? -1 : 1;
-    });
+    // Deterministic ordering — ONE lexicographic key per candidate (rankKey), so the order is a strict
+    // total order by construction (antisymmetric, transitive, independent of catalog order):
+    //   1. suitability class (direct, close, related);
+    //   2. same curated family before a cross-family match. Today this only makes explicit what the
+    //      score already implied (the family weight outweighs every other weight combined on the live
+    //      catalog); keying it means the family-only keys below can never form a cycle with the score;
+    //   3. same-family keys (0 for a cross-family match): a reviewed movement-emphasis match before an
+    //      emphasis difference (owner decision 2026-12-09: Slider Leg Curl before Hamstring Walkout),
+    //      then fewer movement differences (QA-02, roadmap §10.16c: position, grip, stance, laterality,
+    //      range of motion, leverage, emphasis — the same movement variant ranks above the same
+    //      equipment, so a barbell bench press offers the flat dumbbell press before the incline bench
+    //      press), then fewer other differences (difficulty, resistance type: a machine press before a
+    //      band press);
+    //   4. the metadata score (equipment, force, laterality, difficulty…);
+    //   5. full range of motion before a reviewed reduced-range variant;
+    //   6. name, then id.
+    // A range-of-motion difference inside one family is a movement difference (step 3), so there it does
+    // rank above the score; the separate reduced-range flag (step 5) is only a late tie-break. None of it
+    // changes eligibility or the class. Equipment stays a hard filter (candidateFilter) before ranking.
+    scored.sort(compareCandidates);
 
     scored.forEach(function (c) {
       c.reason = reasonFor(source, c, c.suitability);
@@ -455,6 +492,8 @@
   }
 
   var ExerciseSubstitution = {
+    rankKey: rankKey,
+    compareCandidates: compareCandidates,
     SUB_WEIGHTS: SUB_WEIGHTS,
     MUSCLE_GROUP: MUSCLE_GROUP,
     TRACKING_CLASS: TRACKING_CLASS,

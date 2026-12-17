@@ -391,8 +391,9 @@ const R3 = require('./benchmarks/home-catalog-additions-3.js');
 const H5_NAMES = new Set(R3.ROWS.map((r) => r.name));
 const CAT177 = R3.withoutRelease3(EXERCISE_CATALOG);
 const CAT170 = R2.withoutRelease2(CAT177);
-// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
-const RELEASE2_SWAP_CHANGES = 24;
+// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package); 25 under the QA-02
+// movement-similarity order (roadmap §10.16c). The containment checks below are unchanged.
+const RELEASE2_SWAP_CHANGES = 25;
 // Reviewed 2026-12-10: 44 of the 177 lists change (docs/adaptive-programs-catalog-release-3.md §4).
 const RELEASE3_SWAP_CHANGES = 45;   // 44 list changes + Box Jump, which gains its one-way Related Bodyweight Step-Up
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
@@ -505,8 +506,9 @@ test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothin
     names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
   });
   // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 37 of 160
-  // under the §10.16 suitability rule (61 under the old muscle-only rule).
-  assert.strictEqual(changed.length, 37);
+  // under the §10.16 suitability rule (61 under the old muscle-only rule); 33 under
+  // the QA-02 movement-similarity order (§10.16c). The containment checks above are unchanged.
+  assert.strictEqual(changed.length, 33);
 });
 
 /* ── Roadmap 4.3.9H catalog release 2 — containment for the seven additions ── */
@@ -646,4 +648,149 @@ test('4.3.9B: no option, an empty option object or a non-function filter changes
 test('4.3.9B: only a strict true admits a candidate', () => {
   const truthy = findSubstitutions(refFor('Push-Up'), EXERCISE_CATALOG, { candidateFilter: () => 1 });
   assert.deepStrictEqual(allNames(truthy), []);
+});
+
+/* ── Ordering consistency (QA-02 review, 2026-12-17) ─────────────────────────
+ * Swap's order is ONE lexicographic key per candidate (rankKey). These tests prove it is a strict total
+ * order on every real list, independent of catalog order, and that an equipment filter only removes rows
+ * from that order. They also keep the counterexample that motivated the key: the previous comparator
+ * applied the same-family keys only when BOTH candidates were same-family and otherwise compared scores,
+ * which is not transitive whenever a cross-family score falls between two same-family scores. */
+
+const PVo = require('./program-variants.js');
+const { compareCandidates, rankKey } = Subs;
+const PROFILES = [
+  ['gym (no filter)', null],
+  ['home reference kit', ['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'pull_up_bar', 'loop_band']],
+  ['dumbbells only', ['dumbbells']],
+  ['bands + anchor', ['resistance_bands', 'door_anchor']],
+  ['no equipment', []]
+];
+const filterFor = (items) => {
+  if (!items) return undefined;
+  const inv = PVo.normalizeInventory(items);
+  return (row) => PVo.canPerform(row.id, inv);
+};
+const fullList = (src, cat, filter) => {
+  const r = findSubstitutions({ name: src.name, exerciseId: src.id }, cat, { bestLimit: 999, otherLimit: 999, candidateFilter: filter });
+  return r.best.concat(r.other);
+};
+// Deterministic PRNG (mulberry32) so a failing permutation is reproducible from its seed.
+const seeded = (seed) => () => {
+  seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const shuffled = (arr, rnd) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+test('ordering: the previous conditional comparator can cycle; the rank key cannot', () => {
+  const CR = { direct: 0, close: 1, related: 2 };
+  const legacy = (a, b) => {
+    if (CR[a.suitability] !== CR[b.suitability]) return CR[a.suitability] - CR[b.suitability];
+    if (/^same_family/.test(a.basis) && /^same_family/.test(b.basis)) {
+      if (a.movementDistance !== b.movementDistance) return a.movementDistance - b.movementDistance;
+    }
+    if (b.score !== a.score) return b.score - a.score;
+    return a.name < b.name ? -1 : 1;
+  };
+  const base = { suitability: 'close', differences: [], otherDifferences: 0, reducedRange: false };
+  const A = Object.assign({}, base, { id: 'a', name: 'A', basis: 'same_family_with_differences', movementDistance: 0, score: 42 });
+  const B = Object.assign({}, base, { id: 'b', name: 'B', basis: 'same_family_with_differences', movementDistance: 1, score: 79 });
+  const X = Object.assign({}, base, { id: 'x', name: 'X', basis: 'same_pattern_force_region', movementDistance: 0, score: 43 });
+  // Legacy: A < B (movement), B < X (score), X < A (score) — a cycle, so sort order depended on input order.
+  assert.ok(legacy(A, B) < 0 && legacy(B, X) < 0 && legacy(X, A) < 0, 'counterexample reproduces');
+  // Rank key: same family first, then movement — A, B, X for every input order.
+  [[A, B, X], [B, X, A], [X, A, B], [X, B, A], [A, X, B], [B, A, X]].forEach((order) =>
+    assert.deepStrictEqual(order.slice().sort(compareCandidates).map((c) => c.name), ['A', 'B', 'X']));
+  assert.strictEqual(compareCandidates(A, A), 0);
+  assert.ok(Array.isArray(rankKey(A)) && rankKey(A).length === 9);
+});
+
+test('ordering: antisymmetric and a consistent linear order on all 187 exercises, every equipment profile', () => {
+  let lists = 0, pairs = 0, triples = 0;
+  PROFILES.forEach(([label, items]) => {
+    const filter = filterFor(items);
+    EXERCISE_CATALOG.forEach((src) => {
+      const L = fullList(src, EXERCISE_CATALOG, filter);
+      lists++;
+      for (let i = 0; i < L.length; i++) {
+        for (let j = 0; j < L.length; j++) {
+          if (i === j) continue;
+          const x = compareCandidates(L[i], L[j]), y = compareCandidates(L[j], L[i]);
+          assert.ok(x !== 0 && Math.sign(x) === -Math.sign(y), label + ' ' + src.name + ': ' + L[i].name + ' vs ' + L[j].name);
+          // The returned order agrees with the comparator for EVERY pair, not only neighbours.
+          assert.strictEqual(Math.sign(x), i < j ? -1 : 1, label + ' ' + src.name + ': order of ' + L[i].name + ', ' + L[j].name);
+          pairs++;
+        }
+      }
+      // Exhaustive transitivity on the real candidates (lists are short).
+      for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) for (let k = 0; k < L.length; k++) {
+        if (compareCandidates(L[i], L[j]) < 0 && compareCandidates(L[j], L[k]) < 0) {
+          assert.ok(compareCandidates(L[i], L[k]) < 0, label + ' ' + src.name + ': ' + [L[i], L[j], L[k]].map((c) => c.name).join(' < '));
+          triples++;
+        }
+      }
+    });
+  });
+  assert.strictEqual(lists, 5 * EXERCISE_CATALOG.length);
+  assert.ok(pairs > 10000 && triples > 10000, pairs + ' pairs, ' + triples + ' triples');
+});
+
+test('ordering: mixed-family lists put same-family candidates before cross-family ones within a class', () => {
+  let mixed = 0;
+  EXERCISE_CATALOG.forEach((src) => {
+    const L = fullList(src, EXERCISE_CATALOG);
+    ['direct', 'close', 'related'].forEach((cls) => {
+      const fam = L.filter((c) => c.suitability === cls).map((c) => /^same_family/.test(c.basis));
+      if (fam.includes(true) && fam.includes(false)) mixed++;
+      assert.ok(fam.indexOf(false) === -1 || fam.lastIndexOf(true) < fam.indexOf(false), src.name + ' ' + cls);
+    });
+  });
+  // Non-vacuous: the live catalog has many such lists (Push-Up, Bench Press, Chin-Up, Lat Pulldown…).
+  assert.ok(mixed >= 20, mixed + ' mixed lists');
+  // The family key only makes explicit what the score already implied on the live catalog.
+  EXERCISE_CATALOG.forEach((src) => {
+    const L = fullList(src, EXERCISE_CATALOG);
+    L.forEach((a) => L.forEach((b) => {
+      if (a.suitability === b.suitability && /^same_family/.test(a.basis) && !/^same_family/.test(b.basis)) {
+        assert.ok(a.score > b.score, src.name + ': ' + a.name + ' (' + a.score + ') vs ' + b.name + ' (' + b.score + ')');
+      }
+    }));
+  });
+});
+
+test('ordering: independent of catalog order (seeded permutations, every profile)', () => {
+  PROFILES.forEach(([label, items], p) => {
+    const filter = filterFor(items);
+    const want = EXERCISE_CATALOG.map((src) => fullList(src, EXERCISE_CATALOG, filter).map((c) => c.id));
+    const seeds = p === 0 ? [1, 7, 42, 2026, 31337] : [11 + p, 97 + p];
+    seeds.forEach((seed) => {
+      const cat = shuffled(EXERCISE_CATALOG, seeded(seed));
+      EXERCISE_CATALOG.forEach((src, i) =>
+        assert.deepStrictEqual(fullList(src, cat, filter).map((c) => c.id), want[i], label + ' seed ' + seed + ': ' + src.name));
+    });
+  });
+  // The default-limit lists a member sees are the same under permutation too.
+  const cat = shuffled(EXERCISE_CATALOG, seeded(5));
+  EXERCISE_CATALOG.forEach((src) => {
+    const a = findSubstitutions({ name: src.name, exerciseId: src.id }, EXERCISE_CATALOG);
+    const b = findSubstitutions({ name: src.name, exerciseId: src.id }, cat);
+    assert.deepStrictEqual([a.best.map((c) => c.id), a.other.map((c) => c.id)], [b.best.map((c) => c.id), b.other.map((c) => c.id)], src.name);
+  });
+});
+
+test('ordering: an equipment filter only removes candidates — the rest keep the unfiltered order', () => {
+  PROFILES.slice(1).forEach(([label, items]) => {
+    const filter = filterFor(items);
+    EXERCISE_CATALOG.forEach((src) => {
+      const all = fullList(src, EXERCISE_CATALOG).map((c) => c.id);
+      const kept = fullList(src, EXERCISE_CATALOG, filter).map((c) => c.id);
+      assert.deepStrictEqual(kept, all.filter((id) => filter(EXERCISE_CATALOG.find((e) => e.id === id))), label + ': ' + src.name);
+    });
+  });
 });
