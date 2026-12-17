@@ -73,7 +73,7 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   whole. Its value is client-generated identity, never authorization: RLS decides every row. No policy or grant on a
   table changes; no existing row changes. FRESH, REPLAY (column, constraint, trigger shape, both digests and the full
   security state) and abort on partial or tampered state. Recovery locks `workouts`, then removes it only while no
-  workout has a key. Proven on disposable PostgreSQL 16 by `benchmarks/test-p6_3-start.sh` (81 checks: every
+  workout has a key. Proven on disposable PostgreSQL 16 by `benchmarks/test-p6_3-start.sh` (80 checks: every
   interruption boundary, lost responses, duplicate retries, two devices at once, cross-user, signed out, historical
   rows, tampering, recovery). **Deploy order:** apply p6_1, then p6_3; the client uses the RPC only on the flag-on
   adaptive path and, while it is absent (`PGRST202`), runs the direct inserts unchanged. Owner approval for this
