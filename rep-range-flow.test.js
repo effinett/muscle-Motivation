@@ -73,6 +73,8 @@ class FakeDB {
     this.migrated = opts && (opts.migrated === false || opts.migrated === 'range-only') ? opts.migrated : true;
     this.tables = { workouts: [], workout_exercises: [], workout_sets: [], workout_templates: [],
                     exercises: [BENCH, ROW], user_exercises: [] };
+    // The proposed workouts.prescription column (supabase/pending, not applied): absent unless asked for.
+    this.prescriptionColumn = !!(opts && opts.prescriptionColumn);
     this.seq = 0;
     this.clock = Date.UTC(2026, 9, 1, 12);          // save time, advanced per write
     this.errors = [];
@@ -84,6 +86,7 @@ class FakeDB {
   cols(table) {
     const c = BASE_COLS[table];
     if (!c) return null;                           // other tables: not validated
+    if (table === 'workouts') return this.prescriptionColumn ? c.concat(['prescription']) : c;
     if (table !== 'workout_exercises' || this.migrated === false) return c;
     return this.migrated === 'range-only' ? c.concat(['reps_low', 'reps_high']) : c.concat(['reps_low', 'reps_high', 'target_sets']);
   }
@@ -955,7 +958,11 @@ function pilotPage(db, opts = {}) {
       if (/workout_exercises\(/.test(cols)) {
         W.exposureReads = (W.exposureReads || 0) + 1;
         const q = { eq() { return this; }, order() { return this; }, limit() { return this; },
-          then(resolve) { resolve(opts.count === null ? { data: null, error: { message: 'offline' } } : { data: opts.exposure || [] }); } };
+          then(resolve) {
+            resolve(opts.count === null ? { data: null, error: { message: 'offline' } }
+              : opts.noColumn ? { data: null, error: { code: '42703', message: 'column workouts.prescription does not exist' } }
+              : { data: opts.exposure || [] });
+          } };
         return q;
       }
       return select.call(req, cols);
@@ -1083,7 +1090,9 @@ test('a home session that cannot fit fails safely and offers only lengths that p
   const r = W.resolvePilot(input, 'home', 30);
   assert.equal(r.status, 'blocked');
   assert.equal(r.reason, 'no_fit');
-  assert.ok(r.alternatives.gym);
+  // Gym is not confirmed for a home profile, so it is never recommended here.
+  assert.equal(r.alternatives.gym, false);
+  assert.doesNotMatch(r.message, /Gym/);
   for (const m of r.alternatives.lengths) assert.equal(W.resolvePilot(input, 'home', m).status, 'variant', m + ' min');
   for (const m of [30, 45, 60, 90].filter((x) => !r.alternatives.lengths.includes(x))) {
     assert.equal(W.resolvePilot(input, 'home', m).status, 'blocked', m + ' min must not be offered');
@@ -1112,7 +1121,8 @@ test('resume keeps the saved prescription after the length, schedule and experie
 test('beginner ramp reads qualifying sessions, not raw completed rows', async () => {
   const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
   const full = (id, day, n) => ({ id, program_slug: 'muscle_gain', session_key: 'full_a', date: day, completed: true,
-    workout_exercises: a.exercises.map((e) => ({ exercise_id: e.exercise_id, target_sets: e.sets,
+    prescription: { v: 1, items: a.exercises.map((e) => ({ exercise_id: e.exercise_id, name: e.name, sets: e.sets })) },
+    workout_exercises: a.exercises.map((e, i) => ({ id: id + i, exercise_id: e.exercise_id, order_index: i, target_sets: e.sets,
       workout_sets: Array.from({ length: e.sets }, (_, k) => ({ reps: 10, completed: k < n, is_warmup: false })) })) });
   // Six completed rows: two skipped everything, two on one day, two genuine on their own days.
   const exposure = [full('a', '2026-12-01', 4), full('b', '2026-12-01', 4), full('c', '2026-12-02', 0),
@@ -1126,4 +1136,41 @@ test('beginner ramp reads qualifying sessions, not raw completed rows', async ()
   const u = await unknown.pilotInputs('muscle_gain', 'full_a', { programRoutineId: unknown.homeFixture.program_routine_id });
   assert.equal(u.completedInProgram, null);
   assert.equal(unknown.resolvePilot(u, 'home', 60).status, 'blocked');
+  // History without a Start snapshot proves nothing: it never counts.
+  const legacy = pilotPage(new FakeDB(), { exposure: exposure.map((w) => Object.assign({}, w, { prescription: null })) });
+  legacy.exerciseLibrary = W.exerciseLibrary;
+  assert.equal((await legacy.pilotInputs('muscle_gain', 'full_a', { programRoutineId: legacy.homeFixture.program_routine_id })).completedInProgram, 0);
+  // Before the proposed column exists: 0 (the ramp applies), never a blocked session.
+  const before = pilotPage(new FakeDB(), { noColumn: true });
+  const b = await before.pilotInputs('muscle_gain', 'full_a', { programRoutineId: before.homeFixture.program_routine_id });
+  assert.equal(b.completedInProgram, 0);
+  assert.notEqual(before.resolvePilot(b, 'home', 60).status, 'blocked');
+});
+
+test('Start saves the original prescription once; resume and a later swap never rewrite it', async () => {
+  const db = new FakeDB({ prescriptionColumn: true });
+  const W = pilotPage(db, { search: '?length=60&setup=home' });
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  const snap = db.tables.workouts[0].prescription;
+  assert.equal(snap.v, 1);
+  assert.equal(JSON.stringify(snap.items.map((i) => [i.exercise_id, i.sets])),
+    JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.target_sets])));
+  const before = JSON.stringify(snap);
+  const fresh = pilotPage(db, { search: '?length=30', profile: { training_days: 2 } });
+  await fresh.checkActiveWorkout();
+  db.tables.workout_exercises[0].exercise_id = 'swapped-elsewhere';
+  assert.equal(JSON.stringify(db.tables.workouts[0].prescription), before);
+  // Flags off: no snapshot is written and the Start payload is unchanged.
+  const off = new FakeDB({ prescriptionColumn: true });
+  const O = pilotPage(off, { off: true, search: '?length=60' });
+  await O.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(off.tables.workouts[0].prescription, undefined);
+  assert.ok(!off.calls.some((c) => c.table === 'workouts' && c.op === 'update'));
+  // Today's schema (no column): the Start still completes; there is simply no snapshot.
+  const today = new FakeDB();
+  const T = pilotPage(today, { search: '?length=60&setup=home' });
+  await T.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(today.tables.workouts.length, 1);
+  assert.equal(today.tables.workouts[0].prescription, undefined);
+  assert.ok(today.tables.workout_exercises.length);
 });

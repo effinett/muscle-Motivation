@@ -3240,10 +3240,15 @@
     if (variants && variants.length && sessionProfile.training_experience === 'beginner') {
       completed = await qualifyingExposure(slug);
     }
-    // The person's weekly sessions decide 'personalized' vs 'standard' (session-loader fitOf).
+    // The weekly sessions and the authored plans decide 'personalized' vs 'standard' (session-loader fitOf).
     var scheduleKeys = typeof getScheduleForDays === 'function' ? getScheduleForDays(slug, sessionProfile.training_days) : null;
     return { enabled: true, entitled: true, programSlug: slug, sessionKey: key, profile: sessionProfile,
-      programRoutineId: sess.programRoutineId, variants: variants, completedInProgram: completed, scheduleKeys: scheduleKeys };
+      programRoutineId: sess.programRoutineId, variants: variants, completedInProgram: completed, scheduleKeys: scheduleKeys,
+      // The gym version of this session, validated by the same length build the gym Start uses.
+      gymFits: function (m) {
+        try { var g = lengthAdjustedSession(sess, m); return !!(g && g.fits && Array.isArray(g.exercises) && g.exercises.length); }
+        catch (e) { return false; }
+      } };
   }
 
   // Beginner ramp progress: qualifying sessions only (ramp-exposure.js), never a
@@ -3251,25 +3256,53 @@
   // home plan rather than guessing. The newest 100 completed Program workouts
   // are read; the ramp ends long before that (rampWeeks × trainingDays ≤ 12).
   // Program sessions: every scheduled key (schedules.js) plus the legacy push/pull/legs days.
+  // Only a workout carrying its Start snapshot (workouts.prescription, proposed
+  // migration, not applied) can qualify. Until that column exists no saved
+  // workout can prove its original prescription, so the count is 0 and the
+  // beginner keeps the ramp (conservative), rather than blocking the session.
   async function qualifyingExposure(slug) {
     if (typeof RampExposure === 'undefined' || typeof getAllSessionsForProgram !== 'function' || slug !== 'muscle_gain') return null;
     var sessionKeys = getAllSessionsForProgram(slug).concat(['push', 'pull', 'legs']);
     try {
       var r = await supabaseClient.from('workouts')
-        .select('id, program_slug, session_key, date, completed, workout_exercises(exercise_id, target_sets, workout_sets(reps, completed, is_warmup))')
+        .select('id, program_slug, session_key, date, completed, prescription, workout_exercises(id, exercise_id, exercise_name, order_index, target_sets, workout_sets(reps, completed, is_warmup))')
         .eq('user_id', currentUser.id).eq('program_slug', slug).eq('completed', true)
         .order('date', { ascending: false }).limit(100);
+      if (r.error && prescriptionColumnMissing(r.error)) return 0;
       if (r.error || !Array.isArray(r.data)) return null;
-      var patterns = {};
+      var rows = {};
       (exerciseLibrary || []).forEach(function (e) {
-        if (e && !e.user_created && e.id != null) patterns[e.id] = e.movement_pattern || null;
+        if (e && !e.user_created && e.id != null) rows[e.id] = e;
       });
-      return RampExposure.countQualifying(RampExposure.fromRows(r.data), { programSlug: slug,
-        sessionKeys: sessionKeys, patternOf: function (id) { return patterns[id] || null; } });
+      var EI = typeof ExerciseIntelligence !== 'undefined' ? ExerciseIntelligence : null;
+      return RampExposure.countQualifying(RampExposure.fromRows(r.data), { programSlug: slug, sessionKeys: sessionKeys,
+        patternOf: function (id) { return rows[id] ? rows[id].movement_pattern || null : null; },
+        // The shared rule decides a legitimate replacement: direct or close only.
+        equivalent: function (a, b) {
+          if (!EI || !rows[a] || !rows[b]) return false;
+          try { var c = EI.classifySuitability(rows[a], rows[b]).class; return c === 'direct' || c === 'close'; }
+          catch (e) { return false; }
+        } });
     } catch (e) { return null; }
   }
+  function prescriptionColumnMissing(error) {
+    if (!error || (error.code !== 'PGRST204' && error.code !== '42703')) return false;
+    return /\bprescription\b/.test([error.message, error.details, error.hint].join(' '));
+  }
+  // The original prescription, written once at Start and never by a swap,
+  // removal, addition or resume. Adaptive pilot only (flag-gated), so a
+  // flags-off Start is unchanged. Any failure (including the column not
+  // existing yet) leaves no snapshot: the workout then never counts as ramp
+  // exposure, which is the conservative direction.
+  async function recordPrescription(workoutId, exList) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof RampExposure === 'undefined') return;
+    var snap = RampExposure.snapshotOf(exList);
+    if (!snap) return;
+    try { await supabaseClient.from('workouts').update({ prescription: snap }).eq('id', workoutId); }
+    catch (e) { /* no snapshot: never counted */ }
+  }
 
-  var STANDARD_SESSION_NOTE = 'Standard session: this workout isn’t in your weekly plan, so it uses the Program’s standard version, checked for your equipment and experience.';
+  var STANDARD_SESSION_NOTE = 'Standard session: this workout isn’t in your weekly plan, so it uses the Program’s standard version, adjusted for your equipment, experience and workout length.';
   function resolvePilot(inputs, setup, minutes) {
     if (!inputs.enabled || typeof WorkoutDuration === 'undefined') {
       return { status: 'blocked', message: 'We couldn’t load this workout. Please try again.' };
@@ -4798,6 +4831,7 @@
       if (!home && typeof BodyweightProgression !== 'undefined') {
         exList = BodyweightProgression.applySteps(exList, await loadProgressionSteps(programSlug));
       }
+      if (programSlug === 'muscle_gain' && typeof recordPrescription === 'function') await recordPrescription(workout.id, exList);
       for (var i = 0; i < exList.length; i++) {
         var ex = exList[i];
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);

@@ -9,9 +9,14 @@ The original design and historical baseline below predate that checkpoint.
 
 **Update, 2026-12-17 (owner handoff on #203 and #179).** Claude Code continues #203. Main (with #212) is merged in.
 Beginner ramp progress now counts qualifying sessions only (`ramp-exposure.js`; rules in `docs/architecture.md`).
-Optional sessions outside the weekly plan are built and checked like scheduled ones and labelled "Standard
-session"; a session that cannot fit is blocked and only working lengths, or Gym, are offered. Both switches stay
-off. No SQL, migration, publication or production change.
+Optional sessions outside the weekly plan are built and checked like scheduled ones. A session that cannot fit is blocked, and only lengths that pass the checks are offered.
+Both switches stay off. No SQL, migration, publication or production change.
+*Corrected the same day (owner follow-up):*
+- **Ramp evidence.** The ramp counts only workouts carrying their original-prescription snapshot. The column for it, `workouts.prescription`, is proposed in `supabase/pending/phase_439h_p6_1_*` and **not applied**.
+- **Calendar dates.** Only real calendar dates count.
+- **Duplicates.** Duplicate ids are reconciled deterministically.
+- **Optional sessions.** An optional session is labelled personalized whenever an authored experience plan or session plan applies. "Standard session" means the base plan only.
+- **Gym.** Gym is offered only when it is confirmed and validated.
 
 **Approved (owner, 2026-12-02):**
 

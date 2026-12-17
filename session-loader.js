@@ -161,16 +161,43 @@
 
   // Preview and Start use exactly the same validation, order of operations and prescription.
   // Keep the raw JSON (including beginner options) until after the engine has built the workout.
-  // Is this session part of the person's weekly plan? `scheduleKeys` is the
-  // page's schedules.js answer for their training days. A scheduled session is
-  // 'personalized' (its frequency- and experience-specific authoring applies);
-  // any other session (an optional extra from the Program page) is 'standard':
-  // the Routine's base plan, still checked for equipment, ability, length,
-  // safety and entitlement exactly like a scheduled one. With no schedule to
-  // check against it is 'standard' — never a claim that cannot be shown.
-  function fitOf(i) {
+  // Is this session's prescription personalized, and on what evidence?
+  // 'personalized' when the session is in the person's weekly plan
+  // (`scheduleKeys`, the page's schedules.js answer for their training days:
+  // its Routine and length plan are authored for that week), or when the build
+  // used an authored prescription chosen for this person: an experience plan
+  // for their experience (and, where it is bound to one, their training days)
+  // or a session plan for their training days and length. The same selection
+  // adaptSession builds from (program-variants selectAuthored), so the label
+  // can only describe what was built. Anything else is 'standard': the
+  // Routine's base plan, still adjusted for equipment, ability and length and
+  // checked for safety and entitlement exactly like a scheduled one. With no
+  // schedule to check against and no authored match it is 'standard' — never
+  // a claim that cannot be shown.
+  function fitOf(i, plan, adaptContext) {
     var keys = Array.isArray(i.scheduleKeys) ? i.scheduleKeys : null;
-    return keys && keys.indexOf(i.sessionKey) !== -1 ? 'personalized' : 'standard';
+    if (keys && keys.indexOf(i.sessionKey) !== -1) return 'personalized';
+    return fitBasis(plan, adaptContext).length ? 'personalized' : 'standard';
+  }
+  function fitBasis(plan, adaptContext) {
+    if (!PV || !PV.selectAuthored || !plan || !adaptContext) return [];
+    try {
+      var sel = PV.selectAuthored([], plan, adaptContext);
+      return (sel.experiencePlan ? ['experience_plan'] : []).concat(sel.sessionPlan ? ['session_plan'] : []);
+    } catch (e) { return []; }
+  }
+
+  // Gym is offered as an alternative only when it is confirmed and validated:
+  // the profile itself says the person trains at a full gym (never inferred
+  // from an unanswered or home answer), and the page's own check says the gym
+  // version of this session builds and fits the length. Anything unknown is
+  // not offered. (Today's Setup still lists Gym as a today-only choice the
+  // person makes for themselves; this is about what the app recommends.)
+  // The person's own setup, by the one equipment rule (no today-only override).
+  function gymConfirmed(profile) {
+    if (!SE) return false;
+    var c = SE.resolveContext({ enabled: true, adaptive: true, entitled: true, equipmentFreeProgram: false, profile: profile || {} });
+    return !!c && c.kind === 'gym';
   }
 
   function preparePilot(input) {
@@ -182,9 +209,13 @@
       return m !== asked &&
         preparePilotAt(Object.assign({}, input, { lengthMin: m })).status === 'variant';
     });
+    var gym = false;
+    try { gym = gymConfirmed(input.profile) && typeof input.gymFits === 'function' && input.gymFits(asked) === true; }
+    catch (e) { gym = false; }
     var msg = 'This home workout can’t be built for ' + asked + ' min with your equipment. ' +
-      (lengths.length ? 'Try ' + lengths.join(' or ') + ' min, or choose Gym.' : 'Choose Gym for today.');
-    return freeze(Object.assign({}, first, { message: msg, alternatives: freeze({ lengths: lengths, gym: true }) }));
+      (lengths.length ? 'Try ' + lengths.join(' or ') + ' min' + (gym ? ', or choose Gym.' : '.')
+        : gym ? 'Choose Gym for today.' : 'Check your equipment in Profile.');
+    return freeze(Object.assign({}, first, { message: msg, alternatives: freeze({ lengths: lengths, gym: gym }) }));
   }
 
   function preparePilotAt(input) {
@@ -218,7 +249,8 @@
     if (!result.fits || result.unresolved.length) {
       return blocked(i, loaded.context, 'no_fit', MESSAGES.variants_unavailable);
     }
-    return freeze(Object.assign({}, loaded, { result: result, name: t.name, fit: fitOf(i) }));
+    return freeze(Object.assign({}, loaded, { result: result, name: t.name, fit: fitOf(i, plan, c),
+      fitBasis: freeze(fitBasis(plan, c)) }));
   }
 
   // The setups a person can pick for TODAY for one session: the gym baseline plus every setup that has a
@@ -233,7 +265,8 @@
   }
 
   var api = { MESSAGES: MESSAGES, LENGTHS: LENGTHS, resolveToday: resolveToday, loadSession: loadSession, build: build,
-    setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot, fitOf: fitOf };
+    setupOptions: setupOptions, isPilot: isPilot, publishedHome: publishedHome, preparePilot: preparePilot, fitOf: fitOf,
+    fitBasis: fitBasis, gymConfirmed: gymConfirmed };
   root.SessionLoader = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -30,6 +30,11 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 `_recovery.sql` reports recovery status. Re-running the repair preserves subsequent passwords
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
+- `pending/phase_439h_p6_1_workouts_prescription.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203):
+  one nullable `workouts.prescription jsonb` column for the beginner-ramp original-prescription snapshot. No
+  existing row changes; no policy, grant, index or trigger. Recovery drops it only while no workout has a snapshot.
+  Checked on disposable PostgreSQL 16 (fresh, replay, refused recovery, recovery, recovery replay). Owner approval
+  for this file on its own.
 - `pending/phase_439h_home_catalog_additions_2_recovery.sql` — the recovery for `20261205231336`
   (below): deletes exactly those seven rows and gives the alias back to Dumbbell Row, only from the exact
   post-release state and only while nothing references them; aborts otherwise. Owner approval only; never

@@ -762,25 +762,44 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   platform home Routine scoped to the parent. Train preview and Start call `SessionLoader.preparePilot` with
   the signed-in profile and the beginner's **qualifying** Program sessions (`ramp-exposure.js`, below). The engine
   selects the authored experience and frequency/length plan before adaptation. An unavailable home session blocks a
-  home launch. A session in the person's weekly plan (`getScheduleForDays`) is `fit: 'personalized'`; any other
-  session (an optional extra from the Program page) is `fit: 'standard'` — the Routine's base plan, through exactly
-  the same equipment, ability, length, safety and entitlement checks — and the page says "Standard session". A
-  valid build that runs over the length or leaves a slot unfilled is blocked as `no_fit`; `preparePilot` then names
-  only the lengths that pass the same checks, plus Gym, and nothing is written.
+  home launch. `fit` reports what was built, from the same selection `adaptSession` uses
+  (`PV.selectAuthored`): `'personalized'` when the session is in the person's weekly plan (`getScheduleForDays`)
+  or the build used an authored experience plan (for their experience, and their training days where bound) or a
+  session plan (their training days and length); `fitBasis` lists which. Otherwise `'standard'`: the Routine's base
+  plan, adjusted for equipment, ability and length through the same safety and entitlement checks, and the page
+  says "Standard session". A test over the applied p5_4 rows proves every standard build is identical to a build
+  without authored data. A valid build that runs over the length or leaves a slot unfilled is blocked as `no_fit`;
+  `preparePilot` names only the lengths that pass the same checks. Gym is offered only when the profile confirms a
+  gym (`gymConfirmed`, the one equipment rule) and the page's gym length build fits (`gymFits`). Unknown means
+  not offered, which is always the case for a home profile today. Nothing is written.
   Start rechecks access and stores the home Routine in `workouts.template_id`. Gym inserts stay unchanged.
   Resume uses the saved exercise targets even with the flag off. A fresh access check gates home Add and Swap.
   The URL carries the selected setup for one launch. The local cache cannot override the saved Routine.
   See `rep-range-flow.test.js`, `session-loader.test.js`, `today-setup.test.js` and `profile-equipment.test.js`.
-- **Beginner ramp exposure (`ramp-exposure.js`, owner-approved 2026-12-17).** `completedInProgram` is the
-  number of distinct local days (`workouts.date`, saved at Start, so time zones and DST cannot split a day) with a
-  qualifying session: same Program and a Program session key (scheduled, optional, gym or home alike); saved as
-  completed; at least one row with a saved `target_sets` (legacy rows give no evidence); ≥ ⅔ of prescribed
-  working sets done (ticked, reps > 0, not warm-up, each row capped at its own target); and every prescribed
-  compound movement pattern (squat, hinge, lunge, horizontal/vertical push/pull, from the catalog) with at least
-  half its sets done (minimum 1). No compound pattern known → no count. Duplicate ids count once; missing a week
-  never resets. A read failure is `null` and blocks the home plan. The threshold (`rampWeeks × trainingDays`) is
-  unchanged. Known limit: coverage reads the rows as saved, so a Swap to a different pattern changes what the
-  workout prescribed. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
+- **Beginner ramp exposure (`ramp-exposure.js`, owner-approved 2026-12-17; corrected the same day).**
+  `completedInProgram` is the number of distinct local days with a qualifying session. A session qualifies when:
+  - it is the same Program with a Program session key (scheduled, optional, gym or home alike);
+  - it is saved as completed;
+  - it carries its **original prescription**: `workouts.prescription`, written once at Start from the final list
+    (`snapshotOf`, flag-gated) and never by a swap, removal, addition or resume;
+  - ≥ ⅔ of the snapshot's sets are done (ticked, reps > 0, not a warm-up, each item capped at its own sets);
+  - every compound pattern in the snapshot (squat, hinge, lunge, horizontal/vertical push/pull) has at least half
+    its sets done (minimum 1).
+
+  Each item takes at most one performed row: the same exercise first, then a direct or close replacement by
+  `classifySuitability`. Only rows saved with `target_sets` are candidates, so a hand-added exercise never stands
+  in, and an unrelated swap or a removal leaves its item at 0. The saved rows alone cannot prove the original:
+  a swap rewrites the row and keeps `target_sets`, and a removal deletes the row. So a workout with no valid
+  snapshot never counts. That covers all history and everything until the proposed column exists
+  (`supabase/pending/phase_439h_p6_1_workouts_prescription.sql`, **not applied**; until then the read reports 0
+  and the beginner keeps the ramp).
+
+  Days are real calendar dates only (month 01–12, day within the month, leap years). They are compared as the
+  saved local string, so neither the time zone nor DST can split or merge a day. Duplicate ids are reconciled
+  regardless of order: a non-qualifying copy never hides a qualifying one, and qualifying copies that disagree
+  on the day count nothing (a conflict). Rows without an id are never counted. Missing a week never resets the
+  count, and the `rampWeeks × trainingDays` threshold is unchanged. A read failure is `null` and blocks the home
+  plan. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;

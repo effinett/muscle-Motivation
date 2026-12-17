@@ -10,15 +10,31 @@ const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
 const byName = (n) => { const e = EXERCISE_CATALOG.find((x) => x.name === n); assert.ok(e, n); return e; };
 const PATTERN = {}; EXERCISE_CATALOG.forEach((e) => { PATTERN[e.id] = e.movement_pattern; });
 const KEYS = ['full_a', 'full_b', 'full_c', 'upper_a', 'lower_a', 'push', 'pull', 'legs'];
-const CTX = { programSlug: 'muscle_gain', sessionKeys: KEYS, patternOf: (id) => PATTERN[id] || null };
+const EI = require('./exercise-core.js');
+const BY_ID = {}; EXERCISE_CATALOG.forEach((e) => { BY_ID[e.id] = e; });
+// The shared rule, as workout.html wires it: a direct or close replacement only.
+const equivalent = (a, b) => !!(BY_ID[a] && BY_ID[b]) && ['direct', 'close'].includes(EI.classifySuitability(BY_ID[a], BY_ID[b]).class);
+const CTX = { programSlug: 'muscle_gain', sessionKeys: KEYS, patternOf: (id) => PATTERN[id] || null, equivalent };
 
 const done = (n, of) => Array.from({ length: of }, (_, i) => ({ reps: 10, completed: i < n }));
 // A full-body day: squat 3, horizontal push 3, horizontal pull 3, curl 2 → 11 prescribed sets.
 function ex(name, target, n) { return { exercise_id: byName(name).id, target_sets: target, sets: done(n, target) }; }
 function workout(id, day, over) {
-  return Object.assign({ id, program_slug: 'muscle_gain', session_key: 'full_a', date: day, completed: true,
+  const w = Object.assign({ id, program_slug: 'muscle_gain', session_key: 'full_a', date: day, completed: true,
     exercises: [ex('Goblet Squat', 3, 3), ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] }, over || {});
+  // The Start snapshot: by default the prescription as saved (nothing swapped,
+  // removed or added). Tests of edits pass their own `prescription`.
+  if (!over || !('prescription' in over)) w.prescription = snap(w.exercises);
+  return w;
 }
+function snap(rows) {
+  const items = rows.filter((e) => Number.isInteger(e.target_sets) && e.target_sets > 0).map((e) => {
+    if (e.exercise_id == null && !e.exercise_name) e.exercise_name = 'Custom move';
+    return { exercise_id: e.exercise_id, name: e.exercise_name || null, sets: e.target_sets };
+  });
+  return items.length ? { v: 1, items } : null;
+}
+const item = (name, sets) => ({ exercise_id: byName(name).id, name, sets });
 
 test('a fully completed Program session qualifies', () => {
   const r = R.evaluate(workout('w1', '2026-12-01'), CTX);
@@ -81,9 +97,11 @@ test('unrelated, unfinished and legacy workouts never count', () => {
   assert.equal(R.evaluate(workout('u2', '2026-12-01', { session_key: null }), CTX).reason, 'unrelated', 'a free workout');
   assert.equal(R.evaluate(workout('u3', '2026-12-01', { session_key: 'custom_day' }), CTX).reason, 'unrelated');
   assert.equal(R.evaluate(workout('u4', '2026-12-01', { completed: false }), CTX).reason, 'not_completed', 'abandoned');
-  const legacy = workout('u5', '2026-12-01');
+  const legacy = workout('u5', '2026-12-01', { prescription: null });
   legacy.exercises = legacy.exercises.map((e) => Object.assign({}, e, { target_sets: null }));
   assert.equal(R.evaluate(legacy, CTX).reason, 'no_prescription', 'no saved prescription: no evidence');
+  assert.equal(R.evaluate(workout('u7', '2026-12-01', { prescription: null }), CTX).reason, 'no_prescription',
+    'history before the Start snapshot is unverified, however complete its rows look');
   assert.equal(R.evaluate(workout('u6', '2026-12-01'), { programSlug: 'muscle_gain' }).reason, 'unrelated', 'no session list: fail closed');
 });
 
@@ -144,8 +162,11 @@ test('scheduled, optional and gym sessions qualify on the same terms', () => {
 
 test('fromRows maps the PostgREST shape', () => {
   const rows = [{ id: 'r1', program_slug: 'muscle_gain', session_key: 'full_a', date: '2026-12-01', completed: true,
-    workout_exercises: [{ exercise_id: byName('Goblet Squat').id, target_sets: 2, workout_sets: done(2, 2) }] }];
+    prescription: { v: 1, items: [item('Goblet Squat', 2)] },
+    workout_exercises: [{ id: 'x1', exercise_id: byName('Goblet Squat').id, exercise_name: 'Goblet Squat', order_index: 0,
+      target_sets: 2, workout_sets: done(2, 2) }] }];
   assert.equal(R.countQualifying(R.fromRows(rows), CTX), 1);
+  assert.equal(R.fromRows(rows)[0].exercises[0].order_index, 0);
   assert.deepEqual(R.fromRows(null), []);
 });
 
@@ -160,4 +181,127 @@ test('feeds the unchanged ramp threshold: rampWeeks × trainingDays', () => {
     .changes.filter((c) => c.type === 'ramp').length;
   assert.ok(ramp(atMinus1) > 0, 'still ramping one session short');
   assert.equal(ramp(at), 0, 'ramp ends at the threshold');
+});
+
+// ── Original-prescription coverage (owner follow-up 2026-12-17) ──────────────
+const PRESCRIBED = () => ({ v: 1, items: [item('Goblet Squat', 3), item('Dumbbell Press', 3), item('Dumbbell Row', 3), item('Bicep Curl', 2)] });
+
+test('a legitimate replacement satisfies the original requirement; an unrelated swap does not', () => {
+  const direct = workout('sw1', '2026-12-01', { prescription: PRESCRIBED(), exercises: [ex('Dumbbell Squat', 3, 3),
+    ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] });
+  assert.equal(R.evaluate(direct, CTX).qualifies, true, 'direct');
+  const close = workout('sw2', '2026-12-01', { prescription: PRESCRIBED(), exercises: [ex('Bodyweight Squat', 3, 3),
+    ex('Push-Up', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] });
+  assert.equal(R.evaluate(close, CTX).qualifies, true, 'close');
+  // The slot keeps its target_sets after a swap, so the saved rows alone would look complete.
+  for (const other of ['Leg Extension', 'Reverse Lunge', 'Bicep Curl']) {
+    const w = workout('sw3', '2026-12-01', { prescription: PRESCRIBED(), exercises: [ex(other, 3, 3),
+      ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] });
+    const r = R.evaluate(w, CTX);
+    assert.equal(r.qualifies, false, other);
+    assert.deepEqual(r.missed, ['squat'], other + ' (related or unrelated) never covers the squat');
+  }
+});
+
+test('a removed primary movement is still required; removing an accessory is only missed sets', () => {
+  const noSquat = workout('rm1', '2026-12-01', { prescription: PRESCRIBED(),
+    exercises: [ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] });
+  assert.deepEqual(R.evaluate(noSquat, CTX).missed, ['squat'], '8 of 11 sets, but the squat is gone');
+  const noCurl = workout('rm2', '2026-12-01', { prescription: PRESCRIBED(),
+    exercises: [ex('Goblet Squat', 3, 3), ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3)] });
+  assert.equal(R.evaluate(noCurl, CTX).qualifies, true, '9 of 11 sets, every primary covered');
+  const most = workout('rm3', '2026-12-01', { prescription: PRESCRIBED(), exercises: [ex('Goblet Squat', 3, 3), ex('Dumbbell Press', 3, 3)] });
+  const r = R.evaluate(most, CTX);
+  assert.equal(r.reason, 'too_few_sets', '6 of 11');
+  assert.equal(r.prescribed, 11, 'the bar is the original prescription, not what is left');
+});
+
+test('added exercises never compensate for a removed or skipped one', () => {
+  const added = workout('ad1', '2026-12-01', { prescription: PRESCRIBED(), exercises: [
+    { exercise_id: byName('Goblet Squat').id, target_sets: null, sets: done(3, 3) },        // re-added by hand
+    { exercise_id: byName('Leg Press').id, target_sets: null, sets: done(5, 5) },
+    ex('Dumbbell Press', 3, 3), ex('Dumbbell Row', 3, 3), ex('Bicep Curl', 2, 2)] });
+  assert.deepEqual(R.evaluate(added, CTX).missed, ['squat']);
+});
+
+test('each prescribed item takes at most one row, identity first, in a stable order', () => {
+  // Two squat items; one squat row done. The row covers one item only (6 of 12;
+  // counted twice it would be 9 of 12 and pass).
+  const twice = workout('id1', '2026-12-01', { prescription: { v: 1, items: [item('Goblet Squat', 3), item('Dumbbell Squat', 3),
+    item('Dumbbell Press', 3), item('Dumbbell Row', 3)] },
+    exercises: [ex('Goblet Squat', 3, 3), ex('Dumbbell Press', 3, 3)] });
+  assert.equal(R.evaluate(twice, CTX).reason, 'too_few_sets');
+  // An equivalent never steals the exact match from a later item.
+  const rows = [Object.assign(ex('Dumbbell Squat', 3, 3), { order_index: 0 }), Object.assign(ex('Goblet Squat', 3, 1), { order_index: 1 })];
+  const w = workout('id2', '2026-12-01', { prescription: { v: 1, items: [item('Dumbbell Squat', 3), item('Goblet Squat', 3)] }, exercises: rows });
+  const back = workout('id2', '2026-12-01', { prescription: w.prescription, exercises: rows.slice().reverse() });
+  assert.equal(JSON.stringify(R.evaluate(w, CTX)), JSON.stringify(R.evaluate(back, CTX)), 'row order does not matter');
+});
+
+test('a malformed snapshot is no evidence', () => {
+  const rows = [ex('Goblet Squat', 3, 3), ex('Dumbbell Press', 3, 3)];
+  for (const bad of [undefined, null, 'x', {}, { v: 2, items: [item('Goblet Squat', 3)] }, { v: 1, items: [] }, { v: 1, items: 'x' },
+    { v: 1, items: [item('Goblet Squat', 0)] }, { v: 1, items: [{ sets: 3 }] }, { v: 1, items: [null] },
+    { v: 1, items: Array.from({ length: 41 }, () => item('Goblet Squat', 1)) }]) {
+    assert.equal(R.evaluate(workout('mf', '2026-12-01', { prescription: bad, exercises: rows }), CTX).reason, 'no_prescription', JSON.stringify(bad));
+  }
+});
+
+test('snapshotOf records the final prescription list, and nothing else', () => {
+  const list = [{ name: 'Goblet Squat', exercise_id: byName('Goblet Squat').id, sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 },
+    { name: 'My move', exercise_id: null, sets: '2' }, { name: 'No sets', exercise_id: 'x', sets: 0 }, null];
+  assert.deepEqual(R.snapshotOf(list), { v: 1, items: [{ exercise_id: byName('Goblet Squat').id, name: 'Goblet Squat', sets: 3 },
+    { exercise_id: null, name: 'My move', sets: 2 }] });
+  assert.equal(R.snapshotOf([]), null);
+  assert.equal(R.snapshotOf(null), null);
+});
+
+test('real calendar dates only', () => {
+  const ok = ['2026-01-31', '2026-02-28', '2028-02-29', '2000-02-29', '2026-04-30', '2026-12-31', '2027-01-01'];
+  const bad = ['2026-02-29', '2100-02-29', '1900-02-29', '2026-04-31', '2026-06-31', '2026-13-01', '2026-00-10',
+    '2026-01-00', '2026-01-32', '0000-01-01', '2026-1-1', ' 2026-01-01', '2026-01-01 ', '2026/01/01', '２０２６-01-01', undefined, null, 20260101, new Date(0)];
+  ok.forEach((d) => assert.equal(R.isCalendarDay(d), true, d));
+  bad.forEach((d) => assert.equal(R.isCalendarDay(d), false, String(d)));
+  bad.forEach((d) => assert.equal(R.evaluate(workout('cd', d), CTX).reason, 'no_day', String(d)));
+});
+
+test('month and year boundaries are separate days; the same local date is one', () => {
+  const days = ['2026-01-31', '2026-02-01', '2026-02-28', '2026-03-01', '2028-02-28', '2028-02-29', '2028-03-01', '2026-12-31', '2027-01-01'];
+  assert.equal(R.countQualifying(days.map((d, i) => workout('b' + i, d)), CTX), days.length);
+  assert.equal(R.countQualifying([workout('n1', '2026-12-31'), workout('n2', '2026-12-31', { session_key: 'full_b' })], CTX), 1);
+});
+
+test('the device time zone never changes the count (DST weeks included)', () => {
+  const { execFileSync } = require('node:child_process');
+  const script = `const R=require(${JSON.stringify(require.resolve('./ramp-exposure.js'))});
+    const days=['2026-03-07','2026-03-08','2026-03-09','2026-10-31','2026-11-01','2026-11-02','2026-12-31','2027-01-01'];
+    const w=days.map((d,i)=>({id:'z'+i,program_slug:'muscle_gain',session_key:'full_a',date:d,completed:true,
+      prescription:{v:1,items:[{exercise_id:'sq',name:'Sq',sets:2}]},
+      exercises:[{exercise_id:'sq',target_sets:2,sets:[{reps:5,completed:true},{reps:5,completed:true}]}]}));
+    process.stdout.write(String(R.countQualifying(w,{programSlug:'muscle_gain',sessionKeys:['full_a'],patternOf:()=>'squat'})));`;
+  const counts = ['UTC', 'America/New_York', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Australia/Lord_Howe'].map((TZ) =>
+    execFileSync(process.execPath, ['-e', script], { env: Object.assign({}, process.env, { TZ }) }).toString());
+  assert.deepEqual(counts, Array(5).fill('8'));
+});
+
+test('duplicates are reconciled per id, independent of order', () => {
+  const good = workout('dup', '2026-12-01');
+  const stale = workout('dup', '2026-12-01', { completed: false });                         // an older, unfinished copy
+  const partial = workout('dup', '2026-12-01', { exercises: [ex('Goblet Squat', 3, 0)] });   // a copy read mid-save
+  for (const list of [[good, stale], [stale, good], [partial, good, stale], [stale, partial, good]]) {
+    assert.equal(R.countQualifying(list, CTX), 1, 'an incomplete copy never hides the completed one');
+  }
+  // Two qualifying copies that disagree on the day: a conflict, never two days and never a guess.
+  const other = workout('dup', '2026-12-02');
+  for (const list of [[good, other], [other, good], [good, stale, other]]) {
+    assert.equal(R.countQualifying(list, CTX), 0);
+  }
+  assert.deepEqual(R.reconcile([good, other], CTX), [{ id: 'dup', qualifies: false, reason: 'conflict' }]);
+  assert.equal(R.countQualifying([good, good, good], CTX), 1);
+  assert.equal(R.countQualifying([Object.assign({}, good, { id: null }), Object.assign({}, good, { id: undefined })], CTX), 0, 'no id: cannot be de-duplicated');
+  // Any permutation of a mixed list gives the same count.
+  const mixed = [good, stale, other, workout('a1', '2026-12-03'), workout('a2', '2026-12-03'), workout('a3', '2026-12-04', { completed: false })];
+  const perms = (xs) => xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms(xs.slice(0, i).concat(xs.slice(i + 1))).map((p) => [x].concat(p)));
+  const counts = new Set(perms(mixed).map((p) => R.countQualifying(p, CTX)));
+  assert.deepEqual([...counts], [1]);
 });
