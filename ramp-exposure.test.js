@@ -114,7 +114,8 @@ test('hand-added rows without a target neither help nor hurt', () => {
 
 test('missing catalog metadata is never read as coverage', () => {
   const unknown = workout('m', '2026-12-01', { exercises: [
-    { exercise_id: 'not-in-catalog', target_sets: 3, sets: done(3, 3) },
+    // A well-formed id with no catalog row (a placeholder id would already fail the snapshot shape).
+    { exercise_id: '00000000-0000-4000-8000-0000000000b2', target_sets: 3, sets: done(3, 3) },
     { exercise_id: null, target_sets: 3, sets: done(3, 3) }] });
   assert.equal(R.evaluate(unknown, CTX).reason, 'no_primary');
   const isoOnly = workout('i', '2026-12-01', { exercises: [ex('Bicep Curl', 3, 3), ex('Lateral Raise', 3, 3)] });
@@ -249,11 +250,38 @@ test('a malformed snapshot is no evidence', () => {
 
 test('snapshotOf records the final prescription list, and nothing else', () => {
   const list = [{ name: 'Goblet Squat', exercise_id: byName('Goblet Squat').id, sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 },
-    { name: 'My move', exercise_id: null, sets: '2' }, { name: 'No sets', exercise_id: 'x', sets: 0 }, null];
+    { name: 'My move', exercise_id: null, sets: '2' }];
   assert.deepEqual(R.snapshotOf(list), { v: 1, items: [{ exercise_id: byName('Goblet Squat').id, name: 'Goblet Squat', sets: 3 },
     { exercise_id: null, name: 'My move', sets: 2 }] });
+  assert.equal(R.validSnapshot(R.snapshotOf(list)), true);
   assert.equal(R.snapshotOf([]), null);
   assert.equal(R.snapshotOf(null), null);
+});
+
+test('one entry that cannot be recorded means no snapshot at all (2026-12-17 hardening)', () => {
+  // Until 2026-12-17 such entries were dropped and the rest kept. A dropped primary would make the
+  // session easier to qualify than it was prescribed, so the whole snapshot is now absent instead
+  // (never counted: the conservative direction).
+  const good = { name: 'Goblet Squat', exercise_id: byName('Goblet Squat').id, sets: 3 };
+  for (const bad of [{ name: 'No sets', exercise_id: null, sets: 0 }, null, { name: 'x', exercise_id: 'not-a-uuid', sets: 2 },
+    { name: 'Too many', exercise_id: null, sets: 21 }, { name: '', exercise_id: null, sets: 2 }, { name: 'n'.repeat(201), sets: 2 },
+    { name: 'Half', sets: 2.5 }, []]) {
+    assert.equal(R.snapshotOf([good, bad]), null, JSON.stringify(bad));
+  }
+  assert.equal(R.snapshotOf(Array.from({ length: 41 }, () => good)), null);
+  assert.notEqual(R.snapshotOf(Array.from({ length: 40 }, () => good)), null);
+});
+
+test('the reader accepts exactly the database shape (mm_private.workout_prescription_valid)', () => {
+  const id = byName('Goblet Squat').id;
+  const ok = [{ v: 1, items: [{ exercise_id: id, name: 'Goblet Squat', sets: 3 }] }, { v: 1, items: [{ exercise_id: id, sets: 20 }] },
+    { v: 1, items: [{ name: 'Custom', sets: 1 }] }, { v: 1, items: [{ exercise_id: null, name: 'n'.repeat(200), sets: 1 }] }];
+  const bad = [[], { v: 1, items: [{ exercise_id: id, sets: 3 }], extra: 1 }, { v: 1, items: [{ exercise_id: id, sets: 3, reps: 8 }] },
+    { v: 1, items: [{ exercise_id: id.toUpperCase(), sets: 3 }] }, { v: 1, items: [{ exercise_id: 7, sets: 3 }] },
+    { v: 1, items: [{ name: 5, sets: 3 }] }, { v: 1, items: [{ exercise_id: null, name: null, sets: 3 }] },
+    { v: 1, items: [{ exercise_id: id, sets: '3' }] }, { v: '1', items: [{ exercise_id: id, sets: 3 }] }];
+  ok.forEach((p) => assert.equal(R.validSnapshot(p), true, JSON.stringify(p)));
+  bad.forEach((p) => assert.equal(R.validSnapshot(p), false, JSON.stringify(p)));
 });
 
 test('real calendar dates only', () => {
@@ -276,8 +304,8 @@ test('the device time zone never changes the count (DST weeks included)', () => 
   const script = `const R=require(${JSON.stringify(require.resolve('./ramp-exposure.js'))});
     const days=['2026-03-07','2026-03-08','2026-03-09','2026-10-31','2026-11-01','2026-11-02','2026-12-31','2027-01-01'];
     const w=days.map((d,i)=>({id:'z'+i,program_slug:'muscle_gain',session_key:'full_a',date:d,completed:true,
-      prescription:{v:1,items:[{exercise_id:'sq',name:'Sq',sets:2}]},
-      exercises:[{exercise_id:'sq',target_sets:2,sets:[{reps:5,completed:true},{reps:5,completed:true}]}]}));
+      prescription:{v:1,items:[{exercise_id:'00000000-0000-4000-8000-0000000000a1',name:'Sq',sets:2}]},
+      exercises:[{exercise_id:'00000000-0000-4000-8000-0000000000a1',target_sets:2,sets:[{reps:5,completed:true},{reps:5,completed:true}]}]}));
     process.stdout.write(String(R.countQualifying(w,{programSlug:'muscle_gain',sessionKeys:['full_a'],patternOf:()=>'squat'})));`;
   const counts = ['UTC', 'America/New_York', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Australia/Lord_Howe'].map((TZ) =>
     execFileSync(process.execPath, ['-e', script], { env: Object.assign({}, process.env, { TZ }) }).toString());

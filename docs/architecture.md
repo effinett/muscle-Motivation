@@ -809,8 +809,14 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `completedInProgram` is the number of distinct local days with a qualifying session. A session qualifies when:
   - it is the same Program with a Program session key (scheduled, optional, gym or home alike);
   - it is saved as completed;
-  - it carries its **original prescription**: `workouts.prescription`, written once at Start from the final list
-    (`snapshotOf`, flag-gated) and never by a swap, removal, addition or resume;
+  - it carries its **original prescription**: `workouts.prescription`, written in the Start INSERT itself from the
+    final list (`snapshotOf`, flag-gated) and never by a swap, removal, addition or resume. With p6_1 the database
+    enforces it: the shape check accepts exactly what `validSnapshot` reads, and a trigger rejects any later change,
+    including giving a legacy workout a snapshot. `snapshotOf` returns null if any entry cannot be recorded
+    (dropping one would make the session easier to qualify). **Trust model:** immutable but client-authored. It
+    proves what the person's app recorded at Start, not a server-computed prescription; it only shortens that
+    person's own ramp, which they can already leave by setting their experience. A server-authored snapshot would
+    need the session built server-side (not planned). Duplicate Starts are two rows; a day counts once;
   - ≥ ⅔ of the snapshot's sets are done (ticked, reps > 0, not a warm-up, each item capped at its own sets);
   - every compound pattern in the snapshot (squat, hinge, lunge, horizontal/vertical push/pull) has at least half
     its sets done (minimum 1).

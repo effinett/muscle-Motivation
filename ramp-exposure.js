@@ -75,21 +75,35 @@
     }).length;
   }
 
-  // The snapshot's items, or null when it is missing or malformed in any way.
+  // The snapshot's items, or null when it is missing or malformed in any way. The
+  // rules are exactly the database check mm_private.workout_prescription_valid (p6_1),
+  // so a row the database accepts is a row this reads, and nothing else counts.
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var MAX_SETS = 20, MAX_NAME = 200;
+  function plainObject(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function onlyKeys(o, keys) { return Object.keys(o).every(function (k) { return keys.indexOf(k) >= 0; }); }
+  function chars(s) { return Array.from(s).length; }   // code points, as Postgres length() counts them
+  function validItem(it) {
+    if (!plainObject(it) || !onlyKeys(it, ['exercise_id', 'name', 'sets'])) return null;
+    if (!Number.isInteger(it.sets) || it.sets < 1 || it.sets > MAX_SETS) return null;
+    var id = it.exercise_id, name = it.name;
+    if (id != null && (typeof id !== 'string' || !UUID.test(id))) return null;
+    if (name != null && (typeof name !== 'string' || chars(name) < 1 || chars(name) > MAX_NAME)) return null;
+    if (id == null && name == null) return null;
+    return { exercise_id: id == null ? null : id, name: name == null ? null : name, sets: it.sets };
+  }
   function snapshotItems(p) {
-    if (!p || typeof p !== 'object' || p.v !== 1 || !Array.isArray(p.items)) return null;
+    if (!plainObject(p) || !onlyKeys(p, ['v', 'items']) || p.v !== 1 || !Array.isArray(p.items)) return null;
     if (!p.items.length || p.items.length > MAX_ITEMS) return null;
     var out = [];
     for (var i = 0; i < p.items.length; i++) {
-      var it = p.items[i];
-      if (!it || typeof it !== 'object' || !posInt(it.sets)) return null;
-      var id = typeof it.exercise_id === 'string' && it.exercise_id ? it.exercise_id : null;
-      var name = typeof it.name === 'string' && it.name ? it.name : null;
-      if (!id && !name) return null;
-      out.push({ exercise_id: id, name: name, sets: it.sets });
+      var it = validItem(p.items[i]);
+      if (!it) return null;
+      out.push(it);
     }
     return out;
   }
+  function validSnapshot(p) { return snapshotItems(p) !== null; }
 
   // One workout → { qualifies, reason, day }. ctx.patternOf(exercise_id) is the
   // catalog movement_pattern or null; ctx.equivalent(prescribedId, performedId)
@@ -180,14 +194,21 @@
 
   // The snapshot to save at Start from the final prescription list (after the
   // length and equipment adjustments): one item per prescribed exercise.
+  // The snapshot the Start INSERT carries, or null. Every entry must be valid: an
+  // entry that cannot be recorded makes the whole snapshot absent (never counted),
+  // because dropping it would make the session easier to qualify than prescribed.
   function snapshotOf(exList) {
-    var items = (Array.isArray(exList) ? exList : []).map(function (ex) {
-      if (!ex || !posInt(Number(ex.sets))) return null;
-      var id = typeof ex.exercise_id === 'string' && ex.exercise_id ? ex.exercise_id : null;
-      var name = typeof ex.name === 'string' && ex.name ? ex.name : null;
-      return (id || name) ? { exercise_id: id, name: name, sets: Number(ex.sets) } : null;
-    }).filter(Boolean);
-    return items.length && items.length <= MAX_ITEMS ? { v: 1, items: items } : null;
+    if (!Array.isArray(exList) || !exList.length || exList.length > MAX_ITEMS) return null;
+    var items = [];
+    for (var i = 0; i < exList.length; i++) {
+      var ex = exList[i];
+      if (!plainObject(ex)) return null;
+      var it = validItem({ exercise_id: ex.exercise_id == null || ex.exercise_id === '' ? null : ex.exercise_id,
+        name: ex.name == null || ex.name === '' ? null : ex.name, sets: Number(ex.sets) });
+      if (!it) return null;
+      items.push(it);
+    }
+    return { v: 1, items: items };
   }
 
   // Map the shape PostgREST returns for
@@ -209,7 +230,7 @@
   }
 
   var api = { PRIMARY_PATTERNS: PRIMARY_PATTERNS, isCalendarDay: isCalendarDay, evaluate: evaluate, reconcile: reconcile,
-    countQualifying: countQualifying, snapshotOf: snapshotOf, fromRows: fromRows };
+    countQualifying: countQualifying, snapshotOf: snapshotOf, validSnapshot: validSnapshot, fromRows: fromRows, MAX_SETS: MAX_SETS, MAX_NAME: MAX_NAME };
   root.RampExposure = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

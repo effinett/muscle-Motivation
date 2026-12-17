@@ -24,6 +24,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const RampExposure = require('./ramp-exposure.js');
 
 const ROOT = __dirname;
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -96,7 +97,17 @@ class FakeDB {
     const c = this.cols(table);
     return c ? keys.find((k) => !c.includes(k)) : undefined;
   }
-  checkRow(table, row) {
+  checkRow(table, row, prev) {
+    // p6_1 (pending): workouts.prescription has the database shape and is never changed after INSERT.
+    if (table === 'workouts' && this.prescriptionColumn) {
+      if (prev && JSON.stringify(prev.prescription) !== JSON.stringify(row.prescription)) {
+        return { code: '23514', message: 'workouts.prescription is written once, at Start, and never changed' };
+      }
+      if (row.prescription != null && !RampExposure.validSnapshot(row.prescription)) {
+        return { code: '23514', message: 'violates check constraint "workouts_prescription_shape"' };
+      }
+      return null;
+    }
     if (table !== 'workout_exercises' || !this.migrated) return null;
     const lo = row.reps_low, hi = row.reps_high;
     const ok = (lo == null && hi == null) ||
@@ -212,7 +223,7 @@ function makeClient(db) {
         if (bad) return { data: null, error: { code: 'PGRST204', message: 'no column ' + bad } };
         for (const r of rows) {
           const next = Object.assign({}, r, st.payload);
-          const chk = db.checkRow(table, next);
+          const chk = db.checkRow(table, next, r);
           if (chk) return { data: null, error: chk };
         }
         rows.forEach((r) => Object.assign(r, st.payload));
@@ -1155,6 +1166,9 @@ test('Start saves the original prescription once; resume and a later swap never 
   assert.equal(snap.v, 1);
   assert.equal(JSON.stringify(snap.items.map((i) => [i.exercise_id, i.sets])),
     JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.target_sets])));
+  // Atomic: the snapshot travels in the INSERT that creates the workout; no workouts update carries it.
+  assert.ok(db.calls.find((c) => c.table === 'workouts' && c.op === 'insert').keys.includes('prescription'));
+  assert.ok(!db.calls.some((c) => c.table === 'workouts' && c.op === 'update' && c.keys.includes('prescription')));
   const before = JSON.stringify(snap);
   const fresh = pilotPage(db, { search: '?length=30', profile: { training_days: 2 } });
   await fresh.checkActiveWorkout();
@@ -1173,4 +1187,24 @@ test('Start saves the original prescription once; resume and a later swap never 
   assert.equal(today.tables.workouts.length, 1);
   assert.equal(today.tables.workouts[0].prescription, undefined);
   assert.ok(today.tables.workout_exercises.length);
+  // …by one refused INSERT (unknown column) and one retry without it: still exactly one workout.
+  assert.deepStrictEqual(today.calls.filter((c) => c.table === 'workouts' && c.op === 'insert').map((c) => c.keys.includes('prescription')), [true, false]);
+});
+
+test('p6_1 emulation: a saved prescription cannot be changed, removed or added later', async () => {
+  const db = new FakeDB({ prescriptionColumn: true });
+  const W = pilotPage(db, { search: '?length=60&setup=home' });
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  const id = db.tables.workouts[0].id;
+  const run = async (q) => await q;
+  for (const change of [{ prescription: null }, { prescription: { v: 1, items: [{ name: 'x', sets: 1 }] } }]) {
+    const r = await run(W.supabaseClient.from('workouts').update(change).eq('id', id));
+    assert.equal(r.error && r.error.code, '23514', JSON.stringify(change));
+  }
+  const ok = await run(W.supabaseClient.from('workouts').update({ completed: true }).eq('id', id));
+  assert.equal(ok.error, null, 'ordinary updates still work');
+  // A legacy workout (no snapshot) can never be given one later.
+  db.tables.workouts.push({ id: 'legacy', user_id: 'u', prescription: null, completed: true });
+  const late = await run(W.supabaseClient.from('workouts').update({ prescription: db.tables.workouts[0].prescription }).eq('id', 'legacy'));
+  assert.equal(late.error && late.error.code, '23514');
 });

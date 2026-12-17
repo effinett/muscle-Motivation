@@ -30,11 +30,19 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 `_recovery.sql` reports recovery status. Re-running the repair preserves subsequent passwords
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
-- `pending/phase_439h_p6_1_workouts_prescription.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203):
-  one nullable `workouts.prescription jsonb` column for the beginner-ramp original-prescription snapshot. No
-  existing row changes; no policy, grant, index or trigger. Recovery drops it only while no workout has a snapshot.
-  Checked on disposable PostgreSQL 16 (fresh, replay, refused recovery, recovery, recovery replay). Owner approval
-  for this file on its own.
+- `pending/phase_439h_p6_1_workouts_prescription.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203;
+  hardened 2026-12-17). Requires p5_1 (`mm_private`). Adds the nullable `workouts.prescription jsonb` (the beginner-ramp
+  original-prescription snapshot), the CHECK `workouts_prescription_shape` (`mm_private.workout_prescription_valid`,
+  the same rules `ramp-exposure.js` reads) and the BEFORE UPDATE trigger `workouts_prescription_immutable`, which
+  rejects any change after INSERT — value to value, value to NULL, and NULL to value (no backfill of history), for
+  every role including the service role. No policy or grant on `workouts` changes: `workouts_own` decides access. No
+  existing row changes. FRESH, REPLAY (verifies the column, the check text, the trigger and both function digests),
+  and abort on any partial or tampered state. Recovery removes all of it only while no workout has a snapshot.
+  Proven on disposable PostgreSQL 16 with synthetic accounts by `benchmarks/test-p6_1-prescription.sh` (48 checks;
+  rerun on 17 before approval). **Deploy order:** the migration may be applied any time (a flags-off client never
+  sends the column); a client with the flag on sends the snapshot in the Start INSERT and, if the column is absent,
+  starts without it. **Rollback limit:** once one snapshot exists, roll forward; never edit or clear snapshots.
+  Owner approval for this file on its own.
 - `pending/phase_439h_home_catalog_additions_2_recovery.sql` — the recovery for `20261205231336`
   (below): deletes exactly those seven rows and gives the alias back to Dumbbell Row, only from the exact
   post-release state and only while nothing references them; aborts otherwise. Owner approval only; never

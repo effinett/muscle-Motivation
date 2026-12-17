@@ -3297,12 +3297,13 @@
   // flags-off Start is unchanged. Any failure (including the column not
   // existing yet) leaves no snapshot: the workout then never counts as ramp
   // exposure, which is the conservative direction.
-  async function recordPrescription(workoutId, exList) {
-    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof RampExposure === 'undefined') return;
-    var snap = RampExposure.snapshotOf(exList);
-    if (!snap) return;
-    try { await supabaseClient.from('workouts').update({ prescription: snap }).eq('id', workoutId); }
-    catch (e) { /* no snapshot: never counted */ }
+  // The original-prescription snapshot for the Start INSERT (p6_1). It goes in the
+  // same INSERT that creates the workout, never in a later update: the database
+  // rejects any change to it afterwards. Null → the workout never counts toward the
+  // beginner ramp (the conservative direction). Flags off → never sent.
+  function startPrescription(programSlug, exList) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || programSlug !== 'muscle_gain' || typeof RampExposure === 'undefined') return null;
+    return RampExposure.snapshotOf(exList);
   }
 
   var STANDARD_SESSION_NOTE = 'Standard session: this workout isn’t in your weekly plan, so it uses the Program’s standard version, adjusted for your equipment, experience and workout length.';
@@ -4804,11 +4805,34 @@
     var day = new Date().toLocaleDateString('en-US', { weekday: 'short' });
     var sessLabel = sessData ? sessData.session_name : (SESSION_LABELS[sessionKey] || sessionKey.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); }));
     var workoutName  = (home ? choice.name : sessLabel) + ' — ' + day;
+
+    // The final prescription is built BEFORE the workout row, so its snapshot can be
+    // part of the same INSERT. Same inputs and steps as before; only the order moved.
+    var exList = null, lenPlanned = false;
+    if (sessData) {
+      exList = sessData.exercises || [];
+      var lenAdj = home ? Object.assign({ planned: true }, choice.result)
+        : lengthMin ? lengthAdjustedSession(sessData, lengthMin) : null;
+      if (lenAdj && lenAdj.planned) { exList = lenAdj.exercises; lenPlanned = true; }
+      if (!home && typeof BodyweightProgression !== 'undefined') {
+        exList = BodyweightProgression.applySteps(exList, await loadProgressionSteps(programSlug));
+      }
+    }
+    var snap = sessData && typeof startPrescription === 'function' ? startPrescription(programSlug, exList) : null;
     var { data: workout, error } = await supabaseClient
       .from('workouts')
       .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
-        session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}) })
+        session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}),
+        ...(snap ? { prescription: snap } : {}) })
       .select().single();
+    // Before p6_1 the column does not exist: start the same workout without the snapshot (never counted).
+    if (error && snap && prescriptionColumnMissing(error)) {
+      ({ data: workout, error } = await supabaseClient
+        .from('workouts')
+        .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+          session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}) })
+        .select().single());
+    }
     if (error) { showToast('Error starting workout.'); return; }
 
     currentWorkout = workout;
@@ -4828,17 +4852,9 @@
     }
 
     if (sessData) {
-      var exList = sessData.exercises || [];
-      var lenAdj = home ? Object.assign({ planned: true }, choice.result)
-        : lengthMin ? lengthAdjustedSession(sessData, lengthMin) : null;
-      if (lenAdj && lenAdj.planned) {
-        exList = lenAdj.exercises;
+      if (lenPlanned) {
         try { localStorage.setItem('wkt_len_' + workout.id, String(lengthMin)); } catch (e) { /* optional cache */ }
       }
-      if (!home && typeof BodyweightProgression !== 'undefined') {
-        exList = BodyweightProgression.applySteps(exList, await loadProgressionSteps(programSlug));
-      }
-      if (programSlug === 'muscle_gain' && typeof recordPrescription === 'function') await recordPrescription(workout.id, exList);
       for (var i = 0; i < exList.length; i++) {
         var ex = exList[i];
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
