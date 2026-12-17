@@ -885,6 +885,18 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   (§10.19) may fold it into one local workout-state store. Tests: `rest-timer.test.js` (module, the page's
   real functions in a VM, wiring).
 
+### Environment boundary — `app-config.js` (`Planned`; loaded by no page, roadmap 4.5-I, 2026-12-17)
+
+- The ONE place a page's backend is chosen. `supabase.js` and `analytics-core.js` read `MMAppConfig.current()`
+  when it is loaded and otherwise keep their production literals (pinned equal to `MMAppConfig.PRODUCTION` by
+  `app-config.test.js`).
+- Production hosts always resolve to production (a QA overlay there is ignored). Without an overlay every host is
+  unchanged. With an overlay (`window.MM_QA_CONFIG`, never committed) the host must be on `QA_HOSTS` (empty) and
+  `qaProblems()` must be empty, else BLOCKED (no backend, never production). QA has no analytics, payments or AI.
+- `scripts/qa-preflight.js` checks the QA server environment, the overlay and the repository, printing names and
+  verdicts only. Design, QA additions, cleanup and the preview/branch-protection assessment:
+  `docs/qa-environment-boundary.md`.
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.

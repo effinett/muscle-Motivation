@@ -1,7 +1,10 @@
 // Muscle Motivation | Supabase Config
 
-const SUPABASE_URL = 'https://igzvphmhyrdjjvzbxnuh.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_LzaTBAZzmu1EOO6MsTSiFA_2BdMq9j6';
+// The environment boundary is app-config.js (MMAppConfig). A page that does not load it keeps these
+// production values unchanged; app-config.test.js pins them equal to MMAppConfig.PRODUCTION.
+const MM_APP_CONFIG = (typeof MMAppConfig !== 'undefined' && MMAppConfig) ? MMAppConfig.current() : null;
+const SUPABASE_URL = MM_APP_CONFIG ? MM_APP_CONFIG.supabaseUrl : 'https://igzvphmhyrdjjvzbxnuh.supabase.co';
+const SUPABASE_ANON = MM_APP_CONFIG ? MM_APP_CONFIG.supabaseAnonKey : 'sb_publishable_LzaTBAZzmu1EOO6MsTSiFA_2BdMq9j6';
 
 let supabaseClient = null;
 
