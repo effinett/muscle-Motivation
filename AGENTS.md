@@ -56,8 +56,8 @@ The agent acts as the **lead software engineer** for this repository. That means
 - **Continuously think several phases ahead.** Prefer solutions that reduce future implementation effort across the roadmap, not merely the current task.
 - **Explain every modified file** — briefly: what changed and why.
 - **Ship finished work through a pull request without asking** (§8.1): branch, commit, push the
-  branch, open the PR. **Never merge** — Effi merges. Branch protection and the `verify` check
-  guard `main`.
+  branch, open the PR. **Never merge** — Effi merges. The `verify` check and the no-force-push and
+  no-delete rules guard `main` (a required PR is proposed, not live: §9).
 - **Effi's time is the scarcest resource.** Don't stop to ask permission for work the task already
   covers, and don't ask questions the repo or roadmap can answer. Batch real questions into one
   message.
@@ -254,7 +254,7 @@ provider unless a new route is explicitly built on another.
 **Node / tooling:**
 - `package.json`: `npm test` → `node --test`; `npm run bench` → `node benchmarks/run-resolve.js`; `npm run bench:exercise` → `node benchmarks/run-exercise.js`; `npm run eval:nutrition` → `node nutrition-evaluation/runner.js` (Phase 4.2.9 pre-release nutrition evaluation).
 - **`npm run verify` is the canonical pre-commit / pre-release gate (Phase 4.2.11)** — runs, in order: `npm test` → `npm run eval:nutrition` (gated) → `npm run bench:food:strict` → `npm run bench:exercise:strict`; nonzero on any failure. Strict benchmarks: `bench:food:strict` (`--strict --fixture-only`), `bench:exercise:strict` (`--strict`), `bench:all` (both). **CI benchmarks are deterministic fixture-only** — `bench:food:strict` never hits USDA even if a `USDA_API_KEY` secret is added (`--fixture-only` / `BENCH_FIXTURE_ONLY=1`). Non-strict `bench`/`bench:food` and `bench:food:live` are exploratory only, never gates.
-- **CI (Phase 4.2.11):** `.github/workflows/ci.yml`, workflow **Continuous Evaluation**, single job / required-check name **`verify`**, runs the `npm run verify` sequence on every PR to `main` and push to `main` (Ubuntu, Node 24, `npm ci`, `contents: read`, no secrets). **CI never runs `--update-baseline`** and never commits. Branch protection is a standing **Engineering Invariant** (`docs/ROADMAP.md` §2.2) and is **configured as of 2026-08-14**: `main` requires a pull request, requires status checks with **`verify`** as a required check, and requires branches to be up to date before merging. Merge to `main` via PR — direct pushes are rejected. Record: "Completed repository actions" in `docs/ROADMAP-HISTORY.md`. Node is pinned via `.nvmrc` = `24` for local/CI parity.
+- **CI (Phase 4.2.11):** `.github/workflows/ci.yml`, workflow **Continuous Evaluation**, single job / required-check name **`verify`**, runs the `npm run verify` sequence on every PR to `main` and push to `main` (Ubuntu, Node 24, `npm ci`, `contents: read`, no secrets). **CI never runs `--update-baseline`** and never commits. Branch protection is a standing **Engineering Invariant** (`docs/ROADMAP.md` §2.2). **Live today** (ruleset "Protect main", read back 2026-12-17): `main` cannot be deleted or force-pushed, and its head must pass **`verify`**; there are no bypass actors. **Not live:** a required pull request and the up-to-date-branch requirement. Those are the owner-pending proposal in `docs/security/github-branch-protection-plan.md`. Until it is applied, the PR-only workflow (§8.1) is a working rule, not something GitHub enforces: never push to `main`. Record: "Completed repository actions" in `docs/ROADMAP-HISTORY.md`. Node is pinned via `.nvmrc` = `24` for local/CI parity.
 - Dependencies: `@anthropic-ai/sdk`, `stripe`. No build step.
 - Test files: every `*.test.js` in the repo root, run by `npm test` (`node --test`). Name a new test after the module it covers (`<module>.test.js`).
 - Benchmark corpus: `benchmarks/resolve-cases.jsonl` + `benchmarks/fixtures.js`, run by `benchmarks/run-resolve.js` (two-tier runner, Phase 4.2.1d). Exercise resolution: `benchmarks/exercise-cases.jsonl` + `benchmarks/exercise-fixtures.js`, run by `benchmarks/run-exercise.js` (Phase 4.2.1E).
@@ -279,7 +279,7 @@ provider unless a new route is explicitly built on another.
 - Repo path: `~/muscle-Motivation` (home dir, not Downloads).
 - Username: `effinett`, repo: `muscle-Motivation` (capital M).
 - Use `git -C /Users/effi/muscle-Motivation …` rather than `cd`.
-- Push via SSH (no token needed): `git push -u origin <branch>`. Direct pushes to `main` are rejected by branch protection — everything lands through a PR (§8.1).
+- Push via SSH (no token needed): `git push -u origin <branch>`. Never push to `main`: everything lands through a PR (§8.1). GitHub rejects a push whose commit lacks a passing `verify`; a required PR is proposed, not live (§9 CI note).
 - PRs: `gh pr create` (needs `gh auth status` to be logged in) or the GitHub MCP `create_pull_request` tool as a fallback.
 
 **Vercel / deploy:**
