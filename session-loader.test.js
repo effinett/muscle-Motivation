@@ -180,6 +180,13 @@ test('the applied p5_4 fixture is pinned to its provenance', () => {
     '1764ab3673ae53f88fce776c4e8be47ac6e3947aee021e03bf6f7f4c12d36f72');
   assert.strictEqual(APPLIED.applied.sql_sha256, '1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35');
   assert.deepStrictEqual(APPLIED.rows.map((r) => r.key), KEYS);
+  // The canonical generator (#217) builds exactly these rows, and its applied migration file is the
+  // applied text. Production's 13 rows were compared equal to this fixture, read-only, 2026-12-17.
+  const B = require('./benchmarks/build-muscle-gain-home-phase5.js');
+  assert.deepStrictEqual(B.rows(), APPLIED.rows);
+  const fs = require('node:fs');
+  const applied = fs.readFileSync(B.pathOf('phase_439h_p5_4_muscle_gain_home_variants.sql'));
+  assert.strictEqual(crypto.createHash('sha256').update(applied).digest('hex'), APPLIED.applied.sql_sha256);
 });
 
 test('optional sessions: personalized wherever an authored prescription applies, standard only otherwise (all lengths, frequencies, experiences, kits)', () => {

@@ -4,7 +4,7 @@
   "migration": "20261210212809",
   "sql_sha256": "1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35"
  },
- "note": "Read-only test fixture: the 13 home variant rows exactly as the applied p5_4 migration inserted them (rebuilding that SQL from these rows reproduces the applied hash). Not a migration; never replayed.",
+ "note": "Read-only test fixture: the 13 home variant rows exactly as the applied p5_4 migration inserted them (rebuilding that SQL from these rows reproduces the applied hash). Not a migration; never replayed. Production rows compared equal on variantId, programRoutineId, routineId, name, exercises, lengthPlan and slotSpec (canonical JSON, read-only, 2026-12-17).",
  "rows": [
   {
    "key": "full_a",
