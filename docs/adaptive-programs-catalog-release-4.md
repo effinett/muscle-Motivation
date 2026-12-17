@@ -1,0 +1,75 @@
+# Catalog release 4: Front Raise and Upright Row families (DRAFT, NOT APPLIED)
+
+Roadmap 4.3.9H, QA-10. The owner authorized a guarded draft implementation on 2026-12-17 (handoff on #179 and #203). The fitness review is `docs/adaptive-programs-catalog-proposal-4.md` (PR #215). **Nothing here is applied.** Applying needs the owner's separate approval of the exact SQL and recovery, and that approval can only come after a fresh, approved read-only production read of the full-row fingerprint (see Guard).
+
+**Why.** Front Raise and Upright Row are each the only member of their family. Swap has nothing direct or close to offer for either, and a band-only home has no version of either.
+
+| # | Exercise | Equipment | Needs (physical) | Equipment-free | Class vs the existing member |
+|---|---|---|---|---|---|
+| 1 | Cable Front Raise | Cable | gym (no home entry) | no | **direct** to Front Raise |
+| 2 | Band Front Raise | Band | resistance bands (stand on the band; no anchor) | no | close (elastic resistance) |
+| 3 | Plate Front Raise | Plate | gym (no home entry) | no | close (grip: two hands on one plate) |
+| 4 | Cable Upright Row | Cable | gym (no home entry) | no | **direct** to Upright Row |
+| 5 | Dumbbell Upright Row | Dumbbell | dumbbells | no | **close** by default (grip: independent hand paths) |
+| 6 | Band Upright Row | Band | resistance bands | no | close (elastic resistance) |
+
+Dumbbell Upright Row stays close unless direct equivalence is demonstrated and reviewed (owner, 2026-12-17). The engine records this as a `grip: 'independent'` variant detail, so Upright Row ↔ Dumbbell Upright Row differs only in `['grip']`.
+
+## The four independent attributes (`exercise-requirements.js`)
+
+1. **Resistance.** No row is bodyweight.
+2. **Physical requirement.** The band and dumbbell versions get home-kit `REQUIREMENTS` rows. The cable and plate versions get none, so they are gym only (fail closed). Every note is null, because the equipment tag already says what is needed.
+3. **Difficulty.** Each row keeps its family's difficulty: raises are beginner, upright rows intermediate.
+4. **Program eligibility: none.** No row is in the equipment-free pool or the no-equipment list. No Program, Routine, variant or fixture prescribes any of them, and a test searches the repository to enforce that. Adding one to a Program is its own review.
+
+## Upright Row text
+
+The text asks for controlled execution and a comfortable range, and never forces anyone higher. Every Upright Row instruction says "slowly" and "only as high as feels comfortable for your shoulders". Every tip says "There is no height to reach", followed by "stop below any pinching". A test rejects target-height wording ("until your elbows reach", "to shoulder height", "as high as you can", "pull higher" and similar).
+
+## What changes in code (inert until the rows exist)
+
+- **`exercise-core.js`:** six name-keyed family entries and two variant details. A test rebuilds the engine without these lines and proves that every one of the 187 × 186 existing pairs classifies identically.
+- **`exercise-requirements.js`:** three `REQUIREMENTS` rows. The #214 hash pin still holds for every other row. `program-variants.test.js` checks that the draft rows are exactly the reviewed list, and fails once a draft row is in the catalog, so the exception has to be removed then.
+- **`exercise-suitability.test.js` and `program-variants.test.js`:** draft names and ids may be absent from the catalog only while they are absent. Every other key keeps the original check.
+
+## Synthetic 193-row validation (`home-catalog-additions-4.test.js`)
+
+- `validateExerciseCatalog` passes on 187 + 6 rows. No new name or alias collides with an existing one or with another new one.
+- **Swap:** for every existing exercise, the Best and Other lists keep the same members, order, tier and class once new rows are removed. Exactly two references gain rows: Front Raise (Cable first, direct) and Upright Row (Cable first, direct; Dumbbell close).
+- **Resolver:** every new name and alias resolves to its own row. None of the 259 benchmark queries changes its resolution, match type, confidence or existing candidate order. The bare word "raise" (`ambiguous-raise`, `disc-raise-core`) was already an ambiguous chooser; it gains Plate Front Raise as its last choice.
+- **Eligibility:** nothing is equipment-free. `canPerform` passes only with the stated kit, and the cable and plate versions need a full gym.
+- The 187-row fixture md5 equals production's recorded `77ff364e…7c15`.
+
+## Guard
+
+The full-row fingerprint can only come from a fresh read-only production query (`row_to_json` of every exercises row, ordered by id), and that read is itself an owner-approved step. Until it is done and recorded in `BEFORE.fullFp`, the generated SQL carries the sentinel `'UNREAD'` and FRESH always aborts. The pending file as committed cannot apply.
+
+| | rows | Bodyweight | sorted-id md5 | full-row md5 |
+|---|---|---|---|---|
+| before | 187 | 64 | `77ff364e3477aeb2761242c3a23a7c15` | **UNREAD** (read at approval) |
+| after | 193 | 64 | `f7f94a46d0b70444093d687ec0aa1641` | — |
+
+Files (generated by `benchmarks/build-home-catalog-migration-4.js`, test-pinned):
+- `supabase/pending/phase_439h_home_catalog_additions_4.sql`. Inserts only, with the release 1–3 state machine: FRESH, byte-identical REPLAY, and abort for anything else.
+- `supabase/pending/phase_439h_home_catalog_additions_4_recovery.sql`. Deletes the six only while nothing references them. It checks five FK columns, three JSON columns, `program_routine_variants`, and the proposed `workouts.prescription` snapshot when that column exists. It refuses if any addition was edited after release.
+
+## Local dry run (`benchmarks/dry-run-catalog-release-4.sh`)
+
+Run on a disposable PostgreSQL 16 cluster with a synthetic 187-row replica built from the fixture. No production or customer data was used.
+
+| Scenario | Result |
+|---|---|
+| S0: the unmodified file | aborts (`no full-row fingerprint has been recorded`) |
+| S1: FRESH, then REPLAY (scratch copy re-pointed at the replica fingerprint) | 187 → 193, then a verified no-op; existing rows byte-identical (`df627de2…` before and after) |
+| S2: PARTIAL | aborts |
+| S3: an existing row edited | aborts on the fingerprint |
+| S4: recovery while a workout or a prescription snapshot references an addition | refused |
+| S5: recovery after an addition was edited | refused |
+| S6: recovery, then recovery again | back to 187 with the identical fingerprint, then a no-op |
+
+## Before applying (owner decisions)
+
+1. Approve the read-only fingerprint read, then regenerate the file and review the new SHA-256.
+2. Approve the exact SQL and recovery. Code ships first: this PR merges before the data.
+3. After applying, add the six rows to `benchmarks/exercise-fixtures.js` and remove the two draft exceptions (the tests enforce this). Record the applied version.
+4. Equipment string `Plate` for Plate Front Raise. The proposal said `Other`; `Plate` reads better in the picker. Both are gym-only (unknown tag) and get no equipment chip.

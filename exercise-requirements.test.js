@@ -24,8 +24,11 @@ const without = (t, k) => { const o = {}; Object.keys(t).forEach((x) => { if (x 
 
 test('the pool moved verbatim; the requirement table moved verbatim except one documented row', () => {
   assert.equal(sha(ER.EQUIPMENT_FREE_EXERCISE_IDS), '21b016a4c439ed4529c15127e0da65288c856cf294ae0a3cf30748c7c1770080');
-  // main a6e2119's table, minus Negative Chin-Up, is byte-identical; key order unchanged.
-  assert.equal(sha(without(ER.REQUIREMENTS, NEG_CHIN)), '048de3a967942f1b810f44d58ef25dac14e58e16fbc45e665f4b89bfec05a60e');
+  // main a6e2119's table, minus Negative Chin-Up and the release 4 draft rows (pinned in
+  // program-variants.test.js), is byte-identical; key order unchanged.
+  const R4 = require('./benchmarks/home-catalog-additions-4.js').REQUIREMENT_ADDITIONS;
+  const base = Object.keys(R4).reduce((t, k) => without(t, k), without(ER.REQUIREMENTS, NEG_CHIN));
+  assert.equal(sha(base), '048de3a967942f1b810f44d58ef25dac14e58e16fbc45e665f4b89bfec05a60e');
   // The one correction (2026-12-17): its instructions start from a box or stair, so the support is required.
   assert.deepEqual(ER.REQUIREMENTS[NEG_CHIN], [['pull_up_bar', 'step']]);
   assert.match(byName('Negative Chin-Up').instructions || require('./benchmarks/home-catalog-additions-2.js').ROWS
