@@ -885,6 +885,15 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   (§10.19) may fold it into one local workout-state store. Tests: `rest-timer.test.js` (module, the page's
   real functions in a VM, wiring).
 
+### Offline workout outbox — `workout-outbox.js` (SYNTHETIC PROTOTYPE; loaded by no page, roadmap §10.19 / QA-12, 2026-12-17)
+
+- Proves #180's protocol: per-(account, workout) versioned snapshot plus an ordered outbox, written in one
+  transaction (injected store: `memoryStore()` with IndexedDB semantics, `idbStore()`), single-flight sync with a
+  store lease, removal only on server ack, idempotency by client `opId`, conflicts by server revision
+  (`needs_attention`, never overwrite), and no operation may carry `prescription` or `target_sets`.
+- Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
+  Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
+
 ### Other shared modules (`Live`)
 
 - `metrics.js`, `snapshot.js` — dashboard snapshot/metrics.
