@@ -163,7 +163,7 @@ test('equipment-free: Hamstring Walkout and Close-Grip Push-Up join (43 at relea
     .forEach((r) => assert.strictEqual(EF.isEquipmentFreeExercise(EXERCISE_CATALOG.find((e) => e.id === r.id)), false, r.name));
 });
 
-test('engine requirements: a loop band (not any band) for the assisted chin-up; a bar for negatives', () => {
+test('engine requirements: a loop band (not any band) for the assisted chin-up; a bar and a step for negatives', () => {
   R.ROWS.forEach((r) => {
     const free = R.EQUIPMENT_FREE_IDS.includes(r.id);
     assert.strictEqual(!!PV.REQUIREMENTS[r.id], !free, r.name);
@@ -173,7 +173,9 @@ test('engine requirements: a loop band (not any band) for the assisted chin-up; 
   assert.strictEqual(can(R.ID.BAND_ASSISTED_CHIN_UP, ['pull_up_bar', 'resistance_bands', 'door_anchor']), false);
   assert.strictEqual(can(R.ID.BAND_ASSISTED_CHIN_UP, ['pull_up_bar', 'loop_band']), true);
   assert.strictEqual(can(R.ID.BAND_ASSISTED_CHIN_UP, ['loop_band']), false);
-  assert.strictEqual(can(R.ID.NEGATIVE_CHIN_UP, ['pull_up_bar']), true);
+  // Corrected 2026-12-17: the instructions start from a box or stair, so a bar alone is not enough.
+  assert.strictEqual(can(R.ID.NEGATIVE_CHIN_UP, ['pull_up_bar']), false);
+  assert.strictEqual(can(R.ID.NEGATIVE_CHIN_UP, ['pull_up_bar', 'step']), true);
   assert.strictEqual(can(R.ID.DUMBBELL_HIP_THRUST, ['dumbbells']), false, 'the thrust needs a bench');
   assert.strictEqual(can(R.ID.DUMBBELL_HIP_THRUST, ['dumbbells', 'adjustable_bench']), true);
   assert.strictEqual(can(R.ID.FLOOR_DUMBBELL_PULLOVER, ['dumbbells']), true);
@@ -188,7 +190,7 @@ test('negative chin-ups need a demonstrated ability: never chosen automatically 
   const slots = { [chin]: { options: [row(R.ID.NEGATIVE_CHIN_UP, 'Negative Chin-Up')] } };
   const ex = [row('c06a8a91-151b-428d-9144-9e9730ca4652', 'Dumbbell Row'), Object.assign(row(chin, 'Chin-Up'), {
     beginner_option: Object.assign(row(R.ID.BAND_ASSISTED_CHIN_UP, 'Band-Assisted Chin-Up'), { written_needs_ability: true }) })];
-  const base = { setup: 'home', inventory: ['dumbbells', 'pull_up_bar'], slots, experience: 'beginner', completedInProgram: 99, trainingDays: 3 };
+  const base = { setup: 'home', inventory: ['dumbbells', 'pull_up_bar', 'step'], slots, experience: 'beginner', completedInProgram: 99, trainingDays: 3 };
   assert.ok(!PV.adapt({ exercises: ex }, base).exercises.some((e) => e.name === 'Negative Chin-Up'), 'no ability on record');
   const yes = PV.adapt({ exercises: ex }, Object.assign({}, base, { abilities: [gate.ability] }));
   assert.ok(yes.exercises.some((e) => e.name === 'Negative Chin-Up'), 'with the ability on record');
