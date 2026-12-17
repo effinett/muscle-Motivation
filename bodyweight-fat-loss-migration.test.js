@@ -15,6 +15,7 @@ const sql = fs.readFileSync(path.join(__dirname, FILE), 'utf8');
 const code = sql.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
 const readme = fs.readFileSync(path.join(__dirname, 'supabase', 'README.md'), 'utf8');
 const filters = fs.readFileSync(path.join(__dirname, 'exercise-filters.js'), 'utf8');
+const requirements = fs.readFileSync(path.join(__dirname, 'exercise-requirements.js'), 'utf8');
 
 test('the repository records the exact applied migration', () => {
   assert.equal(crypto.createHash('md5').update(sql).digest('hex'), '111a3594b8a7a856e7c37a6edef3f51b');
@@ -51,7 +52,10 @@ test('every prescribed exercise is in the equipment-free pool the app uses', () 
   const ids = [...new Set((sql.match(/"exercise_id":"([0-9a-f-]{36})"/g) || [])
     .map((m) => m.slice(15, 51)))];
   assert.equal(ids.length, 20);
-  ids.forEach((id) => assert.ok(filters.includes("'" + id + "'"), id));
+  // The pool moved verbatim to exercise-requirements.js (2026-12-17); the runtime
+  // check proves the app's own pool still contains every prescribed id.
+  ids.forEach((id) => assert.ok(requirements.includes("'" + id + "'"), id));
+  ids.forEach((id) => assert.ok(require('./exercise-filters.js').EQUIPMENT_FREE_EXERCISE_IDS.includes(id), id));
   assert.match(filters, /EQUIPMENT_FREE_PROGRAMS = \{[^}]*bodyweight_fat_loss: true/);
 });
 
