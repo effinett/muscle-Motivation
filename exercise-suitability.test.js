@@ -267,20 +267,84 @@ test('never two difficulty levels harder than the exercise it replaces (audit: 1
   assert.strictEqual(ES.explain(byName('Bodyweight Squat'), byName('Pistol Squat')).rejectedBy, 'too_difficult');
 });
 
-test('ranking: suitability, then same-family emphasis match, then score, then full range of motion, then name — deterministic', () => {
+test('ranking: suitability, then same-family emphasis match, movement distance and other differences, then score, then full range of motion, then name — deterministic', () => {
   const CR = { direct: 0, close: 1, related: 2 };
   const fam = (c) => /^same_family/.test(c.basis);
+  const MOVE = EX.MOVEMENT_DIFFERENCES;
   ALL.forEach(({ src, r }) => [r.best, r.other].forEach((list) => {
     for (let i = 1; i < list.length; i++) {
       const a = list[i - 1], b = list[i];
-      const emph = (c) => (fam(a) && fam(b) && c.differences.includes('emphasis')) ? 1 : 0;
-      const key = (c) => [CR[c.suitability], emph(c), -c.score, c.reducedRange ? 1 : 0, c.name.toLowerCase()];
+      const both = fam(a) && fam(b);
+      const emph = (c) => (both && c.differences.includes('emphasis')) ? 1 : 0;
+      // Recomputed from the shared model, not read back from the candidate (QA-02, roadmap §10.16c).
+      const move = (c) => both ? EX.movementDifferenceCount(c.differences, src, byName(c.name)) : 0;
+      const other = (c) => both ? c.differences.filter((d) => !MOVE.includes(d)).length : 0;
+      const key = (c) => [CR[c.suitability], emph(c), move(c), other(c), -c.score, c.reducedRange ? 1 : 0, c.name.toLowerCase()];
       const ka = key(a), kb = key(b);
       const cmp = ka.findIndex((v, k) => v !== kb[k]);
       assert.ok(cmp === -1 || ka[cmp] < kb[cmp], src.name + ': ' + a.name + ' before ' + b.name);
     }
   }));
   ALL.filter((x) => x.label === '187').slice(0, 40).forEach(({ src, r }) => assert.deepStrictEqual(swap(src.name), r, src.name));
+});
+
+/* ── QA-02 movement-similarity order (roadmap §10.16c) ───────────────────────── */
+
+test('QA-02: the order changes, never who is offered or in which tier (pinned to main 7b2d71e)', () => {
+  // Every exercise, unlimited lists: sorted Best ids and sorted Related ids. The §10.16 eligibility and
+  // safety rules are untouched, so this fingerprint is the one main produced before the QA-02 change.
+  const m = C.map((e) => {
+    const r = ES.findSubstitutions({ name: e.name, exerciseId: e.id }, C, { bestLimit: 999, otherLimit: 999 });
+    return [e.id, r.best.map((c) => c.id).sort(), r.other.map((c) => c.id).sort()];
+  }).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  assert.strictEqual(m.reduce((n, x) => n + x[1].length, 0), 991);
+  assert.strictEqual(m.reduce((n, x) => n + x[2].length, 0), 566);
+  assert.strictEqual(require('node:crypto').createHash('sha256').update(JSON.stringify(m)).digest('hex'),
+    'c8f605d12ced8b37eba10ec28d2d2b9dc6abea4df5b28c9295c7555582daf943');
+});
+
+test('QA-02: the same movement variant ranks above the same equipment', () => {
+  const best = (n, opts) => names(swap(n, opts).best);
+  // The reported defect: flat presses before the decline and incline barbell presses.
+  const bench = best('Bench Press', { bestLimit: 99 });
+  ['Machine Chest Press', 'Smith Machine Bench Press', 'Band Chest Press'].forEach((n) =>
+    assert.ok(bench.indexOf(n) < bench.indexOf('Incline Bench Press'), 'Bench Press: ' + n + ' before the incline press'));
+  assert.strictEqual(bench[0], 'Dumbbell Press');
+  // A band press is the same movement with elastic resistance: after the machine and Smith presses.
+  assert.ok(bench.indexOf('Machine Chest Press') < bench.indexOf('Band Chest Press'), bench.join(', '));
+  // Reported defect 2 stays fixed: the dumbbell Romanian deadlift before any floor pull.
+  const rdl = best('Romanian Deadlift', { bestLimit: 99 });
+  ['Trap Bar Deadlift', 'Conventional Deadlift', 'Sumo Deadlift'].forEach((n) =>
+    assert.ok(rdl.indexOf('Dumbbell Romanian Deadlift') < rdl.indexOf(n), rdl.join(', ')));
+  assert.strictEqual(best('Overhead Press')[0], 'Dumbbell Shoulder Press');          // not the rotating Arnold press
+  assert.deepStrictEqual(best('Barbell Curl').slice(0, 2), ['Bicep Curl', 'Cable Curl']); // preacher curl fixes the arm
+  assert.strictEqual(best('Conventional Deadlift')[0], 'Trap Bar Deadlift');          // sumo changes the stance
+  assert.strictEqual(best('Overhead Tricep Extension')[0], 'Overhead Cable Triceps Extension');
+  assert.strictEqual(best('Assisted Pull-Up')[0], 'Band-Assisted Chin-Up');           // assisted before unassisted
+  assert.deepStrictEqual(best('Barbell Row').slice(0, 2), ['T-Bar Row', 'Dumbbell Bent-Over Row']);
+  assert.deepStrictEqual(best('Leg Curl'), ['Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl', 'Hamstring Walkout']);
+  // At home the person's equipment still filters first; the order then keeps the movement.
+  const inv = PV.normalizeInventory(['dumbbells', 'flat_bench', 'resistance_bands', 'door_anchor']);
+  assert.strictEqual(best('Bench Press', { candidateFilter: (row) => PV.canPerform(row.id, inv) })[0], 'Dumbbell Press');
+});
+
+test('QA-02: recorded variant details are close differences, never a new tier', () => {
+  const c = (a, b) => EX.classifySuitability(byName(a), byName(b));
+  [['Conventional Deadlift', 'Sumo Deadlift', 'stance'], ['Overhead Press', 'Arnold Press', 'grip'],
+    ['Tricep Pushdown', 'Overhead Tricep Extension', 'position'], ['Barbell Curl', 'Preacher Curl', 'position'],
+    ['Lat Pulldown', 'Band Lat Pulldown', 'resistance'], ['Barbell Row', 'Chest-Supported Row', 'position'],
+    ['Single-Arm Triceps Pushdown', 'Triceps Kickback', 'position'], ['Chin-Up', 'Assisted Pull-Up', 'leverage']]
+    .forEach(([a, b, d]) => {
+      assert.strictEqual(c(a, b).class, 'close', a + ' → ' + b);
+      assert.ok(c(a, b).differences.includes(d), a + ' → ' + b + ' records ' + d);
+      assert.strictEqual(c(b, a).class, 'close', 'symmetric: ' + b + ' → ' + a);
+    });
+  // The generic machine leg curl names no position: still close to the lying curl (as reviewed), but no
+  // movement distance when ranking.
+  assert.strictEqual(c('Leg Curl', 'Lying Leg Curl').class, 'close');
+  assert.strictEqual(EX.movementDifferenceCount(c('Leg Curl', 'Lying Leg Curl').differences, byName('Leg Curl'), byName('Lying Leg Curl')), 0);
+  assert.strictEqual(EX.movementDifferenceCount(['difficulty', 'resistance']), 0);
+  assert.strictEqual(EX.movementDifferenceCount(['position', 'grip', 'difficulty']), 2);
 });
 
 test('ranking stability: within one suitability class the existing metadata order is kept', () => {
@@ -298,31 +362,37 @@ test('ranking stability: within one suitability class the existing metadata orde
 });
 
 test('golden lists for the audit examples (gym view, 160, 170, 177 and 187 catalogs)', () => {
+  // QA-02 movement-similarity model (roadmap §10.16c): within one class the same movement variant ranks
+  // above the same equipment, and a band (elastic resistance) or difficulty difference ranks after an
+  // equipment-only one. Bench Press leads with the flat dumbbell press instead of the decline and incline
+  // presses; band variants no longer win on the alphabetical tie-break.
   const g = {
-    'Barbell Back Squat': [['Front Squat', 'Dumbbell Squat', 'Goblet Squat', 'Band Squat', 'Hack Squat'],
+    'Barbell Back Squat': [['Front Squat', 'Dumbbell Squat', 'Goblet Squat', 'Hack Squat', 'Smith Machine Squat'],
       ['Bulgarian Split Squat', 'Dumbbell Step-Up', 'Walking Lunge', 'Forward Lunge']],
     // Owner, 2026-12-09: same-family hinge variants with the same emphasis rank before floor pulls.
     'Romanian Deadlift': [['Stiff-Leg Deadlift', 'Dumbbell Romanian Deadlift', 'Single-Leg Romanian Deadlift', 'Trap Bar Deadlift', 'Conventional Deadlift'], []],
     'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl'], []],
-    'Lateral Raise': [['Band Lateral Raise', 'Machine Lateral Raise', 'Cable Lateral Raise'], []],
-    'Bench Press': [['Decline Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press', 'Dumbbell Press', 'Band Chest Press'], []],
-    'Push-Up': [['Incline Push-Up', 'Knee Push-Up', 'Decline Push-Up', 'Wall Push-Up', 'Dumbbell Press'], []],
-    'Tricep Pushdown': [['Rope Pushdown', 'Band Triceps Extension', 'Overhead Tricep Extension', 'Overhead Cable Triceps Extension', 'Single-Arm Triceps Pushdown'], []],
-    'Barbell Row': [['T-Bar Row', 'Pendlay Row', 'Chest-Supported Dumbbell Row', 'Band Row', 'Chest-Supported Row'],
+    'Lateral Raise': [['Machine Lateral Raise', 'Band Lateral Raise', 'Cable Lateral Raise'], []],
+    'Bench Press': [['Dumbbell Press', 'Machine Chest Press', 'Smith Machine Bench Press', 'Band Chest Press', 'Decline Bench Press'], []],
+    'Push-Up': [['Knee Push-Up', 'Incline Push-Up', 'Decline Push-Up', 'Wall Push-Up', 'Dumbbell Press'], []],
+    // An overhead extension changes the shoulder position, so the arms-at-sides pushdowns come first.
+    'Tricep Pushdown': [['Rope Pushdown', 'Band Triceps Extension', 'Single-Arm Triceps Pushdown', 'Overhead Tricep Extension', 'Overhead Cable Triceps Extension'], []],
+    // Bent-over rows first; chest-supported rows change the position.
+    'Barbell Row': [['T-Bar Row', 'Pendlay Row', 'Smith Machine Row', 'Chest-Supported Dumbbell Row', 'Chest-Supported Row'],
       ['Chin-Up', 'Assisted Pull-Up', 'Close-Grip Lat Pulldown', 'Lat Pulldown']],
     'Dead Bug': [['Bird Dog'], []]
   };
   // After the 4.3.9H additions (170): only additions join, as reviewed.
   const g170 = Object.assign({}, g, {
     'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl'], []],
-    'Bench Press': [['Decline Bench Press', 'Incline Bench Press', 'Incline Dumbbell Press', 'Dumbbell Press', 'Dumbbell Floor Press'], []],
     'Barbell Row': [g['Barbell Row'][0], ['Chin-Up', 'Assisted Pull-Up', 'Band Lat Pulldown', 'Close-Grip Lat Pulldown']]
   });
   // Catalog release 2 (177): again only additions join, as reviewed 2026-12-04.
   const g177 = Object.assign({}, g170, {
     // Owner, 2026-12-09: Slider Leg Curl (knee flexion) ranks above Hamstring Walkout.
     'Leg Curl': [['Lying Leg Curl', 'Seated Leg Curl', 'Slider Leg Curl', 'Hamstring Walkout'], []],
-    'Barbell Row': [['T-Bar Row', 'Pendlay Row', 'Dumbbell Bent-Over Row', 'Chest-Supported Dumbbell Row', 'Band Row'],
+    // Release 2 proposal §3.1: Barbell Row → Dumbbell Bent-Over Row is the direct dumbbell version.
+    'Barbell Row': [['T-Bar Row', 'Dumbbell Bent-Over Row', 'Pendlay Row', 'Smith Machine Row', 'Chest-Supported Dumbbell Row'],
       ['Chin-Up', 'Negative Chin-Up', 'Assisted Pull-Up', 'Band Lat Pulldown']]
   });
   // Release 3 (187, draft): Bodyweight Step-Up takes the last related squat slot (owner review pending).

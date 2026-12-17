@@ -391,8 +391,9 @@ const R3 = require('./benchmarks/home-catalog-additions-3.js');
 const H5_NAMES = new Set(R3.ROWS.map((r) => r.name));
 const CAT177 = R3.withoutRelease3(EXERCISE_CATALOG);
 const CAT170 = R2.withoutRelease2(CAT177);
-// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package).
-const RELEASE2_SWAP_CHANGES = 24;
+// Reviewed 2026-12-04: 24 of the 170 lists change (listed in the release package); 25 under the QA-02
+// movement-similarity order (roadmap §10.16c). The containment checks below are unchanged.
+const RELEASE2_SWAP_CHANGES = 25;
 // Reviewed 2026-12-10: 44 of the 177 lists change (docs/adaptive-programs-catalog-release-3.md §4).
 const RELEASE3_SWAP_CHANGES = 45;   // 44 list changes + Box Jump, which gains its one-way Related Bodyweight Step-Up
 const CP4B_NAMES = ['Wall Push-Up', 'Pike Lean', 'Step Jack', 'Jumping Jack', 'March in Place', 'High Knees',
@@ -505,8 +506,9 @@ test('4.3.9H: the additions only join Swap lists or push out a tier tail; nothin
     names(a.best).forEach((n) => assert.ok(!names(b.other).includes(n), n + ' moved tiers for ' + e.name));
   });
   // The reviewed Swap diff (docs/adaptive-programs-phase3-dry-run.md): 37 of 160
-  // under the §10.16 suitability rule (61 under the old muscle-only rule).
-  assert.strictEqual(changed.length, 37);
+  // under the §10.16 suitability rule (61 under the old muscle-only rule); 33 under
+  // the QA-02 movement-similarity order (§10.16c). The containment checks above are unchanged.
+  assert.strictEqual(changed.length, 33);
 });
 
 /* ── Roadmap 4.3.9H catalog release 2 — containment for the seven additions ── */

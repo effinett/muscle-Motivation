@@ -908,8 +908,9 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   differences }` is the ONE answer to "can B stand in for A?", shared by Swap, the adaptive engine
   (`reviewSlots`) and future Coach recommendations (4.7.5). Pure, symmetric, total. Classes:
   `direct` (same curated family, no meaningful difference) · `close` (same curated family with a
-  meaningful difference — target region, laterality, difficulty, range of motion, resistance, rep vs
-  timed tracking, position, grip, reviewed leverage or emphasis; or same compound pattern + force + region;
+  meaningful difference — target region, laterality, difficulty, range of motion, resistance type
+  (bodyweight vs load, and elastic band vs constant load), rep vs timed tracking, position, grip, stance,
+  reviewed leverage or emphasis; or same compound pattern + force + region;
   or same core/rotation/mobility pattern + force + region; or a reviewed same-action pair) · `related`
   (squat ↔ lunge or horizontal ↔ vertical pull in the same region, or a reviewed related pair) ·
   `not_replacement` (everything else, including compound ↔ isolation and a different reviewed training
@@ -918,15 +919,22 @@ Browser global `ExerciseIntelligence` + guarded `module.exports` (same pattern a
   entry, else Mobility → mobility, else **cardio / plyometric / gait rows have no default** (never a
   replacement, and `validateExerciseCatalog` errors `training_intent_unreviewed`), else strength.
   Reviewed data, all in this file: `REDUCED_RANGE_BY_NAME`, `VARIANT_DETAIL_BY_NAME` (leverage,
-  emphasis, implied grip; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
+  emphasis, implied grip, stance, and a position that overrides the name word — overhead and lying
+  triceps extensions, arm-supported curls, bent-over / seated / chest-supported / inverted rows; the
+  generic machine Leg Curl's position is `unspecified`; a family using emphasis lists every member), `INTENT_BY_NAME`, and the close and
   related pair tables keyed by curated family or name. The relationship graph stays descriptive; where the
   two differ (training intent), `classifySuitability` is the authority. Tests: `exercise-suitability.test.js`.
   **Reviewed actions (owner, 2026-12-09):** `ACTION_BY_NAME` caps a direct/close pair at `related`
   (basis `reviewed_different_action`) when both exercises have a reviewed action and they differ —
   crunch-type spinal flexion vs leg-raise hip flexion, bent-knee vs straight-knee calf raises, a
-  single-leg Romanian deadlift vs floor pulls. Never upgrades a pair. Swap ordering: within one class,
-  between two same-family candidates, an emphasis match ranks before an emphasis difference, then the
-  metadata score (movement before equipment, roadmap §10.16c).
+  single-leg Romanian deadlift vs floor pulls. Never upgrades a pair. **Swap ordering (QA-02 movement-
+  similarity model, roadmap §10.16c):** within one class, between two same-family candidates, an emphasis
+  match ranks before an emphasis difference, then fewer movement differences (`MOVEMENT_DIFFERENCES`:
+  target, laterality, range, tracking, position, grip, stance, leverage, emphasis —
+  `movementDifferenceCount(differences, a, b)`), then fewer other differences (difficulty, resistance
+  type), then the metadata score. So the same movement variant ranks above the same equipment (Bench Press
+  → Dumbbell Press before Incline Bench Press). Ordering only: who is offered, and in which tier, is pinned
+  by a fingerprint test (`exercise-suitability.test.js`, 991 Best / 566 Related pairs).
 
 ### Shared Exercise-Substitution Engine — `exercise-substitution.js` (`Live`, Phase 4.3.6I; suitability §10.16)
 

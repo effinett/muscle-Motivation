@@ -96,6 +96,17 @@
     }
     return { class: 'not_replacement', basis: 'suitability_unavailable', differences: [] };
   }
+  // How many of a candidate's differences change the movement itself (angle, grip, stance, laterality,
+  // range, emphasis…), from exercise-core's one model. Unavailable → 0, so ordering falls back to the
+  // score exactly as before.
+  function movementDistance(differences, source, cand) {
+    if (_EI && typeof _EI.movementDifferenceCount === 'function') return _EI.movementDifferenceCount(differences, source, cand);
+    return 0;
+  }
+  function otherDifferenceCount(differences) {
+    var movement = (_EI && _EI.MOVEMENT_DIFFERENCES) || [];
+    return (differences || []).filter(function (x) { return movement.indexOf(x) === -1; }).length;
+  }
   function reducedRange(ex) {
     return !!(_EI && typeof _EI.isReducedRange === 'function' && _EI.isReducedRange(ex));
   }
@@ -380,17 +391,23 @@
         tier: CLASS_TIER[suit.class],
         score: sc.score,
         matched: sc.matched,
+        movementDistance: movementDistance(suit.differences, source, cand),
+        otherDifferences: otherDifferenceCount(suit.differences),
         reducedRange: reducedRange(cand)
       });
     }
 
-    // Deterministic ordering: suitability class (direct before close), then a reviewed movement-emphasis
-    // match before an emphasis difference (movement before equipment, roadmap §10.16c; owner decision
-    // 2026-12-09: Slider Leg Curl before Hamstring Walkout), then the
-    // metadata score (equipment, difficulty, laterality…), then full range of
-    // motion before a reduced-range variant, then name, then id. Range of motion
-    // never outranks suitability or the score, and the name is only the final
-    // tie-break. Same inputs always produce the same order.
+    // Deterministic ordering: suitability class (direct before close), then — between two members of
+    // the same curated family — a reviewed movement-emphasis match before an emphasis difference (owner
+    // decision 2026-12-09: Slider Leg Curl before Hamstring Walkout), then fewer movement differences
+    // (QA-02, roadmap §10.16c: the same movement variant ranks above the same equipment, so a barbell
+    // bench press offers the flat dumbbell press before the incline bench press), then fewer of the other
+    // reviewed differences (difficulty, resistance type: a machine press before a band press), then the
+    // metadata score (equipment, difficulty,
+    // laterality…), then full range of motion before a reduced-range variant, then name, then id.
+    // Neither rule changes eligibility or the class: it only orders candidates inside one class. Range
+    // of motion never outranks suitability or the score, and the name is only the final tie-break.
+    // Same inputs always produce the same order.
     scored.sort(function (a, b) {
       if (CLASS_RANK[a.suitability] !== CLASS_RANK[b.suitability]) return CLASS_RANK[a.suitability] - CLASS_RANK[b.suitability];
       // Only between two members of the same curated family: a cross-family match carries no emphasis
@@ -399,6 +416,8 @@
       if (fam.test(a.basis) && fam.test(b.basis)) {
         var ea = a.differences.indexOf('emphasis') >= 0, eb = b.differences.indexOf('emphasis') >= 0;
         if (ea !== eb) return ea ? 1 : -1;
+        if (a.movementDistance !== b.movementDistance) return a.movementDistance - b.movementDistance;
+        if (a.otherDifferences !== b.otherDifferences) return a.otherDifferences - b.otherDifferences;
       }
       if (b.score !== a.score) return b.score - a.score;
       if (a.reducedRange !== b.reducedRange) return a.reducedRange ? 1 : -1;
