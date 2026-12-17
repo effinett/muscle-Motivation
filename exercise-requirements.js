@@ -1,28 +1,41 @@
 /* ──────────────────────────────────────────────────────────────────────────
  * Muscle Motivation — Exercise equipment requirements (roadmap 4.3.9H, phase 6)
  *
- * The ONE place that says what an exercise needs to be performed. Two separate
- * attributes, never conflated (owner-approved 2026-12-17):
- *   • Resistance type — "Bodyweight" is the catalog's own equipment / is_bodyweight
- *     classification (exercise-filters getExerciseEquipment). A pull-up is
- *     bodyweight resistance.
- *   • Requirements — whether external equipment or a supporting apparatus is
- *     needed. A pull-up needs a pull-up bar, so it is NOT equipment-free.
+ * The ONE requirement model. Four attributes of an exercise are independent and
+ * are never read from each other (owner-approved 2026-12-17, follow-up review):
+ *   1. Resistance type — "Bodyweight" is the catalog's own equipment / is_bodyweight
+ *      classification (exercise-filters getExerciseEquipment). A pull-up is bodyweight.
+ *   2. Physical requirements — what equipment or apparatus the prescribed execution
+ *      needs (this module). A pull-up needs a bar; an unassisted Pistol Squat needs
+ *      nothing. A floor or a wall is never equipment; optional support (a step for
+ *      extra calf-raise range, a wall for balance) is never a requirement.
+ *   3. Difficulty and ability — catalog `difficulty` and program-variants.js
+ *      ABILITY_REQUIREMENTS. Never read here.
+ *   4. Program eligibility — the curated pools approved for specific Programs and
+ *      setups. Needing no equipment never admits an exercise to a pool.
  *
- * Contents, moved verbatim from their previous homes so every consumer reads the
- * same data (no second allowlist, no second requirement table):
- *   EQUIPMENT_FREE_EXERCISE_IDS  the reviewed equipment-free pool (was exercise-filters.js §6b)
- *   REQUIREMENTS                 home-kit any-of/all-of requirements (was program-variants.js R5)
- *   NOTES                        plain-language requirement notes for every exercise the
- *                                catalog classifies as Bodyweight that still needs equipment
+ * Contents:
+ *   EQUIPMENT_FREE_EXERCISE_IDS  (4) the reviewed pool for equipment-free Programs
+ *                                (Bodyweight Foundations, Bodyweight Fat Loss) and the
+ *                                adaptive bodyweight setup. Moved verbatim from
+ *                                exercise-filters.js. Every member also needs nothing (2).
+ *   NO_EQUIPMENT_OUTSIDE_POOL    (2) exercises that physically need nothing but are NOT in
+ *                                the pool, each with the reason it stays out.
+ *   REQUIREMENTS                 (2) home-kit any-of / all-of requirements; moved from
+ *                                program-variants.js (one row corrected 2026-12-17: Negative
+ *                                Chin-Up needs a box or stair to start, as its instructions say).
+ *   APPARATUS                    (2) Bodyweight-classified exercises that need apparatus no
+ *                                home-kit item covers (gym only), in plain words.
+ *   NOUNS                        how each home-kit item is named in a note.
  *
- * Consumers: exercise-filters.js (equipment-free Programs, the picker's Bodyweight and
- * No equipment chips), program-variants.js (canPerform, allowedInSetup, hardChecks),
- * session-equipment.js and Swap's candidateFilter (through program-variants), and the
- * picker's requirement note (workout.html). Fail closed: an id absent from the pool is
- * never equipment-free, and an id absent from REQUIREMENTS is unavailable outside a
- * full gym. A new catalog row is never admitted without review.
+ * Notes are DERIVED from REQUIREMENTS and APPARATUS, so a note can never say something
+ * the equipment rule does not enforce. Unknown requirements fail closed: an id in none of
+ * the tables needs equipment (never "no equipment"), is in no pool, and is unavailable
+ * outside a full gym.
  *
+ * Consumers: exercise-filters.js (pool, No equipment chip), program-variants.js
+ * (canPerform, allowedInSetup, hardChecks), session-equipment.js and Swap's
+ * candidateFilter (through program-variants), the picker note (workout.html).
  * Pure data + lookups. Browser global `ExerciseRequirements` (load BEFORE
  * exercise-filters.js and program-variants.js); Node module.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -165,7 +178,10 @@
     '76be692e-a88b-45c2-aaae-7f3d8e27d3ca': [DB], // Floor Dumbbell Pullover
     '5a710af9-c11c-4ab3-91b9-7e12354d8260': [['dumbbells', 'flat_bench']], // Dumbbell Hip Thrust (upper back on a bench)
     '1cd73169-7ed1-4a13-b07d-b664f2b97201': [['pull_up_bar', 'loop_band']], // Band-Assisted Chin-Up (a loop band, not any band)
-    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar']], // Negative Chin-Up (also ability-gated: ABILITY_REQUIREMENTS)
+    // Negative Chin-Up: the prescribed execution starts from a box or stair ("Stand on a sturdy box or stair
+    // tall enough to put your chin over the bar … never jump to the top"), so the support is required, not
+    // optional (corrected 2026-12-17; the approved programming hash is unchanged). Also ability-gated.
+    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': [['pull_up_bar', 'step']], // Negative Chin-Up
     // 4.3.9H catalog release 3 (DRAFT, migration not applied). The four equipment-free additions (Bent-Knee
     // Calf Raise, Donkey Kick, Side-Lying Hip Abduction, Bodyweight Good Morning) need nothing: allowlist.
     'a7631ecc-4ea3-475a-99ec-30f03f58020a': [DB], // Suitcase Carry
@@ -176,40 +192,95 @@
     'b907586a-bbb3-4c22-b767-24ba009adf41': [DB]  // Floor Dumbbell Fly (floor, no bench)
   });
 
-  // ── Requirement notes (owner-approved scope 2026-12-17) ─────────────────
-  // Every catalog exercise classified Bodyweight that is NOT in the equipment-free
-  // pool, with what it needs, in plain words. Pinned by test to the live catalog:
-  // a Bodyweight row outside the pool without a note fails the suite.
-  var NOTES = freezeDeep({
-    '5df17fbb-fe7e-4a33-bc4b-a8be97e3d9e5': 'Needs a pull-up bar.',                          // Hanging Knee Raise
-    'd06aa93c-276f-4b9e-ad8f-3477c96f4f4e': 'Needs a pull-up bar.',                          // Hanging Leg Raise
-    '9daedcaa-e007-488f-8a4d-17957361b10e': 'Needs a pull-up bar.',                          // Chin-Up
-    '39e89b3b-bc0c-4cf3-b78f-dff5fcdc6481': 'Needs a pull-up bar.',                          // Pull-Up
-    '6debc9ed-70d0-4bc2-ae12-819d7c1a90de': 'Needs a pull-up bar and a sturdy box or stair.', // Negative Chin-Up
-    'd609a511-99d8-46a2-8dad-674b03c7f1ec': 'Needs parallel bars or a dip station.',          // Dips
-    'b3661213-09f8-45bf-83fa-72edebca5001': 'Needs a bench or sturdy support behind you.',    // Bench Dip
-    'c6b852dd-8773-4417-9244-b51989a308b1': 'Needs a bench or step for your hands.',          // Incline Push-Up
-    'eecf2677-57d4-4bc1-a0e9-bd3ffe59ab15': 'Needs a bench or step for your feet.',           // Decline Push-Up
-    '868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a': 'Needs a step or sturdy box.',                    // Bodyweight Step-Up
-    '2b6979a0-e50b-47ae-92db-a4c0b81d5c1d': 'Needs sliders, or a towel on a smooth floor.',   // Slider Leg Curl
-    'db9208d9-0190-40dd-849b-38724ec9e09d': 'Needs a bench or sturdy surface for your upper back.', // Single-Leg Hip Thrust
-    '0d298f82-6688-46ab-82e1-2ea3e914fc84': 'Needs a sturdy plyo box.',                       // Box Jump
-    'b0c178b6-bd81-477d-ae23-2a9aa40d67b4': 'Needs a back-extension (hyperextension) bench.', // Back Extension
-    'd75c33fa-5435-47f5-93fc-e796ad22322e': 'Needs a fixed bar or rings at about waist height.', // Inverted Row
-    '9d60b74a-91d4-4059-89fa-ac53160ca767': 'Needs an ab wheel.',                             // Ab Wheel Rollout
-    // Needs nothing, but stays out of the reviewed pool as an advanced, ability-gated skill.
-    '8a56a474-29e1-47b1-a68f-8cb98718223e': 'No equipment, but an advanced single-leg skill, so it is not in the No equipment list.' // Pistol Squat
+  // ── Needs nothing, but outside the Program pool ─────────────────────────
+  var NO_EQUIPMENT_OUTSIDE_POOL = freezeDeep({
+    // An advanced single-leg skill (difficulty advanced; ability-gated in program-variants.js).
+    // Shown under the picker's No equipment chip; never added to an approved Program pool.
+    '8a56a474-29e1-47b1-a68f-8cb98718223e': 'advanced skill, not reviewed for equipment-free Programs' // Pistol Squat
   });
 
-  function isEquipmentFreeId(id) { return id != null && FREE[String(id)] === true; }
-  function requirementsFor(id) { return id != null && Object.prototype.hasOwnProperty.call(REQUIREMENTS, String(id)) ? REQUIREMENTS[String(id)] : null; }
-  function noteFor(id) { return id != null && typeof NOTES[String(id)] === 'string' ? NOTES[String(id)] : null; }
+  // ── Apparatus no home-kit item covers (gym only) ─────────────────────────
+  // Bodyweight-classified rows with no REQUIREMENTS entry. Kept gym-only: a home
+  // version needs its own review (never broadened without evidence).
+  var APPARATUS = freezeDeep({
+    'd609a511-99d8-46a2-8dad-674b03c7f1ec': 'Needs parallel bars or a dip station.',             // Dips
+    '0d298f82-6688-46ab-82e1-2ea3e914fc84': 'Needs a sturdy plyo box.',                          // Box Jump
+    'b0c178b6-bd81-477d-ae23-2a9aa40d67b4': 'Needs a back-extension (hyperextension) bench.',    // Back Extension
+    'd75c33fa-5435-47f5-93fc-e796ad22322e': 'Needs a fixed bar or rings at about waist height.', // Inverted Row
+    '9d60b74a-91d4-4059-89fa-ac53160ca767': 'Needs an ab wheel.',                                // Ab Wheel Rollout
+    'db9208d9-0190-40dd-849b-38724ec9e09d': 'Needs a bench for your upper back.'                 // Single-Leg Hip Thrust
+  });
+
+  // How each home-kit item reads in a note. Pinned by test to ProgramVariants.ITEMS.
+  var NOUNS = freezeDeep({
+    dumbbells: 'dumbbells', kettlebell: 'a kettlebell', adjustable_bench: 'an adjustable bench',
+    flat_bench: 'a flat bench', resistance_bands: 'resistance bands', door_anchor: 'a door anchor',
+    ankle_strap: 'an ankle strap', loop_band: 'a loop band', pull_up_bar: 'a pull-up bar',
+    sliders: 'sliders (or a towel on a smooth floor)', step: 'a step or sturdy box',
+    sturdy_chair: 'a sturdy chair', cardio_machine: 'a cardio machine'
+  });
+  // The item an exercise's own equipment tag already names, so a note says only what is extra.
+  var TAG_ITEM = { dumbbell: 'dumbbells', band: 'resistance_bands', kettlebell: 'kettlebell' };
+
+  var POOL_ID = EQUIPMENT_FREE_EXERCISE_IDS;
+  function key(id) { return id == null ? null : String(id); }
+  function has(o, id) { var k = key(id); return k !== null && Object.prototype.hasOwnProperty.call(o, k); }
+
+  function isEquipmentFreeId(id) { var k = key(id); return k !== null && FREE[k] === true; }
+  function requirementsFor(id) { return has(REQUIREMENTS, id) ? REQUIREMENTS[key(id)] : null; }
+
+  // (2) Physically needs nothing: the pool or the reviewed list outside it. Unknown → false.
+  function needsNoEquipmentId(id) { return isEquipmentFreeId(id) || has(NO_EQUIPMENT_OUTSIDE_POOL, id); }
+
+  // (2) The physical requirement: { kind: 'none' } | { kind: 'items', anyOf } |
+  // { kind: 'apparatus', note } | { kind: 'unknown' } (not reviewed: gym only, never free).
+  function physicalRequirement(id) {
+    if (needsNoEquipmentId(id)) return { kind: 'none' };
+    if (has(REQUIREMENTS, id)) return { kind: 'items', anyOf: REQUIREMENTS[key(id)] };
+    if (has(APPARATUS, id)) return { kind: 'apparatus', note: APPARATUS[key(id)] };
+    return { kind: 'unknown' };
+  }
+
+  function list(nouns) {
+    if (nouns.length <= 1) return nouns.join('');
+    return nouns.slice(0, -1).join(', ') + ' and ' + nouns[nouns.length - 1];
+  }
+  function normTag(tag) {
+    var t = String(tag || '').toLowerCase();
+    if (/band/.test(t)) return 'band';
+    if (/dumbbell/.test(t)) return 'dumbbell';
+    if (/kettlebell/.test(t)) return 'kettlebell';
+    return t;
+  }
+
+  // A plain-language note of what the exercise needs beyond what its equipment tag
+  // already says. Derived from the same tables the equipment rule enforces, so the
+  // note and the gate cannot disagree. null when nothing extra is needed or nothing
+  // is known (a gym exercise's tag already names its equipment).
+  function noteFor(id, equipmentTag) {
+    var r = physicalRequirement(id);
+    if (r.kind === 'apparatus') return r.note;
+    if (r.kind !== 'items') return null;
+    var own = TAG_ITEM[normTag(equipmentTag)];
+    var options = r.anyOf.map(function (allOf) {
+      return allOf.filter(function (item) { return item !== own; }).map(function (item) { return NOUNS[item] || item.replace(/_/g, ' '); });
+    });
+    if (options.some(function (o) { return o.length === 0; })) return null;   // the tag alone is enough for one option
+    var seen = {}, phrases = [];
+    options.forEach(function (o) { var p = list(o); if (!seen[p]) { seen[p] = true; phrases.push(p); } });
+    return 'Needs ' + phrases.join(', or ') + '.';
+  }
 
   var api = {
-    EQUIPMENT_FREE_EXERCISE_IDS: EQUIPMENT_FREE_EXERCISE_IDS,
-    REQUIREMENTS: REQUIREMENTS,
-    NOTES: NOTES,
-    isEquipmentFreeId: isEquipmentFreeId,
+    EQUIPMENT_FREE_EXERCISE_IDS: EQUIPMENT_FREE_EXERCISE_IDS,   // (4) Program pool
+    EQUIPMENT_FREE_PROGRAM_POOL: POOL_ID,                       // (4) the same pool, by its meaning
+    NO_EQUIPMENT_OUTSIDE_POOL: NO_EQUIPMENT_OUTSIDE_POOL,       // (2)
+    REQUIREMENTS: REQUIREMENTS,                                 // (2)
+    APPARATUS: APPARATUS,                                       // (2)
+    NOUNS: NOUNS,
+    isEquipmentFreeId: isEquipmentFreeId,                       // (4) in the Program pool
+    needsNoEquipmentId: needsNoEquipmentId,                     // (2) physically needs nothing
+    physicalRequirement: physicalRequirement,
     requirementsFor: requirementsFor,
     noteFor: noteFor
   };

@@ -102,8 +102,9 @@
     { key: 'kettlebell', label: 'Kettlebell' },
     { key: 'band',       label: 'Resistance Band' },
     // Not a resistance type: "needs no equipment or apparatus" (owner-approved
-    // 2026-12-17). Membership is isEquipmentFreeExercise — the reviewed pool —
-    // so a pull-up (Bodyweight, needs a bar) is under Bodyweight but never here.
+    // 2026-12-17). Membership is needsNoEquipment — the PHYSICAL fact — so a
+    // pull-up (Bodyweight, needs a bar) is under Bodyweight but never here, and an
+    // unassisted Pistol Squat is here although no equipment-free Program uses it.
     { key: NO_EQUIPMENT,  label: 'No equipment' }
   ];
 
@@ -284,10 +285,10 @@
     }
     if (f.equipment.length) {
       // OR within the category: a resistance-type chip matches the row's
-      // classification; No equipment matches the reviewed equipment-free pool.
+      // classification; No equipment matches what the exercise physically needs.
       var eq = getExerciseEquipment(ex);
       var byType = !!eq && f.equipment.indexOf(eq) !== -1;
-      var byFree = f.equipment.indexOf(NO_EQUIPMENT) !== -1 && isEquipmentFreeExercise(ex);
+      var byFree = f.equipment.indexOf(NO_EQUIPMENT) !== -1 && needsNoEquipment(ex);
       if (!byType && !byFree) return false;
     }
     return true;
@@ -516,6 +517,17 @@
     return getExerciseEquipment(ex) === 'bodyweight';
   }
 
+  // Does this catalog row physically need no equipment or apparatus? (The picker's
+  // No equipment chip.) This is NOT Program eligibility: isEquipmentFreeExercise
+  // above is the curated pool equipment-free Programs use. A custom, an inactive
+  // row, a row the catalog does not classify bodyweight, or an id the requirement
+  // model does not know never qualifies.
+  function needsNoEquipment(ex) {
+    if (!ex || ex.id == null || ex.user_created || ex.is_active === false) return false;
+    if (!REQ || typeof REQ.needsNoEquipmentId !== 'function' || REQ.needsNoEquipmentId(ex.id) !== true) return false;
+    return getExerciseEquipment(ex) === 'bodyweight';
+  }
+
   /* ── 7. Public surface ─────────────────────────────────────────────────── */
 
   var ExerciseFilters = {
@@ -545,7 +557,9 @@
     EQUIPMENT_FREE_EXERCISE_IDS: Object.freeze(EQUIPMENT_FREE_EXERCISE_IDS.slice()),
     EQUIPMENT_FREE_PROGRAM_SLUGS: Object.freeze(Object.keys(EQUIPMENT_FREE_PROGRAMS)),
     isEquipmentFreeProgram: isEquipmentFreeProgram,
-    isEquipmentFreeExercise: isEquipmentFreeExercise
+    isEquipmentFreeExercise: isEquipmentFreeExercise,
+    // physical requirement (4.3.9H phase 6): independent of Program eligibility
+    needsNoEquipment: needsNoEquipment
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = ExerciseFilters;

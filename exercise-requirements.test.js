@@ -1,8 +1,8 @@
 'use strict';
 // Shared equipment requirements (exercise-requirements.js, owner-approved
-// 2026-12-17). "Bodyweight" is a resistance type; "equipment-free" means no
-// equipment or apparatus is needed. One model serves the picker filters,
-// equipment-free Programs, the adaptive engine and Swap's equipment filter.
+// 2026-12-17 and its follow-up). Four independent attributes: resistance type,
+// physical requirements, difficulty/ability, and Program eligibility. One model
+// serves the picker, equipment-free Programs, the adaptive engine and Swap.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -19,13 +19,30 @@ const sha = (o) => crypto.createHash('sha256').update(JSON.stringify(o)).digest(
 const byName = (n) => { const e = C.find((x) => x.name === n); assert.ok(e, n); return e; };
 const isBodyweight = (e) => EF.getExerciseEquipment(e) === 'bodyweight';
 
-test('the pool and the requirement table moved verbatim (hashes pinned to main a6e2119)', () => {
+const NEG_CHIN = '6debc9ed-70d0-4bc2-ae12-819d7c1a90de';
+const without = (t, k) => { const o = {}; Object.keys(t).forEach((x) => { if (x !== k) o[x] = t[x]; }); return o; };
+
+test('the pool moved verbatim; the requirement table moved verbatim except one documented row', () => {
   assert.equal(sha(ER.EQUIPMENT_FREE_EXERCISE_IDS), '21b016a4c439ed4529c15127e0da65288c856cf294ae0a3cf30748c7c1770080');
-  assert.equal(sha(ER.REQUIREMENTS), '30f2e10c1ab4aa5c172b2ba2a85f41f570e6537c64c93b8cdbb68bec85badd04');
+  // main a6e2119's table, minus Negative Chin-Up, is byte-identical; key order unchanged.
+  assert.equal(sha(without(ER.REQUIREMENTS, NEG_CHIN)), '048de3a967942f1b810f44d58ef25dac14e58e16fbc45e665f4b89bfec05a60e');
+  // The one correction (2026-12-17): its instructions start from a box or stair, so the support is required.
+  assert.deepEqual(ER.REQUIREMENTS[NEG_CHIN], [['pull_up_bar', 'step']]);
+  assert.match(byName('Negative Chin-Up').instructions || require('./benchmarks/home-catalog-additions-2.js').ROWS
+    .find((r) => r.id === NEG_CHIN).instructions, /Stand on a sturdy box or stair/);
   // Every consumer reads the same objects: no second allowlist or table.
   assert.deepEqual([...EF.EQUIPMENT_FREE_EXERCISE_IDS], [...ER.EQUIPMENT_FREE_EXERCISE_IDS]);
+  assert.equal(ER.EQUIPMENT_FREE_PROGRAM_POOL, ER.EQUIPMENT_FREE_EXERCISE_IDS);
   assert.equal(PV.REQUIREMENTS, ER.REQUIREMENTS);
-  assert.ok(Object.isFrozen(ER.EQUIPMENT_FREE_EXERCISE_IDS) && Object.isFrozen(ER.REQUIREMENTS) && Object.isFrozen(ER.NOTES));
+  for (const t of [ER.EQUIPMENT_FREE_EXERCISE_IDS, ER.REQUIREMENTS, ER.APPARATUS, ER.NO_EQUIPMENT_OUTSIDE_POOL, ER.NOUNS]) assert.ok(Object.isFrozen(t));
+});
+
+test('the Negative Chin-Up correction narrows eligibility only, and the approved programming is unchanged', () => {
+  const H = require('./benchmarks/muscle-gain-home.js');
+  assert.equal(sha(H.generate()), '816941a1e3c1e6061bd96b59763dc425823ab2576587ec18947930c64ef22280');
+  assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar']), false, 'a bar alone is no longer enough');
+  assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar', 'step']), true);
+  assert.equal(ER.noteFor(NEG_CHIN, 'Bodyweight'), 'Needs a pull-up bar and a step or sturdy box.');
 });
 
 test('no other file carries its own copy of the pool or the requirement table', () => {
@@ -40,42 +57,91 @@ test('no other file carries its own copy of the pool or the requirement table', 
   }
 });
 
-test('all 187: Bodyweight and equipment-free are separate attributes, and every gap has a note', () => {
+test('audit of all 187: every row has exactly one physical-requirement answer that matches its tag', () => {
   assert.equal(C.length, 187);
-  const bw = C.filter(isBodyweight), free = C.filter((e) => EF.isEquipmentFreeExercise(e));
-  assert.equal(bw.length, 64);
-  assert.equal(free.length, 47);
-  free.forEach((e) => {
-    assert.ok(isBodyweight(e), e.name + ': equipment-free implies bodyweight resistance');
-    assert.equal(ER.noteFor(e.id), null, e.name + ' needs nothing, so it has no note');
+  const kinds = {};
+  C.forEach((e) => {
+    const r = ER.physicalRequirement(e.id);
+    kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+    const tag = EF.getExerciseEquipment(e);
+    if (r.kind === 'none') assert.equal(tag, 'bodyweight', e.name + ': needing nothing implies bodyweight resistance');
+    if (r.kind === 'apparatus') assert.equal(tag, 'bodyweight', e.name);
+    if (r.kind === 'unknown') assert.ok(['barbell', 'cable', 'machine', 'smith'].includes(tag), e.name + ' (' + tag + ') must be reviewed');
+    if (r.kind === 'items') {
+      // A home requirement always includes the item its own tag names (dumbbells, bands, kettlebell).
+      const own = { dumbbell: 'dumbbells', band: 'resistance_bands', kettlebell: 'kettlebell' }[tag];
+      if (own && e.name !== 'Band-Assisted Chin-Up') r.anyOf.forEach((o) => assert.ok(o.includes(own), e.name));
+      r.anyOf.flat().forEach((item) => assert.ok(PV.ITEMS.includes(item), e.name + ': ' + item));
+    }
   });
-  const needs = bw.filter((e) => !EF.isEquipmentFreeExercise(e));
-  assert.equal(needs.length, 17);
-  needs.forEach((e) => assert.match(ER.noteFor(e.id) || '', /\S/, e.name + ' needs a requirement note'));
-  // Notes exist only for those rows: never on an equipment-classified exercise.
-  Object.keys(ER.NOTES).forEach((id) => {
-    const e = C.find((x) => x.id === id);
-    assert.ok(e && isBodyweight(e) && !EF.isEquipmentFreeExercise(e), id);
+  assert.deepEqual(kinds, { none: 48, items: 60, apparatus: 6, unknown: 73 });
+  // The tables never overlap: one answer per exercise.
+  const sets = [Object.keys(ER.REQUIREMENTS), Object.keys(ER.APPARATUS), Object.keys(ER.NO_EQUIPMENT_OUTSIDE_POOL), [...ER.EQUIPMENT_FREE_EXERCISE_IDS]];
+  const all = sets.flat();
+  assert.equal(new Set(all).size, all.length);
+  Object.keys(ER.NOUNS).sort().forEach((k) => assert.ok(PV.ITEMS.includes(k), k));
+  PV.ITEMS.filter((i) => i !== 'full_gym').forEach((i) => assert.ok(ER.NOUNS[i], i));
+});
+
+test('the four attributes are independent: resistance, physical need, ability, Program eligibility', () => {
+  const pistol = byName('Pistol Squat');
+  assert.equal(isBodyweight(pistol), true);                                 // 1 resistance
+  assert.equal(EF.needsNoEquipment(pistol), true);                          // 2 physical: needs nothing
+  assert.equal(pistol.difficulty, 'advanced');                              // 3 difficulty
+  assert.ok(PV.ABILITY_REQUIREMENTS[pistol.id]);                            // 3 ability gate
+  assert.equal(EF.isEquipmentFreeExercise(pistol), false);                  // 4 not in the Program pool
+  assert.equal(PV.allowedInSetup(pistol.id, 'bodyweight', []), false);     // adaptive bodyweight setup
+  assert.equal(PV.canPerform(pistol.id, []), false);                        // home pilot eligibility unchanged
+  assert.equal(ER.noteFor(pistol.id, pistol.equipment), null, 'it needs nothing, so it has no requirement note');
+  // The reverse: in the pool means it needs nothing, never the other way round.
+  C.filter((e) => EF.isEquipmentFreeExercise(e)).forEach((e) => assert.ok(EF.needsNoEquipment(e), e.name));
+  const extra = C.filter((e) => EF.needsNoEquipment(e) && !EF.isEquipmentFreeExercise(e)).map((e) => e.name);
+  assert.deepEqual(extra, ['Pistol Squat']);
+});
+
+test('notes are derived from the enforced rule and never claim more than it checks', () => {
+  C.forEach((e) => {
+    const note = ER.noteFor(e.id, e.equipment), r = ER.physicalRequirement(e.id);
+    if (r.kind === 'none' || r.kind === 'unknown') assert.equal(note, null, e.name);
+    if (r.kind === 'apparatus') assert.equal(note, r.note, e.name);
+    if (r.kind === 'items' && note) {
+      // Every item named in the note is one the rule actually requires for at least one option.
+      Object.entries(ER.NOUNS).forEach(([item, noun]) => {
+        if (note.includes(noun)) assert.ok(r.anyOf.some((o) => o.includes(item)), e.name + ': ' + noun);
+      });
+    }
   });
+  // Every Bodyweight row that needs something says so.
+  C.filter((e) => isBodyweight(e) && !EF.needsNoEquipment(e)).forEach((e) => assert.match(ER.noteFor(e.id, e.equipment) || '', /^Needs /, e.name));
+  const n = (name) => ER.noteFor(byName(name).id, byName(name).equipment);
+  assert.equal(n('Pull-Up'), 'Needs a pull-up bar.');
+  assert.equal(n('Bench Dip'), 'Needs a flat bench.', 'was "a bench or sturdy support", broader than the rule');
+  assert.equal(n('Dumbbell Press'), 'Needs a flat bench.', 'the tag already names the dumbbells');
+  assert.equal(n('Band Row'), 'Needs a door anchor.');
+  assert.equal(n('Band Chest Press'), null, 'bands alone are one approved setup');
+  assert.equal(n('Goblet Squat'), null);
+  assert.equal(n('Barbell Back Squat'), null, 'the tag names it; gym only');
+  assert.equal(ER.noteFor('not-a-catalog-id', 'Bodyweight'), null);
 });
 
 test('the owner examples', () => {
   const pushUp = byName('Push-Up'), pullUp = byName('Pull-Up'), dips = byName('Dips'), benchDip = byName('Bench Dip');
-  assert.ok(isBodyweight(pushUp) && EF.isEquipmentFreeExercise(pushUp));
-  assert.ok(isBodyweight(pullUp) && !EF.isEquipmentFreeExercise(pullUp));
-  assert.equal(ER.noteFor(pullUp.id), 'Needs a pull-up bar.');
+  assert.ok(isBodyweight(pushUp) && EF.needsNoEquipment(pushUp) && EF.isEquipmentFreeExercise(pushUp));
+  assert.ok(isBodyweight(pullUp) && !EF.needsNoEquipment(pullUp));
   assert.deepEqual(ER.requirementsFor(pullUp.id), [['pull_up_bar']]);
-  assert.ok(isBodyweight(dips) && !EF.isEquipmentFreeExercise(dips));
-  assert.match(ER.noteFor(dips.id), /bars/);
+  assert.ok(isBodyweight(dips) && !EF.needsNoEquipment(dips));
+  assert.match(ER.noteFor(dips.id, dips.equipment), /bars/);
   assert.equal(ER.requirementsFor(dips.id), null, 'no reviewed home option: gym only');
-  assert.ok(isBodyweight(benchDip) && !EF.isEquipmentFreeExercise(benchDip));
-  assert.match(ER.noteFor(benchDip.id), /bench/);
+  assert.ok(isBodyweight(benchDip) && !EF.needsNoEquipment(benchDip));
 });
 
-test('picker: Bodyweight keeps its meaning; No equipment is the reviewed pool', () => {
+test('picker: Bodyweight keeps its meaning; No equipment is the physical fact', () => {
   const ids = (f) => C.filter((e) => EF.exerciseMatchesFilters(e, f)).map((e) => e.id).sort();
   assert.deepEqual(ids({ equipment: ['bodyweight'] }), C.filter(isBodyweight).map((e) => e.id).sort());
-  assert.deepEqual(ids({ equipment: ['no_equipment'] }), C.filter((e) => EF.isEquipmentFreeExercise(e)).map((e) => e.id).sort());
+  assert.equal(ids({ equipment: ['bodyweight'] }).length, 64);
+  assert.deepEqual(ids({ equipment: ['no_equipment'] }), C.filter((e) => EF.needsNoEquipment(e)).map((e) => e.id).sort());
+  assert.equal(ids({ equipment: ['no_equipment'] }).length, 48);
+  assert.ok(ids({ equipment: ['no_equipment'] }).includes(byName('Pistol Squat').id));
   // OR within Equipment, AND across categories.
   const union = new Set([...ids({ equipment: ['dumbbell'] }), ...ids({ equipment: ['no_equipment'] })]);
   assert.deepEqual(ids({ equipment: ['dumbbell', 'no_equipment'] }), [...union].sort());
@@ -84,6 +150,27 @@ test('picker: Bodyweight keeps its meaning; No equipment is the reviewed pool', 
   assert.deepEqual(EF.activeChips({ equipment: ['no_equipment'] }), [{ category: 'equipment', key: 'no_equipment', label: 'No equipment' }]);
   // Customs carry no taxonomy and never pass No equipment.
   assert.equal(EF.exerciseMatchesFilters({ id: 'c1', name: 'My move', user_created: true }, { equipment: ['no_equipment'] }), false);
+});
+
+test('equipment-free Programs and equipment-free search keep the curated pool (Pistol stays out)', () => {
+  const index = require('./exercise-core.js').createExerciseIndex(C);
+  const r = EF.runDiscovery({ query: '', index, catalog: C, customs: [], filters: EF.emptyFilters(), equipmentFree: true, limit: 500 });
+  const names = r.rows.map((x) => x.name);
+  assert.equal(names.length, 47);
+  assert.ok(!names.includes('Pistol Squat'));
+  const q = EF.runDiscovery({ query: 'pistol squat', index, catalog: C, customs: [], filters: EF.emptyFilters(), equipmentFree: true });
+  assert.ok(!q.rows.some((x) => x.name === 'Pistol Squat'), 'not found even by name inside an equipment-free session');
+  const all = EF.runDiscovery({ query: 'pistol squat', index, catalog: C, customs: [], filters: { splits: [], movements: [], equipment: ['no_equipment'] } });
+  assert.ok(all.rows.some((x) => x.name === 'Pistol Squat'), 'the general picker finds it under No equipment');
+  assert.ok(EF.isEquipmentFreeProgram('bodyweight_foundations') && EF.isEquipmentFreeProgram('bodyweight_fat_loss'));
+});
+
+test('custom workouts: customs get no note, no requirement and no equipment-free status', () => {
+  const custom = { id: 'u-1', name: 'Pistol Squat', user_created: true, equipment: 'Bodyweight', is_bodyweight: true };
+  assert.equal(EF.needsNoEquipment(custom), false);
+  assert.equal(EF.isEquipmentFreeExercise(custom), false);
+  assert.equal(ER.noteFor(custom.id, custom.equipment), null);
+  assert.equal(ER.physicalRequirement(custom.id).kind, 'unknown');
 });
 
 test('missing or ambiguous data never admits an exercise into a strict equipment-free prescription', () => {

@@ -3758,9 +3758,10 @@
         '" onclick="selectExercise(this.dataset.name, this.dataset.id)">' +
         '<div class="picker-item-text"><div class="picker-item-name">' + esc(name) + '</div>' +
         '<div class="picker-item-cat">' + esc(category || '') + (equipment ? ' · ' + esc(equipment) : '') +
-          // A Bodyweight exercise that still needs a bar, bench or box says so (exercise-requirements.js).
-          (id && typeof ExerciseRequirements !== 'undefined' && ExerciseRequirements.noteFor(id)
-            ? ' · ' + esc(ExerciseRequirements.noteFor(id)) : '') + '</div></div>' +
+          // What the exercise needs beyond its equipment tag (a bar, bench, anchor…), derived from the
+          // same requirement table the equipment rule enforces (exercise-requirements.js).
+          (id && typeof ExerciseRequirements !== 'undefined' && ExerciseRequirements.noteFor(id, equipment)
+            ? ' · ' + esc(ExerciseRequirements.noteFor(id, equipment)) : '') + '</div></div>' +
         '<span class="picker-item-plus"><i data-lucide="plus" style="width:16px;height:16px;" aria-hidden="true"></i></span>' +
       '</button>' +
       // Phase 4.3.6J: a THIRD distinct control. Favorite toggles preference and
