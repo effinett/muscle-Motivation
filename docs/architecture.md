@@ -945,9 +945,14 @@ The Swap sheet in `workout.html` (live workout and Routine draft). `findSubstitu
   distance), never two difficulty levels harder (`MAX_DIFFICULTY_STEP` 1), and a suitability class other
   than `not_replacement`. Shared muscle is necessary, never sufficient.
 - **Lists:** `best` = direct + close ("Best matches"); `other` = related ("Related exercises", with a line
-  saying the movement differs and the workout's focus may change). Order: class (direct first), metadata
-  score (`SUB_WEIGHTS`, unchanged), full range of motion before a reduced-range variant, name, id. Range of
-  motion never outranks suitability, equipment or difficulty; the name is only the final tie-break.
+  saying the movement differs and the workout's focus may change). Order: one lexicographic key per
+  candidate (`rankKey` / `compareCandidates`, a strict total order independent of catalog order): class
+  (direct first) · same curated family before a cross-family match · same-family only: emphasis match,
+  fewer movement differences, fewer other differences (QA-02, see exercise-core above) · metadata score
+  (`SUB_WEIGHTS`, unchanged) · full range of motion before a reviewed reduced-range variant · name · id.
+  Inside one family a range-of-motion difference is a movement difference and so ranks above the score;
+  the reduced-range flag itself is only a late tie-break. Ordering never changes eligibility, class or the
+  equipment filter; the name is only the final tie-break.
 - **Empty is a correct answer:** nothing unsuitable is added to fill a list; `NOTE.none` explains it and
   the sheet keeps "Choose another exercise".
 - **Equipment:** a hard filter wherever it is known, through `options.candidateFilter` (equipment-free

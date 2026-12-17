@@ -846,9 +846,10 @@
    * that two exercises are the same movement. Pure and symmetric. */
   var SUITABILITY_CLASSES = ['direct', 'close', 'related', 'not_replacement'];
 
-  // Reviewed: a variant that deliberately shortens the range of motion. Used to
-  // mark a meaningful difference and as a late tie-break, never as a reason to
-  // override equipment, experience or suitability.
+  // Reviewed: a variant that deliberately shortens the range of motion. It marks a
+  // meaningful difference (`range_of_motion`, which Swap counts as a movement difference
+  // inside one family, QA-02) and is a late tie-break after the score. It never changes
+  // eligibility, the class, an equipment filter or an experience rule.
   var REDUCED_RANGE_BY_NAME = { 'dumbbell floor press': 1, 'floor dumbbell pullover': 1, 'floor dumbbell fly': 1 };
 
   // Reviewed differences inside a family that the name and difficulty don't show:
