@@ -7,6 +7,7 @@
 // The Stripe customer id is read from profiles using the service role key,
 // never trusted from the client.
 
+const { allowRoute } = require('./_environment');
 const Stripe = require('stripe');
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -41,6 +42,9 @@ async function getStripeCustomerId(userId) {
 }
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'payments'.
+  if (!allowRoute(res, 'payments')) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

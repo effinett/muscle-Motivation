@@ -1,44 +1,64 @@
-# QA environment boundary and preflight (roadmap 4.5-I, owner round 3, 2026-12-17)
+# QA environment boundary and preflight (roadmap 4.5-I, owner rounds 3 and 4, 2026-12-17)
 
 > **Status: repository and synthetic tests only.** No QA project, Vercel project, deployment, environment
 > variable, credential, account or permission was created or changed. Every step marked **Owner** below
-> needs its own approval. Production defaults are unchanged: `app-config.test.js` pins them.
+> needs its own approval. Production behaviour on the production hosts is unchanged: `app-config.test.js`
+> and `benchmarks/qa-boundary-browser.js` pin it.
 
 This replaces the "one QA-only commit that edits the hard-coded values" step in
-`docs/adaptive-programs-qa-preview-plan.md` §2. A QA build now differs from production only by
-**adding** files; it edits no value in any shared file.
+`docs/adaptive-programs-qa-preview-plan.md` §2. A QA build differs from production only by **adding**
+files; it edits no value in any shared file.
 
-## 1. The boundary: `app-config.js`
+## 1. The boundary: `app-config.js` (browser) and `api/_environment.js` (server)
 
-One module decides which backend a page talks to. `supabase.js` and `analytics-core.js` read it when a
-page loads it. A page that does not load it keeps today's literals, and no page loads it today.
+**Browser.** One module decides which backend a page talks to. Every page that loads `supabase.js` loads
+`app-config.js` first (18 pages; `calculator.html` is never modified, see below). Three explicit states:
 
-The rules, in order:
+1. **production** — the host is `musclemotivation.fit` or `www.musclemotivation.fit` (normalized: case and
+   one trailing dot). A QA overlay found there is ignored and logged, never used.
+2. **qa** — the host is on `QA_HOSTS` (empty today; adding one is a reviewed change) **and** a QA overlay is
+   loaded, passes `qaProblems()`, and lists this exact host in its own `hosts`.
+3. **disabled** — everything else: localhost, local files, a Vercel preview, a look-alike host
+   (`musclemotivation.fit.evil.example`), a host that is not a plain DNS name, a missing, partial,
+   malformed or mismatched overlay. **No client is created, nothing is sent, and a red banner says so.**
+   A non-production host never falls back to production (owner round 4).
 
-1. **A production host is always production.** The production hosts are `musclemotivation.fit` and
-   `www.musclemotivation.fit`. A QA overlay found on a production host is ignored and logged, never
-   used. A stray QA file cannot repoint production.
-2. **With no overlay, every host keeps today's behaviour.** That includes local files, localhost and
-   Vercel previews.
-3. **With an overlay (`window.MM_QA_CONFIG`, file `app-config.qa.js`, never committed), two conditions
-   must both hold:**
-   - the host is on `QA_HOSTS` (empty today; adding one is a reviewed change);
-   - the overlay passes `qaProblems()`.
+`supabase.js` has no general fallback. Without `MMAppConfig` (only `calculator.html`, which may not be
+edited) it connects **only on the two production hosts**, with the same values (pinned by test), and is
+disabled everywhere else. `analytics-core.js` does the same: without `MMAppConfig` it sends only from a
+production host. The `preconnect` hints in seven page heads name the production host; they open a
+connection but send no request and no credential, so they are left as they are.
 
-   Otherwise the page is **BLOCKED**: no backend at all, and a red banner says nothing is connected. A
-   QA build on an unexpected host stops. It never falls back to production.
+**Server.** Each API route decides its own environment from its own variables (`api/_environment.js`), so a
+page cannot talk a route into anything. The first statement of every route is `allowRoute(res, <capability>)`:
+
+| Environment | When | May use |
+|---|---|---|
+| production | `VERCEL_ENV=production`, or absent (see below), and `MM_ENVIRONMENT` unset or `production` | everything (unchanged) |
+| qa | `MM_ENVIRONMENT=qa` on a non-production deployment whose `SUPABASE_URL` and service-role key are a non-production project | `database`, `logs` |
+| disabled | a Preview or Development deployment without a valid QA identity (e.g. one that inherited production variables), `MM_ENVIRONMENT=qa` on production, any unknown value | nothing: 503 before the route reads a body or a secret |
+
+Capabilities: `payments` (checkout, portal, webhook), `ai` (AI Quick Log), `external` (USDA / Open Food
+Facts), `database` (nutrition write, program guide, routine admin), `logs` (client error sink). QA can never
+pay, call paid AI or reach an external API, whatever keys are set.
+
+**`VERCEL_ENV` absent.** Nothing in the repository proves Vercel exposes system variables to these functions
+in production, so an absent value is treated as production (unchanged) rather than risk an outage.
+`STRICT_UNSET` flips it to fail closed. **Owner:** confirm the variable is exposed (Vercel → Settings →
+Environment Variables → "Automatically expose System Environment Variables"), then flip it in a reviewed change.
 
 `qaProblems()` requires all of the following:
 
-- exactly the seven keys;
+- exactly the eight keys;
 - `environment: 'qa'`;
 - an `https://<20-char-ref>.supabase.co` URL, or a local stack, that is not the production project;
 - an anon key that is not production's;
 - `analyticsEndpoint: null`, so funnel telemetry never leaves QA;
 - `paymentsEnabled: false` and `aiEnabled: false`;
-- a banner that says QA and synthetic data.
+- a banner that says QA and synthetic data;
+- `hosts`: the exact lower-case QA host name(s) the overlay is for, never a production host.
 
-**Visible marker.** On a QA (or blocked) page, `showBanner` pins a red uppercase strip to the top. On
+**Visible marker.** On a QA (or disabled) page, `showBanner` pins a red uppercase strip to the top. On
 production it renders nothing.
 
 **Why this does not depend only on failing tests.** Tests still fail if a production default changes, if
@@ -46,22 +66,27 @@ an overlay is committed, or if a page loads the module unreviewed. The resolver 
 protection on top of that:
 
 - production hosts cannot select QA;
-- a QA build cannot reach production on any other host;
+- no other host can reach production, with or without an overlay;
+- a route on a preview that inherited production variables refuses to run;
 - the preflight (§3) refuses a QA environment whose server variables point at production.
 
 ## 2. What a QA build adds (Owner, at QA creation; nothing is done now)
 
-1. **`app-config.qa.js`**, supplied only to the QA build and never committed:
+1. **`app-config.qa.json`** (data only), supplied to the QA build and never committed:
 
-   ```js
-   window.MM_QA_CONFIG = { environment: 'qa', supabaseUrl: 'https://<qa-ref>.supabase.co',
-     supabaseAnonKey: '<qa publishable key>', analyticsEndpoint: null, paymentsEnabled: false,
-     aiEnabled: false, banner: 'QA PREVIEW · synthetic data only' };
+   ```json
+   { "environment": "qa", "supabaseUrl": "https://<qa-ref>.supabase.co", "supabaseAnonKey": "<qa publishable key>",
+     "analyticsEndpoint": null, "paymentsEnabled": false, "aiEnabled": false,
+     "banner": "QA PREVIEW · synthetic data only", "hosts": ["<qa host>"] }
    ```
 
-2. **Script tags.** On every page that loads `supabase.js`, add `<script src="app-config.qa.js"></script>`
-   and then `<script src="app-config.js"></script>` before it. This is a mechanical, reviewable tag
-   addition; no value changes.
+   and **`app-config.qa.js`**, generated from it and never hand-written:
+   `node scripts/qa-preflight.js --emit-overlay --overlay-json app-config.qa.json > app-config.qa.js`.
+   The preflight accepts only that exact wrapper, byte for byte, and never executes it.
+
+2. **Script tag.** On the QA branch only, add `<script src="app-config.qa.js"></script>` before the
+   `app-config.js` tag that every page already carries. A mechanical, reviewable tag addition; no value
+   changes. On `main` no page references an overlay (pinned by test).
 3. **The reviewed QA hostname**, added to `QA_HOSTS`. It is a `*.vercel.app` host of a separate QA
    project, never a production host.
 4. **The CSP, scoped to the QA host only.** Add a host-conditioned header rule in `vercel.json`, so
@@ -86,18 +111,20 @@ The script is read-only and offline. It prints only variable names and verdicts,
 0 only when every check passes.
 
 ```
-node scripts/qa-preflight.js --env-file <QA Preview-scope export> --overlay app-config.qa.js --host <qa host>
+node scripts/qa-preflight.js --env-file <QA Preview-scope export> --overlay-json app-config.qa.json \
+  --overlay-script app-config.qa.js --host <qa host>
 ```
 
 | Group | Check |
 |---|---|
-| Identity | `MM_ENVIRONMENT=qa`; `SITE_URL` is not the production site |
+| Env file | strict `KEY=VALUE` parsing: a duplicate key, a malformed line or an unbalanced quote is a failure, never skipped |
+| Identity | `MM_ENVIRONMENT=qa`; `api/_environment.js` resolves the variables to `qa` on a Preview deployment and refuses them on a production one; `SITE_URL` is not the production site |
 | Database | `SUPABASE_URL` is a Supabase project and not production; the anon key is not production's; the service-role key's `ref` is not production and matches the QA URL |
 | Secrets / payments | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and every `STRIPE_PRICE_*` are absent; a publishable key, if any, is `pk_test_`; no variable holds a live Stripe value |
 | Paid / external APIs | `ANTHROPIC_API_KEY` and `USDA_API_KEY` are absent; `AI_FOOD_DAILY_LIMIT=0`, so the AI route fails closed before any model call |
-| Accounts | `ROUTINE_ADMIN_USER_IDS` lists synthetic accounts only (`00000000-0000-4xxx-8xxx-…`) |
-| Client | the overlay resolves to QA on the QA host; it names the same project as the server; production hosts ignore it |
-| Repository | the shared CSP names only the production Supabase host; no overlay is committed; `QA_HOSTS` lists only reviewed `*.vercel.app` hosts |
+| Accounts | `ROUTINE_ADMIN_USER_IDS` lists only ids in `scripts/qa-fixture-accounts.json` (owner-approved QA fixtures; empty today). A synthetic-looking UUID is never accepted as proof |
+| Client | the overlay is strict JSON (no duplicate keys, nothing after the value); the script is exactly the generated wrapper; it resolves to QA on the exact QA host; it names the same project as the server; production hosts ignore it |
+| Repository | the shared CSP names only the production Supabase host; no overlay is committed; every page that loads `supabase.js` loads `app-config.js` first; `QA_HOSTS` lists only reviewed `*.vercel.app` hosts |
 
 The list of variables the API routes read is re-derived from `api/*.js` by `app-config.test.js`, so a new
 variable cannot be missed.
@@ -111,9 +138,9 @@ variable cannot be missed.
 
 ## 4. Synthetic users and entitlements (Owner, in the QA project only)
 
-- **Accounts.** Use ids `00000000-0000-4000-8000-0000000000NN` with emails on a reserved domain
-  (`@example.invalid`). They are created by the QA project's admin API or SQL. No real email address is
-  ever used.
+- **Accounts.** Emails on a reserved domain (`@example.invalid`), created by the QA project's admin API or
+  SQL; no real email address is ever used. Their ids are recorded in `scripts/qa-fixture-accounts.json`
+  in a reviewed change; only those ids may be QA admins.
 - **Entitlements.** Write `purchases` rows directly, with the same shape the access policy reads:
   - `status` `active` or `past_due`;
   - `product` = the Program slug, or `ai_membership` plus an `included_with_membership` published

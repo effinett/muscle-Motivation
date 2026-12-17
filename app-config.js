@@ -1,17 +1,20 @@
-/* app-config.js — which backend this page talks to (roadmap 4.5-I QA isolation, owner round 3, 2026-12-17).
+/* app-config.js — which backend this page talks to (roadmap 4.5-I QA isolation; owner rounds 3 and 4, 2026-12-17).
  *
- * The ONE place an environment is chosen. Production is the default and is byte-for-byte today's
- * configuration (app-config.test.js pins it against supabase.js, analytics-core.js and vercel.json).
- * A QA build adds a reviewed overlay, window.MM_QA_CONFIG, and nothing else changes value.
+ * The ONE place a browser page chooses an environment. Three explicit states:
  *
- * Rules (fail closed, in this order):
- *   1. A production host (PRODUCTION_HOSTS) is ALWAYS production. A QA overlay there is ignored and reported,
- *      never used: a stray QA file cannot point production at another database.
- *   2. With no overlay, every other host keeps today's behaviour (production backend): local files,
- *      localhost and Vercel previews are unchanged by this module.
- *   3. With an overlay, the host must be on QA_HOSTS (empty today: adding one is a reviewed change) and the
- *      overlay must pass qaProblems(). Otherwise the result is BLOCKED: no backend at all, never production.
- *      A QA build that reaches an unexpected host stops instead of talking to customers' data.
+ *   production  the host is a production host (PRODUCTION_HOSTS). Exactly today's configuration
+ *               (app-config.test.js pins it against supabase.js, analytics-core.js and vercel.json). A QA
+ *               overlay found there is ignored and reported, never used.
+ *   qa          the host is a reviewed QA host (QA_HOSTS, empty today) AND a QA overlay is loaded, passes
+ *               qaProblems(), and names this exact host in its own `hosts`. Payments, paid AI and funnel
+ *               analytics are off by construction.
+ *   disabled    everything else: an unknown host (localhost, a Vercel preview, a copy of the site), a
+ *               missing, malformed or mismatched overlay. NOTHING is connected and a banner says so. A
+ *               non-production host never falls back to production (owner round 4).
+ *
+ * The overlay is data: window.MM_QA_CONFIG, generated mechanically from app-config.qa.json by
+ * scripts/qa-preflight.js, which verifies the JSON (no duplicate keys) and the wrapper byte-for-byte
+ * without executing it. It is never committed.
  *
  * Pure except current()/showBanner(), which read window/location/document. Browser global MMAppConfig;
  * Node via module.exports.
@@ -34,20 +37,38 @@
   var PRODUCTION_HOSTS = Object.freeze(['musclemotivation.fit', 'www.musclemotivation.fit']);
   // Reviewed QA hosts. Empty: no QA environment exists (creating one needs the owner's approval).
   var QA_HOSTS = Object.freeze([]);
-  var BLOCKED = Object.freeze({
-    environment: 'blocked', supabaseUrl: null, supabaseAnonKey: null, analyticsEndpoint: null,
+  var DISABLED = Object.freeze({
+    environment: 'disabled', supabaseUrl: null, supabaseAnonKey: null, analyticsEndpoint: null,
     paymentsEnabled: false, aiEnabled: false,
-    banner: 'QA BUILD ON AN UNREVIEWED HOST OR WITH AN INVALID QA CONFIGURATION. NOTHING IS CONNECTED.'
+    banner: 'NOT CONNECTED: THIS HOST IS NOT PRODUCTION AND HAS NO VALID QA CONFIGURATION. NOTHING IS SAVED OR SENT.'
   });
-  var QA_KEYS = ['aiEnabled', 'analyticsEndpoint', 'banner', 'environment', 'paymentsEnabled', 'supabaseAnonKey', 'supabaseUrl'];
+  var QA_KEYS = ['aiEnabled', 'analyticsEndpoint', 'banner', 'environment', 'hosts', 'paymentsEnabled', 'supabaseAnonKey', 'supabaseUrl'];
+  var HOST_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
+  // A page hostname, normalized (lower case, one trailing dot removed), or null when it is not a plain DNS name.
+  function normalHost(h) {
+    var s = String(h == null ? '' : h).toLowerCase();
+    if (s.charAt(s.length - 1) === '.') s = s.slice(0, -1);
+    return HOST_RE.test(s) ? s : null;
+  }
+
+  // { scheme, host } of an http(s) URL with no credentials and no port, else null.
   function hostOf(url) {
-    var m = /^(https?):\/\/([^/:?#]+)(?::\d+)?(?:[/?#]|$)/i.exec(String(url || ''));
+    var s = String(url || '');
+    if (typeof URL === 'function') {
+      try {
+        var u = new URL(s);
+        if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password || u.port) return null;
+        if (s.slice(0, u.protocol.length + 2).toLowerCase() !== u.protocol + '//') return null;
+        return { scheme: u.protocol.slice(0, -1), host: u.hostname.toLowerCase() };
+      } catch (e) { return null; }
+    }
+    var m = /^(https?):\/\/([a-z0-9.-]+)(?:[/?#]|$)/i.exec(s);
     return m ? { scheme: m[1].toLowerCase(), host: m[2].toLowerCase() } : null;
   }
   function isLocal(host) { return host === 'localhost' || host === '127.0.0.1'; }
 
-  // Every reason a QA overlay is unusable; [] means usable.
+  // Every reason a QA overlay is unusable on its own; [] means structurally usable.
   function qaProblems(qa) {
     var out = [];
     if (!qa || typeof qa !== 'object' || Array.isArray(qa)) return ['overlay is not an object'];
@@ -55,10 +76,10 @@
     if (keys.join(',') !== QA_KEYS.join(',')) out.push('overlay keys are not exactly ' + QA_KEYS.join(','));
     if (qa.environment !== 'qa') out.push('environment is not "qa"');
     var u = hostOf(qa.supabaseUrl);
-    if (!u) out.push('supabaseUrl is not an http(s) URL');
+    if (!u) out.push('supabaseUrl is not a plain http(s) URL');
     else {
       if (u.host.indexOf(PRODUCTION_REF) !== -1) out.push('supabaseUrl is the production project');
-      if (!(u.scheme === 'https' && /^[a-z0-9]{20}\.supabase\.co$/.test(u.host)) && !(isLocal(u.host))) {
+      if (!(u.scheme === 'https' && /^[a-z0-9]{20}\.supabase\.co$/.test(u.host)) && !isLocal(u.host)) {
         out.push('supabaseUrl is neither a Supabase project nor a local stack');
       }
     }
@@ -70,22 +91,34 @@
     if (typeof qa.banner !== 'string' || !/\bQA\b/.test(qa.banner) || !/synthetic/i.test(qa.banner)) {
       out.push('banner must say QA and synthetic data');
     }
+    if (!Array.isArray(qa.hosts) || qa.hosts.length < 1) out.push('hosts must list the QA host(s) this overlay is for');
+    else qa.hosts.forEach(function (h) {
+      var n = normalHost(h);
+      if (n === null || n !== h) out.push('hosts entry ' + JSON.stringify(h) + ' is not a lower-case host name');
+      else if (PRODUCTION_HOSTS.indexOf(n) !== -1) out.push('hosts lists a production host');
+    });
     return out;
   }
 
+  function disabled(reason, problems) { return { config: DISABLED, reason: reason, problems: problems, qaIgnored: false }; }
+
   // resolve({ hostname, qa }) → { config, reason, problems, qaIgnored }
   function resolve(input) {
-    var host = String((input && input.hostname) || '').toLowerCase();
+    var host = normalHost(input && input.hostname);
     var qa = input ? input.qa : undefined;
     var hasQa = qa !== undefined && qa !== null;
-    if (PRODUCTION_HOSTS.indexOf(host) !== -1) {
+    if (host !== null && PRODUCTION_HOSTS.indexOf(host) !== -1) {
       return { config: PRODUCTION, reason: 'production_host', problems: [], qaIgnored: hasQa };
     }
-    if (!hasQa) return { config: PRODUCTION, reason: 'default', problems: [], qaIgnored: false };
+    var shown = host === null ? '(not a host name)' : host;
+    if (!hasQa) return disabled('unknown_host', ['host ' + shown + ' is not a production host and no QA overlay is loaded']);
     var problems = qaProblems(qa);
-    if (QA_HOSTS.indexOf(host) === -1) problems = ['host ' + (host || '(none)') + ' is not a reviewed QA host'].concat(problems);
-    if (problems.length) return { config: BLOCKED, reason: 'blocked', problems: problems, qaIgnored: false };
-    return { config: Object.freeze(Object.assign({}, qa)), reason: 'qa_host', problems: [], qaIgnored: false };
+    if (host === null || QA_HOSTS.indexOf(host) === -1) problems = ['host ' + shown + ' is not a reviewed QA host'].concat(problems);
+    else if (Array.isArray(qa.hosts) && qa.hosts.indexOf(host) === -1) problems = ['the overlay is for ' + qa.hosts.join(', ') + ', not ' + host].concat(problems);
+    if (problems.length) return disabled('invalid_qa', problems);
+    var copy = {};
+    QA_KEYS.forEach(function (k) { copy[k] = k === 'hosts' ? Object.freeze(qa.hosts.slice()) : qa[k]; });
+    return { config: Object.freeze(copy), reason: 'qa_host', problems: [], qaIgnored: false };
   }
 
   var cached = null;
@@ -94,11 +127,11 @@
     var w = typeof window !== 'undefined' ? window : null;
     cached = resolve({ hostname: w && w.location ? w.location.hostname : '', qa: w ? w.MM_QA_CONFIG : undefined });
     if (cached.qaIgnored && typeof console !== 'undefined') console.warn('MMAppConfig: QA overlay ignored on a production host.');
-    if (cached.problems.length && typeof console !== 'undefined') console.error('MMAppConfig blocked:', cached.problems.join('; '));
+    if (cached.problems.length && typeof console !== 'undefined') console.error('MMAppConfig disabled:', cached.problems.join('; '));
     return cached.config;
   }
 
-  // A fixed, visible marker on every QA (or blocked) page; nothing on production.
+  // A fixed, visible marker on every QA or disabled page; nothing on production.
   function showBanner(doc) {
     var c = current();
     if (!c.banner || !doc || !doc.body || doc.getElementById('mm-env-banner')) return false;
@@ -115,8 +148,8 @@
 
   var api = {
     PRODUCTION: PRODUCTION, PRODUCTION_REF: PRODUCTION_REF, PRODUCTION_HOSTS: PRODUCTION_HOSTS,
-    QA_HOSTS: QA_HOSTS, BLOCKED: BLOCKED, QA_KEYS: QA_KEYS,
-    qaProblems: qaProblems, resolve: resolve, current: current, showBanner: showBanner, hostOf: hostOf
+    QA_HOSTS: QA_HOSTS, DISABLED: DISABLED, QA_KEYS: QA_KEYS,
+    qaProblems: qaProblems, resolve: resolve, current: current, showBanner: showBanner, hostOf: hostOf, normalHost: normalHost
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {

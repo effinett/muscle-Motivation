@@ -6,6 +6,7 @@
 // One dependency: the Stripe SDK (also needed for webhook signature checks in
 // step 4). The Supabase token check uses native fetch — no extra package.
 
+const { allowRoute } = require('./_environment');
 const Stripe = require('stripe');
 // The ONE client/server interpretation of purchases (pure; guarded exports).
 const { entOwnsStandalone, entHasQualifyingMembership, ENT_MEMBERSHIP_PRODUCT } =
@@ -90,6 +91,9 @@ async function alreadyOwns(userId, product) {
 }
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'payments'.
+  if (!allowRoute(res, 'payments')) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

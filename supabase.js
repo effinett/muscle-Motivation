@@ -1,17 +1,32 @@
 // Muscle Motivation | Supabase Config
 
-// The environment boundary is app-config.js (MMAppConfig). A page that does not load it keeps these
-// production values unchanged; app-config.test.js pins them equal to MMAppConfig.PRODUCTION.
-const MM_APP_CONFIG = (typeof MMAppConfig !== 'undefined' && MMAppConfig) ? MMAppConfig.current() : null;
-const SUPABASE_URL = MM_APP_CONFIG ? MM_APP_CONFIG.supabaseUrl : 'https://igzvphmhyrdjjvzbxnuh.supabase.co';
-const SUPABASE_ANON = MM_APP_CONFIG ? MM_APP_CONFIG.supabaseAnonKey : 'sb_publishable_LzaTBAZzmu1EOO6MsTSiFA_2BdMq9j6';
+// The environment boundary is app-config.js (MMAppConfig), loaded before this file on every page that
+// can be changed. calculator.html (never modified, AGENTS.md §3) loads this file alone: there, and only
+// there, the production values below are used, and only on a production host. Any other host without
+// MMAppConfig is disabled: never a fallback to production (owner round 4). app-config.test.js pins these
+// values and hosts equal to MMAppConfig.PRODUCTION and MMAppConfig.PRODUCTION_HOSTS.
+const MM_APP_CONFIG = (function () {
+  if (typeof MMAppConfig !== 'undefined' && MMAppConfig) return MMAppConfig.current();
+  const host = (typeof location !== 'undefined' && location.hostname ? String(location.hostname) : '').toLowerCase().replace(/\.$/, '');
+  if (host === 'musclemotivation.fit' || host === 'www.musclemotivation.fit') {
+    return { environment: 'production', supabaseUrl: 'https://igzvphmhyrdjjvzbxnuh.supabase.co',
+      supabaseAnonKey: 'sb_publishable_LzaTBAZzmu1EOO6MsTSiFA_2BdMq9j6' };
+  }
+  return { environment: 'disabled', supabaseUrl: null, supabaseAnonKey: null };
+})();
+const SUPABASE_URL = MM_APP_CONFIG.supabaseUrl;
+const SUPABASE_ANON = MM_APP_CONFIG.supabaseAnonKey;
 
 let supabaseClient = null;
 
-try {
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
-} catch (e) {
-  console.error('Supabase failed to initialise. Make sure the CDN script loads before supabase.js:', e);
+if (!SUPABASE_URL || !SUPABASE_ANON) {
+  console.error('Supabase is not connected on this host (environment: ' + MM_APP_CONFIG.environment + ').');
+} else {
+  try {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  } catch (e) {
+    console.error('Supabase failed to initialise. Make sure the CDN script loads before supabase.js:', e);
+  }
 }
 
 async function getSession() {

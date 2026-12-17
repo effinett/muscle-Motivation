@@ -17,6 +17,7 @@
 // Env: USDA_API_KEY (DEMO_KEY fallback for local/dev only) + SUPABASE_URL +
 // SUPABASE_ANON_KEY — same as the other USDA routes. Key never reaches the browser.
 
+const { allowRoute } = require('./_environment');
 const { trimFood, usablePanel } = require('./usda-search.js')._internals;
 const { offToFood, OFF_USER_AGENT } = require('./_off.js');
 const quarantine = require('../food-quarantine.js');
@@ -217,6 +218,9 @@ async function lookupBarcode(code) {
 }
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'external'.
+  if (!allowRoute(res, 'external')) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });

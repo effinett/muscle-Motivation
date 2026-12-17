@@ -12,6 +12,7 @@
 //   • public.nutrition_apply_log_edit_v1 locks, re-checks revisions and writes atomically.
 // No food payload or personal log content is ever logged.
 'use strict';
+const { allowRoute } = require('./_environment');
 
 const core = require('../food-core.js');
 const quarantine = require('../food-quarantine.js');
@@ -75,6 +76,9 @@ function reply(res, result, extra) {
 }
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'database'.
+  if (!allowRoute(res, 'database')) return;
   if (process.env.NUTRITION_WRITE_BOUNDARY !== 'on') return res.status(404).json({ error: 'Not found' });
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');

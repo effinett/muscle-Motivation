@@ -912,17 +912,24 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   (§10.19) may fold it into one local workout-state store. Tests: `rest-timer.test.js` (module, the page's
   real functions in a VM, wiring).
 
-### Environment boundary — `app-config.js` (`Planned`; loaded by no page, roadmap 4.5-I, 2026-12-17)
+### Environment boundary — `app-config.js` + `api/_environment.js` (draft PR #218; roadmap 4.5-I, owner rounds 3–4, 2026-12-17)
 
-- The ONE place a page's backend is chosen. `supabase.js` and `analytics-core.js` read `MMAppConfig.current()`
-  when it is loaded and otherwise keep their production literals (pinned equal to `MMAppConfig.PRODUCTION` by
-  `app-config.test.js`).
-- Production hosts always resolve to production (a QA overlay there is ignored). Without an overlay every host is
-  unchanged. With an overlay (`window.MM_QA_CONFIG`, never committed) the host must be on `QA_HOSTS` (empty) and
-  `qaProblems()` must be empty, else BLOCKED (no backend, never production). QA has no analytics, payments or AI.
-- `scripts/qa-preflight.js` checks the QA server environment, the overlay and the repository, printing names and
-  verdicts only. Design, QA additions, cleanup and the preview/branch-protection assessment:
-  `docs/qa-environment-boundary.md`.
+- **Browser:** the ONE place a page's backend is chosen; loaded before `supabase.js` by all 18 pages that load it
+  (`calculator.html` is never modified). Three explicit states: **production** (the two production hosts; a QA
+  overlay there is ignored), **qa** (a reviewed `QA_HOSTS` host, empty today, with a valid data-only overlay that
+  names that exact host), **disabled** (everything else: no client, nothing sent, a banner). A non-production host
+  never falls back to production. `supabase.js` and `analytics-core.js` keep production values only for the two
+  production hosts when `MMAppConfig` is absent (pinned equal by `app-config.test.js`).
+- **Server:** every `/api` route's first statement is `allowRoute(res, capability)`. Production (`VERCEL_ENV`
+  production or absent) is unchanged; `MM_ENVIRONMENT=qa` with a non-production project may use only `database`
+  and `logs`; a Preview/Development deployment without a valid QA identity, or any mismatch, answers 503 before
+  reading a body or a secret. `STRICT_UNSET` (off) makes an absent `VERCEL_ENV` fail closed once the owner
+  confirms Vercel exposes it.
+- `scripts/qa-preflight.js` checks the QA server environment (strict env parsing, server identity through the
+  same module, owner-approved fixture accounts only), the overlay (strict JSON, exact generated wrapper, never
+  executed) and the repository, printing names and verdicts only. Real-browser proof:
+  `benchmarks/qa-boundary-browser.js` (9 pages × production / unknown / look-alike / overlay hosts). Design, QA
+  additions, cleanup and the preview/branch-protection assessment: `docs/qa-environment-boundary.md`.
 
 ### Other shared modules (`Live`)
 
