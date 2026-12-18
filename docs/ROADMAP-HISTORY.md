@@ -2277,3 +2277,20 @@ and §7 (calves in the two approved 4-day Home lower sessions). Two separate gua
 
 The 4-day Home chest-frequency finding remains recorded. There was no merge, push, deployment, credential change or
 customer-data access.
+
+## 2026-12-18 — Planning heads pushed; independent review corrections prepared (nothing executed)
+
+Appended. With the owner's authorization these were pushed as fast-forwards to draft PRs, with exact-head `verify` green:
+- #218 `7537bcb`;
+- #221 `3fb61b7`;
+- #215 `a44cd58`.
+
+The corrected-head protected Preview check of #218 passed on `dpl_Bu4CBEN8JoMs2NzW6d5TFtJum1VN` (#218 comment
+7852683883).
+
+The independent review held the staged production probe. It replaced the probe with a report-only first release,
+prepared for review. It also required the #221 plans to drop every production-wide and member-table query; those
+corrections are prepared, with a synthetic harness.
+
+No merge, migration, deployment, publication, activation, credential change or customer-data access. Production
+runtime identity remains unverified.

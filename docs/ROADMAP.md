@@ -1186,43 +1186,68 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **#218:** refreshed, and the owner's Vercel metadata read-back is recorded (`SUPABASE_URL` Production-only
       and sensitive; no `MM_ENVIRONMENT`, `MM_QA_PROJECT_REF` or `VERCEL_ENV` entries). Still gated on a protected
       Preview check of the final head, the production compatibility gate, and the owner confirming the URL.
-    **Owner planning decisions (2026-12-18; preparation and planning ONLY).** The latest PR comments on #218 and
-    #221 record these decisions. Nothing below is merged, pushed, applied, deployed, published or activated. Every
-    flag stays OFF.
-    - **#218 — protected Preview check PASSED** on exact head `41328cf` (`dpl_6Bqijcpbm8umviyen8wUhCyVzoiB`,
-      #218 comment 7851109491). **Production runtime identity and the actual sensitive `SUPABASE_URL` value
-      remain UNVERIFIED.**
-      Prepared for review, not pushed:
-      - **Exact-URL correction.** The guard accepted `:443`, upper-case hosts and other non-exact forms. It now
-        matches exactly `https://<pinned host>`, with an optional trailing `/`. The guard hash changes, so the
-        Preview check must be repeated on the corrected head.
-      - **Staged production compatibility probe** (`docs/security/production-compatibility-probe.md`). It is
-        built outside the app, carries the byte-identical reviewed guard, reports PASS/FAIL only, makes no
-        external calls and gets no domain.
-      **Blockers:**
-      - owner authorization to deploy the probe as a staged, never-promoted deployment;
-      - the probe result;
-      - deleting the probe deployment, which is a separate decision;
-      - the production compatibility gate.
-    - **#221 — §6 corrections and §7 approved-session amendment accepted for implementation PLANNING, separately.**
-      §6 covers:
-      - muscle-group balance;
-      - shoulder volume;
-      - hamstring recovery;
-      - calf frequency.
-      §7 adds calves to the two approved 4-day Home lower sessions.
-      There are two separate guarded migration plans, `docs/advanced-routines-s6-migration-plan.md` (15 private
-      split Routines) and `docs/advanced-routines-s7-migration-plan.md` (2 approved Routines). **No SQL is drafted
-      or applied, `schedules.js` is unchanged and nothing is published.**
-      **Blockers, each its own owner decision:**
+    **Owner planning decisions (2026-12-18) — history.** The owner approved preparation only. Claude prepared:
+    - the #218 exact-URL correction and a staged production probe;
+    - two separate §6/§7 migration plans for #221.
+
+    These were later pushed with the owner's authorization as draft heads:
+    - #218 `7537bcb`;
+    - #221 `3fb61b7`;
+    - #215 `a44cd58`.
+
+    Each passed exact-head `verify`; the independent reviewer confirmed CI 50379069128, 50379091586 and
+    50379101736. Protected Previews built automatically.
+
+    **Independent review (2026-12-18) and current state.** Nothing is merged, applied, deployed, published or
+    activated. Every flag stays OFF. The corrections below are prepared locally for the next review.
+    - **#218 — corrected-head protected Preview PASSED** (owner, #218 comment 7852683883):
+      - deployment `dpl_Bu4CBEN8JoMs2NzW6d5TFtJum1VN`, bound to `7537bcb882f52eeeaaa7e09124de07516dcbfac4`;
+      - log: `environment guard: disabled (VERCEL_ENV=preview without MM_ENVIRONMENT=qa); "external" refused`;
+      - the exact-URL validation passed review.
+
+      **The staged probe is HELD and superseded** (#218 comment 7852567252). These risks had no technical
+      prevention:
+      - accidental promotion of a probe-only deployment;
+      - build/install commands running with production variables;
+      - alias, protection and cost guarantees resting on procedure.
+
+      Its replacement, prepared for review, is a **two-release rollout**:
+      - **Release 1** is report-only in production. Production is never refused, as on `main` today. One
+        names-only `environment report:` PASS/FAIL line per instance carries the commit id and guard sha256.
+        Preview/Development stay enforced. The mode is a code constant.
+      - **Release 2** (enforce) is a separate reviewed change, made only after a production PASS.
+
+      The probe's command line now refuses to build.
+      **Production runtime identity and the actual `SUPABASE_URL` value remain UNVERIFIED.**
+      **Outstanding gates, each its own owner decision:**
+      - independent review of the report-only design;
+      - a protected Preview check on its new head (the guard hash changes);
+      - a read-back of the effective build/install settings, Deployment Protection and plan usage;
+      - merging release 1;
+      - reading the production report;
+      - release 2.
+    - **#221 — migration plans corrected** (#221 comment 7852566930):
+      - The whole-table template fingerprint and the member workout/exercise/set counts are removed. Production is
+        asked only about the 17 named platform Routines, their links, Programs and catalog rows.
+      - Row locks with lock, statement and idle timeouts; metadata-aware replay and rollback.
+      - The targeted read now precedes SQL drafting.
+      - Publish-before-schedule order, compatible with published-only RLS, with isolated QA certification first.
+      - §7 is sequenced before any Advanced Home Strength publication. The "live members" wording is corrected:
+        a hidden draft in the repo, no member affected if production matches, unverified until the targeted read.
+      - A synthetic PostgreSQL harness (`benchmarks/test-s6s7-synthetic.sh`, 47 checks) demonstrates
+        unrelated-row and history preservation. It is test material, not a migration.
+
+      **No production SQL is drafted or run.**
+      **Outstanding gates, each its own owner decision, for §6 and §7 separately:**
+      - the targeted read-only production read;
       - SQL drafting;
-      - a read-only production fingerprint read;
+      - harness on the draft plus review;
       - apply;
-      - schedule activation;
-      - publication;
-      - device certification.
-      §7 is not authorization to change the live approved sessions. **Still open and recorded:** the approved
-      4-day Home week trains chest as a primary target once a week.
+      - isolated QA certification (needs a QA project, not yet created);
+      - Routine publication;
+      - the §6 schedule switch, or the §7 Advanced Home Strength Program publication.
+
+      **Still open and recorded:** the approved 4-day Home week trains chest as a primary target once a week.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
