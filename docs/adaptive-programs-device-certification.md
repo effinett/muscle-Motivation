@@ -139,17 +139,24 @@ iOS Safari, the iOS PWA and the Android PWA.
 - Mid-save: "Workout only partly saved. Check your connection before continuing." and no
   duplicate exercises after reconnecting and reopening.
 - Tapping Start twice quickly creates one workout.
+- With site storage blocked (private browsing, full storage): Start shows "We couldn’t save this Start on
+  your device, so nothing was sent." and no workout row exists.
+- Start on phone A with the connection dropped after tapping, finish that workout on device B, then tap Start
+  again on A: A asks "You already finished this session today. Start it again as a new workout?". Cancel →
+  still one workout; OK → a second, new workout.
 
 **Automated:**
 - the blocked-launch tests and partial-save guards (harness);
-- with p6_3, `benchmarks/test-p6_3-start.sh` (120 checks on disposable PostgreSQL 16):
+- with p6_3, `benchmarks/test-p6_3-start.sh` (127 checks on disposable PostgreSQL 16):
   - one transaction for workout, exercises and sets;
   - a lost response retried with the same key and request returns the same workout;
   - the same key with a changed request is a `key_conflict` and writes nothing;
   - a concurrent two-device race creates one workout;
   - an old client's direct insert waits for the lock and is refused beside an atomic workout;
   - malformed, out-of-bounds or inconsistent payloads (snapshot ↔ exercise ↔ target) write nothing;
-- `rep-range-flow.test.js` p6_3 cases (client retry and classification).
+  - set rows that differ from the target (a recommendation) are accepted within 1–20; the target stays the snapshot's;
+- `rep-range-flow.test.js` p6_3 cases (client retry and classification; storage disabled, full or dropped sends
+  nothing; a finished key after a lost answer needs an explicit restart).
 
 **Device-only:** real radio loss and double taps. With p6_3 applied, also check that after a
 mid-Start loss and reconnect, reopening shows the one started workout (not "partly saved").

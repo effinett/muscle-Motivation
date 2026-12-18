@@ -1149,6 +1149,23 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **#221:** a synthetic correction proposal for the private split Routines, covering shoulder direct/indirect
       volume, recovery, arm/chest balance, home calves and 2–3 day coverage. It is not applied or published.
     - **#216 and #219:** refreshed on `b10a717`. Exact-head CI is green.
+    **Owner corrections (2026-12-18, #179 comment 7831205781).** #216 merged by the owner (`17ff0cc`); release 4 is
+    **not applied**. Nothing further is merged, applied, deployed or activated, and the flags stay OFF. Every PR
+    below is a draft containing `17ff0cc`:
+    - **#203:** the Start fails closed when its retry record cannot be durably stored (storage disabled, full or
+      silently dropped: read-back required). A key whose workout was finished since (another device, after a lost
+      answer) is never replaced automatically: a new workout needs an explicit confirm, and declined, the record is
+      kept. Set-count invariant made explicit: `target_sets` = snapshot `sets` = original target; set rows = the
+      validated resolved plan, 1–20. p6_3 is now `2843184c…b47b` (comment-only change, function digest
+      regenerated), recovery `c92724ca…d95a` unchanged; harness 127 checks.
+    - **#218:** the protected-Preview runtime check **passed** (owner, #218 comment 7842039547: `VERCEL_ENV=preview`
+      reaches the function at `b0d6061`). Production now runs only with `SUPABASE_URL` pinned to the verified
+      production endpoint; decoded JWT `ref` claims are named a consistency check, not verification; route-test
+      fixtures use the pinned URL behind a no-network tripwire. Still gated: production runtime identity is not
+      proven, and the new head needs a fresh equivalent Preview check.
+    - **#221:** the applied-migration guarantee is an always-on immutable baseline; the git comparison with main
+      is skipped visibly without main, never passed vacuously. Fitness review still pending.
+    - **#219:** refreshed on `17ff0cc`. Exact-head CI is green.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main

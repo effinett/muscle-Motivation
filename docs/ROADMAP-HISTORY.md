@@ -2238,3 +2238,13 @@ enforcement `active`, target `~DEFAULT_BRANCH`, no bypass actors, updated 2026-1
 
 A required pull request and the up-to-date requirement are now enforced by GitHub. Claude made no
 ruleset change.
+
+## 2026-12-18 — #216 merged; owner correction round 2 recorded
+
+Appended. The owner merged #216 (exact head `bca21f5e…`, merge `17ff0cc`); the catalog release 4
+migration is **not applied**. The owner's protected-Preview check for #218 passed: the runtime log of
+`dpl_4Gi7ePu7TrxqDz77YEzpZkAGLaQW` (head `b0d6061`) read `VERCEL_ENV=preview without MM_ENVIRONMENT=qa`,
+so system identity reaches a Preview function. Production runtime identity is not proven. Corrections
+from #179 comment 7831205781 were made on draft PRs #203, #218 and #221, and #219 was refreshed; each
+records its own detail (roadmap Phase 6 block). No migration, deployment, activation, credential change
+or customer-data access.
