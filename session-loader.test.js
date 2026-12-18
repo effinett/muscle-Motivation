@@ -157,3 +157,100 @@ test('setupOptions: gym baseline plus each variant setup for THIS session; nothi
   assert.deepStrictEqual(SL.setupOptions(dup, 'pr-' + key), ['gym', 'home'], 'a setup is listed once');
   assert.deepStrictEqual(SL.setupOptions([{ program_routine_id: 'pr-' + key, setup: 7 }], 'pr-' + key), []);
 });
+
+test('fitOf: personalized only for a session in the weekly plan; unknown schedule is standard', () => {
+  const SLm = require('./session-loader.js');
+  assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: ['full_a', 'full_b'] }), 'personalized');
+  assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: ['upper_a', 'lower_a'] }), 'standard');
+  for (const k of [undefined, null, 'full_a', {}]) assert.equal(SLm.fitOf({ sessionKey: 'full_a', scheduleKeys: k }), 'standard');
+});
+
+// ── Optional sessions against the data production holds (owner follow-up 2026-12-17) ──
+// The 13 variant rows exactly as the applied p5_4 migration (20261210212809) inserted
+// them, from PR #182 c934efc. Main's generator has no sessionPlans or experiencePlans,
+// so only this fixture exercises the authored frequency and experience data.
+const APPLIED = require('./benchmarks/muscle-gain-home-applied-p5_4.json');
+const vm = require('node:vm');
+const schedCtx = {}; vm.createContext(schedCtx);
+vm.runInContext(fs.readFileSync(require.resolve('./schedules.js'), 'utf8'), schedCtx);
+
+test('the applied p5_4 fixture is pinned to its provenance', () => {
+  const crypto = require('node:crypto');
+  assert.strictEqual(crypto.createHash('sha256').update(JSON.stringify(APPLIED.rows)).digest('hex'),
+    '1764ab3673ae53f88fce776c4e8be47ac6e3947aee021e03bf6f7f4c12d36f72');
+  assert.strictEqual(APPLIED.applied.sql_sha256, '1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35');
+  assert.deepStrictEqual(APPLIED.rows.map((r) => r.key), KEYS);
+  // The canonical generator (#217) builds exactly these rows, and its applied migration file is the
+  // applied text. Production's 13 rows were compared equal to this fixture, read-only, 2026-12-17.
+  const B = require('./benchmarks/build-muscle-gain-home-phase5.js');
+  assert.deepStrictEqual(B.rows(), APPLIED.rows);
+  const fs = require('node:fs');
+  const applied = fs.readFileSync(B.pathOf('phase_439h_p5_4_muscle_gain_home_variants.sql'));
+  assert.strictEqual(crypto.createHash('sha256').update(applied).digest('hex'), APPLIED.applied.sql_sha256);
+});
+
+test('optional sessions: personalized wherever an authored prescription applies, standard only otherwise (all lengths, frequencies, experiences, kits)', () => {
+  const variants = APPLIED.rows.map((r) => ({ id: r.variantId, program_routine_id: r.programRoutineId, setup: 'home', routine_id: r.routineId,
+    length_plan: r.lengthPlan, slot_spec: r.slotSpec,
+    workout_templates: { id: r.routineId, name: r.name, exercises: r.exercises, is_platform: true, visibility: 'published' } }));
+  const strip = (p) => { const o = Object.assign({}, p); delete o.sessionPlans; delete o.experiencePlans; return o; };
+  const kits = [['dumbbells'], ['dumbbells', 'adjustable_bench'], ['dumbbells', 'resistance_bands', 'door_anchor'],
+    ['dumbbells', 'adjustable_bench', 'resistance_bands', 'door_anchor', 'sliders', 'pull_up_bar', 'step']];
+  const tally = { variant: 0, personalized: 0, standard: 0, offSchedulePersonalized: 0, noFit: 0, gymOffered: 0, authoredChanged: 0 };
+  for (const r of APPLIED.rows) {
+    const v = variants.find((x) => x.program_routine_id === r.programRoutineId);
+    for (const days of [2, 3, 4, 5, 6]) {
+      const schedule = Array.from(schedCtx.getScheduleForDays('muscle_gain', days));
+      for (const experience of ['beginner', 'intermediate']) {
+        for (const minutes of SL.LENGTHS) {
+          for (const kit of kits) {
+            const profile = { equipment: kit, gym_access: 'home_basic', workout_minutes: minutes, training_days: days, training_experience: experience };
+            const input = { enabled: true, entitled: true, programSlug: 'muscle_gain', sessionKey: r.key, programRoutineId: r.programRoutineId,
+              variants: [v], profile, completedInProgram: 0, lengthMin: minutes, scheduleKeys: schedule, gymFits: () => true };
+            const out = SL.preparePilot(input);
+            if (out.status === 'blocked') {
+              if (out.reason === 'no_fit') { tally.noFit++; if (out.alternatives.gym) tally.gymOffered++; assert.doesNotMatch(out.message, /Gym/); }
+              continue;
+            }
+            assert.strictEqual(out.status, 'variant');
+            tally.variant++;
+            // Independent of the engine: what the authored data says applies.
+            const ep = r.lengthPlan.experiencePlans && r.lengthPlan.experiencePlans[experience];
+            const expApplies = !!ep && (ep.trainingDays == null || ep.trainingDays === days);
+            const spApplies = (r.lengthPlan.sessionPlans || []).some((p) => p.trainingDays === days && p.lengthMin === minutes);
+            const inSchedule = schedule.includes(r.key);
+            const want = inSchedule || expApplies || spApplies ? 'personalized' : 'standard';
+            const where = [r.key, days, experience, minutes, kit.join('+')].join(' ');
+            assert.strictEqual(out.fit, want, where);
+            assert.deepStrictEqual([...out.fitBasis], (expApplies ? ['experience_plan'] : []).concat(spApplies ? ['session_plan'] : []), where);
+            tally[want]++;
+            if (want === 'personalized' && !inSchedule) tally.offSchedulePersonalized++;
+            // A standard label is only true if no authored prescription was left unused:
+            // without the authored data the build is identical.
+            const plain = PV.adaptSession(r.exercises, strip(r.lengthPlan), out.adaptContext);
+            if (want === 'standard') assert.strictEqual(JSON.stringify(plain.exercises), JSON.stringify(out.result.exercises), where);
+            else if (expApplies || spApplies) {
+              if (JSON.stringify(plain.exercises) !== JSON.stringify(out.result.exercises)) tally.authoredChanged++;
+            }
+          }
+        }
+      }
+    }
+  }
+  // Every combination ran; off-schedule beginners use their authored plan; Gym is never recommended to a home profile.
+  assert.strictEqual(tally.variant + tally.noFit, 13 * 5 * 2 * 4 * 4, 'every combination either builds or is a no-fit with honest alternatives');
+  assert.ok(tally.offSchedulePersonalized > 0, JSON.stringify(tally));
+  assert.ok(tally.standard > 0, JSON.stringify(tally));
+  assert.ok(tally.authoredChanged > 0, JSON.stringify(tally));
+  assert.strictEqual(tally.gymOffered, 0);
+  console.log('# optional-session matrix', JSON.stringify(tally));
+});
+
+test('Gym is recommended only when the profile confirms a gym and the gym version validates', () => {
+  assert.strictEqual(SL.gymConfirmed({ equipment: ['full_gym'] }), true);
+  assert.strictEqual(SL.gymConfirmed({ equipment: null, gym_access: 'full_gym' }), true, 'never answered: the legacy answer');
+  for (const p of [{ equipment: ['dumbbells'] }, { equipment: [] }, { equipment: null, gym_access: 'home_basic' }, {}, null,
+    { equipment: ['dumbbells'], gym_access: 'full_gym' }]) {
+    assert.strictEqual(SL.gymConfirmed(p), false, JSON.stringify(p));
+  }
+});

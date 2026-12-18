@@ -186,6 +186,7 @@
     SETUPS: SETUPS,
     MESSAGES: MESSAGES,
     resolveContext: resolveContext,
+    supportsHomePlan: function (c) { return !!PV && !!c && c.kind === 'home' && PV.hasHomeMinimum(c.inventory); },
     canUseRow: canUseRow,
     canUseId: canUseId,
     candidateFilter: candidateFilter,
