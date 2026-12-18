@@ -5042,11 +5042,15 @@
       // A retry of a Start that already committed: resume what the database holds, never rebuild it.
       // The record is kept until the workout is actually back on screen.
       await checkActiveWorkout();
-      if (currentWorkout) WorkoutStart.forget(store, account);
+      if (currentWorkout && currentWorkout.id === out.workoutId) WorkoutStart.forget(store, account);
       else showToast('We couldn’t confirm your workout started. Check your connection and try again.');
       return 'done';
     }
-    WorkoutStart.forget(store, account);
+    // From here the record is cleared only once its outcome is settled: nothing was written (unavailable,
+    // refused, active_exists), the key is spent on another request (key_conflict), or the created workout
+    // is on screen. A `created` answer whose workout could not be shown keeps it, so a later retry still
+    // answers for that workout (and, if it was finished elsewhere meanwhile, asks before starting another).
+    if (out.kind !== 'created') WorkoutStart.forget(store, account);
     if (out.kind === 'unavailable') { showToast(START_FAIL); return 'done'; }
     if (out.kind === 'refused' || out.kind === 'existing') { showToast('Error starting workout.'); return 'done'; }
     if (out.kind === 'active_exists' || out.kind === 'key_conflict') {
@@ -5062,6 +5066,8 @@
     var row = attached ? await supabaseClient.from('workouts').select('*').eq('id', out.workoutId).maybeSingle() : null;
     if (!attached || !row || row.error || !row.data) {
       await checkActiveWorkout();   // the workout is whole in the database: resume it from there
+      if (currentWorkout && currentWorkout.id === out.workoutId) WorkoutStart.forget(store, account);
+      else showToast('We couldn’t confirm your workout started. Check your connection and try again.');
       return 'done';
     }
     adoptStartedWorkout(row.data, { programSlug: c.programSlug, sessionKey: c.sessionKey, home: c.home, todaySetup: c.todaySetup,
@@ -5071,6 +5077,7 @@
       p.newEx.sets = attached[idx].sets;
       return p.newEx;
     });
+    WorkoutStart.forget(store, account);   // adopted and on screen: the Start is settled
     showActiveView();
     return 'done';
   }

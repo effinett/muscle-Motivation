@@ -1543,6 +1543,65 @@ test('p6_3: lost answer, then finished on another device: a retry never adds a w
   assert.ok(E.__toasts.some((t) => /couldn’t save this Start/.test(t)), E.__toasts.join(' | '));
 });
 
+// A Start the database created whose answer arrived, but whose workout row read-back and recovery lookup both
+// failed: the page never showed it.
+async function createdUnseen(db) {
+  const W = atomicPage(db);
+  W.checkActiveWorkout = async () => {};          // offline: the pre-Start check and the recovery lookup both fail
+  const client = W.supabaseClient;
+  W.supabaseClient = { rpc: (n, a) => client.rpc(n, a), from(table) {
+    const q = client.from(table);
+    if (table !== 'workouts') return q;
+    const select = q.select;
+    q.select = function (cols, cfg) {
+      if (cols !== '*') return select.call(q, cols, cfg);
+      return { eq() { return { maybeSingle: async () => ({ data: null, error: { message: 'Failed to fetch', code: '' } }) }; } };
+    };
+    return q;
+  } };
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  return W;
+}
+
+// Owner correction 2026-12-18 (#179 comment 7843228466): a `created` answer is settled only when its workout is on
+// screen. Created, then the read-back and the recovery lookup both fail: the record is kept, so a later retry after
+// another device finished that workout asks before starting a new one.
+test('p6_3: created but never shown keeps the retry record; a finished workout then needs an explicit restart', async () => {
+  const db = deployed();
+  const W = await createdUnseen(db);
+  assert.equal(rpcCalls(db), 1);
+  assert.equal(db.tables.workouts.length, 1, 'created in the database');
+  assert.equal(W.currentWorkout, null, 'never shown');
+  const rec = W.__pending();
+  assert.ok(rec, 'the record survives an unconfirmed created answer');
+  assert.equal(JSON.parse(rec).key, db.tables.workouts[0].start_key);
+  assert.ok(W.__toasts.some((t) => /couldn’t confirm your workout started/.test(t)), W.__toasts.join(' | '));
+  // Device B finishes that workout; A taps Start again and declines the restart.
+  db.tables.workouts[0].completed = true;
+  const before = shape(db);
+  const asked = [];
+  const A = atomicPage(db);
+  A.localStorage.setItem(PENDING, rec);
+  A.confirm = (q) => { asked.push(q); return false; };
+  await A.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(asked.length, 1, 'the person is asked');
+  assert.equal(shape(db), before, 'no second workout without explicit intent');
+  assert.equal(A.__pending(), rec, 'the recovery identity is still kept');
+});
+
+test('p6_3: created but never shown, not finished elsewhere: the next Start resumes that workout, then clears the record', async () => {
+  const db = deployed();
+  const rec = (await createdUnseen(db)).__pending();
+  assert.ok(rec);
+  const R = atomicPage(db);
+  R.localStorage.setItem(PENDING, rec);
+  missFirstLookup(R);
+  await R.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(db.tables.workouts.length, 1, 'never a second workout');
+  assert.equal(R.currentWorkout.id, db.tables.workouts[0].id, 'the same workout is resumed');
+  assert.equal(R.__pending(), null, 'cleared only once it is on screen');
+});
+
 test('p6_3: a Start whose retry record cannot be stored is never sent (storage disabled, full, or dropped)', async () => {
   const breakers = {
     disabled: (st) => { st.setItem = () => { throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' }); }; },

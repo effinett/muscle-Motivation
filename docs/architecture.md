@@ -857,7 +857,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   reopened and never replaced automatically: a new workout needs an explicit "start it again" confirm, and declined,
   the record is kept so every later retry answers for that same workout. **Set-count invariant:** `target_sets` =
   the snapshot item's `sets` = the original prescribed target; the set rows are the validated resolved plan (a
-  recommendation may add or drop sets), bounded 1–20 on their own. `existing` is forgotten only once the workout is back on
+  recommendation may add or drop sets), bounded 1–20 on their own. A `created` answer clears the record only once that workout is adopted on screen (a failed read-back and recovery keep it). `existing` is forgotten only once that same workout is back on
   screen; `key_conflict` and `active_exists` resume what the database holds. Cross-device and old-client races are
   serialized by the per-user lock that both the RPC and the insert trigger take; a direct unfinished insert beside
   an atomic unfinished workout is refused. Trust model: server-enforced atomicity, client-authored content (as
