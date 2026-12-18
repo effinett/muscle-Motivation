@@ -2213,3 +2213,12 @@ PR #167 reviewed at `1ad7b74` and the roadmap direction approved with refinement
   Close-Grip Swap checks, the Phase 3 search checks, offline completion and sync, progression after
   deletion and the page cache headers carried to round 2.
 
+## 2026-12-17 — Correction: branch-protection scope (owner round 4 WP2)
+
+Appended, not edited, per the append-only rule. The 2026-08-14 "Completed repository actions" entry
+records a required pull request and an up-to-date-branch requirement on `main`. A read-back of the
+live ruleset on 2026-12-17 ("Protect main", id `20273941`) shows only three rules: deletion,
+non-fast-forward, and the required `verify` check with `strict=false`. There is no `pull_request` rule
+and no bypass actors, and classic branch protection is absent. The `verify` requirement (roadmap §2.2)
+stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
+No ruleset was changed.

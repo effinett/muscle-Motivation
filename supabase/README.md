@@ -5,7 +5,7 @@ customer data, no auth users and no credentials.
 
 | Path | What it is |
 |---|---|
-| `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. **Behind production by p5_1–p5_3** (see "Applied history recorded 2026-12-17"). |
+| `schema/current-schema.sql` | **Authoritative rebuild file.** Complete current structure of schema `public` (28 tables, constraints, indexes, row-level security, 62 policies, functions, triggers, grants, comments) plus the `auth.users` sign-up trigger and the `ensure_rls` event trigger. Schema only — no rows. Includes p5_1–p5_3, added by hand on 2026-12-17 from the applied migration text and the MM1 catalog read (see "Applied history recorded 2026-12-17"). Not a full dump. |
 | `schema/baseline-pre-2026-06-09.sql` | Objects created before migration tracking began (`profiles`, `handle_new_user` + `on_auth_user_created`, `rls_auto_enable` + `ensure_rls`). Only needed to replay history. |
 | `migrations/` | The 94 migrations applied to production (as of 2026-12-17, equal to production's 94 history entries), with their original version numbers. History, not a rebuild script — see below. |
 
@@ -259,8 +259,33 @@ migration was re-run, edited or regenerated; the repository move changes nothing
 - **Day splits (`20261125200034`):** the routines exist in production, but #143's `schedules.js` change is not
   merged, so Advanced Muscle and Advanced Home Strength still schedule only the four Upper/Lower sessions and the
   18 private Routines are unused. Whether to ship that mapping is a separate product decision.
-- **Not yet in `schema/current-schema.sql`:** the structure of p5_1, p5_2 and p5_3. Their grant lines depend on
-  the live catalog's default privileges, so they are not written here by hand. Regenerating the snapshot needs a
-  read-only catalog read of `program_routine_variants`, `mm_private.platform_routine_published(uuid)`,
-  `profiles.equipment` and the `workout_templates_select` policy. Until then the snapshot describes production as
-  of `20261205231336` plus the data-only migrations after it.
+- **In `schema/current-schema.sql` since 2026-12-17 (owner round 4 WP9):** the structure of p5_1, p5_2 and p5_3, in
+  its own section at the end of the file. Sources, and nothing else:
+  - DDL and policy expressions: the exact applied migration text;
+  - ACLs, owners and RLS flags: the owner's read-only catalog read "MM1" (2026-12-17), covering
+    `program_routine_variants`, `mm_private` and its helper, `profiles.equipment`, and the RLS, grants and
+    policies of `profiles`, `workout_templates` and `program_routines`.
+
+  It is **not** a full dump and was not re-fingerprinted against production.
+  `benchmarks/test-schema-snapshot-p5.sh` rebuilds the snapshot in disposable PostgreSQL 16, with Supabase's
+  default table privileges reproduced. It compares every object of the section with a rebuild that applies
+  the three migration files byte for byte (columns, constraints, index, trigger, RLS flags, ACLs, policies,
+  helper definition and ACL, schema ACL, column comment): all identical, plus the MM1 ACLs. A tampered copy fails.
+  `current-schema.test.js` (in `npm test`) fails if any object a `pending/` migration (or #203's p6_1–p6_3)
+  creates appears in the snapshot, or if the snapshot cites a migration that is not in `migrations/`.
+- **Privilege findings (observed in MM1; recorded, NOT changed).** Recommendations need their own reviewed
+  migration and owner approval:
+  - `profiles` and `workout_templates` grant **all seven** table privileges to `anon` and `authenticated`.
+    RLS (enabled, not forced) is the only barrier. No policy admits `anon` today: `workout_templates` policies are `TO authenticated`, and the
+    `profiles` policies are `TO public` but require `auth.uid() = id`, which is null for `anon`. So `anon` reads
+    and writes nothing today. But `TRUNCATE` is not governed by RLS: a role holding it can empty the table.
+    Recommendation: revoke `TRUNCATE`, `REFERENCES` and `TRIGGER` from `anon` and `authenticated` on every
+    public table, and all privileges from `anon` where no `anon` policy exists. Verify first that no
+    client path depends on them.
+  - `program_routines` grants `anon` and `authenticated` `SELECT, TRUNCATE, REFERENCES, TRIGGER`. Same
+    `TRUNCATE` concern; `SELECT` is policy-gated.
+  - The 2026-10-01 snapshot lists `MAINTAIN` (a PostgreSQL 17 privilege) in its grants, and MM1 reports
+    seven privileges with no `MAINTAIN`. Either production runs a version without it, or the read omitted
+    it. Not resolved here; the existing grant lines are left as they were.
+  - `program_routine_variants` matches its design: `authenticated` `SELECT` only, `service_role` the seven,
+    nothing for `anon` or `PUBLIC`. The `mm_private` helper is executable by `authenticated` only.
