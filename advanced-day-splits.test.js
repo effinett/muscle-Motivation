@@ -207,6 +207,53 @@ test('corrections: home calf work and 2–3 day coverage', () => {
       p.corrected[d].minutes.forEach((min) => assert.ok(min <= 60, d + ': ' + min + ' min'));
     }
   }
-  // Recorded, not changed: 5-day home calves come only from Legs B, because Lower A is an approved session.
-  assert.equal(h.corrected[5].freq.Calves, 1);
+  // Owner review 2026-12-18: 5-day home calves were once a week (Legs B only, Lower A is approved). Pull B now
+  // ends with a calf raise, so 5 days trains calves twice without touching an approved session.
+  assert.equal(h.proposed[5].freq.Calves || 0, 0, '#143 as applied has no home calves');
+  assert.equal(h.correctedSessions.legs_b.concat(h.correctedSessions.pull_b).filter((x) => /Calf/.test(x.name)).length, 2, 'Legs B and Pull B');
+  assert.equal(h.corrected[5].freq.Calves, 2);
+  assert.ok(h.corrected[5].sets.Calves >= 6);
+});
+
+test('corrections: 2–3 days — no heavy hamstring hinge on consecutive sessions, hamstrings still trained twice', () => {
+  for (const [slug, p] of Object.entries(review.programs)) {
+    for (const d of [2, 3]) {
+      assert.equal(p.proposed[d].backToBack, 1, slug + ' ' + d + ': the gap the review recorded (Full A and Full B both hinged)');
+      assert.equal(p.corrected[d].backToBack, 0, slug + ' ' + d);
+      assert.ok((p.corrected[d].freq.Hamstrings || 0) >= 2, slug + ' ' + d + ': hamstrings twice a week');
+      assert.ok(p.corrected[d].sets.Hamstrings >= p.proposed[d].sets.Hamstrings, slug + ' ' + d + ': hamstring volume kept');
+      // A week that wraps (Full C one day, Full A the next) does not stack two hinges either.
+      const keys = R.PROPOSED[d];
+      const hinged = (k) => p.correctedSessions[k] ? p.correctedSessions[k] : p.originalSessions[k];
+      const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+      const byId = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id, e]));
+      const h = (k) => hinged(k).some((x) => byId[x.exercise_id].movement_pattern === 'hinge' && byId[x.exercise_id].primary_muscle === 'Hamstrings');
+      assert.ok(!(h(keys[keys.length - 1]) && h(keys[0])), slug + ' ' + d + ': no hinge pair across the week boundary');
+    }
+  }
+});
+
+test('approved-session amendments: a separate proposal, reported apart, never in `corrected` or the live schedule', () => {
+  const h = review.programs.advanced_home_strength;
+  // The approved 4-day week is unchanged by every proposal this review applies on its own.
+  for (const slug of Object.keys(R.PROGRAMS)) {
+    assert.equal(JSON.stringify(review.programs[slug].corrected[4]), JSON.stringify(review.programs[slug].proposed[4]), slug);
+  }
+  assert.equal(h.corrected[4].sets.Calves || 0, 0, 'live 4-day home week: still no calves (recorded gap)');
+  // Only approved keys, only through applyAmendments; CORRECTIONS still refuses them.
+  for (const [slug, keys] of Object.entries(R.APPROVED_AMENDMENTS)) {
+    for (const k of Object.keys(keys)) assert.ok(R.APPROVED.includes(k), slug + ':' + k);
+  }
+  R.APPROVED_AMENDMENTS.__probe = { push_a: [] };
+  try { assert.throws(() => R.applyAmendments('__probe', 'push_a', [], {}), /not an approved session/); } finally { delete R.APPROVED_AMENDMENTS.__probe; }
+  // If separately authorized: calves twice a week at 4 days, catalog rows, home equipment, under an hour.
+  assert.equal(h.amended[4].freq.Calves, 2);
+  assert.ok(h.amended[4].sets.Calves >= 6);
+  for (const d of R.DAYS) {
+    assert.deepEqual(h.amended[d].equipment.filter((e) => !['Band', 'Bodyweight', 'Dumbbell'].includes(e)), [], String(d));
+    h.amended[d].minutes.forEach((min) => assert.ok(min <= 60, d + ': ' + min));
+  }
+  const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+  const byId = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id, e]));
+  for (const list of Object.values(h.amendedSessions)) for (const x of list) assert.ok(byId[x.exercise_id] && byId[x.exercise_id].name === x.name, x.name);
 });

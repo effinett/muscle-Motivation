@@ -7,7 +7,9 @@
  * CORRECTIONS (owner corrections 2026-12-17) is a SYNTHETIC, REVIEWABLE PROPOSAL: edits to the private split
  * Routines only, expressed as data and applied here in memory. Nothing is written, published or scheduled, no
  * applied migration is edited, and the four approved Upper/Lower sessions are never touched. A data migration
- * implementing it needs the owner's fitness sign-off and its own approval. */
+ * implementing it needs the owner's fitness sign-off and its own approval.
+ * APPROVED_AMENDMENTS (owner review 2026-12-18) is a second, separate proposal for the approved sessions (the
+ * live 4-day week). It is reported only as the "amended" view and needs separate authorization. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -53,6 +55,10 @@ const CORRECTIONS = {
       { set: ['Lateral Raise', 3] }, { set: ['Overhead Cable Triceps Extension', 2] }],
     // 2–3 day coverage: calves trained at 2 days (Full B), and twice a week at 3 days (with Full C).
     full_b: [{ insertAfter: ['Leg Curl', { name: 'Standing Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 60 }] }],
+    // 2–3 day recovery (owner review 2026-12-18): Full A's Romanian deadlift and Full B's conventional deadlift
+    // were heavy hamstring hinges on consecutive days for a member who trains back to back. Full A curls
+    // instead; Full B keeps the week's one heavy hinge, and hamstrings stay trained on both days.
+    full_a: [{ replace: ['Romanian Deadlift', { name: 'Lying Leg Curl', sets: 3, reps_low: 10, reps_high: 12, rest_sec: 75 }] }],
   },
   advanced_home_strength: {
     // Shoulders reached 24 (5 days) and 35 (6 days) weighted sets, 4× a week: one vertical press and the front
@@ -63,12 +69,29 @@ const CORRECTIONS = {
       { remove: 'Front Raise' }],
     // Rear delts had 13 sets a week at 6 days from two pull-aparts and two rear-delt flyes: one of each per day.
     pull_a: [{ remove: 'Band Pull-Apart' }, { remove: 'Hammer Curl' }],
-    pull_b: [{ set: ['Band Pull-Apart', 2] }, { remove: 'Band Bicep Curl' }],
+    // 5-day calves (owner review 2026-12-18): at 5 days only Legs B trained calves (1×), because Lower A is
+    // approved. Pull B, which runs at 5 and 6 days, ends with a calf raise: 2× a week at 5 days, 3× at 6.
+    pull_b: [{ set: ['Band Pull-Apart', 2] }, { remove: 'Band Bicep Curl' },
+      { add: { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 } }],
     // Home calf work (none at any frequency before): dumbbell calf raises, both in the dumbbell+band pool.
     legs_a: [{ insertAfter: ['Standing Hip Abduction', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
     legs_b: [{ insertAfter: ['Lateral Lunge', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
-    full_b: [{ insertAfter: ['Overhead Tricep Extension', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
+    // 2–3 day recovery (owner review 2026-12-18): Full B's single-leg RDL followed Full A's dumbbell RDL; a
+    // hamstring walkout (no equipment) trains the hamstrings without a second hinge on a consecutive day.
+    full_b: [{ replace: ['Single-Leg Romanian Deadlift', { name: 'Hamstring Walkout', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 60 }] },
+      { insertAfter: ['Overhead Tricep Extension', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
     full_c: [{ insertAfter: ['Rear Delt Fly', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+  },
+};
+
+// SEPARATE AUTHORIZATION REQUIRED. Amendments to the APPROVED four sessions, which are the live 4-day schedule.
+// Kept apart from CORRECTIONS on purpose: the review reports them as their own "amended" view, never in
+// `corrected`, so the approved 4-day week stays exactly as live unless the owner separately authorizes this.
+const APPROVED_AMENDMENTS = {
+  advanced_home_strength: {
+    // The approved 4-day home week has no calf work at all: one calf raise on each lower day (2× a week).
+    lower_a: [{ insertAfter: ['Single-Leg Glute Bridge', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
+    lower_b: [{ insertAfter: ['Standing Hip Abduction', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
   },
 };
 
@@ -76,6 +99,18 @@ function applyCorrections(slug, key, exercises, byName) {
   const ops = (CORRECTIONS[slug] || {})[key];
   if (!ops) return exercises;
   if (APPROVED.includes(key)) throw new Error(slug + ': ' + key + ' is an approved session and is never corrected here');
+  return applyOps(slug, key, exercises, byName, ops);
+}
+
+// Only the approved sessions, only from APPROVED_AMENDMENTS (separately authorized; never part of `corrected`).
+function applyAmendments(slug, key, exercises, byName) {
+  const ops = (APPROVED_AMENDMENTS[slug] || {})[key];
+  if (!ops) return exercises;
+  if (!APPROVED.includes(key)) throw new Error(slug + ': ' + key + ' is not an approved session: use CORRECTIONS');
+  return applyOps(slug, key, exercises, byName, ops);
+}
+
+function applyOps(slug, key, exercises, byName, ops) {
   const list = exercises.map((x) => Object.assign({}, x));
   const at = (name) => { const i = list.findIndex((x) => x.name === name); if (i < 0) throw new Error(slug + ':' + key + ': no ' + name); return i; };
   const make = (a) => {
@@ -124,6 +159,8 @@ function analyse() {
     links.filter((l) => l.program === pid).forEach((l) => { sessions[l.session_key] = { routine: l.routine, ...routines[l.routine] }; });
     const corrected = {};
     Object.entries(sessions).forEach(([k, v]) => { corrected[k] = Object.assign({}, v, { exercises: applyCorrections(slug, k, v.exercises, byName) }); });
+    const amended = {};
+    Object.entries(corrected).forEach(([k, v]) => { amended[k] = Object.assign({}, v, { exercises: applyAmendments(slug, k, v.exercises, byName) }); });
     const week = (keys, set) => {
       const pool = set || sessions;
       const sets = {}, freq = {}, minutes = [], equipment = new Set();
@@ -164,13 +201,15 @@ function analyse() {
       const f = {}; Object.entries(cycle.freq).forEach(([m, v]) => { f[m] = +(v * scale).toFixed(2); });
       return { sets: s, freq: f, minutes: cycle.minutes, equipment: cycle.equipment, delts: cycle.delts, backToBack: cycle.backToBack };
     };
-    out.programs[slug] = { sessions: Object.keys(sessions).sort(), current: {}, proposed: {}, corrected: {},
+    out.programs[slug] = { sessions: Object.keys(sessions).sort(), current: {}, proposed: {}, corrected: {}, amended: {},
       correctedSessions: Object.fromEntries(Object.keys(CORRECTIONS[slug] || {}).map((k) => [k, corrected[k].exercises])),
+      amendedSessions: Object.fromEntries(Object.keys(APPROVED_AMENDMENTS[slug] || {}).map((k) => [k, amended[k].exercises])),
       originalSessions: Object.fromEntries(Object.keys(sessions).map((k) => [k, sessions[k].exercises])) };
     DAYS.forEach((d) => {
       out.programs[slug].current[d] = avg(CURRENT[d], d);
       out.programs[slug].proposed[d] = week(PROPOSED[d]);
       out.programs[slug].corrected[d] = week(PROPOSED[d], corrected);
+      out.programs[slug].amended[d] = week(PROPOSED[d], amended);
     });
   }
   return out;
@@ -183,7 +222,7 @@ if (require.main === module) {
     console.log('\n### ' + slug + '\n');
     console.log('| days | plan | ' + MUSCLES.join(' | ') + ' | session min | equipment |');
     console.log('|' + '---|'.repeat(MUSCLES.length + 4));
-    DAYS.forEach((d) => ['current', 'proposed', 'corrected'].forEach((k) => {
+    DAYS.forEach((d) => ['current', 'proposed', 'corrected'].concat(APPROVED_AMENDMENTS[slug] ? ['amended'] : []).forEach((k) => {
       const w = p[k][d];
       const cell = (m) => (w.sets[m] ? w.sets[m] + ' (' + (w.freq[m] || 0) + '×)' : '–');
       console.log('| ' + d + ' | ' + k + ' | ' + MUSCLES.map(cell).join(' | ') + ' | ' + w.minutes.join('/') + ' | ' + w.equipment.join(', ') + ' |');
@@ -200,4 +239,4 @@ if (require.main === module) {
   console.log('\nunknown exercises:', r.unknownExercises.length ? [...new Set(r.unknownExercises)].join('; ') : 'none');
   console.log('split Routine visibility:', [...new Set(Object.values(r.splitVisibility))].join(','), '(' + Object.keys(r.splitVisibility).length + ' Routines)');
 }
-module.exports = { analyse, group, applyCorrections, CORRECTIONS, APPROVED, PROPOSED, CURRENT, PROGRAMS, DAYS };
+module.exports = { analyse, group, applyCorrections, applyAmendments, CORRECTIONS, APPROVED_AMENDMENTS, APPROVED, PROPOSED, CURRENT, PROGRAMS, DAYS };
