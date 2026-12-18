@@ -97,11 +97,13 @@ visual, small, or documentation-adjacent.
 The `verify` check **must be required** for merges to `main`. This is repository hardening that precedes
 4.3.5 implementation; it is deliberately **not** a paid-launch roadmap item.
 
-**Current status (2026-08-14): CONFIGURED.** Branch protection is active on `main`, requiring a pull
-request before merging, passing status checks with **`verify`** as a required check, and branches to be
-up to date before merging. Configured manually in the GitHub UI by the repository owner; the branches
-API reads back `protected: true` for `main`. Full record, including the limits of that verification, is
-in `docs/ROADMAP-HISTORY.md` → "Completed repository actions".
+**Current status (corrected 2026-12-17): PARTIALLY CONFIGURED.** The required part of this section
+is met: `verify` is required for `main`. Read back on 2026-12-17, the ruleset "Protect main" (id
+`20273941`, no bypass actors) blocks deletion and force-push, and requires a passing **`verify`**. It does
+**not** require a pull request, and it does **not** require branches to be up to date
+(`strict=false`). The 2026-08-14 record described both. The recommended ruleset, which adds them
+without an approval-count lockout, is an owner-pending proposal: `docs/security/github-branch-protection-plan.md`.
+History: `docs/ROADMAP-HISTORY.md` → "Completed repository actions" and its 2026-12-17 correction.
 
 ## 2.3 Nutrition evaluation governance
 
@@ -2149,8 +2151,9 @@ authorized. Detail: `docs/nutrition-write-boundary-release.md` §1.
 Deferred since 4.3.1. **Resolve in 4.3.5K.**
 
 ## 10.7 Branch protection — **RESOLVED 2026-08-14**
-The `verify` check is now required on `main`, alongside a required pull request and an
-up-to-date-branch requirement. See §2.2 and "Completed repository actions" in
+The `verify` check is now required on `main`. **Correction 2026-12-17:** a required pull
+request and an up-to-date-branch requirement are *not* live (ruleset read-back); they are proposed in
+`docs/security/github-branch-protection-plan.md`, pending the owner. See §2.2 and "Completed repository actions" in
 `docs/ROADMAP-HISTORY.md`. Retained here as a closed entry rather than deleted, per §12.2.
 
 ## 10.8 Instrumented Android navigation-performance validation (4.3.5F)
