@@ -1,5 +1,8 @@
 // api/nutrition-write.js — trusted edit route (draft, flag-gated). Stubbed fetch: no network, no DB.
 'use strict';
+// These route tests model a production deployment: Vercel sets VERCEL_ENV, and api/_environment.js
+// refuses every route without it (no production fallback from absent metadata).
+process.env.VERCEL_ENV = 'production';
 const test = require('node:test');
 const assert = require('node:assert');
 const handler = require('./api/nutrition-write.js');

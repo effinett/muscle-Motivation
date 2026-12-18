@@ -920,11 +920,14 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   names that exact host), **disabled** (everything else: no client, nothing sent, a banner). A non-production host
   never falls back to production. `supabase.js` and `analytics-core.js` keep production values only for the two
   production hosts when `MMAppConfig` is absent (pinned equal by `app-config.test.js`).
-- **Server:** every `/api` route's first statement is `allowRoute(res, capability)`. Production (`VERCEL_ENV`
-  production or absent) is unchanged; `MM_ENVIRONMENT=qa` with a non-production project may use only `database`
-  and `logs`; a Preview/Development deployment without a valid QA identity, or any mismatch, answers 503 before
-  reading a body or a secret. `STRICT_UNSET` (off) makes an absent `VERCEL_ENV` fail closed once the owner
-  confirms Vercel exposes it.
+- **Server:** every `/api` route's first statement is `allowRoute(res, capability)`. Every state needs explicit
+  deployment identity (owner correction 2026-12-17): production is `VERCEL_ENV=production` exactly, with no
+  credential that provably belongs to another project; `qa` is a Preview/Development deployment with
+  `MM_ENVIRONMENT=qa` and a complete, consistent QA credential identity (`MM_QA_PROJECT_REF` = the URL's project =
+  the service-role key's project; no production-only secret; no production site), and may use only `database` and
+  `logs`. Anything else — `VERCEL_ENV` absent, empty or unknown included — answers 503 before reading a body or a
+  secret. There is no production fallback. Merging is gated on the owner verifying the runtime variable:
+  `docs/security/environment-identity-rollout.md`.
 - `scripts/qa-preflight.js` checks the QA server environment (strict env parsing, server identity through the
   same module, owner-approved fixture accounts only), the overlay (strict JSON, exact generated wrapper, never
   executed) and the repository, printing names and verdicts only. Real-browser proof:

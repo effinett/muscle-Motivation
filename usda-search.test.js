@@ -15,6 +15,9 @@
 // rusk, zwieback) are intent-aware NEGATIVE_TERMS.
 
 'use strict';
+// These route tests model a production deployment: Vercel sets VERCEL_ENV, and api/_environment.js
+// refuses every route without it (no production fallback from absent metadata).
+process.env.VERCEL_ENV = 'production';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

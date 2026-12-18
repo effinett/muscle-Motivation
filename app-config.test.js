@@ -183,13 +183,36 @@ test('every page that can be changed loads app-config.js before supabase.js; cal
 
 const jwt = (ref) => 'x.' + Buffer.from(JSON.stringify({ ref, role: 'service_role' })).toString('base64url') + '.sig';
 
-test('server: production deployments are unchanged; previews without a QA identity are disabled', () => {
-  const prodVars = { SUPABASE_URL: AC.PRODUCTION.supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF), STRIPE_SECRET_KEY: 'sk_live_x' };
-  assert.equal(ENV.serverEnvironment(Object.assign({ VERCEL_ENV: 'production' }, prodVars)).name, 'production');
-  assert.equal(ENV.serverEnvironment(prodVars).name, 'production', 'VERCEL_ENV absent: unchanged (STRICT_UNSET is the owner\'s switch)');
-  assert.equal(ENV.STRICT_UNSET, false);
+const PROD = () => ({ VERCEL_ENV: 'production', SUPABASE_URL: AC.PRODUCTION.supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF), STRIPE_SECRET_KEY: 'sk_live_x' });
+
+test('server: production needs explicit identity; absent or malformed metadata is never production', () => {
+  const prodVars = PROD();
+  assert.equal(ENV.serverEnvironment(prodVars).name, 'production');
+  assert.equal(ENV.serverEnvironment(Object.assign(prodVars, { MM_ENVIRONMENT: 'production' })).name, 'production');
+  assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: AC.PRODUCTION.supabaseUrl + '/' })).name, 'production', 'a trailing slash is the same URL');
+  assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x' })).name, 'production', 'a non-JWT key cannot be read, the URL decides');
+  // Owner correction 2026-12-17: no production fallback from absent or malformed metadata.
+  for (const patch of [{ VERCEL_ENV: undefined }, { VERCEL_ENV: '' }, { VERCEL_ENV: null }, { VERCEL_ENV: 'Production' }, { VERCEL_ENV: 'production ' },
+    { VERCEL_ENV: 'staging' }, { MM_ENVIRONMENT: 'prod' }, { MM_ENVIRONMENT: 'qa' }]) {
+    const env = Object.assign(PROD(), patch);
+    if (patch.VERCEL_ENV === undefined && 'VERCEL_ENV' in patch) delete env.VERCEL_ENV;
+    assert.equal(ENV.serverEnvironment(env).name, 'disabled', JSON.stringify(patch));
+  }
+  assert.equal(ENV.serverEnvironment({}).name, 'disabled', 'no metadata at all');
+  assert.equal(ENV.allows('payments', {}).ok, false);
+  // Production metadata with credentials that are not production's: never production.
+  for (const patch of [{ SUPABASE_URL: QA_URL }, { SUPABASE_URL: 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co' },
+    { SUPABASE_URL: AC.PRODUCTION.supabaseUrl + '/rest' }, { SUPABASE_URL: AC.PRODUCTION.supabaseUrl + ':8443' }, { SUPABASE_URL: 'not a url' },
+    { SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst') }, { SUPABASE_SERVICE_ROLE_KEY: 'eyJ.garbage.sig' },
+    { MM_QA_PROJECT_REF: 'abcdefghijklmnopqrst' }]) {
+    assert.equal(ENV.serverEnvironment(Object.assign(PROD(), patch)).name, 'disabled', JSON.stringify(patch));
+  }
+  assert.equal(ENV.STRICT_UNSET, undefined, 'the absent-means-production switch is gone');
+  // No SUPABASE_URL at all: still production, and the route's own configuration check answers (as before).
+  const noUrl = PROD(); delete noUrl.SUPABASE_URL;
+  assert.equal(ENV.serverEnvironment(noUrl).name, 'production');
   for (const v of ['preview', 'development']) {
-    const e = ENV.serverEnvironment(Object.assign({ VERCEL_ENV: v }, prodVars));
+    const e = ENV.serverEnvironment(Object.assign(PROD(), { VERCEL_ENV: v }));
     assert.equal(e.name, 'disabled', v + ' with inherited production variables');
   }
   for (const env of [{ VERCEL_ENV: 'staging' }, { MM_ENVIRONMENT: 'QA' }, { MM_ENVIRONMENT: 'prod' },
@@ -198,17 +221,38 @@ test('server: production deployments are unchanged; previews without a QA identi
   }
 });
 
-test('server: a QA identity must point at a non-production project, and may never pay, call paid AI or external APIs', () => {
-  const qa = { VERCEL_ENV: 'preview', MM_ENVIRONMENT: 'qa', SUPABASE_URL: QA_URL, SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst') };
+test('server: a QA identity must be explicit, complete and non-production, and may never pay, call paid AI or external APIs', () => {
+  const qa = { VERCEL_ENV: 'preview', MM_ENVIRONMENT: 'qa', MM_QA_PROJECT_REF: 'abcdefghijklmnopqrst', SUPABASE_URL: QA_URL,
+    SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst'), SUPABASE_ANON_KEY: 'sb_publishable_SYNTHETIC_QA' };
   assert.equal(ENV.serverEnvironment(qa).name, 'qa');
-  for (const patch of [{ SUPABASE_URL: AC.PRODUCTION.supabaseUrl }, { SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF) },
-    { SUPABASE_SERVICE_ROLE_KEY: jwt('zzzzzzzzzzzzzzzzzzzz') }, { SUPABASE_URL: 'https://' + AC.PRODUCTION_REF + '.supabase.co@' + QA_URL.slice(8) },
-    { SUPABASE_URL: QA_URL + ':8443' }, { SUPABASE_URL: 'http://abcdefghijklmnopqrst.supabase.co' }, { SUPABASE_URL: '' }]) {
-    assert.equal(ENV.serverEnvironment(Object.assign({}, qa, patch)).name, 'disabled', JSON.stringify(patch));
+  assert.equal(ENV.serverEnvironment(Object.assign({}, qa, { VERCEL_ENV: 'development' })).name, 'qa');
+  assert.equal(ENV.serverEnvironment(Object.assign({}, qa, { SUPABASE_ANON_KEY: jwt('abcdefghijklmnopqrst') })).name, 'qa');
+  const cases = {
+    // missing or unknown deployment / credential identity
+    'VERCEL_ENV absent': { VERCEL_ENV: '' }, 'MM_QA_PROJECT_REF missing': { MM_QA_PROJECT_REF: '' },
+    'MM_QA_PROJECT_REF malformed': { MM_QA_PROJECT_REF: 'ABCDEFGHIJKLMNOPQRST' }, 'MM_QA_PROJECT_REF is production': { MM_QA_PROJECT_REF: AC.PRODUCTION_REF },
+    'service key missing': { SUPABASE_SERVICE_ROLE_KEY: '' }, 'service key not readable': { SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x' },
+    'service key garbage JWT': { SUPABASE_SERVICE_ROLE_KEY: 'a.b.c' },
+    // mismatched identity
+    'service key of another project': { SUPABASE_SERVICE_ROLE_KEY: jwt('zzzzzzzzzzzzzzzzzzzz') },
+    'URL of another project': { SUPABASE_URL: 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co' },
+    'anon key of another project': { SUPABASE_ANON_KEY: jwt('zzzzzzzzzzzzzzzzzzzz') },
+    // production endpoints
+    'URL is production': { SUPABASE_URL: AC.PRODUCTION.supabaseUrl }, 'service key is production': { SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF) },
+    'anon key is production': { SUPABASE_ANON_KEY: jwt(AC.PRODUCTION_REF) },
+    'URL smuggles production': { SUPABASE_URL: 'https://' + AC.PRODUCTION_REF + '.supabase.co@' + QA_URL.slice(8) },
+    'URL with a port': { SUPABASE_URL: QA_URL + ':8443' }, 'URL over http': { SUPABASE_URL: 'http://abcdefghijklmnopqrst.supabase.co' },
+    'URL with a path': { SUPABASE_URL: QA_URL + '/rest/v1' }, 'URL empty': { SUPABASE_URL: '' },
+    'SITE_URL is production': { SITE_URL: 'https://www.musclemotivation.fit/' },
+  };
+  // unsafe overlays: any production-only secret in a QA deployment
+  for (const k of ENV.PRODUCTION_ONLY) cases[k + ' present'] = { [k]: 'synthetic' };
+  for (const [why, patch] of Object.entries(cases)) {
+    assert.equal(ENV.serverEnvironment(Object.assign({}, qa, patch)).name, 'disabled', why);
   }
-  for (const cap of ['payments', 'ai', 'external']) assert.equal(ENV.allows(cap, Object.assign({ STRIPE_SECRET_KEY: 'sk_test_x', ANTHROPIC_API_KEY: 'x' }, qa)).ok, false, cap);
+  for (const cap of ['payments', 'ai', 'external']) assert.equal(ENV.allows(cap, qa).ok, false, cap);
   for (const cap of ['database', 'logs']) assert.equal(ENV.allows(cap, qa).ok, true, cap);
-  for (const cap of ['database', 'payments', 'ai', 'external', 'logs']) assert.equal(ENV.allows(cap, {}).ok, true, 'production: ' + cap);
+  for (const cap of ['database', 'payments', 'ai', 'external', 'logs']) assert.equal(ENV.allows(cap, PROD()).ok, true, 'production: ' + cap);
 });
 
 test('server: every route checks its environment first, with the right capability', () => {
@@ -263,7 +307,7 @@ test('preflight: the server variable list is exactly what api/ reads', () => {
 });
 
 const FIX = ['0f000000-0000-4000-8000-0000000000a1'];
-const goodEnv = () => ({ MM_ENVIRONMENT: 'qa', SUPABASE_URL: QA_URL, SUPABASE_ANON_KEY: 'sb_publishable_SYNTHETIC_QA',
+const goodEnv = () => ({ MM_ENVIRONMENT: 'qa', MM_QA_PROJECT_REF: 'abcdefghijklmnopqrst', SUPABASE_URL: QA_URL, SUPABASE_ANON_KEY: 'sb_publishable_SYNTHETIC_QA',
   SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst'), AI_FOOD_DAILY_LIMIT: '0', SITE_URL: 'https://' + QA_HOST,
   ROUTINE_ADMIN_USER_IDS: FIX[0], STRIPE_PUBLISHABLE_KEY: 'pk_test_synthetic' });
 
@@ -276,6 +320,9 @@ test('preflight: a clean synthetic QA environment passes; each unsafe value fail
     'database.not_production': { SUPABASE_URL: AC.PRODUCTION.supabaseUrl },
     'database.anon_not_production': { SUPABASE_ANON_KEY: AC.PRODUCTION.supabaseAnonKey },
     'database.service_role_scoped': { SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF) },
+    'identity.qa_project_ref': { MM_QA_PROJECT_REF: '' },
+    'identity.vercel_env_not_overridden': { VERCEL_ENV: 'preview' },
+    'database.url_matches_ref': { MM_QA_PROJECT_REF: 'zzzzzzzzzzzzzzzzzzzz' },
     'secrets.absent.ANTHROPIC_API_KEY': { ANTHROPIC_API_KEY: 'synthetic' },
     'secrets.absent.USDA_API_KEY': { USDA_API_KEY: 'synthetic' },
     'secrets.absent.STRIPE_SECRET_KEY': { STRIPE_SECRET_KEY: 'sk_test_x' },

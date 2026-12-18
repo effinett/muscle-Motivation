@@ -28,7 +28,7 @@ const MUST_BE_ABSENT = ['ANTHROPIC_API_KEY', 'USDA_API_KEY', 'STRIPE_SECRET_KEY'
 // owner listed in scripts/qa-fixture-accounts.json (reviewed, synthetic, created in the QA project) count.
 const FIXTURE_FILE = path.join(__dirname, 'qa-fixture-accounts.json');
 // Read by api/_environment.js (the server's own identity check), not through process.env.<NAME>.
-const ENVIRONMENT_VARS = ['MM_ENVIRONMENT', 'VERCEL_ENV'];
+const ENVIRONMENT_VARS = ['MM_ENVIRONMENT', 'MM_QA_PROJECT_REF', 'VERCEL_ENV'];
 
 // parseEnv(text) → { env, problems }. KEY=VALUE lines (optionally `export KEY=VALUE`), '#' comments and
 // blank lines. Anything else is a problem, never skipped: a duplicate key, a malformed line, an unbalanced
@@ -131,6 +131,9 @@ function checkServerEnv(env, fixtures) {
   const add = (id, ok, detail) => out.push({ id, ok: !!ok, detail });
   const has = (k) => typeof env[k] === 'string' && env[k] !== '';
   add('identity.environment', env.MM_ENVIRONMENT === 'qa', 'MM_ENVIRONMENT must be "qa"');
+  add('identity.qa_project_ref', /^[a-z0-9]{20}$/.test(env.MM_QA_PROJECT_REF || '') && env.MM_QA_PROJECT_REF !== AC.PRODUCTION_REF,
+    'MM_QA_PROJECT_REF must name the QA project (20 lower-case characters, never production)');
+  add('identity.vercel_env_not_overridden', !has('VERCEL_ENV'), 'VERCEL_ENV is a Vercel system variable: never set it by hand');
   // The routes decide their environment themselves (api/_environment.js): on a Preview deployment these
   // variables must make them QA, and on a production deployment they must make them refuse to run.
   add('identity.server_resolves_qa', ENV.serverEnvironment(Object.assign({}, env, { VERCEL_ENV: 'preview' })).name === 'qa',
@@ -143,9 +146,11 @@ function checkServerEnv(env, fixtures) {
   add('database.anon_not_production', has('SUPABASE_ANON_KEY') && env.SUPABASE_ANON_KEY !== AC.PRODUCTION.supabaseAnonKey,
     'SUPABASE_ANON_KEY must be the QA project key');
   const ref = jwtRef(env.SUPABASE_SERVICE_ROLE_KEY);
-  add('database.service_role_scoped', has('SUPABASE_SERVICE_ROLE_KEY') && ref !== AC.PRODUCTION_REF &&
-    (ref === null || (u && u.host.startsWith(ref + '.'))),
-    'SUPABASE_SERVICE_ROLE_KEY must belong to the QA project (never production)');
+  add('database.service_role_scoped', has('SUPABASE_SERVICE_ROLE_KEY') && ref !== null && ref !== AC.PRODUCTION_REF &&
+    ref === env.MM_QA_PROJECT_REF && !!u && u.host === ref + '.supabase.co',
+    'SUPABASE_SERVICE_ROLE_KEY must provably belong to the QA project named by MM_QA_PROJECT_REF (a key whose project cannot be read is refused)');
+  add('database.url_matches_ref', !!u && u.host === (env.MM_QA_PROJECT_REF || '') + '.supabase.co',
+    'SUPABASE_URL must be the project named by MM_QA_PROJECT_REF');
   for (const k of MUST_BE_ABSENT) add('secrets.absent.' + k, !has(k), k + ' must not be set in QA (payments / paid or external API)');
   add('payments.publishable_test_only', !has('STRIPE_PUBLISHABLE_KEY') || env.STRIPE_PUBLISHABLE_KEY.startsWith('pk_test_'),
     'STRIPE_PUBLISHABLE_KEY, if set, must be a pk_test_ key');

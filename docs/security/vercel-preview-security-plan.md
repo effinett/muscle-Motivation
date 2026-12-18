@@ -154,8 +154,9 @@ no rotation.
 ## 7. Open owner questions
 
 - Is Deployment Protection already on for Preview? Step 1 may already be done.
-- Does the project expose System Environment Variables (`VERCEL_ENV`) to functions? #218 treats an
-  absent `VERCEL_ENV` as production (`STRICT_UNSET=false`) so that production can never be disabled by
-  mistake. Once the owner confirms `VERCEL_ENV` is present in production, `STRICT_UNSET` can become `true`.
+- Does the production runtime receive `VERCEL_ENV`? The owner reports System Environment Variables are
+  enabled (2026-12-17); the connector response did not show that field, so it is not yet verified at runtime.
+  #218 no longer treats an absent `VERCEL_ENV` as production (owner correction 2026-12-17): it disables every
+  route instead. Its merge is gated on the runtime check in `docs/security/environment-identity-rollout.md`.
 - Should every branch build a Preview at all? Alternatively, the owner can restrict preview builds
   (Settings → Git → Ignored Build Step), or rely on Deployment Protection.

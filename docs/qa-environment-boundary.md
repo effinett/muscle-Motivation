@@ -34,18 +34,19 @@ page cannot talk a route into anything. The first statement of every route is `a
 
 | Environment | When | May use |
 |---|---|---|
-| production | `VERCEL_ENV=production`, or absent (see below), and `MM_ENVIRONMENT` unset or `production` | everything (unchanged) |
-| qa | `MM_ENVIRONMENT=qa` on a non-production deployment whose `SUPABASE_URL` and service-role key are a non-production project | `database`, `logs` |
-| disabled | a Preview or Development deployment without a valid QA identity (e.g. one that inherited production variables), `MM_ENVIRONMENT=qa` on production, any unknown value | nothing: 503 before the route reads a body or a secret |
+| production | `VERCEL_ENV=production` exactly; `MM_ENVIRONMENT` unset or `production`; `MM_QA_PROJECT_REF` unset; no credential provably of another project (`SUPABASE_URL` another 20-character project or malformed; a JWT service-role key of another project) | everything (unchanged) |
+| qa | `VERCEL_ENV` `preview` or `development`; `MM_ENVIRONMENT=qa`; `MM_QA_PROJECT_REF` a non-production ref; `SUPABASE_URL` exactly that project; a JWT service-role key (and a JWT anon key, if JWT) provably that project; no production-only secret (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `ANTHROPIC_API_KEY`, `USDA_API_KEY`); `SITE_URL` not the production site | `database`, `logs` |
+| disabled | anything else: **`VERCEL_ENV` absent, empty or unknown**, a Preview or Development deployment without a complete QA identity (e.g. one that inherited production variables), a missing, unknown or mismatched QA credential identity, a production endpoint or secret in QA, `MM_ENVIRONMENT=qa` on production | nothing: 503 before the route reads a body or a secret |
 
 Capabilities: `payments` (checkout, portal, webhook), `ai` (AI Quick Log), `external` (USDA / Open Food
 Facts), `database` (nutrition write, program guide, routine admin), `logs` (client error sink). QA can never
 pay, call paid AI or reach an external API, whatever keys are set.
 
-**`VERCEL_ENV` absent.** Nothing in the repository proves Vercel exposes system variables to these functions
-in production, so an absent value is treated as production (unchanged) rather than risk an outage.
-`STRICT_UNSET` flips it to fail closed. **Owner:** confirm the variable is exposed (Vercel → Settings →
-Environment Variables → "Automatically expose System Environment Variables"), then flip it in a reviewed change.
+**`VERCEL_ENV` absent (owner correction 2026-12-17).** Absent or malformed deployment metadata is never
+production: every guarded route answers 503. A QA service-role key whose project cannot be read (a
+non-JWT key) is refused too, so QA uses the JWT-format key. Because a production runtime without
+`VERCEL_ENV` would refuse every route, merging this change is gated on the owner's runtime check:
+`docs/security/environment-identity-rollout.md`.
 
 `qaProblems()` requires all of the following:
 
@@ -118,8 +119,8 @@ node scripts/qa-preflight.js --env-file <QA Preview-scope export> --overlay-json
 | Group | Check |
 |---|---|
 | Env file | strict `KEY=VALUE` parsing: a duplicate key, a malformed line or an unbalanced quote is a failure, never skipped |
-| Identity | `MM_ENVIRONMENT=qa`; `api/_environment.js` resolves the variables to `qa` on a Preview deployment and refuses them on a production one; `SITE_URL` is not the production site |
-| Database | `SUPABASE_URL` is a Supabase project and not production; the anon key is not production's; the service-role key's `ref` is not production and matches the QA URL |
+| Identity | `MM_ENVIRONMENT=qa`; `MM_QA_PROJECT_REF` names the QA project; `VERCEL_ENV` is not set by hand; `api/_environment.js` resolves the variables to `qa` on a Preview deployment and refuses them on a production one; `SITE_URL` is not the production site |
+| Database | `SUPABASE_URL` is a Supabase project and not production; the anon key is not production's; the service-role key's `ref` is readable, is not production, and equals `MM_QA_PROJECT_REF` and the URL's project |
 | Secrets / payments | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and every `STRIPE_PRICE_*` are absent; a publishable key, if any, is `pk_test_`; no variable holds a live Stripe value |
 | Paid / external APIs | `ANTHROPIC_API_KEY` and `USDA_API_KEY` are absent; `AI_FOOD_DAILY_LIMIT=0`, so the AI route fails closed before any model call |
 | Accounts | `ROUTINE_ADMIN_USER_IDS` lists only ids in `scripts/qa-fixture-accounts.json` (owner-approved QA fixtures; empty today). A synthetic-looking UUID is never accepted as proof |
