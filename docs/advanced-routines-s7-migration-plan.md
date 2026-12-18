@@ -4,8 +4,8 @@
 untouched, and every activation flag stays OFF.
 
 On 2026-12-18 the owner approved §7 for implementation planning, **separately from §6** (PR #221). The owner's words: this
-is not authorization to modify the live approved sessions. Drafting, applying, publishing and certification each need
-their own approval (gates G7-A to G7-E).
+is not authorization to modify the live approved sessions. The targeted read, drafting, applying, QA certification,
+Routine publication and Program publication each need their own approval (gates G7-A to G7-G, §7).
 
 Source:
 - `APPROVED_AMENDMENTS` in `benchmarks/advanced-day-splits-review.js`;
@@ -24,9 +24,11 @@ independent: either may apply without the other, and neither one's guard reads t
 
 Both rows:
 - are approved sessions of Advanced Home Strength (`2ab5945b-5436-5024-ad96-8bed32c2c572`);
-- are private Routines of a **hidden draft** Program (`status = 'draft'`), so **no member is prescribed them today**;
-- carry fingerprints that are repo-derived (disposable PostgreSQL 16), which an owner-approved read-only production read
-  must confirm.
+- are private Routines of a Program that the repository's applied migrations leave as a **hidden draft**
+  (`status = 'draft'`). If production matches, no member is prescribed them today. Production status is unverified
+  until the targeted read G7-A (§6);
+- carry fingerprints that come from the repo (disposable PostgreSQL 16, pinned by `advanced-day-splits.test.js`).
+  G7-A must confirm them **before** any SQL is drafted (G7-B).
 
 **Not changed:**
 - Upper A, Upper B;
@@ -51,13 +53,12 @@ notes, rest_sec, exercise_id`.
 ## 3. Volume, frequency, recovery, equipment, duration, progression
 
 **Which members are affected depends on the schedule.**
-- **Today** `schedules.js` rotates the four approved sessions at every frequency (2–6 days). If this applied before any
-  schedule change and the Program were later published, calves would appear in the rotation at **every** frequency, not
-  only at 4 days.
-- **Under the proposed split schedule** (G-D of the §6 plan), Lower A/Lower B run only at 4 days, and Lower A also runs at
-  5 days.
+- **Today** `schedules.js` rotates the four approved sessions at every frequency (2–6 days). If the Program is published
+  on this schedule, calves appear in the rotation at **every** frequency, not only at 4 days.
+- **Under the proposed split schedule** (G-G of the §6 plan), Lower A/Lower B run only at 4 days, and Lower A also runs
+  at 5 days.
 
-The owner should decide the order of the §7 apply and the §6 schedule activation with this in mind.
+The resolved order is in §6.
 
 | Home · days (split schedule) | Calves before | Calves after | Lower A / Lower B min |
 |---|---|---|---|
@@ -75,58 +76,134 @@ rests. Lower A and Lower B are not on consecutive days in the 4-day rotation.
 **Equipment.** Both raises are Dumbbell rows already in the equipment-free/dumbbell pool (`exercise-requirements.js`). The
 Program's equipment set stays Band / Bodyweight / Dumbbell.
 
-**Duration.** Both sessions stay well under 60 min. Any `length_plan` on these Routines must be re-checked in certification:
+**Duration.** Both sessions stay well under 60 min. Any `length_plan` on these Routines must be re-checked in QA certification (G7-E):
 the raise is accessory work, never an essential.
 
 **Progression.** The raises start with no history for each member, so the first session shows no load suggestion. No
 existing exercise, set count or rest changes, so `progression.js` behaves exactly as before for every other exercise.
 
-## 4. Migration guard (to be drafted only after G7-A)
+## 4. Guard design (independent review 2026-12-18, #221 comment 7852566930)
 
-The structure matches the §6 plan, scoped to these 2 rows.
+The production SQL is **not drafted**: drafting is gate G7-B, after the targeted read (G7-A). The design below
+is demonstrated with synthetic data by `benchmarks/s6s7-synthetic.js`. That file is test material, never a
+migration and never a draft.
 
-**Preconditions:**
-- **P1** `LOCK TABLE workout_templates, program_routines, programs IN SHARE ROW EXCLUSIVE MODE`.
-- **P2** Owner check:
-  - both ids are `is_platform`, `visibility = 'private'`, and linked by exactly `2aa09068-…` and `b541102c-…`;
-  - Program `2ab5945b-…` is `draft`. If it is no longer a draft, abort: publication changes who is affected, so the owner
-    must re-decide.
-- **P3** FRESH / byte-identical REPLAY / abort on the per-row md5.
-- **P4** Whole-table fingerprint of every other `workout_templates` row, plus counts of published platform Routines,
-  `program_routines`, `workouts`, `workout_exercises` and `workout_sets`. All must be unchanged after the write.
-- **P5** Both `exercise_id`s exist in `public.exercises` with matching names.
+**What production is asked, and only that.** Every production query names the 2 Routine ids in §1, their
+`program_routines` links, their Program and the catalog exercise ids they use. The plan no longer contains:
+- a whole-table template fingerprint, which would have read member-owned templates;
+- counts of `workouts`, `workout_exercises`, `workout_sets` or any other member table, which observe member
+  data and change concurrently;
+- a table lock.
 
-**Write.** `UPDATE … SET exercises = <after>, updated_at = now() WHERE id = … AND md5(exercises::jsonb::text) = <before>`,
-asserting exactly one row each. Afterwards run V1 (after md5), V2 (still private) and V3 (P4 unchanged).
+**Locks and time bounds.** The transaction starts with:
+- `SET LOCAL lock_timeout = '2s'`;
+- `SET LOCAL statement_timeout = '15s'`;
+- `SET LOCAL idle_in_transaction_session_timeout = '30s'`.
 
-**Idempotence.** The REPLAY branch writes nothing.
+It then takes **row locks only**:
+- `FOR UPDATE` on the named Routines, in id order;
+- `FOR SHARE` on their link rows, the Program row and the named catalog rows.
 
-**Rollback** is a separately approved recovery. It restores the before JSON only while both rows still match the after
-md5, with the same guards.
+Member tables are never read or locked. A member's open transaction on their own rows does not block it. A
+lock held on a named row makes it fail after about 2 s, with nothing written (both demonstrated, §5).
 
-**History preservation.** Only `exercises`/`updated_at` change. Logged workouts keep their immutable prescription
-snapshots and set rows. No applied migration is edited.
+**Preconditions.** Each is on named rows, with the expected values taken from G7-A, and any failure aborts with
+nothing written:
+- **M1 Routine metadata:** each id exists, `user_id` is the platform owner, `is_platform`,
+  `visibility = 'private'`, and `name` is as read.
+- **M2 Links:** each Routine is linked exactly once, to its Program and `session_key`.
+- **M3 Variants:** no `program_routine_variants` row references a named Routine or its link.
+- **M4 Programs:** each Program's `status` is as read. For Advanced Home Strength the repo says `draft`, and G7-A
+  must confirm it.
+- **M5 Catalog:** every exercise id in the target JSON exists with the stored name.
 
-## 5. Synthetic verification (planned)
+**State machine (named rows only).**
+- **FRESH:** all 2 rows are in the before state. Update `WHERE id = … AND exercises = <before>` and require
+  exactly 2 affected ids.
+- **REPLAY:** all 2 are already in the after state. Write nothing; `updated_at` is unchanged.
+- **Abort:** anything else (a mix, or an unknown state), naming the counts.
+- **Post-write checks:** after state, and still private.
 
-A harness, `benchmarks/test-s7-approved-calves.sh`, runs against a disposable PostgreSQL 16 with the repo migrations and
-synthetic data. It asserts:
-- FRESH applies, with the after md5 above;
-- replay is a no-op;
-- each of these aborts with nothing written: a pre-edited row; one row before and one after; a published row; the
-  Program set to `published`; a missing catalog id;
-- an unrelated template edit is caught by P4;
-- a synthetic logged Lower A workout keeps its prescription;
-- rollback restores, and refuses after an edit.
+**Rollback** is a separate recovery block with the same locks, timeouts and M1–M5. It runs only while every
+row is still in the after state **and** M1–M4 still hold. In particular it is refused once a Routine is
+published (members may have seen it) and refused for a row edited after the apply, which is never
+overwritten. Once publication (G7-F) has happened, rollback is a product decision,
+not this script.
 
-A unit test will pin the after JSON to `applyAmendments()` output byte for byte.
+**History preservation.** Only the named rows' `exercises` and `updated_at` change.
+- Logged workouts keep their immutable `workouts.prescription` snapshot, their `workout_exercises` and
+  `workout_sets` rows, and their `template_id`.
+- No row is deleted (`program_routines.routine_id` is ON DELETE RESTRICT).
+- No applied migration is edited.
 
-## 6. Gates — each a separate owner decision
+The synthetic DB proves all of this (§5). Production is never asked.
 
-| Gate | Decision | Blocked on |
+## 5. Synthetic verification — RUN (2026-12-18)
+
+`bash benchmarks/test-s6s7-synthetic.sh` (exit 0) uses a throwaway local PostgreSQL 16. Its tables are copied
+from `supabase/schema/current-schema.sql`; its synthetic owner and members and 3 logged workouts are synthetic.
+For both plans it checks:
+- **Abort cases**, each refused with every template row byte-identical:
+  - a published Routine;
+  - another owner;
+  - a renamed Routine;
+  - an extra link;
+  - a variant;
+  - a changed Program status;
+  - a renamed catalog exercise;
+  - a row in neither state.
+- **FRESH** applies exactly the plan's rows while a synthetic member holds locks on their own template and
+  inserts a workout (not blocked). The resulting fingerprints equal §1 of this document.
+- **Unrelated rows and history** (other templates, every link, Program, variant and catalog row, the named
+  rows' metadata, all workouts, exercises and sets) are md5-identical before and after apply and rollback.
+  **This is computed in the synthetic DB only.**
+- **REPLAY** writes nothing.
+- **A lock held on a named row** gives `lock_timeout` after about 2 s, with nothing written.
+- **Rollback** is refused after publication and after a later edit, and otherwise restores the before
+  fingerprints.
+- **Static check:** the generated blocks reference no table lock and no member table.
+
+`advanced-day-splits.test.js` (run by `npm run verify`) pins the 17 ids and every before/after fingerprint to
+the plan documents, and checks that no migration file exists for either plan.
+
+## 6. Sequencing, publication and member impact (resolves the review's §7 items)
+
+**Who is affected today.**
+- In the repository's applied migrations, Advanced Home Strength is a **hidden draft** (`status = 'draft'`), and
+  its four approved Routines are private.
+- Under published-only RLS no member can read them: a membership requires a published Program, and no one owns
+  the `advanced_home_strength` product.
+- So, **if production matches the repository, no member is prescribed Lower A or Lower B today.** That is
+  unverified until the targeted read G7-A. If G7-A finds the Program published or a Routine published, M4/M1
+  abort, and the owner re-decides: the change would then alter live members' prescriptions.
+
+The earlier wording ("live 4-day members") is corrected here and in `docs/advanced-day-splits-review.md` §7.
+
+**Order against §6.** There is no data dependency in either direction; neither guard reads the other plan's rows.
+Recommended order:
+1. **G7-D apply before any publication of Advanced Home Strength**, so no member ever receives the calf-less
+   version and no prescription changes mid-Program.
+2. Then:
+   - if the Program is published on **today's schedule**, the four approved sessions rotate at every frequency
+     and calves are trained twice per four-session rotation;
+   - if the §6 schedule switch happens first or later, the split-schedule table in §3 applies.
+
+**Safe publication order (published-only RLS).** The Program page resolves only scheduled keys and fails closed on
+an unreadable one:
+1. **G7-E isolated QA certification** on synthetic data, a QA project and Preview. No member exposure before it
+   passes. The QA project does not exist yet; creating it is a separate decision.
+2. **G7-F publish** all four approved Routines. They stay unreadable while the Program is a draft.
+3. **G7-G Program publication** (roadmap 4.3.9-L), a separate decision. Never publish the Program while a
+   scheduled Routine is private.
+
+## 7. Gates — each a separate owner decision, in this order
+
+| Gate | Decision | Needs |
 |---|---|---|
-| G7-A | Draft the SQL and harness (repo only) | Owner approval of this plan |
-| G7-B | Read-only production read confirming both before fingerprints and draft status | G7-A |
-| G7-C | Apply to production | G7-B, harness green, independent review; ordering against the §6 schedule activation decided |
-| G7-D | Publication of Advanced Home Strength and its Routines (published-only RLS) | Separate, unchanged gate; not implied by G7-C |
-| G7-E | Device certification of Lower A/Lower B (duration, length plan, first-session progression, Swap) | G7-C and before G7-D |
+| G7-A | **Targeted read-only production read**, named rows only: for the 2 ids, `id, user_id, is_platform, visibility, name, md5(exercises::text)`; their links; whether any variant references them; the Program's `status`; the 2 catalog exercises' `id, name`. No member table, no count | Owner authorization |
+| G7-B | **Draft the production SQL** from this design and the G7-A values. Stop if they differ from §1 | G7-A |
+| G7-C | Synthetic harness on the drafted SQL; independent review | G7-B |
+| G7-D | Apply (rows stay private) | G7-C, owner approval |
+| G7-E | Isolated QA certification on synthetic data | G7-D; a QA project |
+| G7-F | Publish the four approved Routines | G7-E |
+| G7-G | Advanced Home Strength Program publication (4.3.9-L) | G7-F |

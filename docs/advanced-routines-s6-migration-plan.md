@@ -4,8 +4,8 @@
 changes. `schedules.js` is untouched. Every activation flag stays OFF.
 
 The owner approved the §6 corrections for implementation planning on 2026-12-18 (PR #221). That approval covers this plan
-only. Drafting the SQL, applying it, publishing Routines, activating schedules and certification each need their own
-approval (gates G-A to G-F below).
+only. The targeted production read, drafting the SQL, applying it, QA certification, publishing Routines and
+switching schedules each need their own approval (gates G-A to G-G, §7).
 
 Source of the prescriptions:
 - `CORRECTIONS` in `benchmarks/advanced-day-splits-review.js`;
@@ -19,10 +19,11 @@ This plan never touches the four approved sessions (`upper_a`, `lower_a`, `upper
 
 All 15 are private, platform-owned split Routines created by `20261125200034`. None is scheduled today: `schedules.js` maps
 every frequency to the four approved sessions. So **no member's current prescription changes** when this migration applies.
-The change reaches members only through the separate schedule-activation gate (G-D).
+The change reaches members only after publication (G-F) and the separate schedule switch (G-G).
 
-Fingerprint = `md5(exercises::jsonb::text)`. It was computed from the repo in a disposable PostgreSQL 16, and an
-owner-approved read-only production read must confirm it (precondition P3).
+Fingerprint = `md5(exercises::text)` of the stored jsonb. These values come from the repo: they were computed in a
+disposable PostgreSQL 16 and are pinned by `advanced-day-splits.test.js`. The targeted read-only production read
+(gate G-A) must confirm them **before** any SQL is drafted (G-B).
 
 | # | Program · session | Routine id | before md5 | after md5 |
 |---|---|---|---|---|
@@ -47,7 +48,8 @@ These rows are **not** changed:
 - all eight approved 4-day sessions;
 - every `programs`, `program_routines`, `workouts`, `workout_exercises` and `workout_sets` row.
 
-The guard proves this with a whole-table fingerprint (P4, V3).
+Production is never asked to prove this; that would read member data. It is demonstrated on synthetic data
+(§5), and the production statement can only touch the named ids (§4).
 
 ## 2. Before → after prescriptions
 
@@ -86,7 +88,7 @@ exercise_id`. Unchanged exercises keep their stored object byte for byte, includ
 into three: direct (presses and raises), rear delts, and indirect front-delt work from horizontal pressing at 0.5.
 
 The weekly figures assume the **proposed split schedule** (2 = Full A/B, 3 = Full A/B/C, 4 = approved Upper/Lower,
-5 = Upper A/Lower A/Push B/Pull B/Legs B, 6 = PPL×2). Until G-D, that schedule is not live.
+5 = Upper A/Lower A/Push B/Pull B/Legs B, 6 = PPL×2). Until G-G, that schedule is not live.
 
 | Program · days | Chest | Shoulders (direct / rear / indirect) | Hamstrings | Biceps | Triceps | Calves | Back-to-back hinge days | Session min |
 |---|---|---|---|---|---|---|---|---|
@@ -124,7 +126,7 @@ These are all `advanced-day-splits.test.js` assertions:
 
 **Duration.** The longest session is Advanced Muscle Full B at 58 min, and every session stays ≤ 60. The
 `workout-duration.js` length plans are unaffected: `length_plan` is not part of this change. Any session with a length plan
-must be re-checked in certification (G-E) so that essentials and minimum sets still hold.
+must be re-checked in QA certification (G-E) so that essentials and minimum sets still hold.
 
 **Progression.**
 - `progression.js` keys history by exercise identity. A **replaced** exercise (e.g. Seated Cable Row) starts with no history
@@ -135,84 +137,135 @@ must be re-checked in certification (G-E) so that essentials and minimum sets st
   sessions are judged against what they prescribed then.
 - Weights never transfer across a swap (`exercise-substitution.js` invariant), and the same holds here.
 
-## 4. Migration guard (to be drafted only after G-A)
+## 4. Guard design (independent review 2026-12-18, #221 comment 7852566930)
 
-This mirrors the release-4 pattern (`docs/adaptive-programs-catalog-release-4.md`). It runs in one transaction.
+The production SQL is **not drafted**: drafting is gate G-B, after the targeted read (G-A). The design below
+is demonstrated with synthetic data by `benchmarks/s6s7-synthetic.js`. That file is test material, never a
+migration and never a draft.
 
-**Preconditions (abort on any failure, nothing written):**
-- **P1** `LOCK TABLE public.workout_templates IN SHARE ROW EXCLUSIVE MODE` (also `program_routines` and `programs`, for the
-  read checks).
-- **P2** Platform-owner check: each of the 15 ids exists, `is_platform = true`, `visibility = 'private'`, and it is linked
-  to its Program through `program_routines`. Advanced Muscle (`13c8ee8a-…`) and Advanced Home Strength (`2ab5945b-…`) must
-  have the expected status (Advanced Home Strength `draft`).
-- **P3** Per-row fingerprints, in a state machine:
-  - FRESH: all 15 rows match their **before** md5. Apply.
-  - REPLAY: all 15 match their **after** md5. Write nothing and succeed.
-  - Anything else (a mix, or an unknown fingerprint): abort and name the row.
+**What production is asked, and only that.** Every production query names the 15 Routine ids in §1, their
+`program_routines` links, their two Programs and the catalog exercise ids they use. The plan no longer contains:
+- a whole-table template fingerprint, which would have read member-owned templates;
+- counts of `workouts`, `workout_exercises`, `workout_sets` or any other member table, which observe member
+  data and change concurrently;
+- a table lock.
 
-  The before values above come from the repo. An owner-approved read-only production read must confirm them before the SQL
-  is drafted. A mismatch means production differs from the migration history; stop and report.
-- **P4** Whole-table guard. Record these before the write:
-  - `md5(string_agg(row_to_json(t)::text,'|' ORDER BY id))` over every `workout_templates` row **except** the 15;
-  - count of published platform Routines;
-  - counts of `program_routines`, `workouts`, `workout_exercises` and `workout_sets`.
+**Locks and time bounds.** The transaction starts with:
+- `SET LOCAL lock_timeout = '2s'`;
+- `SET LOCAL statement_timeout = '15s'`;
+- `SET LOCAL idle_in_transaction_session_timeout = '30s'`.
 
-  After the write, re-check that all of them are unchanged.
-- **P5** Catalog check: every added `exercise_id` exists in `public.exercises`, and its `name` equals the stored name.
+It then takes **row locks only**:
+- `FOR UPDATE` on the named Routines, in id order;
+- `FOR SHARE` on their link rows, the two Program rows and the named catalog rows.
 
-**Write.** `UPDATE … SET exercises = <after jsonb>, updated_at = now() WHERE id = <id> AND md5(exercises::jsonb::text) =
-<before>`, then assert exactly one row per id.
-- **V1** Post-write: each row's md5 equals its after value.
-- **V2** `visibility` is still `private` on all 15.
-- **V3** P4 is unchanged.
+Member tables are never read or locked. A member's open transaction on their own rows does not block it. A
+lock held on a named row makes it fail after about 2 s, with nothing written (both demonstrated, §5).
 
-**Idempotence.** Replaying an applied migration hits the REPLAY branch: no write, no `updated_at` bump.
+**Preconditions.** Each is on named rows, with the expected values taken from G-A, and any failure aborts with
+nothing written:
+- **M1 Routine metadata:** each id exists, `user_id` is the platform owner, `is_platform`,
+  `visibility = 'private'`, and `name` is as read.
+- **M2 Links:** each Routine is linked exactly once, to its Program and `session_key`.
+- **M3 Variants:** no `program_routine_variants` row references a named Routine or its link.
+- **M4 Programs:** each Program's `status` is as read. For Advanced Home Strength the repo says `draft`, and G-A
+  must confirm it.
+- **M5 Catalog:** every exercise id in the target JSON exists with the stored name.
 
-**Rollback** is a separate, separately approved recovery script. It restores the exact before JSON, and only while every
-row still matches its **after** md5 (a row edited since is reported, never overwritten). It uses the same P1/P2/P4/V3
-guards. Rolling back is safe only before G-D: once a schedule points members at these sessions, rollback is a
-product decision too.
+**State machine (named rows only).**
+- **FRESH:** all 15 rows are in the before state. Update `WHERE id = … AND exercises = <before>` and require
+  exactly 15 affected ids.
+- **REPLAY:** all 15 are already in the after state. Write nothing; `updated_at` is unchanged.
+- **Abort:** anything else (a mix, or an unknown state), naming the counts.
+- **Post-write checks:** after state, and still private.
 
-**History preservation.** Only `workout_templates.exercises` (and `updated_at`) change.
-- Logged workouts keep their immutable `workouts.prescription` snapshot and their own `workout_exercises` / `workout_sets`
-  rows.
-- `workouts.template_id` still points at the same template id.
-- No row is deleted, so `program_routines` (FK ON DELETE RESTRICT) is unaffected.
-- Never edit `20261125200034` or any applied file: this is a new forward migration.
+**Rollback** is a separate recovery block with the same locks, timeouts and M1–M5. It runs only while every
+row is still in the after state **and** M1–M4 still hold. In particular it is refused once a Routine is
+published (members may have seen it) and refused for a row edited after the apply, which is never
+overwritten. Once publication (G-F) or the schedule switch (G-G) has happened, rollback is a product decision,
+not this script.
 
-## 5. Synthetic verification (planned; no production access)
+**History preservation.** Only the named rows' `exercises` and `updated_at` change.
+- Logged workouts keep their immutable `workouts.prescription` snapshot, their `workout_exercises` and
+  `workout_sets` rows, and their `template_id`.
+- No row is deleted (`program_routines.routine_id` is ON DELETE RESTRICT).
+- No applied migration is edited.
 
-A new harness, `benchmarks/test-s6-split-corrections.sh`, in the style of `benchmarks/test-p6_*.sh`:
-- a disposable PostgreSQL 16 cluster under `mktemp -d`;
-- the repo migrations replayed in order, with synthetic users only.
+The synthetic DB proves all of this (§5). Production is never asked.
 
-It asserts:
-1. FRESH applies, and all 15 after md5s match the values in §1.
-2. Replay is a no-op: zero rows updated and `updated_at` unchanged.
-3. Each of these aborts with nothing written:
-   - one row pre-edited;
-   - a mix of before and after rows;
-   - a row made `published`;
-   - a wrong-owner row;
-   - a missing catalog id.
-4. P4 detects a planted change to an unrelated template.
-5. A synthetic member's logged workout on Pull A keeps an identical prescription snapshot and sets after apply and after
-   rollback.
-6. Rollback restores the before md5s, and refuses when a row was edited after apply.
+## 5. Synthetic verification — RUN (2026-12-18)
 
-`advanced-day-splits.test.js` stays the fitness oracle: the migration's after JSON must equal `applyCorrections()` output
-byte for byte. A unit test will pin that equality.
+`bash benchmarks/test-s6s7-synthetic.sh` (exit 0) uses a throwaway local PostgreSQL 16. Its tables are copied
+from `supabase/schema/current-schema.sql`; its synthetic owner and members and 3 logged workouts are synthetic.
+For both plans it checks:
+- **Abort cases**, each refused with every template row byte-identical:
+  - a published Routine;
+  - another owner;
+  - a renamed Routine;
+  - an extra link;
+  - a variant;
+  - a changed Program status;
+  - a renamed catalog exercise;
+  - a row in neither state.
+- **FRESH** applies exactly the plan's rows while a synthetic member holds locks on their own template and
+  inserts a workout (not blocked). The resulting fingerprints equal §1 of this document.
+- **Unrelated rows and history** (other templates, every link, Program, variant and catalog row, the named
+  rows' metadata, all workouts, exercises and sets) are md5-identical before and after apply and rollback.
+  **This is computed in the synthetic DB only.**
+- **REPLAY** writes nothing.
+- **A lock held on a named row** gives `lock_timeout` after about 2 s, with nothing written.
+- **Rollback** is refused after publication and after a later edit, and otherwise restores the before
+  fingerprints.
+- **Static check:** the generated blocks reference no table lock and no member table.
 
-## 6. Gates — each is a separate owner decision
+`advanced-day-splits.test.js` (run by `npm run verify`) pins the 17 ids and every before/after fingerprint to
+the plan documents, and checks that no migration file exists for either plan.
 
-| Gate | Decision | Blocked on |
+## 6. Publication and schedule-switch order, compatible with published-only RLS
+
+Facts from the code:
+- **Published-only RLS** (`20260826022902`): a member can read a platform Routine only when
+  `visibility = 'published'` and it is linked to a Program they are entitled to. For a membership, the Program
+  must itself be `published`.
+- **Only scheduled sessions show.** `program.html` and the workout launcher resolve only the schedule's keys
+  (`ProgramPage.resolveWeek`: "extras never render"). A scheduled key that is unreadable fails closed
+  (`missing`): the Program cannot load.
+
+So **the schedule must never name a key before its Routine is published.** A published but unscheduled
+Routine is not shown. The only safe order:
+
+1. **G-D apply.** The rows stay private; no member sees any change.
+2. **G-E isolated QA certification.** A QA project and Preview (the #218 QA boundary), synthetic accounts only.
+   Covers:
+   - duration;
+   - length plans;
+   - first-session progression;
+   - Swap and the equipment filter;
+   - every surface showing only the scheduled sessions;
+   - device checks.
+
+   **No member exposure before it passes.** The QA project does not exist yet; creating it is a separate owner
+   decision.
+3. **G-F publish** the certified Routines. They are still invisible, because no schedule names them; certification
+   re-checks this.
+4. **G-G schedule switch.** A separate PR changes `schedules.js`, with member remapping (`docs/advanced-day-splits-review.md` §4). All adaptive flags
+   stay OFF unless separately approved.
+5. **Reverse order for any undo:** revert the schedule first. Unpublish only after no installed client can still
+   hold the new schedule (service-worker update).
+
+## 7. Gates — each a separate owner decision, in this order
+
+| Gate | Decision | Needs |
 |---|---|---|
-| G-A | Draft the migration SQL and the harness (this plan, repo only) | Owner approval of this plan |
-| G-B | Owner-approved **read-only** production read confirming the 15 before fingerprints and P2/P4 state | G-A |
-| G-C | Apply the migration to production | G-B, harness green, independent review |
-| G-D | Schedule activation (`schedules.js` remap to the split sessions) behind the existing flag, with member remapping per `docs/advanced-day-splits-review.md` §4 | G-C; separate PR; flags stay OFF until approved |
-| G-E | Publication: `visibility = 'published'`, so the published-only RLS (`20260826022902`) exposes them to entitled members | G-C; G-D sequencing decided by the owner |
-| G-F | Certification on devices (duration, length plans, progression first session, Swap, equipment filter) before any member sees them | G-D and G-E |
+| G-A | **Targeted read-only production read**, named rows only: for the 15 ids, `id, user_id, is_platform, visibility, name, md5(exercises::text)`; their link rows (`id, program_id, session_key`) and the existence of any variant for them; the two Programs' `status`; the named catalog exercises' `id, name`. No member table, no count over any table | Owner authorization |
+| G-B | **Draft the production SQL** from this design and the values G-A returned. If G-A differs from §1, stop and report | G-A |
+| G-C | Run the synthetic harness against the drafted SQL; independent review | G-B |
+| G-D | Apply to production (rows stay private) | G-C, owner approval |
+| G-E | Isolated QA certification on synthetic data (§6 step 2) | G-D; a QA project (separate decision) |
+| G-F | Publish the split Routines | G-E |
+| G-G | Schedule switch and member remap (separate PR), flags OFF | G-F |
 
-Nothing here closes a roadmap item. The 4-day Home chest-frequency finding remains open and recorded: chest is trained as
-a primary target once a week, 9 sets. This plan does not change any approved session to address it.
+The §7 plan is independent of this one: neither is a precondition of the other.
+
+**Still recorded, not changed:** the approved 4-day Home week trains chest as a primary target once a week
+(Upper A: Push-Up and Band Chest Press, 9 weighted sets). This plan changes no approved session.

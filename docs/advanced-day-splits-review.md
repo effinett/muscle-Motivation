@@ -227,8 +227,10 @@ schedule, the approved Routines and every applied migration stay as they are. Ac
 
 With §6, this also makes 5-day home calves 3× (9 sets), because Lower A runs at 5 days.
 
-If authorized, it would change what live 4-day members are prescribed. It would need its own guarded data
-migration for the two approved Routines (never an edit of an applied file) and its own approval to apply.
+Advanced Home Strength is a hidden draft in the applied migrations. If production matches, no member is
+prescribed these sessions today. A targeted read must confirm this, and the change would reach members only
+when the Program is published (`docs/advanced-routines-s7-migration-plan.md` §6). It would need its own guarded
+data migration for the two approved Routines (never an edit of an applied file) and its own approval to apply.
 History is unaffected.
 
 ## 8. Migration plans (owner planning approval 2026-12-18) — PLANS ONLY, nothing drafted or applied
@@ -236,5 +238,8 @@ History is unaffected.
 - §6 → `docs/advanced-routines-s6-migration-plan.md`. 15 private split Routines, per-row before/after fingerprints.
 - §7 → `docs/advanced-routines-s7-migration-plan.md`. The two approved Home lower sessions, planned separately.
 
-Each needs its own approval at every step: SQL drafting, a read-only production read, apply, schedule activation,
-publication and certification. The 4-day Home chest-frequency finding stays recorded and unchanged.
+Each needs its own approval at every step, in this order: a targeted read-only production read of the named
+rows only, SQL drafting, apply, isolated QA certification, publication, then the schedule switch (§6) or Program
+publication (§7). Corrected after the independent review (#221 comment 7852566930): there is no production-wide
+fingerprint and no member-table count, and preservation is shown by the synthetic harness
+`benchmarks/test-s6s7-synthetic.sh`. The 4-day Home chest-frequency finding stays recorded and unchanged.

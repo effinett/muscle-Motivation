@@ -240,4 +240,25 @@ if (require.main === module) {
   console.log('\nunknown exercises:', r.unknownExercises.length ? [...new Set(r.unknownExercises)].join('; ') : 'none');
   console.log('split Routine visibility:', [...new Set(Object.values(r.splitVisibility))].join(','), '(' + Object.keys(r.splitVisibility).length + ' Routines)');
 }
-module.exports = { analyse, group, applyCorrections, applyAmendments, CORRECTIONS, APPROVED_AMENDMENTS, APPROVED, PROPOSED, CURRENT, PROGRAMS, DAYS };
+// The exact rows each planned data migration would change (docs/advanced-routines-s6/s7-migration-plan.md):
+// { plan: 's6'|'s7', program, slug, session_key, id, name, before, after } — before from the applied migration files,
+// after from CORRECTIONS / APPROVED_AMENDMENTS. Data only: the plans' synthetic harness and fingerprint test read it.
+function migrationRows() {
+  const a = parse(FILES.drafts), b = parse(FILES.splits);
+  const routines = Object.assign({}, a.routines, b.routines);
+  const links = a.links.concat(b.links);
+  const byName = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.name, e]));
+  const rows = [];
+  for (const [plan, table, apply] of [['s6', CORRECTIONS, applyCorrections], ['s7', APPROVED_AMENDMENTS, applyAmendments]]) {
+    for (const [slug, keys] of Object.entries(table)) {
+      for (const key of Object.keys(keys)) {
+        const l = links.find((x) => x.program === PROGRAMS[slug] && x.session_key === key);
+        const r = routines[l.routine];
+        rows.push({ plan, program: PROGRAMS[slug], slug, session_key: key, id: l.routine, name: r.name, before: r.exercises, after: apply(slug, key, r.exercises, byName) });
+      }
+    }
+  }
+  return rows;
+}
+
+module.exports = { migrationRows, analyse, group, applyCorrections, applyAmendments, CORRECTIONS, APPROVED_AMENDMENTS, APPROVED, PROPOSED, CURRENT, PROGRAMS, DAYS };

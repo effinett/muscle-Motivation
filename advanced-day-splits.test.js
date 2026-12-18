@@ -257,3 +257,34 @@ test('approved-session amendments: a separate proposal, reported apart, never in
   const byId = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id, e]));
   for (const list of Object.values(h.amendedSessions)) for (const x of list) assert.ok(byId[x.exercise_id] && byId[x.exercise_id].name === x.name, x.name);
 });
+
+test('migration plans: the 17 named rows and their fingerprints are exactly what the §6 and §7 plan documents list', () => {
+  const crypto = require('node:crypto');
+  // PostgreSQL's jsonb text form (keys by length, then bytes; ", " and ": "), so md5 equals md5(exercises::text).
+  const jb = (v) => Array.isArray(v) ? '[' + v.map(jb).join(', ') + ']'
+    : v && typeof v === 'object' ? '{' + Object.keys(v).sort((a, b) => Buffer.byteLength(a) - Buffer.byteLength(b) || Buffer.compare(Buffer.from(a), Buffer.from(b)))
+      .map((k) => JSON.stringify(k) + ': ' + jb(v[k])).join(', ') + '}' : JSON.stringify(v);
+  const md5 = (v) => crypto.createHash('md5').update(jb(v)).digest('hex');
+  const rows = R.migrationRows();
+  assert.equal(rows.filter((r) => r.plan === 's6').length, 15);
+  assert.deepEqual(rows.filter((r) => r.plan === 's7').map((r) => r.session_key), ['lower_a', 'lower_b']);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 17, 'no row in both plans');
+  for (const plan of ['s6', 's7']) {
+    const doc = fs.readFileSync(path.join(__dirname, 'docs', 'advanced-routines-' + plan + '-migration-plan.md'), 'utf8');
+    for (const r of rows.filter((x) => x.plan === plan)) {
+      const line = doc.split('\n').find((l) => l.includes('`' + r.id + '`') && /`[0-9a-f]{32}`/.test(l));
+      assert.ok(line, plan + ': ' + r.id + ' listed');
+      assert.ok(line.includes('`' + md5(r.before) + '`') && line.includes('`' + md5(r.after) + '`'), plan + ' ' + r.session_key + ' fingerprints');
+      assert.notEqual(md5(r.before), md5(r.after));
+    }
+  }
+  // The synthetic harness's blocks change only these rows (static check; benchmarks/test-s6s7-synthetic.sh runs them).
+  const S = require('./benchmarks/s6s7-synthetic.js');
+  for (const plan of ['s6', 's7']) for (const m of ['apply', 'rollback']) {
+    const sql = S.block(m, plan);
+    assert.match(sql, /^-- SYNTHETIC DEMONSTRATION ONLY/);
+    assert.ok(!/LOCK TABLE|public\.(purchases|workout_sets|workout_exercises|workouts)\b/i.test(sql), plan + ' ' + m + ': row locks only, no member table');
+    assert.match(sql, /SET LOCAL lock_timeout = '2s'/);
+  }
+  assert.ok(!fs.readdirSync(path.join(__dirname, 'supabase', 'migrations')).some((f) => /s6|s7|calf|split_correct/i.test(f)), 'no migration file exists for either plan');
+});
