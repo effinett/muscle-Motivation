@@ -2261,3 +2261,19 @@ Appended. The owner merged #203 (exact head `7351dfaf…`, merge `dca2d79`) afte
 The adaptive flag stays `false`, so the atomic Start code is not reached by any member. The p6_1 and
 p6_3 SQL files remain pending and unapplied. No migration, activation or data change.
 
+
+## 2026-12-18 — Owner planning decisions for #218 and #221 (nothing executed)
+
+Appended. #218's protected Preview check passed on exact head `41328cf`. Production runtime identity is still
+unverified. The owner approved preparing two things:
+- a staged production compatibility probe;
+- an exact-URL correction (`:443` and other non-exact forms refused).
+
+Neither is deployed. The owner approved implementation planning, separately, for #221 §6 (split-Routine corrections)
+and §7 (calves in the two approved 4-day Home lower sessions). Two separate guarded migration plans were prepared.
+- No migration was drafted or applied.
+- No schedule changed.
+- Nothing was published or certified.
+
+The 4-day Home chest-frequency finding remains recorded. There was no merge, push, deployment, credential change or
+customer-data access.

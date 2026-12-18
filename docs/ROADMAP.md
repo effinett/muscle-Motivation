@@ -1186,6 +1186,43 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **#218:** refreshed, and the owner's Vercel metadata read-back is recorded (`SUPABASE_URL` Production-only
       and sensitive; no `MM_ENVIRONMENT`, `MM_QA_PROJECT_REF` or `VERCEL_ENV` entries). Still gated on a protected
       Preview check of the final head, the production compatibility gate, and the owner confirming the URL.
+    **Owner planning decisions (2026-12-18; preparation and planning ONLY).** The latest PR comments on #218 and
+    #221 record these decisions. Nothing below is merged, pushed, applied, deployed, published or activated. Every
+    flag stays OFF.
+    - **#218 — protected Preview check PASSED** on exact head `41328cf` (`dpl_6Bqijcpbm8umviyen8wUhCyVzoiB`,
+      #218 comment 7851109491). **Production runtime identity and the actual sensitive `SUPABASE_URL` value
+      remain UNVERIFIED.**
+      Prepared for review, not pushed:
+      - **Exact-URL correction.** The guard accepted `:443`, upper-case hosts and other non-exact forms. It now
+        matches exactly `https://<pinned host>`, with an optional trailing `/`. The guard hash changes, so the
+        Preview check must be repeated on the corrected head.
+      - **Staged production compatibility probe** (`docs/security/production-compatibility-probe.md`). It is
+        built outside the app, carries the byte-identical reviewed guard, reports PASS/FAIL only, makes no
+        external calls and gets no domain.
+      **Blockers:**
+      - owner authorization to deploy the probe as a staged, never-promoted deployment;
+      - the probe result;
+      - deleting the probe deployment, which is a separate decision;
+      - the production compatibility gate.
+    - **#221 — §6 corrections and §7 approved-session amendment accepted for implementation PLANNING, separately.**
+      §6 covers:
+      - muscle-group balance;
+      - shoulder volume;
+      - hamstring recovery;
+      - calf frequency.
+      §7 adds calves to the two approved 4-day Home lower sessions.
+      There are two separate guarded migration plans, `docs/advanced-routines-s6-migration-plan.md` (15 private
+      split Routines) and `docs/advanced-routines-s7-migration-plan.md` (2 approved Routines). **No SQL is drafted
+      or applied, `schedules.js` is unchanged and nothing is published.**
+      **Blockers, each its own owner decision:**
+      - SQL drafting;
+      - a read-only production fingerprint read;
+      - apply;
+      - schedule activation;
+      - publication;
+      - device certification.
+      §7 is not authorization to change the live approved sessions. **Still open and recorded:** the approved
+      4-day Home week trains chest as a primary target once a week.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
