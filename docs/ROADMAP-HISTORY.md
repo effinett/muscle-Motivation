@@ -2255,3 +2255,9 @@ Appended. The owner merged #219 (exact head `12a41b55…`, merge `463635f`): a s
 its tests and docs. No migration, no activation, no data change. The #203 recovery edge found in the
 same review (a `created` Start never shown cleared its retry record) is corrected on draft #203.
 
+## 2026-12-18 — #203 merged (atomic workout Start, flag OFF)
+
+Appended. The owner merged #203 (exact head `7351dfaf…`, merge `dca2d79`) after independent review.
+The adaptive flag stays `false`, so the atomic Start code is not reached by any member. The p6_1 and
+p6_3 SQL files remain pending and unapplied. No migration, activation or data change.
+

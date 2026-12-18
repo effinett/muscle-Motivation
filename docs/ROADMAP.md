@@ -1176,6 +1176,16 @@ question and ignoring the answer is not acceptable in a paid personalization pro
       confirms the non-secret production `SUPABASE_URL` equals the pin; production identity stays unproven directly.
     - **#221:** refreshed only. Recorded fitness gaps remain for the owner's review: no calves in the approved 4-day
       home rotation, calves once at 5 days, and 2–3 day hinges if trained on consecutive days. No publish permission.
+    **Independent checkpoint (2026-12-18, #179 comment 7844913043).** #203 merged by the owner (`dca2d79`): the
+    atomic Start code is on `main` with the flag OFF; p6_1 and p6_3 stay in `supabase/pending/`, **not applied**.
+    Every PR below is a draft containing `dca2d79`:
+    - **#221:** reviewable corrections for two of the recorded gaps, data only: no heavy hamstring hinge on
+      consecutive sessions at 2–3 days, and home calves 2× at 5 days. The 4-day home calf gap is a separate
+      approved-session amendment (review §7), reported apart and needing separate authorization; the approved
+      4-day live schedule is unchanged. Nothing published.
+    - **#218:** refreshed, and the owner's Vercel metadata read-back is recorded (`SUPABASE_URL` Production-only
+      and sensitive; no `MM_ENVIRONMENT`, `MM_QA_PROJECT_REF` or `VERCEL_ENV` entries). Still gated on a protected
+      Preview check of the final head, the production compatibility gate, and the owner confirming the URL.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main

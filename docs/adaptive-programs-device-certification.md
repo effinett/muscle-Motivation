@@ -156,7 +156,8 @@ iOS Safari, the iOS PWA and the Android PWA.
   - malformed, out-of-bounds or inconsistent payloads (snapshot ↔ exercise ↔ target) write nothing;
   - set rows that differ from the target (a recommendation) are accepted within 1–20; the target stays the snapshot's;
 - `rep-range-flow.test.js` p6_3 cases (client retry and classification; storage disabled, full or dropped sends
-  nothing; a finished key after a lost answer needs an explicit restart).
+  nothing; a finished key after a lost answer needs an explicit restart; a created Start that was never shown keeps
+  its retry record until that same workout is on screen).
 
 **Device-only:** real radio loss and double taps. With p6_3 applied, also check that after a
 mid-Start loss and reconnect, reopening shows the one started workout (not "partly saved").
