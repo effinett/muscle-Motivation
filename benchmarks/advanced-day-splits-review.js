@@ -75,12 +75,12 @@ const CORRECTIONS = {
       { add: { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 } }],
     // Home calf work (none at any frequency before): dumbbell calf raises, both in the dumbbell+band pool.
     legs_a: [{ insertAfter: ['Standing Hip Abduction', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
-    legs_b: [{ insertAfter: ['Lateral Lunge', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+    legs_b: [{ insertAfter: ['Lateral Lunge', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, notes: 'Reps are per leg.', rest_sec: 45 }] }],
     // 2–3 day recovery (owner review 2026-12-18): Full B's single-leg RDL followed Full A's dumbbell RDL; a
     // hamstring walkout (no equipment) trains the hamstrings without a second hinge on a consecutive day.
     full_b: [{ replace: ['Single-Leg Romanian Deadlift', { name: 'Hamstring Walkout', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 60 }] },
       { insertAfter: ['Overhead Tricep Extension', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
-    full_c: [{ insertAfter: ['Rear Delt Fly', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+    full_c: [{ insertAfter: ['Rear Delt Fly', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, notes: 'Reps are per leg.', rest_sec: 45 }] }],
   },
 };
 
@@ -91,7 +91,7 @@ const APPROVED_AMENDMENTS = {
   advanced_home_strength: {
     // The approved 4-day home week has no calf work at all: one calf raise on each lower day (2× a week).
     lower_a: [{ insertAfter: ['Single-Leg Glute Bridge', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
-    lower_b: [{ insertAfter: ['Standing Hip Abduction', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+    lower_b: [{ insertAfter: ['Standing Hip Abduction', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, notes: 'Reps are per leg.', rest_sec: 45 }] }],
   },
 };
 
@@ -116,7 +116,8 @@ function applyOps(slug, key, exercises, byName, ops) {
   const make = (a) => {
     const e = byName[a.name];
     if (!e) throw new Error('not in the catalog: ' + a.name);
-    return { name: e.name, sets: a.sets, reps_low: a.reps_low, reps_high: a.reps_high, rest_sec: a.rest_sec, exercise_id: e.id };
+    // The stored Routine shape (routine-core.js): name · sets · reps_low · reps_high · notes · rest_sec · exercise_id.
+    return { name: e.name, sets: a.sets, reps_low: a.reps_low, reps_high: a.reps_high, notes: a.notes || '', rest_sec: a.rest_sec, exercise_id: e.id };
   };
   for (const op of ops) {
     if (op.set) list[at(op.set[0])].sets = op.set[1];

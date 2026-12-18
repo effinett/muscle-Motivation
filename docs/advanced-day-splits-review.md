@@ -230,3 +230,11 @@ With §6, this also makes 5-day home calves 3× (9 sets), because Lower A runs a
 If authorized, it would change what live 4-day members are prescribed. It would need its own guarded data
 migration for the two approved Routines (never an edit of an applied file) and its own approval to apply.
 History is unaffected.
+
+## 8. Migration plans (owner planning approval 2026-12-18) — PLANS ONLY, nothing drafted or applied
+
+- §6 → `docs/advanced-routines-s6-migration-plan.md`. 15 private split Routines, per-row before/after fingerprints.
+- §7 → `docs/advanced-routines-s7-migration-plan.md`. The two approved Home lower sessions, planned separately.
+
+Each needs its own approval at every step: SQL drafting, a read-only production read, apply, schedule activation,
+publication and certification. The 4-day Home chest-frequency finding stays recorded and unchanged.
