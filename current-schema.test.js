@@ -1,0 +1,80 @@
+/* current-schema.test.js — the schema snapshot never claims what is not applied (owner round 4 WP9).
+ * supabase/schema/current-schema.sql describes APPLIED production structure only. Everything under
+ * supabase/pending/ is unapplied and must never appear in it; every migration the snapshot cites must be an
+ * applied file in supabase/migrations/. Fidelity of the hand-added p5 section against the applied migration
+ * bytes is checked in disposable PostgreSQL by benchmarks/test-schema-snapshot-p5.sh (not part of npm test). */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = __dirname;
+const SNAP = fs.readFileSync(path.join(ROOT, 'supabase/schema/current-schema.sql'), 'utf8');
+const PENDING = path.join(ROOT, 'supabase/pending');
+const MIGRATIONS = fs.readdirSync(path.join(ROOT, 'supabase/migrations'));
+const pendingFiles = fs.readdirSync(PENDING).filter((f) => f.endsWith('.sql') && !/_recovery\.sql$/.test(f));
+const strip = (sql) => sql.replace(/--[^\n]*/g, '');
+const lowerSnap = strip(SNAP).toLowerCase();
+
+// Objects a pending forward migration creates: columns, functions, tables, policies, triggers, constraints.
+function createdBy(sql) {
+  const out = new Set();
+  const res = [
+    /add\s+column\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?/gi,
+    /create\s+(?:or\s+replace\s+)?function\s+(?:"?[a-z_]+"?\.)?"?([a-z_][a-z0-9_]*)"?/gi,
+    /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?[a-z_]+"?\.)?"?([a-z_][a-z0-9_]*)"?/gi,
+    /create\s+policy\s+"?([a-z_][a-z0-9_]*)"?/gi,
+    /create\s+trigger\s+"?([a-z_][a-z0-9_]*)"?/gi,
+    /add\s+constraint\s+"?([a-z_][a-z0-9_]*)"?/gi,
+  ];
+  for (const re of res) for (const m of strip(sql).matchAll(re)) out.add(m[1].toLowerCase());
+  return out;
+}
+
+// Names that pending work on open PRs creates (#203 p6_1–p6_3); listed so the rule holds before they land here.
+const OPEN_PR_PENDING = ['prescription', 'start_key', 'workouts_start_key_key', 'start_workout', 'workout_start_key_guard',
+  'workouts_start_key_guard', 'workout_prescription_valid', 'workout_prescription_immutable', 'movement_abilities'];
+
+test('no object created by a pending (unapplied) migration appears in the snapshot', () => {
+  assert.ok(pendingFiles.length > 0, 'pending folder read');
+  const hits = [];
+  for (const f of pendingFiles) {
+    for (const name of createdBy(fs.readFileSync(path.join(PENDING, f), 'utf8'))) {
+      if (new RegExp('\\b' + name + '\\b').test(lowerSnap)) hits.push(f + ': ' + name);
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('objects of pending work on open PRs (#203) are absent from the snapshot', () => {
+  const hits = OPEN_PR_PENDING.filter((n) => new RegExp('\\b' + n + '\\b').test(lowerSnap));
+  assert.deepEqual(hits, []);
+});
+
+test('the extractor really finds created objects (guards the guard)', () => {
+  const s = createdBy('ALTER TABLE public.x ADD COLUMN IF NOT EXISTS foo_bar int; CREATE OR REPLACE FUNCTION public.f1(); CREATE TABLE IF NOT EXISTS public.t1(); CREATE POLICY p1 ON x; CREATE TRIGGER tr1; ALTER TABLE x ADD CONSTRAINT c1 CHECK (true); -- CREATE TABLE commented_out');
+  assert.deepEqual([...s].sort(), ['c1', 'f1', 'foo_bar', 'p1', 't1', 'tr1']);
+});
+
+test('every migration the snapshot cites as applied is an applied file, never a pending one', () => {
+  const cited = [...new Set(SNAP.match(/\b2026\d{10}\b/g) || [])];
+  assert.ok(cited.length >= 3);
+  for (const ts of cited) {
+    assert.ok(MIGRATIONS.some((f) => f.startsWith(ts + '_')), ts + ' is not in supabase/migrations/');
+  }
+});
+
+test('the hand-added p5 section states its sources and does not claim to be a full dump', () => {
+  const i = SNAP.indexOf('-- ── Adaptive Programs phase 5 storage');
+  assert.ok(i > 0, 'section present');
+  const head = SNAP.slice(i, i + 1200);
+  assert.match(head, /NOT a full dump and NOT re-fingerprinted/);
+  assert.match(head, /exact applied migration text/);
+  assert.match(head, /OBSERVED privileges/);
+  // The section's DDL is the applied p5_3 policy text, byte for byte.
+  const p53 = fs.readFileSync(path.join(ROOT, 'supabase/migrations', MIGRATIONS.find((f) => /_p5_3_routine_read_policy\.sql$/.test(f))), 'utf8');
+  const alter = p53.slice(p53.indexOf('ALTER POLICY workout_templates_select'), p53.indexOf(';', p53.indexOf('ALTER POLICY workout_templates_select')) + 1);
+  const norm = (t) => t.replace(/\s+/g, ' ').trim();
+  assert.ok(norm(SNAP.slice(i)).includes(norm(alter)), 'p5_3 policy text copied verbatim');
+});
