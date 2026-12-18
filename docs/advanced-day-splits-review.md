@@ -50,6 +50,11 @@ How the tables are built:
 - **"current" at 2, 3, 5 and 6 days** is the live four-session rotation averaged per week.
 - **Session minutes** = sets × (40 s of work + prescribed rest). This is an estimate, not
   `workout-duration.js`.
+- **"corrected"** is the §6 proposal, applied in memory to the split Routines only.
+- **Shoulder table:** direct = sets whose primary target is the delts (presses, raises); rear = rear-delt
+  sets; indirect = 0.5 per set of horizontal pressing (the front delts share it), never from flyes.
+  "Hinge pairs" = sessions with a hamstring-primary hinge (deadlift, RDL) on consecutive days if the week
+  runs in order. That matters at 5–6 days; at 2–3 days a rest day sits between full-body sessions.
 
 ### advanced_muscle
 
@@ -57,14 +62,29 @@ How the tables are built:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2 | current | 5.5 (1×) | 8.5 (1×) | 4.5 (1×) | 6.5 (1×) | 4.5 (1×) | 5.5 (0.5×) | 5 (0.5×) | 5.8 (1×) | 3.5 (1×) | 3 (1×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 2 | proposed | 7 (2×) | 8.5 (2×) | 6 (2×) | 7 (2×) | 9 (2×) | 6.5 (0×) | 5.5 (1×) | 7 (1×) | – | 3 (1×) | 55/53 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+| 2 | corrected | 7 (2×) | 8.5 (2×) | 6 (2×) | 7 (2×) | 9 (2×) | 6.5 (0×) | 5.5 (1×) | 7 (1×) | 3 (1×) | 3 (1×) | 55/58 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 3 | current | 8.3 (1.5×) | 12.8 (1.5×) | 6.8 (1.5×) | 9.8 (1.5×) | 6.8 (1.5×) | 8.3 (0.75×) | 7.5 (0.75×) | 8.6 (1.5×) | 5.3 (1.5×) | 4.5 (1.5×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 3 | proposed | 10 (3×) | 14.5 (3×) | 9 (3×) | 10 (3×) | 9 (2×) | 11 (1×) | 8.5 (1×) | 8.5 (1×) | 3 (1×) | 4.5 (1×) | 55/53/46 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+| 3 | corrected | 10 (3×) | 14.5 (3×) | 9 (3×) | 10 (3×) | 9 (2×) | 11 (1×) | 8.5 (1×) | 8.5 (1×) | 6 (2×) | 4.5 (1×) | 55/58/46 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 4 | current | 11 (2×) | 17 (2×) | 9 (2×) | 13 (2×) | 9 (2×) | 11 (1×) | 10 (1×) | 11.5 (2×) | 7 (2×) | 6 (2×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 4 | proposed | 11 (2×) | 17 (2×) | 9 (2×) | 13 (2×) | 9 (2×) | 11 (1×) | 10 (1×) | 11.5 (2×) | 7 (2×) | 6 (2×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+| 4 | corrected | 11 (2×) | 17 (2×) | 9 (2×) | 13 (2×) | 9 (2×) | 11 (1×) | 10 (1×) | 11.5 (2×) | 7 (2×) | 6 (2×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 5 | current | 13.8 (2.5×) | 21.3 (2.5×) | 11.3 (2.5×) | 16.3 (2.5×) | 11.3 (2.5×) | 13.8 (1.25×) | 12.5 (1.25×) | 14.4 (2.5×) | 8.8 (2.5×) | 7.5 (2.5×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 5 | proposed | 12.5 (2×) | 18.5 (2×) | 16 (3×) | 17 (2×) | 9 (2×) | 11.5 (1×) | 13.5 (1×) | 16 (2×) | 8 (2×) | 6 (2×) | 50/46/41/34/45 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+| 5 | corrected | 15.5 (2×) | 18.5 (2×) | 13.5 (3×) | 17 (2×) | 12 (2×) | 13 (1×) | 11.5 (1×) | 15 (2×) | 8 (2×) | 6 (2×) | 50/46/38/30/53 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 6 | current | 16.5 (3×) | 25.5 (3×) | 13.5 (3×) | 19.5 (3×) | 13.5 (3×) | 16.5 (1.5×) | 15 (1.5×) | 17.3 (3×) | 10.5 (3×) | 9 (3×) | 50/46/43/39 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
 | 6 | proposed | 15.5 (2×) | 21.5 (2×) | 19 (4×) | 17 (2×) | 12 (3×) | 13 (1×) | 18.5 (2×) | 19.5 (2×) | 8 (2×) | 6 (2×) | 41/44/46/41/34/45 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+| 6 | corrected | 21.5 (2×) | 23 (2×) | 16.5 (4×) | 17 (2×) | 12 (2×) | 13 (1×) | 16 (2×) | 16.5 (2×) | 8 (2×) | 6 (2×) | 43/36/46/38/30/53 | Barbell, Bodyweight, Cable, Dumbbell, Machine |
+
+Shoulders, sets per week (direct presses/raises · rear delts · indirect from pressing at 0.5) and back-to-back hamstring hinge days:
+
+| days | proposed direct / rear / indirect | proposed hinge pairs | corrected direct / rear / indirect | corrected hinge pairs |
+|---|---|---|---|---|
+| 2 | 6 / 0 / 3.5 | 1 | 6 / 0 / 3.5 | 1 |
+| 3 | 9 / 0 / 5 | 1 | 9 / 0 / 5 | 1 |
+| 4 | 6 / 3 / 4 | 0 | 6 / 3 / 4 | 0 |
+| 5 | 13 / 3 / 5.5 | 0 | 9 / 3 / 7 | 0 |
+| 6 | 13 / 6 / 7 | 1 | 9 / 6 / 8.5 | 0 |
 
 ### advanced_home_strength
 
@@ -72,14 +92,32 @@ How the tables are built:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2 | current | 4.5 (0.5×) | 4.8 (1×) | 6.5 (1×) | 7 (1×) | 4.3 (1×) | 8.3 (1×) | 5 (1×) | 6.5 (1×) | – | 4.5 (1×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 2 | proposed | 7 (2×) | 8 (2×) | 7 (2×) | 7 (2×) | 7 (2×) | 7 (0×) | 7 (1×) | 8.5 (1×) | – | 4.5 (1×) | 41/40 | Band, Bodyweight, Dumbbell |
+| 2 | corrected | 7 (2×) | 8 (2×) | 7 (2×) | 7 (2×) | 7 (2×) | 7 (0×) | 7 (1×) | 8.5 (1×) | 3 (1×) | 4.5 (1×) | 41/44 | Band, Bodyweight, Dumbbell |
 | 3 | current | 6.8 (0.75×) | 7.1 (1.5×) | 9.8 (1.5×) | 10.5 (1.5×) | 6.4 (1.5×) | 12.4 (1.5×) | 7.5 (1.5×) | 9.8 (1.5×) | – | 6.8 (1.5×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 3 | proposed | 11 (3×) | 13.5 (3×) | 15 (3×) | 11 (3×) | 7 (2×) | 12 (1×) | 9 (1×) | 12 (1×) | – | 7.5 (2×) | 41/40/43 | Band, Bodyweight, Dumbbell |
+| 3 | corrected | 11 (3×) | 13.5 (3×) | 15 (3×) | 11 (3×) | 7 (2×) | 12 (1×) | 9 (1×) | 12 (1×) | 6 (2×) | 7.5 (2×) | 41/44/48 | Band, Bodyweight, Dumbbell |
 | 4 | current | 9 (1×) | 9.5 (2×) | 13 (2×) | 14 (2×) | 8.5 (2×) | 16.5 (2×) | 10 (2×) | 13 (2×) | – | 9 (2×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 4 | proposed | 9 (1×) | 9.5 (2×) | 13 (2×) | 14 (2×) | 8.5 (2×) | 16.5 (2×) | 10 (2×) | 13 (2×) | – | 9 (2×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
+| 4 | corrected | 9 (1×) | 9.5 (2×) | 13 (2×) | 14 (2×) | 8.5 (2×) | 16.5 (2×) | 10 (2×) | 13 (2×) | – | 9 (2×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 5 | current | 11.3 (1.25×) | 11.9 (2.5×) | 16.3 (2.5×) | 17.5 (2.5×) | 10.6 (2.5×) | 20.6 (2.5×) | 12.5 (2.5×) | 16.3 (2.5×) | – | 11.3 (2.5×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 5 | proposed | 13 (2×) | 16 (2×) | 24 (3×) | 17 (2×) | 9 (2×) | 19 (2×) | 12 (2×) | 15 (2×) | – | 10.5 (2×) | 34/29/33/28/34 | Band, Bodyweight, Dumbbell |
+| 5 | corrected | 16 (2×) | 15 (2×) | 17 (3×) | 17 (2×) | 9 (2×) | 19 (2×) | 10 (2×) | 13.5 (2×) | 3 (1×) | 10.5 (2×) | 34/29/30/22/39 | Band, Bodyweight, Dumbbell |
 | 6 | current | 13.5 (1.5×) | 14.3 (3×) | 19.5 (3×) | 21 (3×) | 12.8 (3×) | 24.8 (3×) | 15 (3×) | 19.5 (3×) | – | 13.5 (3×) | 34/29/34/32 | Band, Bodyweight, Dumbbell |
 | 6 | proposed | 13 (2×) | 24.5 (2×) | 35 (4×) | 17 (2×) | 10 (2×) | 22.5 (2×) | 16 (2×) | 19 (2×) | – | 9 (2×) | 35/35/37/33/28/34 | Band, Bodyweight, Dumbbell |
+| 6 | corrected | 19 (2×) | 22 (2×) | 24 (4×) | 17 (2×) | 10 (2×) | 22.5 (2×) | 12 (2×) | 17 (2×) | 6 (2×) | 9 (2×) | 36/28/41/30/22/39 | Band, Bodyweight, Dumbbell |
+
+Shoulders, sets per week (direct presses/raises · rear delts · indirect from pressing at 0.5) and back-to-back hamstring hinge days:
+
+| days | proposed direct / rear / indirect | proposed hinge pairs | corrected direct / rear / indirect | corrected hinge pairs |
+|---|---|---|---|---|
+| 2 | 7 / 0 / 3.5 | 1 | 7 / 0 / 3.5 | 1 |
+| 3 | 10 / 3 / 5.5 | 1 | 10 / 3 / 5.5 | 1 |
+| 4 | 10 / 3 / 3.5 | 0 | 10 / 3 / 3.5 | 0 |
+| 5 | 12 / 10 / 5.5 | 0 | 7 / 8 / 5.5 | 0 |
+| 6 | 20 / 13 / 5.5 | 0 | 14 / 8 / 7 | 0 |
+
+unknown exercises: none
+split Routine visibility: private (18 Routines)
 
 
 ### Assessment
@@ -111,8 +149,9 @@ How the tables are built:
 
 ## 5. Activation sequence (each step needs the owner's approval)
 
-1. Owner fitness sign-off on §3, including the shoulder and arm volume findings. If any Routine
-   changes, prepare a guarded data migration that edits only the private split Routines.
+1. Owner fitness sign-off on §3 and the §6 correction proposal. If approved, prepare a guarded data
+   migration that edits only the private split Routines named in §6. It must never edit an applied
+   migration file or the four approved sessions.
 2. Get the read-only production check (§2).
 3. Write a guarded publish migration for the Advanced Muscle split Routines. Advanced Home Strength
    stays a hidden draft until its own publish. The REPLAY and fingerprint pattern is the same as
@@ -121,3 +160,42 @@ How the tables are built:
    `advanced-day-splits.test.js` to pin the new live map. The activation guard then passes because
    the publish migration exists.
 5. Copy for the remap (§4) and a QA pass at 2, 3, 5 and 6 days on a synthetic account.
+
+## 6. Correction proposal (owner corrections 2026-12-17) — synthetic, reviewable, NOT applied
+
+`CORRECTIONS` in `benchmarks/advanced-day-splits-review.js` is data. The review applies it in memory to the
+private split Routines and reports the "corrected" rows above. Nothing is written, published or scheduled.
+No applied migration and no approved session changes. `schedules.js` is unchanged. Every new row is an
+existing catalog exercise, found by name with its catalog id.
+
+| Program · session | Change | Why |
+|---|---|---|
+| Advanced Muscle · Pull A | Conventional Deadlift 3 → Seated Cable Row 3×8–12; Hammer Curl 2 removed | **Recovery:** the deadlift sat the day before Legs A's Romanian deadlift at 6 days. **Arms:** rows already load biceps |
+| Advanced Muscle · Legs B | + Romanian Deadlift 3×8–10 after Hip Thrust | Hamstrings keep two hinge days a week, three days apart (12 weighted sets, 2×) |
+| Advanced Muscle · Push A | Rope Pushdown 2 → Pec Deck 3×10–15 | **Arm/chest balance:** at 6 days biceps 18.5 and triceps 19.5 exceeded chest 15.5; now chest 21.5, biceps 16, triceps 16.5 |
+| Advanced Muscle · Push B | Machine Shoulder Press 3 → Machine Chest Press 3×8–12; Lateral Raise 4 → 3; Overhead Cable Triceps Extension 3 → 2 | **Direct shoulder work** at 5–6 days: 13 → 9 sets. The front delts still get 7–8.5 indirect sets from pressing |
+| Advanced Muscle · Pull B | Cable Curl 2 removed | Arm volume |
+| Advanced Muscle · Full B | + Standing Calf Raise 3×10–15 | **2–3 day coverage:** calves at 2 days (none before) and twice a week at 3 days; Full B is 58 min |
+| Home · Push A | Lateral Raise 4 → 3; Triceps Kickback 2 → Dumbbell Floor Press 3×8–12 | Shoulders 24 / 35 weighted sets at 5 / 6 days → 17 / 24 (direct 12 / 20 → 7 / 14). Chest takes the freed sets (13 → 19 at 6 days) |
+| Home · Push B | Arnold Press 3 → Dumbbell Fly 3×10–15; Front Raise 2 removed | Pike push-up already presses overhead. Front raises duplicate indirect front-delt work |
+| Home · Pull A | Band Pull-Apart 3 and Hammer Curl 2 removed | Rear delts were 13 sets a week at 6 days; now 8, still on both pull days |
+| Home · Pull B | Band Pull-Apart 4 → 2; Band Bicep Curl 2 removed | Same |
+| Home · Legs A / Legs B | + Standing Dumbbell Calf Raise 3×12–20 / + Single-Leg Dumbbell Calf Raise 3×10–15 | **Home calf work:** none at any frequency before; now 6 sets, 2× a week at 6 days |
+| Home · Full B / Full C | + Standing Dumbbell Calf Raise 3 / + Single-Leg Dumbbell Calf Raise 3 | Calves at 2 days (1×) and 3 days (2×); sessions 44 and 48 min |
+
+**Tested** (`advanced-day-splits.test.js`):
+- data only, with the approved sessions and the 4-day week unchanged;
+- catalog ids, and equipment for home;
+- direct shoulder volume lower at 5–6 days, with rear delts still trained;
+- chest ≥ each arm at 5–6 days;
+- no back-to-back hamstring hinge at 5–6 days;
+- home calves at 2, 3 and 6 days;
+- the coverage floor, and every session ≤ 60 min.
+
+**Recorded, not changed:**
+- At 5 days, home calves come only from Legs B (1×), because Lower A is an approved session.
+- The approved 4-day home week has no calves and trains chest once.
+- At 2–3 days, full-body sessions with a hinge run back to back only if the member trains on consecutive days.
+
+Each of these is an owner call for a separate change. The home calf raises are already in the dumbbell
+pool (`exercise-requirements.js`).

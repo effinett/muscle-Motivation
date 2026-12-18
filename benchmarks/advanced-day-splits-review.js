@@ -2,7 +2,12 @@
  * Strength day splits (#143, migration 20261125200034) against today's four-session rotation (20261118005437).
  * Reads ONLY the two applied migration files and the exercise fixture catalog (synthetic, in-repo). No database.
  *   node benchmarks/advanced-day-splits-review.js          → markdown tables
- *   require(...).analyse()                                  → data (used by advanced-day-splits.test.js) */
+ *   require(...).analyse()                                  → data (used by advanced-day-splits.test.js)
+ *
+ * CORRECTIONS (owner corrections 2026-12-17) is a SYNTHETIC, REVIEWABLE PROPOSAL: edits to the private split
+ * Routines only, expressed as data and applied here in memory. Nothing is written, published or scheduled, no
+ * applied migration is edited, and the four approved Upper/Lower sessions are never touched. A data migration
+ * implementing it needs the owner's fitness sign-off and its own approval. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +26,73 @@ const GROUP = { 'Upper Chest': 'Chest', Lats: 'Back', 'Upper Back': 'Back', 'Low
   'Front Delts': 'Shoulders', 'Side Delts': 'Shoulders', Abs: 'Core', Obliques: 'Core', Forearms: 'Biceps', Adductors: 'Quads', Abductors: 'Glutes' };
 const group = (m) => GROUP[m] || m;
 const WORK_SEC = 40;   // average time under load per set, for the duration estimate only
+const APPROVED = ['upper_a', 'lower_a', 'upper_b', 'lower_b'];   // the four approved sessions: never corrected here
+// Shoulder volume, counted the way a coach separates it: direct (presses and raises that target the delts),
+// rear-delt work, and indirect front-delt work from horizontal pressing (0.5 per set by convention, never from
+// flyes or isolation).
+const DIRECT_DELTS = ['Shoulders', 'Front Delts', 'Side Delts'];
+const PRESS_PRIMARY = ['Chest', 'Upper Chest', 'Triceps'];
+
+// The proposal. Ops apply in order to a copy of the split Routine:
+//   { set: [name, sets] } · { remove: name } · { replace: [name, add] } · { add: add } · { insertAfter: [name, add] }
+// where add = { name, sets, reps_low, reps_high, rest_sec } and the exercise id comes from the catalog by name.
+const CORRECTIONS = {
+  advanced_muscle: {
+    // Recovery at 5–6 days: the conventional deadlift on Pull A sat the day before Legs A's Romanian deadlift
+    // (two heavy hamstring hinges on consecutive days). Pull A rows instead; Legs B gains the second hinge, so
+    // hamstrings keep 2 hinge days a week, three days apart.
+    pull_a: [{ replace: ['Conventional Deadlift', { name: 'Seated Cable Row', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 }] },
+      { remove: 'Hammer Curl' }],                                   // arm volume: rows already train biceps
+    pull_b: [{ remove: 'Cable Curl' }],
+    legs_b: [{ insertAfter: ['Hip Thrust', { name: 'Romanian Deadlift', sets: 3, reps_low: 8, reps_high: 10, rest_sec: 120 }] }],
+    // Arm/chest balance at 6 days: one triceps finisher less, one chest movement more.
+    push_a: [{ replace: ['Rope Pushdown', { name: 'Pec Deck', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 60 }] }],
+    // Direct shoulder volume: Push B already presses 7 sets for chest/triceps the front delts share; the
+    // machine shoulder press becomes a chest press and the raise drops to 3 sets.
+    push_b: [{ replace: ['Machine Shoulder Press', { name: 'Machine Chest Press', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 }] },
+      { set: ['Lateral Raise', 3] }, { set: ['Overhead Cable Triceps Extension', 2] }],
+    // 2–3 day coverage: calves trained at 2 days (Full B), and twice a week at 3 days (with Full C).
+    full_b: [{ insertAfter: ['Leg Curl', { name: 'Standing Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 60 }] }],
+  },
+  advanced_home_strength: {
+    // Shoulders reached 24 (5 days) and 35 (6 days) weighted sets, 4× a week: one vertical press and the front
+    // raise leave Push B, the raise and the pull-aparts are trimmed. Chest takes the freed sets.
+    push_a: [{ set: ['Lateral Raise', 3] },
+      { replace: ['Triceps Kickback', { name: 'Dumbbell Floor Press', sets: 3, reps_low: 8, reps_high: 12, rest_sec: 75 }] }],
+    push_b: [{ replace: ['Arnold Press', { name: 'Dumbbell Fly', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 60 }] },
+      { remove: 'Front Raise' }],
+    // Rear delts had 13 sets a week at 6 days from two pull-aparts and two rear-delt flyes: one of each per day.
+    pull_a: [{ remove: 'Band Pull-Apart' }, { remove: 'Hammer Curl' }],
+    pull_b: [{ set: ['Band Pull-Apart', 2] }, { remove: 'Band Bicep Curl' }],
+    // Home calf work (none at any frequency before): dumbbell calf raises, both in the dumbbell+band pool.
+    legs_a: [{ insertAfter: ['Standing Hip Abduction', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
+    legs_b: [{ insertAfter: ['Lateral Lunge', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+    full_b: [{ insertAfter: ['Overhead Tricep Extension', { name: 'Standing Dumbbell Calf Raise', sets: 3, reps_low: 12, reps_high: 20, rest_sec: 45 }] }],
+    full_c: [{ insertAfter: ['Rear Delt Fly', { name: 'Single-Leg Dumbbell Calf Raise', sets: 3, reps_low: 10, reps_high: 15, rest_sec: 45 }] }],
+  },
+};
+
+function applyCorrections(slug, key, exercises, byName) {
+  const ops = (CORRECTIONS[slug] || {})[key];
+  if (!ops) return exercises;
+  if (APPROVED.includes(key)) throw new Error(slug + ': ' + key + ' is an approved session and is never corrected here');
+  const list = exercises.map((x) => Object.assign({}, x));
+  const at = (name) => { const i = list.findIndex((x) => x.name === name); if (i < 0) throw new Error(slug + ':' + key + ': no ' + name); return i; };
+  const make = (a) => {
+    const e = byName[a.name];
+    if (!e) throw new Error('not in the catalog: ' + a.name);
+    return { name: e.name, sets: a.sets, reps_low: a.reps_low, reps_high: a.reps_high, rest_sec: a.rest_sec, exercise_id: e.id };
+  };
+  for (const op of ops) {
+    if (op.set) list[at(op.set[0])].sets = op.set[1];
+    else if (op.remove) list.splice(at(op.remove), 1);
+    else if (op.replace) list.splice(at(op.replace[0]), 1, make(op.replace[1]));
+    else if (op.insertAfter) list.splice(at(op.insertAfter[0]) + 1, 0, make(op.insertAfter[1]));
+    else if (op.add) list.push(make(op.add));
+    else throw new Error('unknown op');
+  }
+  return list;
+}
 
 function parse(file) {
   const sql = fs.readFileSync(path.join(MIG, file), 'utf8');
@@ -45,14 +117,20 @@ function analyse() {
   const routines = Object.assign({}, a.routines, b.routines);
   const links = a.links.concat(b.links);
   const byId = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id, e]));
+  const byName = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.name, e]));
   const out = { programs: {}, unknownExercises: [], splitVisibility: b.vis };
   for (const [slug, pid] of Object.entries(PROGRAMS)) {
     const sessions = {};
     links.filter((l) => l.program === pid).forEach((l) => { sessions[l.session_key] = { routine: l.routine, ...routines[l.routine] }; });
-    const week = (keys) => {
+    const corrected = {};
+    Object.entries(sessions).forEach(([k, v]) => { corrected[k] = Object.assign({}, v, { exercises: applyCorrections(slug, k, v.exercises, byName) }); });
+    const week = (keys, set) => {
+      const pool = set || sessions;
       const sets = {}, freq = {}, minutes = [], equipment = new Set();
+      const delts = { direct: 0, rear: 0, indirect: 0 };
+      const hinge = [];
       keys.forEach((k) => {
-        const s = sessions[k];
+        const s = pool[k];
         if (!s) throw new Error(slug + ': no session ' + k);
         const hit = new Set();
         let sec = 0;
@@ -64,11 +142,19 @@ function analyse() {
           [...new Set((e.secondary_muscles || []).map(group))].filter((m) => m !== group(e.primary_muscle)).forEach((m) => { sets[m] = (sets[m] || 0) + x.sets * 0.5; });
           hit.add(group(e.primary_muscle));
           sec += x.sets * (WORK_SEC + (x.rest_sec || 90));
+          if (DIRECT_DELTS.includes(e.primary_muscle)) delts.direct += x.sets;
+          else if (e.primary_muscle === 'Rear Delts') delts.rear += x.sets;
+          else if (e.movement_pattern === 'horizontal_push' && PRESS_PRIMARY.includes(e.primary_muscle)) delts.indirect += x.sets * 0.5;
         });
         hit.forEach((m) => { freq[m] = (freq[m] || 0) + 1; });
         minutes.push(Math.round(sec / 60));
+        // A hamstring-primary hinge (deadlift, RDL): the heavy lower-back/hamstring stress that needs a day between.
+        hinge.push(s.exercises.some((x) => { const e = byId[x.exercise_id]; return e && e.movement_pattern === 'hinge' && e.primary_muscle === 'Hamstrings'; }));
       });
-      return { sets, freq, minutes, equipment: [...equipment].sort() };
+      // Back-to-back hinge days if the sessions run on consecutive days (as they must at 5–6 days a week).
+      let backToBack = 0;
+      for (let i = 0; i + 1 < hinge.length; i++) if (hinge[i] && hinge[i + 1]) backToBack++;
+      return { sets, freq, minutes, equipment: [...equipment].sort(), delts, backToBack };
     };
     // The current rotation at d days covers 4 sessions over 4/d weeks: report the average week.
     const avg = (keys, d) => {
@@ -76,12 +162,15 @@ function analyse() {
       const scale = d / keys.length;
       const s = {}; Object.entries(cycle.sets).forEach(([m, v]) => { s[m] = +(v * scale).toFixed(1); });
       const f = {}; Object.entries(cycle.freq).forEach(([m, v]) => { f[m] = +(v * scale).toFixed(2); });
-      return { sets: s, freq: f, minutes: cycle.minutes, equipment: cycle.equipment };
+      return { sets: s, freq: f, minutes: cycle.minutes, equipment: cycle.equipment, delts: cycle.delts, backToBack: cycle.backToBack };
     };
-    out.programs[slug] = { sessions: Object.keys(sessions).sort(), current: {}, proposed: {} };
+    out.programs[slug] = { sessions: Object.keys(sessions).sort(), current: {}, proposed: {}, corrected: {},
+      correctedSessions: Object.fromEntries(Object.keys(CORRECTIONS[slug] || {}).map((k) => [k, corrected[k].exercises])),
+      originalSessions: Object.fromEntries(Object.keys(sessions).map((k) => [k, sessions[k].exercises])) };
     DAYS.forEach((d) => {
       out.programs[slug].current[d] = avg(CURRENT[d], d);
       out.programs[slug].proposed[d] = week(PROPOSED[d]);
+      out.programs[slug].corrected[d] = week(PROPOSED[d], corrected);
     });
   }
   return out;
@@ -94,13 +183,21 @@ if (require.main === module) {
     console.log('\n### ' + slug + '\n');
     console.log('| days | plan | ' + MUSCLES.join(' | ') + ' | session min | equipment |');
     console.log('|' + '---|'.repeat(MUSCLES.length + 4));
-    DAYS.forEach((d) => ['current', 'proposed'].forEach((k) => {
+    DAYS.forEach((d) => ['current', 'proposed', 'corrected'].forEach((k) => {
       const w = p[k][d];
       const cell = (m) => (w.sets[m] ? w.sets[m] + ' (' + (w.freq[m] || 0) + '×)' : '–');
       console.log('| ' + d + ' | ' + k + ' | ' + MUSCLES.map(cell).join(' | ') + ' | ' + w.minutes.join('/') + ' | ' + w.equipment.join(', ') + ' |');
     }));
+    console.log('\nShoulders, sets per week (direct presses/raises · rear delts · indirect from pressing at 0.5) and back-to-back hamstring hinge days:\n');
+    console.log('| days | proposed direct / rear / indirect | proposed hinge pairs | corrected direct / rear / indirect | corrected hinge pairs |');
+    console.log('|---|---|---|---|---|');
+    DAYS.forEach((d) => {
+      const a = p.proposed[d], c = p.corrected[d];
+      console.log('| ' + d + ' | ' + a.delts.direct + ' / ' + a.delts.rear + ' / ' + a.delts.indirect + ' | ' + a.backToBack + ' | '
+        + c.delts.direct + ' / ' + c.delts.rear + ' / ' + c.delts.indirect + ' | ' + c.backToBack + ' |');
+    });
   }
   console.log('\nunknown exercises:', r.unknownExercises.length ? [...new Set(r.unknownExercises)].join('; ') : 'none');
   console.log('split Routine visibility:', [...new Set(Object.values(r.splitVisibility))].join(','), '(' + Object.keys(r.splitVisibility).length + ' Routines)');
 }
-module.exports = { analyse, group, PROPOSED, CURRENT, PROGRAMS, DAYS };
+module.exports = { analyse, group, applyCorrections, CORRECTIONS, APPROVED, PROPOSED, CURRENT, PROGRAMS, DAYS };

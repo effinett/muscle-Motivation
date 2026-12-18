@@ -91,3 +91,89 @@ test('Advanced Home Strength keeps its Home Setup promise: dumbbells, bands and 
   const p = review.programs.advanced_home_strength;
   for (const d of R.DAYS) assert.deepEqual(p.proposed[d].equipment.filter((e) => !['Band', 'Bodyweight', 'Dumbbell'].includes(e)), [], String(d));
 });
+
+/* ── Correction proposal (owner corrections 2026-12-17): synthetic, reviewable, applied in memory only ── */
+
+test('corrections: data only — no applied migration, schedule or approved session is changed', () => {
+  // Applied migrations are byte-identical to main (the review reads them; it never writes).
+  const { execFileSync } = require('node:child_process');
+  let changed = '';
+  try { changed = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', 'supabase/migrations', 'schedules.js'], { encoding: 'utf8' }); } catch (e) { changed = ''; }
+  assert.equal(changed.trim(), '', 'no applied migration or schedules.js change on this branch');
+  for (const slug of Object.keys(R.CORRECTIONS)) {
+    for (const k of Object.keys(R.CORRECTIONS[slug])) assert.ok(!R.APPROVED.includes(k) && SPLIT_KEYS.includes(k), slug + ':' + k + ' is a private split session');
+    // The approved four sessions are exactly as applied, so 4 days is unchanged.
+    assert.equal(JSON.stringify(review.programs[slug].corrected[4]), JSON.stringify(review.programs[slug].proposed[4]), slug);
+  }
+  R.CORRECTIONS.__probe = { upper_a: [] };
+  try { assert.throws(() => R.applyCorrections('__probe', 'upper_a', [], {}), /never corrected/); } finally { delete R.CORRECTIONS.__probe; }
+});
+
+test('corrections: every changed exercise is a catalog row with its id, and home stays dumbbells, bands and bodyweight', () => {
+  const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+  const byId = Object.fromEntries(EXERCISE_CATALOG.map((e) => [e.id, e]));
+  for (const [slug, p] of Object.entries(review.programs)) {
+    for (const [k, list] of Object.entries(p.correctedSessions)) {
+      for (const x of list) {
+        const e = byId[x.exercise_id];
+        assert.ok(e && e.name === x.name, slug + ':' + k + ':' + x.name);
+        assert.ok(Number.isInteger(x.sets) && x.sets >= 2 && x.sets <= 4, x.name + ' sets');
+        assert.ok(x.reps_low >= 1 && x.reps_high >= x.reps_low, x.name + ' reps');
+      }
+      assert.equal(new Set(list.map((x) => x.exercise_id)).size, list.length, slug + ':' + k + ' has no duplicate exercise');
+    }
+  }
+  for (const d of R.DAYS) assert.deepEqual(review.programs.advanced_home_strength.corrected[d].equipment.filter((e) => !['Band', 'Bodyweight', 'Dumbbell'].includes(e)), [], String(d));
+});
+
+test('corrections: shoulder volume — direct work is trimmed where it stacked, rear delts stay trained, indirect is reported', () => {
+  const m = review.programs.advanced_muscle, h = review.programs.advanced_home_strength;
+  for (const d of [5, 6]) {
+    assert.ok(m.corrected[d].delts.direct < m.proposed[d].delts.direct, 'Advanced Muscle ' + d + ': less direct delt work');
+    assert.ok(h.corrected[d].delts.direct < h.proposed[d].delts.direct, 'Home ' + d + ': less direct delt work');
+    for (const p of [m, h]) {
+      assert.ok(p.corrected[d].delts.rear >= 3, 'rear delts still trained at ' + d);
+      assert.ok(p.corrected[d].delts.indirect > 0);
+    }
+  }
+  // Home shoulders: 24 / 35 weighted sets at 5 / 6 days before; now at most 18 and 25.
+  assert.ok(h.corrected[5].sets.Shoulders <= 18 && h.corrected[6].sets.Shoulders <= 25, JSON.stringify([h.corrected[5].sets.Shoulders, h.corrected[6].sets.Shoulders]));
+});
+
+test('corrections: arm/chest balance — at 5–6 days chest volume is at least each arm\'s', () => {
+  for (const [slug, p] of Object.entries(review.programs)) {
+    for (const d of [5, 6]) {
+      const w = p.corrected[d].sets;
+      assert.ok(w.Chest >= w.Biceps && w.Chest >= w.Triceps, slug + ' ' + d + ': ' + JSON.stringify([w.Chest, w.Biceps, w.Triceps]));
+    }
+  }
+  // It was the other way round in #143's proposal for Advanced Muscle at 6 days.
+  const before = review.programs.advanced_muscle.proposed[6].sets;
+  assert.ok(before.Biceps > before.Chest && before.Triceps > before.Chest);
+});
+
+test('corrections: recovery — no hamstring hinge on consecutive days at 5–6 days; hamstrings keep two hinge days', () => {
+  for (const [slug, p] of Object.entries(review.programs)) {
+    for (const d of [5, 6]) assert.equal(p.corrected[d].backToBack, 0, slug + ' ' + d);
+    assert.ok((p.corrected[6].freq.Hamstrings || 0) >= 2, slug);
+    assert.ok(p.corrected[6].sets.Hamstrings >= p.proposed[6].sets.Hamstrings - 0.5, slug + ': hamstring volume kept');
+  }
+  assert.equal(review.programs.advanced_muscle.proposed[6].backToBack, 1, 'the deadlift sat the day before Romanian deadlifts');
+});
+
+test('corrections: home calf work and 2–3 day coverage', () => {
+  const h = review.programs.advanced_home_strength, m = review.programs.advanced_muscle;
+  for (const d of [2, 3, 6]) assert.ok((h.corrected[d].sets.Calves || 0) >= 3, 'home calves at ' + d + ' days');
+  for (const d of [3, 6]) assert.ok((h.corrected[d].freq.Calves || 0) >= 2, 'home calves twice a week at ' + d);
+  assert.ok((m.corrected[2].sets.Calves || 0) >= 3, 'Advanced Muscle calves at 2 days');
+  assert.ok((m.corrected[3].freq.Calves || 0) >= 2, 'Advanced Muscle calves twice a week at 3 days');
+  // The coverage floor still holds after every correction, and sessions stay under an hour.
+  for (const p of [h, m]) {
+    for (const d of [2, 3, 5, 6]) {
+      ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings'].forEach((g) => assert.ok((p.corrected[d].freq[g] || 0) >= 2, d + ' ' + g));
+      p.corrected[d].minutes.forEach((min) => assert.ok(min <= 60, d + ': ' + min + ' min'));
+    }
+  }
+  // Recorded, not changed: 5-day home calves come only from Legs B, because Lower A is an approved session.
+  assert.equal(h.corrected[5].freq.Calves, 1);
+});
