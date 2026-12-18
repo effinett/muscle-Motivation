@@ -230,8 +230,12 @@ test('it agrees with the relationship graph it builds on', () => {
 test('reviewed variant details: a family that uses emphasis lists every member; every key is a real exercise', () => {
   const norm = (n) => EX.normalizeExerciseName(n);
   const rows = new Map(C.map((e) => [norm(e.name), e]));
+  // Catalog release 4 (DRAFT, not applied) ships its name-keyed details before its rows. Only the
+  // reviewed draft rows may be absent from the catalog, and only while they are absent.
+  const draft = new Map(require('./benchmarks/home-catalog-additions-4.js').ROWS.map((e) => [norm(e.name), e]));
+  draft.forEach((_, k) => assert.ok(!rows.has(k), k + ' is already in the catalog: drop the draft exception'));
   Object.keys(EX.VARIANT_DETAIL_BY_NAME).concat(Object.keys(EX.INTENT_BY_NAME))
-    .forEach((k) => assert.ok(rows.has(k), k + ' is not in the catalog'));
+    .forEach((k) => assert.ok(rows.has(k) || draft.has(k), k + ' is not in the catalog'));
   const fams = new Set(Object.keys(EX.VARIANT_DETAIL_BY_NAME).filter((k) => EX.VARIANT_DETAIL_BY_NAME[k].emphasis)
     .map((k) => EX.getExerciseFamily(rows.get(k))));
   assert.deepStrictEqual([...fams].sort(), ['deadlift', 'leg-curl', 'lunge', 'pull-up']);

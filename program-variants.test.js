@@ -59,14 +59,26 @@ test('the four test configurations nest A ⊂ B ⊂ C ⊂ D, C is the reference 
 
 // ── Per-exercise requirements (R5) ─────────────────────────────────────────
 
+// Catalog release 4 (DRAFT, not applied) ships its requirement rows before its catalog rows. Only the
+// reviewed draft rows may be absent from the catalog, exactly the reviewed entries, and only while absent.
+const R4 = require('./benchmarks/home-catalog-additions-4.js');
+const DRAFT_4 = Object.fromEntries(R4.ROWS.map((r) => [r.id, r]));
+test('release 4 draft requirement rows are exactly the reviewed ones and not yet in the catalog', () => {
+  R4.ROWS.forEach((r) => assert.ok(!CATALOG[r.id], r.name + ' is already in the catalog: drop the draft exception'));
+  const inTable = Object.keys(PV.REQUIREMENTS).filter((k) => DRAFT_4[k]).sort();
+  assert.deepStrictEqual(inTable, Object.keys(R4.REQUIREMENT_ADDITIONS).sort());
+  inTable.forEach((k) => assert.deepStrictEqual(PV.REQUIREMENTS[k], R4.REQUIREMENT_ADDITIONS[k]));
+});
+
 test('requirement table: real catalog ids, known items, never duplicates the equipment-free allowlist', () => {
   const free = new Set(EF.EQUIPMENT_FREE_EXERCISE_IDS);
   for (const [exId, anyOf] of Object.entries(PV.REQUIREMENTS)) {
-    assert.ok(CATALOG[exId], 'unknown exercise ' + exId);
-    assert.ok(!free.has(exId), CATALOG[exId].name + ' is equipment-free; it needs no requirement row');
+    const ex = CATALOG[exId] || DRAFT_4[exId];
+    assert.ok(ex, 'unknown exercise ' + exId);
+    assert.ok(!free.has(exId), ex.name + ' is equipment-free; it needs no requirement row');
     assert.ok(anyOf.length > 0);
     for (const allOf of anyOf) {
-      assert.ok(allOf.length > 0, CATALOG[exId].name + ' has an empty requirement');
+      assert.ok(allOf.length > 0, ex.name + ' has an empty requirement');
       for (const item of allOf) assert.ok(PV.ITEMS.includes(item), item);
     }
   }
@@ -91,7 +103,7 @@ test('canPerform fails closed and follows what the person owns', () => {
 
 test('bodyweight setup is genuinely equipment-free, whatever the person owns (R7)', () => {
   for (const exId of Object.keys(PV.REQUIREMENTS)) {
-    assert.strictEqual(PV.allowedInSetup(exId, 'bodyweight', 'full_gym'), false, CATALOG[exId].name);
+    assert.strictEqual(PV.allowedInSetup(exId, 'bodyweight', 'full_gym'), false, (CATALOG[exId] || DRAFT_4[exId]).name);
   }
   for (const exId of EF.EQUIPMENT_FREE_EXERCISE_IDS) {
     assert.strictEqual(PV.allowedInSetup(exId, 'bodyweight', []), true);
