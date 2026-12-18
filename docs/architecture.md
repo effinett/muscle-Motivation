@@ -1019,8 +1019,9 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   production hosts when `MMAppConfig` is absent (pinned equal by `app-config.test.js`).
 - **Server:** every `/api` route's first statement is `allowRoute(res, capability)`. Every state needs explicit
   deployment identity (owner correction 2026-12-17): production is `VERCEL_ENV=production` exactly, with a configured
-  `SUPABASE_URL` pinned to the verified production endpoint (`PRODUCTION_URL`, equal to the live app's public config;
-  any other host is refused, owner correction 2026-12-18) and no service-role key whose decoded `ref` claim names
+  `SUPABASE_URL` pinned to the verified production endpoint (`PRODUCTION_URL`, equal to the live app's public config),
+  compared as an exact string with one optional trailing `/` (`exactEndpoint`: no URL parsing, so `:443`, case,
+  whitespace, `?`, `#` and dot segments are refused; QA uses the same rule; owner corrections 2026-12-18) and no service-role key whose decoded `ref` claim names
   another project; `qa` is a Preview/Development deployment with `MM_ENVIRONMENT=qa` and a complete, consistent QA
   credential identity (`MM_QA_PROJECT_REF` = the URL's project = the service-role key's decoded `ref` claim; no
   production-only secret; no production site). Decoded claims are a consistency check against a mis-pasted key,

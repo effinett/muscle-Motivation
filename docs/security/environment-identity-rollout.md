@@ -53,11 +53,17 @@ on the check below, and not on a configuration screen alone.
 
    The log names variables only, never values.
 3. **Production endpoint equals the pin.** Since the 2026-12-18 correction, a production deployment runs
-   only when its `SUPABASE_URL` is exactly `https://igzvphmhyrdjjvzbxnuh.supabase.co` (a trailing `/` is
-   allowed; any other host, custom domain, path or port answers 503 everywhere). The owner confirms in the
+   only when its `SUPABASE_URL` is exactly `https://igzvphmhyrdjjvzbxnuh.supabase.co`, character for
+   character (one trailing `/` is allowed; any other host, custom domain, path, port — **including an
+   explicit `:443`** — letter case, query, fragment or whitespace answers 503 everywhere; proposed
+   2026-12-18, see `docs/security/production-compatibility-probe.md`). The owner confirms in the
    Vercel screen that the Production value is that URL, without copying it anywhere. The service-role key's
    decoded `ref` claim, if it is JWT-format, must be that project; this is a consistency check on an
    unverified claim, not proof of the key's origin.
+3a. **Production compatibility probe (proposed 2026-12-18; needs its own authorization).** A staged,
+   domain-less production deployment of the three-file probe returns `PASS` or `FAIL` for steps 3 and 4
+   and the guard's decision, without exposing a value: `docs/security/production-compatibility-probe.md`.
+   Not run.
 4. **Production carries no QA marker.** `MM_ENVIRONMENT` is unset or `production`, and `MM_QA_PROJECT_REF`
    is unset in the Production scope.
 

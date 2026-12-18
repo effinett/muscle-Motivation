@@ -198,8 +198,44 @@ test('server: production accepts only the verified production endpoint, never an
     assert.equal(e.name, 'disabled', url);
     assert.match(e.reason, /not the verified production endpoint/, url);
   }
-  assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: AC.PRODUCTION.supabaseUrl.toUpperCase().replace('HTTPS', 'https') })).name,
-    'production', 'host names are case-insensitive: the same endpoint');
+});
+
+// Owner review 2026-12-18: the pin is the exact string, with at most one trailing "/". A URL parser normalizes
+// many spellings to the same host (an explicit :443, letter case, whitespace, "?", "#", "/.", "\\", "%76"…); every
+// one of those is a different configured value and is refused, in production and in QA alike.
+test('server: the pinned endpoint is matched exactly — only an optional trailing slash, no URL normalization', () => {
+  const P = AC.PRODUCTION.supabaseUrl, H = AC.PRODUCTION_REF + '.supabase.co';
+  assert.equal(P, 'https://' + H);
+  for (const ok of [P, P + '/']) assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: ok })).name, 'production', ok);
+  const variants = [
+    P + ':443', P + ':443/', P + ':0443', P + ':', P + ':8443',                       // ports, the default one included
+    'HTTPS://' + H, 'https://' + H.toUpperCase(), 'Https://' + H, 'https://' + H.replace('i', 'I'),  // case
+    ' ' + P, P + ' ', P + '\n', P + '\t', P + '\r\n', '\t' + P, P.replace('://', ':// '),          // whitespace and controls
+    P + '?', P + '#', P + '/?', P + '/#', P + '//', P + '/.', P + '/./', P + '/..', P + '/rest/v1',  // query, fragment, path
+    'https:\\\\' + H, 'https:/' + H, 'https:' + H, 'https:///' + H, P.replace('//', '\\\\'),         // slashes
+    'https://' + H + '.', 'https://' + H.replace('v', '%76'), 'https://www.' + H, 'https://' + H + '@evil.test',
+    'https://user@' + H, 'https://:@' + H, 'wss://' + H, 'http://' + H, '//' + H, H,
+    P + '\u0000', '\ufeff' + P, P.replace('.', '\u3002'), P + '\u200b',                     // invisible and lookalike characters
+  ];
+  for (const url of variants) {
+    const e = ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: url }));
+    assert.equal(e.name, 'disabled', JSON.stringify(url));
+    assert.match(e.reason, /not the verified production endpoint/, JSON.stringify(url));
+  }
+  // The rule itself, independent of the environment.
+  assert.equal(ENV.exactEndpoint(P, H), true);
+  assert.equal(ENV.exactEndpoint(P + '/', H), true);
+  assert.equal(ENV.exactEndpoint(P + ':443', H), false);
+  for (const bad of [undefined, null, 1, {}, [P]]) assert.equal(ENV.exactEndpoint(bad, H), false, String(bad));
+  assert.equal(ENV.exactEndpoint(P, ''), false);
+  // QA follows the same exact rule for its own project.
+  const qaOk = { VERCEL_ENV: 'preview', MM_ENVIRONMENT: 'qa', MM_QA_PROJECT_REF: 'abcdefghijklmnopqrst', SUPABASE_URL: QA_URL,
+    SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst') };
+  assert.equal(ENV.serverEnvironment(qaOk).name, 'qa');
+  assert.equal(ENV.serverEnvironment(Object.assign({}, qaOk, { SUPABASE_URL: QA_URL + '/' })).name, 'qa');
+  for (const url of [QA_URL + ':443', QA_URL.toUpperCase().replace('HTTPS', 'https'), QA_URL + '?', QA_URL + '#', ' ' + QA_URL, QA_URL + '\n', QA_URL + '/.']) {
+    assert.equal(ENV.serverEnvironment(Object.assign({}, qaOk, { SUPABASE_URL: url })).name, 'disabled', JSON.stringify(url));
+  }
 });
 
 test('server: decoded key claims are a consistency check, never cryptographic verification', () => {
@@ -364,6 +400,11 @@ test('preflight: a clean synthetic QA environment passes; each unsafe value fail
   };
   for (const [id, patch] of Object.entries(cases)) assert.ok(fails(Object.assign(goodEnv(), patch)).includes(id), id);
   assert.ok(fails(Object.assign(goodEnv(), { OTHER: 'sk_live_abc' })).includes('payments.no_live_value.OTHER'));
+  // The exact rule (owner review 2026-12-18): an explicit :443 or any other spelling of the QA URL fails preflight.
+  for (const url of [QA_URL + ':443', QA_URL + '?', ' ' + QA_URL, QA_URL.toUpperCase().replace('HTTPS', 'https')]) {
+    assert.ok(fails(Object.assign(goodEnv(), { SUPABASE_URL: url })).includes('database.url_matches_ref'), JSON.stringify(url));
+  }
+  assert.deepEqual(fails(Object.assign(goodEnv(), { SUPABASE_URL: QA_URL + '/' })), [], 'one trailing slash is the same URL');
   // A synthetic-looking UUID is not proof: only owner-approved fixture ids pass.
   assert.ok(fails(Object.assign(goodEnv(), { ROUTINE_ADMIN_USER_IDS: '00000000-0000-4000-8000-000000000001' })).includes('accounts.admins_are_approved_fixtures'));
   assert.ok(fails(goodEnv(), []).includes('accounts.admins_are_approved_fixtures'), 'nobody is approved yet');

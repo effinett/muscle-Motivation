@@ -7,7 +7,8 @@
  *   production  VERCEL_ENV is exactly "production" (the explicit deployment identity Vercel sets),
  *               MM_ENVIRONMENT is unset or "production", MM_QA_PROJECT_REF is unset, SUPABASE_URL, when
  *               configured, is exactly the verified production endpoint (PRODUCTION_URL, the same URL the
- *               live app's public config uses; any other host, project or shape is refused), and a
+ *               live app's public config uses), character for character with at most one trailing "/"
+ *               (any other host, project, port — :443 included — case, whitespace or shape is refused), and a
  *               JWT-format service-role key's decoded `ref` claim names production. Every route behaves as
  *               before.
  *   qa          VERCEL_ENV is "preview" or "development", MM_ENVIRONMENT is "qa", and the QA credential
@@ -57,6 +58,16 @@ const CAPABILITIES = Object.freeze({
   disabled: Object.freeze([]),
 });
 
+// Exact endpoint match: the configured value must be the string "https://<host>", optionally with ONE
+// trailing "/". No parsing, so nothing is normalized away: an explicit port (even the default :443), letter
+// case, surrounding or embedded whitespace, a query, a fragment, a path, a backslash, a dot segment or a
+// percent-encoded host is a different value and is refused (owner review 2026-12-18).
+function exactEndpoint(raw, host) {
+  if (typeof raw !== 'string' || typeof host !== 'string' || host === '') return false;
+  const want = 'https://' + host;
+  return raw === want || raw === want + '/';
+}
+
 function supabaseHost(url) {
   try {
     const u = new URL(String(url || ''));
@@ -101,7 +112,7 @@ function serverEnvironment(env) {
     // The database endpoint is pinned: a configured SUPABASE_URL must be exactly the verified production
     // endpoint. Another project, a custom or arbitrary HTTPS host, a path, port or malformed value is never
     // production. (Unset is left to the route's own configuration check: it reaches no database at all.)
-    if (set(env, 'SUPABASE_URL') && host !== PRODUCTION_HOST) {
+    if (set(env, 'SUPABASE_URL') && !exactEndpoint(env.SUPABASE_URL, PRODUCTION_HOST)) {
       return { name: 'disabled', reason: 'VERCEL_ENV=production but SUPABASE_URL is not the verified production endpoint' };
     }
     if (jwtShaped(env.SUPABASE_SERVICE_ROLE_KEY) && serviceRef !== PRODUCTION_REF) {
@@ -118,6 +129,9 @@ function serverEnvironment(env) {
   if (!host || !/^[a-z0-9]{20}\.supabase\.co$/.test(host)) return { name: 'disabled', reason: 'SUPABASE_URL is not a Supabase project URL' };
   if (host.indexOf(PRODUCTION_REF) !== -1) return { name: 'disabled', reason: 'SUPABASE_URL is the production project' };
   if (host !== qaRef + '.supabase.co') return { name: 'disabled', reason: 'SUPABASE_URL does not match MM_QA_PROJECT_REF' };
+  if (!exactEndpoint(env.SUPABASE_URL, qaRef + '.supabase.co')) {
+    return { name: 'disabled', reason: 'SUPABASE_URL is not exactly https://<MM_QA_PROJECT_REF>.supabase.co (optional trailing /)' };
+  }
   if (serviceRef === null) return { name: 'disabled', reason: 'SUPABASE_SERVICE_ROLE_KEY is missing or has no readable ref claim' };
   if (serviceRef !== qaRef) return { name: 'disabled', reason: 'the decoded ref claim of SUPABASE_SERVICE_ROLE_KEY is not MM_QA_PROJECT_REF' };
   if (jwtShaped(env.SUPABASE_ANON_KEY) && decodedJwtRef(env.SUPABASE_ANON_KEY) !== qaRef) {
@@ -146,4 +160,4 @@ function allowRoute(res, capability, env) {
   return false;
 }
 
-module.exports = { PRODUCTION_REF, PRODUCTION_URL, PRODUCTION_ONLY, CAPABILITIES, serverEnvironment, allows, allowRoute, decodedJwtRef, supabaseHost };
+module.exports = { PRODUCTION_REF, PRODUCTION_URL, PRODUCTION_ONLY, CAPABILITIES, serverEnvironment, allows, allowRoute, decodedJwtRef, supabaseHost, exactEndpoint };

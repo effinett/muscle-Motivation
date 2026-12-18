@@ -150,8 +150,8 @@ function checkServerEnv(env, fixtures) {
   add('database.service_role_scoped', has('SUPABASE_SERVICE_ROLE_KEY') && ref !== null && ref !== AC.PRODUCTION_REF &&
     ref === env.MM_QA_PROJECT_REF && !!u && u.host === ref + '.supabase.co',
     'the decoded (unverified) ref claim of SUPABASE_SERVICE_ROLE_KEY must name the QA project in MM_QA_PROJECT_REF (a key with no readable claim is refused)');
-  add('database.url_matches_ref', !!u && u.host === (env.MM_QA_PROJECT_REF || '') + '.supabase.co',
-    'SUPABASE_URL must be the project named by MM_QA_PROJECT_REF');
+  add('database.url_matches_ref', ENV.exactEndpoint(env.SUPABASE_URL, /^[a-z0-9]{20}$/.test(env.MM_QA_PROJECT_REF || '') ? env.MM_QA_PROJECT_REF + '.supabase.co' : ''),
+    'SUPABASE_URL must be exactly https://<MM_QA_PROJECT_REF>.supabase.co (optional trailing /; no port, case change, query or whitespace)');
   for (const k of MUST_BE_ABSENT) add('secrets.absent.' + k, !has(k), k + ' must not be set in QA (payments / paid or external API)');
   add('payments.publishable_test_only', !has('STRIPE_PUBLISHABLE_KEY') || env.STRIPE_PUBLISHABLE_KEY.startsWith('pk_test_'),
     'STRIPE_PUBLISHABLE_KEY, if set, must be a pk_test_ key');
