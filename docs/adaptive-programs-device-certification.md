@@ -17,8 +17,9 @@ Isolation, fixture accounts, credentials and the ordered run sheet: `docs/adapti
 - **QA project and fixture accounts approved.** Fixture accounts must be listed in
   `scripts/qa-fixture-accounts.json`, and `scripts/qa-preflight.js` must be green on the preview.
 - **For §7: atomic Start applied to the QA project** (`supabase/pending/phase_439h_p6_3_atomic_workout_start.sql`,
-  after p6_1, from #203). Without it the page falls back to the old multi-request Start, and §7's
-  "one workout" expectation is only as strong as the existing guards.
+  after p6_1, from #203). Without it the flag-on prescribed Start **fails closed** (owner correction
+  2026-12-17): nothing is written and the tester sees "We couldn’t start this workout safely". It
+  never falls back to the old multi-request Start.
 
 - **Build:** a preview build of the integrated branch (#203 with #213 and #214) with
   `ADAPTIVE_EQUIPMENT_GATE = true` **in that preview only**. Production keeps both switches off.
@@ -141,11 +142,13 @@ iOS Safari, the iOS PWA and the Android PWA.
 
 **Automated:**
 - the blocked-launch tests and partial-save guards (harness);
-- with p6_3, `benchmarks/test-p6_3-start.sh` (80 checks on disposable PostgreSQL 16):
+- with p6_3, `benchmarks/test-p6_3-start.sh` (120 checks on disposable PostgreSQL 16):
   - one transaction for workout, exercises and sets;
-  - a lost response retried with the same key returns the same workout;
+  - a lost response retried with the same key and request returns the same workout;
+  - the same key with a changed request is a `key_conflict` and writes nothing;
   - a concurrent two-device race creates one workout;
-  - malformed payloads write nothing;
+  - an old client's direct insert waits for the lock and is refused beside an atomic workout;
+  - malformed, out-of-bounds or inconsistent payloads (snapshot ↔ exercise ↔ target) write nothing;
 - `rep-range-flow.test.js` p6_3 cases (client retry and classification).
 
 **Device-only:** real radio loss and double taps. With p6_3 applied, also check that after a

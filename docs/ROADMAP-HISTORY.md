@@ -2222,3 +2222,19 @@ non-fast-forward, and the required `verify` check with `strict=false`. There is 
 and no bypass actors, and classic branch protection is absent. The `verify` requirement (roadmap §2.2)
 stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
 No ruleset was changed.
+
+## 2026-12-18 — Branch protection applied by the owner (read back)
+
+Appended. The owner applied the recommended rules in the GitHub UI and reported them independently
+verified (2026-12-17). A read-only read-back on 2026-12-18 of ruleset "Protect main" (id `20273941`,
+enforcement `active`, target `~DEFAULT_BRANCH`, no bypass actors, updated 2026-12-18T01:27Z) shows:
+
+- deletion blocked;
+- non-fast-forward blocked;
+- required status check **`verify`** with `strict_required_status_checks_policy: true`, so branches
+  must be up to date;
+- a **`pull_request`** rule: 0 required approvals, stale reviews dismissed on push, and merge, squash
+  and rebase allowed.
+
+A required pull request and the up-to-date requirement are now enforced by GitHub. Claude made no
+ruleset change.

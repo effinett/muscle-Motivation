@@ -97,13 +97,16 @@ visual, small, or documentation-adjacent.
 The `verify` check **must be required** for merges to `main`. This is repository hardening that precedes
 4.3.5 implementation; it is deliberately **not** a paid-launch roadmap item.
 
-**Current status (corrected 2026-12-17): PARTIALLY CONFIGURED.** The required part of this section
-is met: `verify` is required for `main`. Read back on 2026-12-17, the ruleset "Protect main" (id
-`20273941`, no bypass actors) blocks deletion and force-push, and requires a passing **`verify`**. It does
-**not** require a pull request, and it does **not** require branches to be up to date
-(`strict=false`). The 2026-08-14 record described both. The recommended ruleset, which adds them
-without an approval-count lockout, is an owner-pending proposal: `docs/security/github-branch-protection-plan.md`.
-History: `docs/ROADMAP-HISTORY.md` → "Completed repository actions" and its 2026-12-17 correction.
+**Current status (read back 2026-12-18): CONFIGURED.** The ruleset "Protect main" (id `20273941`, no
+bypass actors) does four things:
+- blocks deletion;
+- blocks force-push;
+- requires a passing **`verify`** on an up-to-date branch (`strict=true`);
+- requires a pull request (0 approvals, stale reviews dismissed).
+
+The owner applied the recommended rules from `docs/security/github-branch-protection-plan.md` and verified
+them independently. History: `docs/ROADMAP-HISTORY.md` → "Completed repository actions", its 2026-12-17
+correction and the 2026-12-18 read-back.
 
 ## 2.3 Nutrition evaluation governance
 
@@ -1132,6 +1135,20 @@ question and ignoring the answer is not acceptable in a paid personalization pro
       - `TRUNCATE` is granted to `anon`/`authenticated` on three tables (`supabase/README.md`).
       - #143's split Routines are private, so its `schedules.js` change would break sessions
         (`docs/advanced-day-splits-review.md`).
+    **Owner corrections (2026-12-17, #179 comment 7820910901).** #220 merged (`b10a717`). The owner applied the
+    `main` ruleset (§2.2, read back 2026-12-18). Nothing further is merged, applied, deployed or activated, and the
+    flags stay OFF. Every PR below is a draft containing `b10a717`:
+    - **#203:** the flag-on prescribed Start fails closed without the atomic RPC; flags-off is unchanged.
+      `start_workout` validates bounds, ids and snapshot ↔ exercise ↔ target consistency. A request digest turns a
+      reused key with a changed request into `key_conflict`. One durable, account-scoped retry record. The insert
+      trigger serializes old clients against the RPC. Docs state the GUC limit and that `start_key` is never
+      authorization. p6_3 is now `329c21df…9f88`, recovery `c92724ca…d95a`; harness 120 checks.
+    - **#218:** explicit deployment identity, with no production fallback from absent or malformed `VERCEL_ENV`. QA
+      needs a complete credential identity (`MM_QA_PROJECT_REF`) and refuses production endpoints, secrets and
+      overlays. The merge is gated on the owner's runtime check (`docs/security/environment-identity-rollout.md`).
+    - **#221:** a synthetic correction proposal for the private split Routines, covering shoulder direct/indirect
+      volume, recovery, arm/chest balance, home calves and 2–3 day coverage. It is not applied or published.
+    - **#216 and #219:** refreshed on `b10a717`. Exact-head CI is green.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
