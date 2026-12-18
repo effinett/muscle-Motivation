@@ -185,6 +185,38 @@ const jwt = (ref) => 'x.' + Buffer.from(JSON.stringify({ ref, role: 'service_rol
 
 const PROD = () => ({ VERCEL_ENV: 'production', SUPABASE_URL: AC.PRODUCTION.supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: jwt(AC.PRODUCTION_REF), STRIPE_SECRET_KEY: 'sk_live_x' });
 
+// Owner correction 2026-12-18: the production endpoint is pinned, and fixtures never widen it.
+test('server: production accepts only the verified production endpoint, never an arbitrary HTTPS host', () => {
+  assert.equal(ENV.PRODUCTION_URL, AC.PRODUCTION.supabaseUrl, 'the server pin is the URL the live app already uses');
+  assert.equal(ENV.PRODUCTION_URL, 'https://' + AC.PRODUCTION_REF + '.supabase.co');
+  for (const url of ['https://example.supabase.co', 'https://db.test', 'https://sb.test', 'https://api.example.com',
+    'https://db.musclemotivation.fit', 'https://' + AC.PRODUCTION_REF + '.supabase.co.attacker.test',
+    'https://' + AC.PRODUCTION_REF + '.supabase.in', 'https://x' + AC.PRODUCTION_REF + '.supabase.co',
+    'https://' + AC.PRODUCTION_REF.slice(1) + '.supabase.co', 'http://' + AC.PRODUCTION_REF + '.supabase.co',
+    'https://user@' + AC.PRODUCTION_REF + '.supabase.co', AC.PRODUCTION.supabaseUrl + '?x=1', AC.PRODUCTION.supabaseUrl + '#x', ' ']) {
+    const e = ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: url }));
+    assert.equal(e.name, 'disabled', url);
+    assert.match(e.reason, /not the verified production endpoint/, url);
+  }
+  assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: AC.PRODUCTION.supabaseUrl.toUpperCase().replace('HTTPS', 'https') })).name,
+    'production', 'host names are case-insensitive: the same endpoint');
+});
+
+test('server: decoded key claims are a consistency check, never cryptographic verification', () => {
+  // The guard reads a JWT's ref claim WITHOUT checking its signature, so it refuses a key pasted from the
+  // wrong project, but a forged claim is not detected here: Supabase verifies the key against the pinned host.
+  assert.equal(ENV.decodedJwtRef(jwt(AC.PRODUCTION_REF)), AC.PRODUCTION_REF);
+  assert.equal(ENV.decodedJwtRef('x.' + Buffer.from(JSON.stringify({ ref: AC.PRODUCTION_REF })).toString('base64url') + '.not-a-signature'), AC.PRODUCTION_REF,
+    'the signature is not read: a decoded claim is not proof of origin');
+  assert.equal(ENV.decodedJwtRef('sb_secret_x'), null, 'a non-JWT key carries no claim');
+  assert.equal(ENV.jwtRef, undefined, 'no helper whose name suggests verification');
+  // Production does not rely on the claim for its endpoint: a production-claim key with another host is refused.
+  assert.equal(ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_URL: 'https://api.example.com' })).name, 'disabled');
+  const reasons = [ENV.serverEnvironment(Object.assign(PROD(), { SUPABASE_SERVICE_ROLE_KEY: jwt('abcdefghijklmnopqrst') })).reason];
+  assert.ok(reasons.every((r) => /decoded ref claim/.test(r) && /unverified/.test(r)), reasons.join(' | '));
+  assert.doesNotMatch(require('fs').readFileSync(require('path').join(__dirname, 'api/_environment.js'), 'utf8'), /provabl/i, 'no wording that claims proof');
+});
+
 test('server: production needs explicit identity; absent or malformed metadata is never production', () => {
   const prodVars = PROD();
   assert.equal(ENV.serverEnvironment(prodVars).name, 'production');

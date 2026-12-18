@@ -118,8 +118,9 @@ function approvedFixtures(file) {
   } catch (e) { return null; }
 }
 
-// The `ref` claim of a Supabase JWT-format key, or null (never logged).
-function jwtRef(key) {
+// The `ref` claim DECODED from a Supabase JWT-format key, or null (never logged). Unverified: the
+// signature is not checked, so this catches a key from the wrong project, never a forged one.
+function decodedJwtRef(key) {
   const parts = String(key || '').split('.');
   if (parts.length !== 3) return null;
   try { return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')).ref || null; } catch (e) { return null; }
@@ -145,10 +146,10 @@ function checkServerEnv(env, fixtures) {
   add('database.not_production', !!u && u.host.indexOf(AC.PRODUCTION_REF) === -1, 'SUPABASE_URL must not be the production project');
   add('database.anon_not_production', has('SUPABASE_ANON_KEY') && env.SUPABASE_ANON_KEY !== AC.PRODUCTION.supabaseAnonKey,
     'SUPABASE_ANON_KEY must be the QA project key');
-  const ref = jwtRef(env.SUPABASE_SERVICE_ROLE_KEY);
+  const ref = decodedJwtRef(env.SUPABASE_SERVICE_ROLE_KEY);   // decoded claim, unverified
   add('database.service_role_scoped', has('SUPABASE_SERVICE_ROLE_KEY') && ref !== null && ref !== AC.PRODUCTION_REF &&
     ref === env.MM_QA_PROJECT_REF && !!u && u.host === ref + '.supabase.co',
-    'SUPABASE_SERVICE_ROLE_KEY must provably belong to the QA project named by MM_QA_PROJECT_REF (a key whose project cannot be read is refused)');
+    'the decoded (unverified) ref claim of SUPABASE_SERVICE_ROLE_KEY must name the QA project in MM_QA_PROJECT_REF (a key with no readable claim is refused)');
   add('database.url_matches_ref', !!u && u.host === (env.MM_QA_PROJECT_REF || '') + '.supabase.co',
     'SUPABASE_URL must be the project named by MM_QA_PROJECT_REF');
   for (const k of MUST_BE_ABSENT) add('secrets.absent.' + k, !has(k), k + ' must not be set in QA (payments / paid or external API)');
@@ -240,5 +241,5 @@ function main(argv) {
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { SERVER_VARS, ENVIRONMENT_VARS, MUST_BE_ABSENT, FIXTURE_FILE, parseEnv, strictJson, overlayScript, approvedFixtures, jwtRef,
+module.exports = { SERVER_VARS, ENVIRONMENT_VARS, MUST_BE_ABSENT, FIXTURE_FILE, parseEnv, strictJson, overlayScript, approvedFixtures, decodedJwtRef,
   checkServerEnv, checkOverlay, checkRepository, main };

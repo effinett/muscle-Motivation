@@ -921,10 +921,14 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   never falls back to production. `supabase.js` and `analytics-core.js` keep production values only for the two
   production hosts when `MMAppConfig` is absent (pinned equal by `app-config.test.js`).
 - **Server:** every `/api` route's first statement is `allowRoute(res, capability)`. Every state needs explicit
-  deployment identity (owner correction 2026-12-17): production is `VERCEL_ENV=production` exactly, with no
-  credential that provably belongs to another project; `qa` is a Preview/Development deployment with
-  `MM_ENVIRONMENT=qa` and a complete, consistent QA credential identity (`MM_QA_PROJECT_REF` = the URL's project =
-  the service-role key's project; no production-only secret; no production site), and may use only `database` and
+  deployment identity (owner correction 2026-12-17): production is `VERCEL_ENV=production` exactly, with a configured
+  `SUPABASE_URL` pinned to the verified production endpoint (`PRODUCTION_URL`, equal to the live app's public config;
+  any other host is refused, owner correction 2026-12-18) and no service-role key whose decoded `ref` claim names
+  another project; `qa` is a Preview/Development deployment with `MM_ENVIRONMENT=qa` and a complete, consistent QA
+  credential identity (`MM_QA_PROJECT_REF` = the URL's project = the service-role key's decoded `ref` claim; no
+  production-only secret; no production site). Decoded claims are a consistency check against a mis-pasted key,
+  not cryptographic verification: the signature is never checked (no signing secret is held); Supabase verifies
+  the key against the pinned or matched host. QA may use only `database` and
   `logs`. Anything else — `VERCEL_ENV` absent, empty or unknown included — answers 503 before reading a body or a
   secret. There is no production fallback. Merging is gated on the owner verifying the runtime variable:
   `docs/security/environment-identity-rollout.md`.

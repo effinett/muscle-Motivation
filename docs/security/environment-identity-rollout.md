@@ -10,7 +10,7 @@ Before this correction it treated an **absent** `VERCEL_ENV` as production, a fa
 
 | Deployment metadata | Result |
 |---|---|
-| `VERCEL_ENV=production`, no credential provably of another project, no QA marker | production (every route as today) |
+| `VERCEL_ENV=production`, `SUPABASE_URL` (when set) exactly the pinned production endpoint, no service-role key whose decoded `ref` claim is another project, no QA marker | production (every route as today) |
 | `VERCEL_ENV=preview`/`development` + a complete QA identity (`MM_ENVIRONMENT=qa`, `MM_QA_PROJECT_REF`, matching URL and JWT service-role key, no production-only secret) | qa (`database`, `logs` only) |
 | `VERCEL_ENV` absent, empty, mis-cased or unknown; anything inconsistent | disabled: every guarded route answers 503 |
 
@@ -26,6 +26,14 @@ on the check below, and not on a configuration screen alone.
   repository holds no runtime proof yet.
 - Vercel documents that `VERCEL_ENV` is set for builds and serverless functions when system variables are
   exposed. This plan still asks for the runtime proof, because a missing value fails closed.
+- **Preview runtime proof — PASSED 2026-12-18** (owner, PR #218 comment 7842039547). On the existing
+  protected Preview of head `b0d60612d8e21792e7559f355ed18a1703196d27` (`dpl_4Gi7ePu7TrxqDz77YEzpZkAGLaQW`),
+  `GET /api/usda-search` answered `This deployment is not connected.`, and the scoped runtime log read
+  `environment guard: disabled (VERCEL_ENV=preview without MM_ENVIRONMENT=qa); "external" refused`. System
+  identity reaches a Preview function. No share link, redeploy or configuration change.
+- **Still not proven:** production runtime identity. The proof above is for that earlier head; the head
+  after the 2026-12-18 endpoint correction needs a fresh, equivalent Preview check before any authorized
+  rollout.
 
 ## Gate before merge (Owner)
 
@@ -40,10 +48,12 @@ on the check below, and not on a configuration screen alone.
      setting first.
 
    The log names variables only, never values.
-3. **Production credentials are production's.** The production `SUPABASE_URL` is
-   `https://igzvphmhyrdjjvzbxnuh.supabase.co`, and the service-role key, if it is JWT-format, belongs to
-   that project. This is already true by construction. It is read from the variable names only, and
-   nobody prints a value.
+3. **Production endpoint equals the pin.** Since the 2026-12-18 correction, a production deployment runs
+   only when its `SUPABASE_URL` is exactly `https://igzvphmhyrdjjvzbxnuh.supabase.co` (a trailing `/` is
+   allowed; any other host, custom domain, path or port answers 503 everywhere). The owner confirms in the
+   Vercel screen that the Production value is that URL, without copying it anywhere. The service-role key's
+   decoded `ref` claim, if it is JWT-format, must be that project; this is a consistency check on an
+   unverified claim, not proof of the key's origin.
 4. **Production carries no QA marker.** `MM_ENVIRONMENT` is unset or `production`, and `MM_QA_PROJECT_REF`
    is unset in the Production scope.
 

@@ -34,8 +34,8 @@ page cannot talk a route into anything. The first statement of every route is `a
 
 | Environment | When | May use |
 |---|---|---|
-| production | `VERCEL_ENV=production` exactly; `MM_ENVIRONMENT` unset or `production`; `MM_QA_PROJECT_REF` unset; no credential provably of another project (`SUPABASE_URL` another 20-character project or malformed; a JWT service-role key of another project) | everything (unchanged) |
-| qa | `VERCEL_ENV` `preview` or `development`; `MM_ENVIRONMENT=qa`; `MM_QA_PROJECT_REF` a non-production ref; `SUPABASE_URL` exactly that project; a JWT service-role key (and a JWT anon key, if JWT) provably that project; no production-only secret (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `ANTHROPIC_API_KEY`, `USDA_API_KEY`); `SITE_URL` not the production site | `database`, `logs` |
+| production | `VERCEL_ENV=production` exactly; `MM_ENVIRONMENT` unset or `production`; `MM_QA_PROJECT_REF` unset; `SUPABASE_URL`, when set, exactly the pinned production endpoint (any other host, project, path, port or malformed value is refused; owner correction 2026-12-18); no JWT service-role key whose decoded `ref` claim is another project | everything (unchanged) |
+| qa | `VERCEL_ENV` `preview` or `development`; `MM_ENVIRONMENT=qa`; `MM_QA_PROJECT_REF` a non-production ref; `SUPABASE_URL` exactly that project; a JWT service-role key whose decoded `ref` claim (and the anon key's, if JWT) is that project — a consistency check, not signature verification; no production-only secret (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `ANTHROPIC_API_KEY`, `USDA_API_KEY`); `SITE_URL` not the production site | `database`, `logs` |
 | disabled | anything else: **`VERCEL_ENV` absent, empty or unknown**, a Preview or Development deployment without a complete QA identity (e.g. one that inherited production variables), a missing, unknown or mismatched QA credential identity, a production endpoint or secret in QA, `MM_ENVIRONMENT=qa` on production | nothing: 503 before the route reads a body or a secret |
 
 Capabilities: `payments` (checkout, portal, webhook), `ai` (AI Quick Log), `external` (USDA / Open Food
