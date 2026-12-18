@@ -97,13 +97,16 @@ visual, small, or documentation-adjacent.
 The `verify` check **must be required** for merges to `main`. This is repository hardening that precedes
 4.3.5 implementation; it is deliberately **not** a paid-launch roadmap item.
 
-**Current status (corrected 2026-12-17): PARTIALLY CONFIGURED.** The required part of this section
-is met: `verify` is required for `main`. Read back on 2026-12-17, the ruleset "Protect main" (id
-`20273941`, no bypass actors) blocks deletion and force-push, and requires a passing **`verify`**. It does
-**not** require a pull request, and it does **not** require branches to be up to date
-(`strict=false`). The 2026-08-14 record described both. The recommended ruleset, which adds them
-without an approval-count lockout, is an owner-pending proposal: `docs/security/github-branch-protection-plan.md`.
-History: `docs/ROADMAP-HISTORY.md` → "Completed repository actions" and its 2026-12-17 correction.
+**Current status (read back 2026-12-18): CONFIGURED.** The ruleset "Protect main" (id `20273941`, no
+bypass actors) does four things:
+- blocks deletion;
+- blocks force-push;
+- requires a passing **`verify`** on an up-to-date branch (`strict=true`);
+- requires a pull request (0 approvals, stale reviews dismissed).
+
+The owner applied the recommended rules from `docs/security/github-branch-protection-plan.md` and verified
+them independently. History: `docs/ROADMAP-HISTORY.md` → "Completed repository actions", its 2026-12-17
+correction and the 2026-12-18 read-back.
 
 ## 2.3 Nutrition evaluation governance
 
@@ -1037,7 +1040,195 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Phase 6 design note (2026-12-05):** design the "today's session" controls (length and today-only
     setup) and the session chooser together with the Training Experience Redesign proposal (§10.17), so
     they are built once.
-  - **Phase 5 storage: PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
+  - **Phase 6 implementation (owner handoff 2026-12-17, #203 and #179): IN PROGRESS, all flags OFF, nothing live.**
+    Owner-approved scope: beginner-ramp qualification, the historical set-count progression fix, optional
+    sessions validated like scheduled ones (standard fallback labelled), one shared equipment-requirement
+    model with a separate No equipment filter, and a fitness-review-only catalog proposal. Draft PRs,
+    each awaiting independent review (no merge, deploy, migration, production write or activation):
+    **#203** (Claude Code continues it; main merged in; qualifying ramp exposure in `ramp-exposure.js`;
+    off-schedule sessions labelled "Standard session"; a build that cannot fit is blocked and only working
+    lengths or Gym are offered), **#213** (`Progression.analyze` judges the last session by its own saved
+    `target_sets`; legacy rows keep today's target), **#214** (`exercise-requirements.js`: the
+    equipment-free pool and home-kit requirements moved verbatim, requirement notes for the 17 Bodyweight
+    exercises that need something, a **No equipment** picker chip; QA-09b), and the catalog proposal 4
+    package (`docs/adaptive-programs-catalog-proposal-4.md`, six Front Raise / Upright Row rows, QA-10;
+    **no insertion approved**). Device certification steps: `docs/adaptive-programs-device-certification.md`
+    (nothing certified yet). Activation still requires the owner gates already recorded (non-author access
+    and denial on approved test data, real-device resume, rollback, partial-write recovery).
+    **Second round (owner grant 2026-12-17, after #213 merged at `b7fe6e9`). Still IN PROGRESS: nothing is
+    merged, applied or activated, and the flags stay OFF.**
+    - **#214:** four independent attributes: tag, physical requirement, ability and Program eligibility.
+      Unassisted Pistol Squat is in the No equipment filter (48) but stays outside the equipment-free Program
+      pool. Unknown requirements fail closed. All 187 rows were audited (48 none, 60 items, 6 apparatus,
+      73 unknown). Notes are derived from the requirements. Negative Chin-Up now needs a bar and a step.
+    - **#203, ramp:** an exposure counts only against the prescription recorded at Start, through a
+      proposed nullable `workouts.prescription` (`supabase/pending/phase_439h_p6_1_*`, **not applied**,
+      own approval). Until that column exists the count is 0. Calendar dates are validated, and duplicate
+      days resolve deterministically.
+    - **#203, optional sessions:** personalized wherever the Program authors a plan; otherwise labelled as the
+      validated standard session. Gym is offered only when the profile confirms a gym and the gym session
+      fits. A 2,080-combination matrix is tested.
+    - **#216 (draft, stacked on #214):** guarded catalog release 4 with the six Front Raise / Upright Row rows.
+      Dumbbell Upright Row is close. It is tested on a synthetic 193-row catalog. **SQL is not approved,
+      and it needs the live fingerprint read.**
+    - **#182:** reconciled; supersede it with a selective port (§4 of the reconciliation record).
+    - **QA preview:** a flags-on QA preview plan, planning only (`docs/adaptive-programs-qa-preview-plan.md`).
+    - **#180:** offline dependency assessment, planning only (`docs/offline-reliability-dependency-assessment.md`).
+    **Third round (owner authorization 2026-12-17, after #212 `a6e2119`, #213 `b7fe6e9` and #214 `965d61a` merged).
+    Nothing further is merged, applied or activated, and the flags stay OFF in production.** Status by kind:
+    - **Merged:** #212, #213, #214.
+    - **Draft PRs, awaiting review:**
+      - **#217:** the programming reconciliation; applied history recorded in `migrations/`, 94 files.
+      - **#203:** session integration. It is rebased on #217. Hardened in this round: p6_1, prescription
+        snapshot written at Start, DB-enforced immutability, a trust model. Added: ability-aware loading,
+        tested across 20,640 builds, and the p6_2 proposal.
+      - **#216:** release 4, retargeted to main, guard carries the production fingerprint.
+      - **#218:** QA environment boundary and preflight.
+      - **#219:** offline outbox prototype.
+      - **#215:** these documents.
+    - **Synthetic only:**
+      - **p6_1:** disposable PostgreSQL, 48 checks;
+      - **p6_2:** disposable PostgreSQL, 36 checks;
+      - **release 4 dry run:** S0–S9 on a 187/193-row synthetic catalog;
+      - **QA preflight:** synthetic environments;
+      - **offline prototype:** 21 node tests, plus 5 IndexedDB checks in headless Chromium.
+    - **Production-verified (read-only, ChatGPT, 2026-12-17):**
+      - **History:** 94 migration entries; five statements match the repository, p5_4 being #182's
+        `1b5bfc13…`.
+      - **Variant rows:** the 13 rows match the applied fixture.
+      - **Exercise catalog:** 187 rows, 64 Bodyweight, id md5 `77ff364e…`, full-row fingerprint `ae39e8d3…`.
+      - **The 94th entry:** `20261125200034`, #143's day splits (md5 of the trimmed file matches). Its
+        `schedules.js` change is not on main, which is a product decision.
+    - **Pending migrations, each needing its own approval:**
+      - **release 4:** SQL `6f6c1ca2…`, recovery `a44a2fea…`;
+      - **p6_1:** `88c9a7ee…`, recovery `bb6ad22f…`;
+      - **p6_2:** `8d1dff0d…`, recovery `6987dd80…`.
+    - **Device certification:** none done (`docs/adaptive-programs-device-certification.md`).
+    - **Approval-gated, still open:** every merge, migration, QA environment, Vercel Preview scope,
+      branch-protection change and flag activation. The order is in §13; the next sequence is in the #179
+      checkpoint.
+    **Fourth round: consolidation (owner authorization 2026-12-17, after #217 merged at `6a6af7d`).** Nothing
+    further is merged, applied, deployed or activated, and the flags stay OFF. Status by kind:
+    - **Draft PRs, all containing `main` and awaiting review:**
+      - **#203:** atomic Start (p6_3) and security-state replay checks on p6_1 and p6_2.
+      - **#216:** release 4; the original-row fingerprint is enforced in REPLAY and in every recovery state.
+      - **#218:** a fail-closed environment boundary on 18 pages and all 11 API routes.
+      - **#219:** a fenced sync lease.
+      - **#220:** the `main` ruleset proposal, the Vercel Preview plan and the p5 schema snapshot.
+      - **#221:** the Advanced day-splits review, not activated.
+      - **#215:** these documents.
+    - **Synthetic, on the integrated tree (main plus all seven):**
+      - `npm run verify` green: 4,275 passed, 16 skipped (14 live-USDA, 2 superseded by #216);
+      - p6_1: 61 checks; p6_2: 45; p6_3: 80; snapshot fidelity: 14;
+      - release 4 dry run: S0–S13;
+      - IndexedDB: 6 checks; QA boundary: 44 browser checks.
+      - Programming hash `6fa52db0…534f` and p5_4 `1b5bfc13…5b35` unchanged; 94 migration files, none modified.
+    - **Pending migrations, each needing its own approval:**
+      - release 4: `af2406a2…d60d`, recovery `c062106a…96e6`;
+      - p6_1: `e871bf38…bafd`, recovery `dd8374d3…9d8c`;
+      - p6_2: `0d04dca1…293d`, recovery `c3b2681b…4652`;
+      - p6_3: `8f8f5733…440e`, recovery `c00a07b6…ed44` (requires p6_1).
+    - **Findings recorded, not changed:**
+      - `main` has no required PR and no up-to-date rule; the docs are corrected (§2.2).
+      - Preview holds production secrets, which is exposure, not evidence of access
+        (`docs/security/vercel-preview-security-plan.md`).
+      - `TRUNCATE` is granted to `anon`/`authenticated` on three tables (`supabase/README.md`).
+      - #143's split Routines are private, so its `schedules.js` change would break sessions
+        (`docs/advanced-day-splits-review.md`).
+    **Owner corrections (2026-12-17, #179 comment 7820910901).** #220 merged (`b10a717`). The owner applied the
+    `main` ruleset (§2.2, read back 2026-12-18). Nothing further is merged, applied, deployed or activated, and the
+    flags stay OFF. Every PR below is a draft containing `b10a717`:
+    - **#203:** the flag-on prescribed Start fails closed without the atomic RPC; flags-off is unchanged.
+      `start_workout` validates bounds, ids and snapshot ↔ exercise ↔ target consistency. A request digest turns a
+      reused key with a changed request into `key_conflict`. One durable, account-scoped retry record. The insert
+      trigger serializes old clients against the RPC. Docs state the GUC limit and that `start_key` is never
+      authorization. p6_3 is now `329c21df…9f88`, recovery `c92724ca…d95a`; harness 120 checks.
+    - **#218:** explicit deployment identity, with no production fallback from absent or malformed `VERCEL_ENV`. QA
+      needs a complete credential identity (`MM_QA_PROJECT_REF`) and refuses production endpoints, secrets and
+      overlays. The merge is gated on the owner's runtime check (`docs/security/environment-identity-rollout.md`).
+    - **#221:** a synthetic correction proposal for the private split Routines, covering shoulder direct/indirect
+      volume, recovery, arm/chest balance, home calves and 2–3 day coverage. It is not applied or published.
+    - **#216 and #219:** refreshed on `b10a717`. Exact-head CI is green.
+    **Owner corrections (2026-12-18, #179 comment 7831205781).** #216 merged by the owner (`17ff0cc`); release 4 is
+    **not applied**. Nothing further is merged, applied, deployed or activated, and the flags stay OFF. Every PR
+    below is a draft containing `17ff0cc`:
+    - **#203:** the Start fails closed when its retry record cannot be durably stored (storage disabled, full or
+      silently dropped: read-back required). A key whose workout was finished since (another device, after a lost
+      answer) is never replaced automatically: a new workout needs an explicit confirm, and declined, the record is
+      kept. Set-count invariant made explicit: `target_sets` = snapshot `sets` = original target; set rows = the
+      validated resolved plan, 1–20. p6_3 is now `2843184c…b47b` (comment-only change, function digest
+      regenerated), recovery `c92724ca…d95a` unchanged; harness 127 checks.
+    - **#218:** the protected-Preview runtime check **passed** (owner, #218 comment 7842039547: `VERCEL_ENV=preview`
+      reaches the function at `b0d6061`). Production now runs only with `SUPABASE_URL` pinned to the verified
+      production endpoint; decoded JWT `ref` claims are named a consistency check, not verification; route-test
+      fixtures use the pinned URL behind a no-network tripwire. Still gated: production runtime identity is not
+      proven, and the new head needs a fresh equivalent Preview check.
+    - **#221:** the applied-migration guarantee is an always-on immutable baseline; the git comparison with main
+      is skipped visibly without main, never passed vacuously. Fitness review still pending.
+    - **#219:** refreshed on `17ff0cc`. Exact-head CI is green.
+    **Independent checkpoint (2026-12-18, #179 comment 7843228466).** #219 merged by the owner (`463635f`); its diff
+    was synthetic prototype, test and doc files only. No migration or activation. Every PR below is a draft
+    containing `463635f`:
+    - **#203:** a `created` answer clears the retry record only once that workout is on screen (adopted, or
+      resumed by the same id). Created with a failed read-back and recovery now keeps the record, so a retry after
+      another device finished that workout asks before starting another (tested both ways).
+    - **#218:** refreshed only. The protected-Preview runtime check must be repeated on its final head, and the owner
+      confirms the non-secret production `SUPABASE_URL` equals the pin; production identity stays unproven directly.
+    - **#221:** refreshed only. Recorded fitness gaps remain for the owner's review: no calves in the approved 4-day
+      home rotation, calves once at 5 days, and 2–3 day hinges if trained on consecutive days. No publish permission.
+    **Independent checkpoint (2026-12-18, #179 comment 7844913043).** #203 merged by the owner (`dca2d79`): the
+    atomic Start code is on `main` with the flag OFF; p6_1 and p6_3 stay in `supabase/pending/`, **not applied**.
+    Every PR below is a draft containing `dca2d79`:
+    - **#221:** reviewable corrections for two of the recorded gaps, data only: no heavy hamstring hinge on
+      consecutive sessions at 2–3 days, and home calves 2× at 5 days. The 4-day home calf gap is a separate
+      approved-session amendment (review §7), reported apart and needing separate authorization; the approved
+      4-day live schedule is unchanged. Nothing published.
+    - **#218:** refreshed, and the owner's Vercel metadata read-back is recorded (`SUPABASE_URL` Production-only
+      and sensitive; no `MM_ENVIRONMENT`, `MM_QA_PROJECT_REF` or `VERCEL_ENV` entries). Still gated on a protected
+      Preview check of the final head, the production compatibility gate, and the owner confirming the URL.
+    **Owner planning decisions (2026-12-18; preparation and planning ONLY).** The latest PR comments on #218 and
+    #221 record these decisions. Nothing below is merged, pushed, applied, deployed, published or activated. Every
+    flag stays OFF.
+    - **#218 — protected Preview check PASSED** on exact head `41328cf` (`dpl_6Bqijcpbm8umviyen8wUhCyVzoiB`,
+      #218 comment 7851109491). **Production runtime identity and the actual sensitive `SUPABASE_URL` value
+      remain UNVERIFIED.**
+      Prepared for review, not pushed:
+      - **Exact-URL correction.** The guard accepted `:443`, upper-case hosts and other non-exact forms. It now
+        matches exactly `https://<pinned host>`, with an optional trailing `/`. The guard hash changes, so the
+        Preview check must be repeated on the corrected head.
+      - **Staged production compatibility probe** (`docs/security/production-compatibility-probe.md`). It is
+        built outside the app, carries the byte-identical reviewed guard, reports PASS/FAIL only, makes no
+        external calls and gets no domain.
+      **Blockers:**
+      - owner authorization to deploy the probe as a staged, never-promoted deployment;
+      - the probe result;
+      - deleting the probe deployment, which is a separate decision;
+      - the production compatibility gate.
+    - **#221 — §6 corrections and §7 approved-session amendment accepted for implementation PLANNING, separately.**
+      §6 covers:
+      - muscle-group balance;
+      - shoulder volume;
+      - hamstring recovery;
+      - calf frequency.
+      §7 adds calves to the two approved 4-day Home lower sessions.
+      There are two separate guarded migration plans, `docs/advanced-routines-s6-migration-plan.md` (15 private
+      split Routines) and `docs/advanced-routines-s7-migration-plan.md` (2 approved Routines). **No SQL is drafted
+      or applied, `schedules.js` is unchanged and nothing is published.**
+      **Blockers, each its own owner decision:**
+      - SQL drafting;
+      - a read-only production fingerprint read;
+      - apply;
+      - schedule activation;
+      - publication;
+      - device certification.
+      §7 is not authorization to change the live approved sessions. **Still open and recorded:** the approved
+      4-day Home week trains chest as a primary target once a week.
+  - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
+    p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
+    per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
+    the stale p5_4 (`1c2ebbb2…`, never replay) and the five applied files still sit in `pending/`. Draft #217 moves them, adds
+    #143's applied day splits, and ports the approved generator (`docs/adaptive-programs-p182-reconciliation.md` §5).
+    *The 2026-12-06 record follows:* **PREPARED, NOT APPLIED (2026-12-06).** Four guarded migrations with recoveries
     (`docs/adaptive-programs-phase5-storage.md`): variant table, `profiles.equipment`, a second Routine
     read path with identical conditions, and the 13 home Routines inserted **private** (owner decision
     2026-12-06). Isolated test database: entitled, non-entitled and signed-out access, gym unchanged,
@@ -2326,7 +2517,7 @@ not. Done together with the QA-10 audit (§10.17), which reviews the classificat
 **one comprehensive model**; every exercise added later receives its relationships and validation through
 the same model.
 
-**Status (2026-12-17): ranking IMPLEMENTED in draft PR #212, awaiting review and merge (not live).** Within one
+**Status (2026-12-17): ranking MERGED — PR #212, merge commit `a6e2119` (independently reviewed, CI `verify` green).** It is on main; adaptive Programs stay off. Within one
 class, between same-family candidates: emphasis match, then fewer movement differences (angle/position,
 grip, stance, laterality, range, leverage, emphasis), then fewer other differences (difficulty, resistance
 type), then the metadata score. Variant details recorded where the name misses them (overhead and lying
@@ -2385,8 +2576,8 @@ investigate · **Expansion** = new capability or content.
 | QA-06 | Put the person's own split first and keep other Program workouts in a separate area; replace repeated "Optional" labels with states that mean something (Recommended Next, Completed, Selected) only where useful | UX | Program pages label every non-recommended session "Optional" (`program-muscle-gain.html`); per-day-count splits need §10.15 before other Programs adopt 4.3.9H | TX-1 → TX-2 |
 | QA-07 | Completion feedback says "Matched" when more sets were done at the same weight and reps; recognise more volume without calling it more strength | UX (feedback logic) | The breakdown compares each exercise's best estimated 1RM only (`workout-complete.html`); the "New Best Volume" record uses one set, not total volume. Length choices (4.3.9G) make set counts vary, so this appears more often | **Investigation only** (approved); any change needs separate implementation approval — pre-launch candidate or 5.1.2 |
 | QA-08 | Progression increments by exercise type, working weight and equipment (Dumbbell Shoulder Press 25 → 30 lb = +20%); smaller steps and double progression where appropriate. **Investigation only; the progression engine is not changed** | Explore | `progression.js` rounds every suggestion to the nearest 5 lb. Realistic steps depend on owned equipment (`profiles.equipment`, phase 5) | **Investigation only** (approved; documents); implementation needs separate approval — proposed 5.1.3 Equipment-aware increments, after 4.3.9H phase 5–6 data exists |
-| QA-09 | Comprehensive exercise catalog for custom routines and Quick Sessions, not only Program needs: common exercises and meaningful variations across equipment, patterns and muscles, no size targets or duplicates. Plus: **(a)** the picker shows "+ Add" above valid catalog matches, inviting duplicates; **(b)** equipment requirements independent of the Bodyweight tag | Expansion + UX (a) + data (b) | (a) The add row is fixed above the list by design (keyboard visibility); exact canonical names already create no custom, near misses do. (b) The picker's "Bodyweight" filter lists 59 exercises, 16 of which need something (a pull-up bar for Chin-Up, Pull-Up, Negative Chin-Up, Hanging raises; a bench, box, slider or wheel for others). Requirements exist only inside the adaptive engine today (`program-variants.js`) | Coverage audit (documents) after phase 4 sign-off, **before the Gym Visual order** → catalog release 3 (guarded migration, own approval). (a) with the picker work in TX-2. (b) one shared requirement source, built with phase 6's picker gate |
-| QA-10 | Personal-trainer-quality substitution across the whole catalog: direct, close and related relationships; Front Raise returns none (viable variations should be considered for the catalog); review calf raise and leg curl classification and ranking by biomechanics, similarity, loading and emphasis | Explore + Expansion | Shares the model fixed in QA-02; Front Raise variations depend on catalog release 3 | With QA-02 (same workstream, before phase 6); Front Raise relationships after release 3 |
+| QA-09 | Comprehensive exercise catalog for custom routines and Quick Sessions, not only Program needs: common exercises and meaningful variations across equipment, patterns and muscles, no size targets or duplicates. Plus: **(a)** the picker shows "+ Add" above valid catalog matches, inviting duplicates; **(b)** equipment requirements independent of the Bodyweight tag | Expansion + UX (a) + data (b) | (a) The add row is fixed above the list by design (keyboard visibility); exact canonical names already create no custom, near misses do. (b) The picker's "Bodyweight" filter lists 59 exercises, 16 of which need something (a pull-up bar for Chin-Up, Pull-Up, Negative Chin-Up, Hanging raises; a bench, box, slider or wheel for others). Requirements exist only inside the adaptive engine today (`program-variants.js`) | Coverage audit (documents) after phase 4 sign-off, **before the Gym Visual order** → catalog release 3 (guarded migration, own approval). (a) with the picker work in TX-2. (b) one shared requirement source, built with phase 6's picker gate — **(b) implemented in draft #214 (2026-12-17)** |
+| QA-10 | Personal-trainer-quality substitution across the whole catalog: direct, close and related relationships; Front Raise returns none (viable variations should be considered for the catalog); review calf raise and leg curl classification and ranking by biomechanics, similarity, loading and emphasis | Explore + Expansion | Shares the model fixed in QA-02; Front Raise variations depend on catalog release 3 | With QA-02 (same workstream, before phase 6); Front Raise relationships after release 3 — **QA-02 ranking merged (#212); Front Raise / Upright Row variations proposed for fitness review only (catalog proposal 4, 2026-12-17), not approved for insertion** |
 | QA-11 | Rest timer disappears after leaving the workout and returning | **Bug** | §10.18 | **Authorized 2026-12-06** as its own narrowly scoped PR, independent of the redesign and adaptive Programs |
 | QA-12 | Offline reopen fails after the app is fully closed; reliable offline reopen, resume, logging, rest timer, local completion and safe sync | **Bug / reliability** | §10.19 | **Approved:** architecture audit (documents) alongside phase 5; implementation before formal launch (critical path, §13) |
 
