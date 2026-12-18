@@ -167,6 +167,27 @@ bad_case "the snapshot has another name" "$(payload $K1 "" "$(echo "$SNAP" | sed
 bad_case "the snapshot has another set count" "$(payload $K1 "" "$(echo "$SNAP" | sed 's/"sets":3/"sets":4/')")"
 bad_case "target_sets missing" "$(payload $K1 | sed 's/"target_sets":2,//')"
 
+# ── Set-count invariant (owner correction 2026-12-18): target_sets = the snapshot's sets = the original
+# target; the set ROWS are today's resolved plan, 1..20 on their own. Rolled back: nothing is kept. ──
+GSETS3='"sets":[{"set_number":1,"weight_lbs":40},{"set_number":2,"weight_lbs":40},{"set_number":3,"weight_lbs":40}]'
+gsets() { local i out=""; for i in $(seq "$1"); do out="$out{\"set_number\":$i,\"weight_lbs\":40},"; done; echo "\"sets\":[${out%,}]"; }
+rows_n() { local p; p=$(payload $K1); echo "${p/"$GSETS3"/"$(gsets "$1")"}"; }
+setcount_ok() {  # $1 label, $2 payload, $3 expected "target:rows"
+  local r; r=$($P -c "begin; set local role authenticated; $(CLAIMS $A); select public.start_workout('$2'::jsonb)->>'status'; select e.target_sets||':'||count(s.id)||':'||(w.prescription->'items'->0->>'sets') from public.workouts w join public.workout_exercises e on e.workout_id = w.id and e.order_index = 0 left join public.workout_sets s on s.workout_exercise_id = e.id where w.start_key = '$K1' group by e.target_sets, w.prescription; rollback;" 2>&1 | tr '\n' ' ')
+  if [ "$r" = "f created $3:${3%%:*} " ] && [ "$($P -c "$ROWS")" = "$BASE_ROWS" ]; then pass "S5c accepted, then rolled back: $1 ($3)"; else fail "S5c $1 → '$r'"; fi
+}
+setcount_ok "a recommendation adds a set (target 3, 4 rows)" "$(rows_n 4)" "3:4"
+setcount_ok "a recommendation drops sets (target 3, 1 row)" "$(rows_n 1)" "3:1"
+setcount_ok "the row maximum (target 3, 20 rows)" "$(rows_n 20)" "3:20"
+bad_msg() {  # $1 label, $2 payload, $3 expected message fragment: refused for THAT reason, nothing written
+  local r; r=$($P -c "begin; set local role authenticated; $(CLAIMS $A); $(call "$2"); commit;" 2>&1 | grep -m1 ERROR)
+  if echo "$r" | grep -qF "$3" && [ "$($P -c "$ROWS")" = "$BASE_ROWS" ]; then pass "S5c refused ($3), nothing written: $1"; else fail "S5c $1 → $r"; fi
+}
+bad_msg "set rows above 20 (target 3, 21 rows)" "$(rows_n 21)" "malformed exercise 1"
+bad_msg "no set rows (target 3, 0 rows)" "$(p=$(payload $K1); echo "${p/"$GSETS3"/\"sets\":[]}")" "malformed exercise 1"
+bad_msg "a target above 20 (target and snapshot 21, 4 rows; p6_1 bounds the snapshot)" "$(p=$(rows_n 4 | sed 's/"target_sets":3/"target_sets":21/'); echo "${p/'"Goblet Squat","sets":3'/'"Goblet Squat","sets":21'}")" "a valid prescription is required"
+bad_msg "the snapshot follows the rows (snapshot 4, target 3, 4 rows)" "$(p=$(rows_n 4); echo "${p/'"Goblet Squat","sets":3'/'"Goblet Squat","sets":4'}")" "target_sets differs from the prescription"
+
 # ── Interruption DURING the child rows: a row the database refuses rolls the whole Start back ──
 bad_case "exercise 3 names an unknown catalog id (FK, after 2 exercises and 5 sets were inserted)" \
   "$(payload $K1 ",{\"exercise_name\":\"x\",\"exercise_id\":\"0f000000-0000-4000-8000-000000000000\",\"target_sets\":1,\"sets\":[{\"set_number\":1}]}" "$(snap_plus ',{"exercise_id":"0f000000-0000-4000-8000-000000000000","name":"x","sets":1}')")"

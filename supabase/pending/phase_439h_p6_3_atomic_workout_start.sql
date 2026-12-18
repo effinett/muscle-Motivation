@@ -34,6 +34,10 @@
 --      integers; lower-case uuids; a required, valid prescription whose items match the exercises one to one
 --      in order: catalog id, name and target_sets; sets numbered 1..n), takes the per-user transaction lock
 --      (two devices or tabs starting at once are serialized), then:
+--      SET-COUNT INVARIANT (owner correction 2026-12-18): target_sets and the snapshot item's `sets` are
+--      the ORIGINAL prescribed target and must be equal; the set rows are the validated resolved plan
+--      (today's recommendation may add or drop sets), bounded 1..20 on their own and never compared with
+--      the target. So a snapshot never follows the rows, and a legitimate recommendation is never refused.
 --        - start_key already used, same request → {"status":"existing","workout_id","completed"} (retry, lost response)
 --        - start_key already used, other request → {"status":"key_conflict","workout_id"}: nothing written
 --          (a reused or forged key never stands in for a different Start)
@@ -47,7 +51,7 @@ DO $mig$
 DECLARE
   v_type text; v_null text; v_def text; v_n int;
   c_guard_md5 CONSTANT text := 'ccd3c6dabbd5d91f8a2589d65b1de82a';
-  c_start_md5 CONSTANT text := '2c5934b94fa5db6c96db0e2c47e436c9';
+  c_start_md5 CONSTANT text := '04d98602142182cc76d0839464e3d4ee';
   c_pair_def CONSTANT text := 'CHECK ((((start_key IS NULL) = (start_digest IS NULL)) AND ((start_digest IS NULL) OR (start_digest ~ ''^[0-9a-f]{32}$''::text))))';
   v_has_col boolean; v_has_con boolean; v_has_trg boolean; v_has_guard boolean; v_has_start boolean;
 BEGIN
@@ -187,6 +191,7 @@ BEGIN
           RAISE EXCEPTION 'start_workout: exercise %: rep range must be both or neither, low ≤ high', i + 1 USING ERRCODE = '22023';
         END IF;
         -- Snapshot ↔ exercise: same position, same catalog identity, same name, same target set count.
+        -- The set ROWS are today's resolved plan and may differ from that target (bounded 1..20 above).
         IF jsonb_typeof(coalesce(ex->'target_sets', 'null')) <> 'number' OR (ex->>'target_sets')::numeric <> (it->>'sets')::numeric THEN
           RAISE EXCEPTION 'start_workout: exercise %: target_sets differs from the prescription', i + 1 USING ERRCODE = '22023';
         END IF;

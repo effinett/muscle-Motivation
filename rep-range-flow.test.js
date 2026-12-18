@@ -1479,7 +1479,7 @@ test('p6_3: the retry record belongs to one account, one Start and one day', asy
   assert.equal(WS.pending(storage, USER, 'muscle_gain', 'full_a', r.date, r.at).key, r.key);
 });
 
-test('p6_3: another device\'s unfinished workout is resumed, and a finished key is never reopened', async () => {
+test('p6_3: another device\'s unfinished workout is resumed', async () => {
   const db = deployed();
   db.tables.workouts.push({ id: 'other-device', user_id: USER, name: 'Gym A', completed: false, created_at: db.now(), program_slug: 'muscle_gain', session_key: 'full_b' });
   const W = atomicPage(db);
@@ -1489,17 +1489,130 @@ test('p6_3: another device\'s unfinished workout is resumed, and a finished key 
   assert.equal(rpcCalls(db), 1);
   assert.equal(db.tables.workouts.length, 1, 'no second workout');
   assert.ok(W.__toasts.some((t) => /unfinished workout/.test(t)));
-  // A record left from a Start that was later finished: a fresh key, a new workout.
-  const done = deployed();
-  const rec = JSON.parse(await interruptedStart(done));
-  done.tables.workouts[0].completed = true;
-  const D = atomicPage(done);
+});
+
+// Owner correction 2026-12-18: a finished key is never reopened AND never replaced automatically.
+test('p6_3: lost answer, then finished on another device: a retry never adds a workout without an explicit choice', async () => {
+  const START_DONE_ASK = 'You already finished this session today. Start it again as a new workout?';
+  // Device A's Start commits but every answer is lost; device B resumes and finishes that workout.
+  const db = deployed();
+  const rec = JSON.parse(await interruptedStart(db));
+  db.tables.workouts[0].completed = true;          // finished on device B
+  const finished = shape(db);
+  // A taps Start again (same page, or after a reload: the record is the same).
+  const asked = [];
+  const A = atomicPage(db);
+  A.localStorage.setItem(PENDING, JSON.stringify(rec));
+  A.confirm = (q) => { asked.push(q); return false; };
+  await A.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.deepStrictEqual(asked, [START_DONE_ASK], 'the person is asked; nothing is decided for them');
+  assert.equal(shape(db), finished, 'declined: no second workout, the finished one untouched');
+  assert.ok(A.__toasts.includes('You already finished this session today.'), A.__toasts.join(' | '));
+  assert.equal(A.__pending(), JSON.stringify(rec), 'the recovery identity is kept as it was');
+  // Every later retry answers for that same finished workout, never a fresh key on its own.
+  const again = atomicPage(db);
+  again.localStorage.setItem(PENDING, JSON.stringify(rec));
+  await again.startProgramSession('muscle_gain', 'full_a', 'progression');    // no confirm(): declined
+  assert.equal(db.tables.workouts.length, 1);
+  assert.ok(db.calls.filter((c) => c.table === 'rpc:start_workout').every((c) => c.p.start_key === rec.key), 'only the original key was ever sent');
+  assert.equal(again.__pending(), JSON.stringify(rec));
+  // Only an explicit "start it again" makes a new workout, with a new key, recorded before it is sent.
+  const D = atomicPage(db);
   D.localStorage.setItem(PENDING, JSON.stringify(rec));
+  D.confirm = () => true;
   await D.startProgramSession('muscle_gain', 'full_a', 'progression');
-  assert.equal(done.tables.workouts.length, 2);
-  assert.notEqual(done.tables.workouts[1].start_key, rec.key);
-  assert.equal(D.currentWorkout.id, done.tables.workouts[1].id);
-  assert.equal(done.tables.workouts[0].completed, true, 'the finished workout is untouched');
+  assert.equal(db.tables.workouts.length, 2);
+  assert.notEqual(db.tables.workouts[1].start_key, rec.key);
+  assert.equal(D.currentWorkout.id, db.tables.workouts[1].id);
+  assert.equal(db.tables.workouts[0].completed, true, 'the finished workout is untouched');
+  assert.equal(D.__pending(), null);
+  // The explicit restart fails closed too: if its new record cannot be stored, nothing is sent.
+  const db2 = deployed();
+  const rec2 = JSON.parse(await interruptedStart(db2));
+  db2.tables.workouts[0].completed = true;
+  const E = atomicPage(db2);
+  E.localStorage.setItem(PENDING, JSON.stringify(rec2));
+  E.confirm = () => true;
+  const sets = E.localStorage.setItem;
+  E.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  const calls = rpcCalls(db2);
+  await E.startProgramSession('muscle_gain', 'full_a', 'progression');
+  E.localStorage.setItem = sets;
+  assert.equal(rpcCalls(db2), calls + 1, 'only the retry of the original key was sent');
+  assert.equal(db2.tables.workouts.length, 1);
+  assert.ok(E.__toasts.some((t) => /couldn’t save this Start/.test(t)), E.__toasts.join(' | '));
+});
+
+test('p6_3: a Start whose retry record cannot be stored is never sent (storage disabled, full, or dropped)', async () => {
+  const breakers = {
+    disabled: (st) => { st.setItem = () => { throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' }); }; },
+    quota: (st) => { const real = st.setItem; st.setItem = (k, v) => { if (k === PENDING) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' }); return real(k, v); }; },
+    dropped: (st) => { st.setItem = () => {}; },    // a write that silently does not persist
+  };
+  for (const [name, breakIt] of Object.entries(breakers)) {
+    const db = deployed();
+    const W = atomicPage(db);
+    breakIt(W.localStorage);
+    await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+    assert.equal(rpcCalls(db) + directWrites(db), 0, name + ': nothing was sent');
+    assert.equal(db.tables.workouts.length, 0, name);
+    assert.equal(W.currentWorkout, null, name);
+    assert.deepStrictEqual(W.__toasts, ['We couldn’t save this Start on your device, so nothing was sent. Allow site storage or free up space, then try again.'], name);
+  }
+  // No storage object at all (localStorage access throws): fails closed the same way.
+  const db = deployed();
+  const W = atomicPage(db);
+  W.startKeyStore = () => null;
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(rpcCalls(db), 0);
+  // The pure module: true only on a read-back.
+  const WS = require('./workout-start.js');
+  const m = new Map();
+  const ok = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const payload = { start_key: 'aaaaaaaa-0000-4000-8000-00000000000a' };
+  assert.equal(WS.remember(ok, USER, 'muscle_gain', 'full_a', '2026-12-18', payload, 1), true);
+  assert.equal(WS.remember(Object.assign({}, ok, { setItem: () => {} }), USER, 'muscle_gain', 'full_a', '2026-12-18', payload, 2), false);
+  assert.equal(WS.remember(null, USER, 'muscle_gain', 'full_a', '2026-12-18', payload, 1), false);
+});
+
+test('p6_3: set-count invariant — snapshot and target_sets are the original target, set rows the resolved plan', async () => {
+  // A legitimate recommendation (progression adds or drops sets on the gym path) is accepted:
+  // target_sets = the snapshot's sets = the prescribed target; the rows follow today's plan.
+  for (const recSets of [1, 2, 4, 5]) {
+    const db = deployed();
+    const W = atomicPage(db, { search: '?length=60&setup=gym' });
+    const real = W.recForExercise;
+    W.recForExercise = (ex) => Object.assign({}, real(ex) || {}, { recommendedSets: recSets, recommendedWeight: 50 });
+    await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+    assert.equal(rpcCalls(db), 1, 'sets ' + recSets);
+    assert.equal(db.tables.workouts.length, 1, 'accepted with ' + recSets + ' sets');
+    const items = db.tables.workouts[0].prescription.items;
+    db.tables.workout_exercises.forEach((e, i) => {
+      assert.equal(e.target_sets, items[i].sets, 'target_sets is the snapshot target');
+      assert.equal(db.tables.workout_sets.filter((x) => x.workout_exercise_id === e.id).length, recSets, 'rows follow the plan');
+    });
+    assert.ok(db.tables.workout_exercises.some((e) => e.target_sets !== recSets), 'the target differs from the rows here');
+  }
+  // The boundaries: rows 1..20 independent of the target; target equal to the snapshot; target 1..20.
+  const WS = require('./workout-start.js');
+  const key = 'aaaaaaaa-0000-4000-8000-00000000000b';
+  const ex = (rows, target, snapSets) => ({
+    startKey: key,
+    workout: { name: 'Full A', date: '2026-12-18', program_slug: 'muscle_gain', session_key: 'full_a', mode: 'progression',
+      prescription: { v: 1, items: [{ exercise_id: null, name: 'My Curl', sets: snapSets === undefined ? target : snapSets }] } },
+    exercises: [{ name: 'My Curl', target_sets: target, weights: Array.from({ length: rows }, () => 20) }] });
+  for (const [rows, target] of [[1, 3], [4, 3], [20, 3], [1, 20], [20, 1]]) {
+    const p = WS.buildPayload(ex(rows, target));
+    assert.ok(p, rows + ' rows, target ' + target + ' is accepted');
+    assert.equal(p.exercises[0].sets.length, rows);
+    assert.equal(p.exercises[0].target_sets, target);
+  }
+  assert.equal(WS.buildPayload(ex(0, 3)), null, 'no set rows');
+  assert.equal(WS.buildPayload(ex(21, 3)), null, '21 set rows');
+  assert.equal(WS.buildPayload(ex(3, 0)), null, 'target 0');
+  assert.equal(WS.buildPayload(ex(3, 21)), null, 'target 21');
+  assert.equal(WS.buildPayload(ex(3, 3, 4)), null, 'the snapshot names another target than target_sets');
+  assert.equal(WS.buildPayload(ex(4, 3, 4)), null, 'the snapshot may not follow the rows instead of the target');
 });
 
 test('p6_3: an old client cannot add a second unfinished workout beside an atomic one', async () => {

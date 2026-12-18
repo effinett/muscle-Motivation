@@ -4953,6 +4953,9 @@
   // writes move into one transaction. Fails closed: when anything it needs is missing, nothing is
   // written and the person is told; it never runs the old path.
   var START_FAIL = 'We couldn’t start this workout safely. Check your connection and try again.';
+  var START_STORE_FAIL = 'We couldn’t save this Start on your device, so nothing was sent. Allow site storage or free up space, then try again.';
+  var START_DONE_ASK = 'You already finished this session today. Start it again as a new workout?';
+  var START_DONE = 'You already finished this session today.';
   async function atomicProgramStart(c) {
     if (typeof WorkoutStart === 'undefined' || typeof RampExposure === 'undefined' || !currentUser
         || !Array.isArray(c.exList) || !c.exList.length) { showToast(START_FAIL); return 'done'; }
@@ -4993,23 +4996,35 @@
       exact = !!again && JSON.stringify(again) === JSON.stringify(rec.payload);
     } else {
       payload = build(WorkoutStart.freshKey(newStartKey));
-      if (payload) WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, payload, Date.now());
+      // Fails closed: the retry record must be durable BEFORE the request leaves, or a lost answer
+      // could not be retried with its key and a second click could create a second workout.
+      if (payload && !WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, payload, Date.now())) {
+        showToast(START_STORE_FAIL); return 'done';
+      }
     }
     if (!payload) { showToast(START_FAIL); return 'done'; }
 
-    var out = null;
+    var out = null, restarted = false;
     for (var tries = 1; tries <= 3; tries++) {
       var res;
       try { res = await supabaseClient.rpc('start_workout', { p: payload }); }
       catch (e) { res = { data: null, error: { message: String(e && e.message || e), code: '' } }; }
       out = WorkoutStart.classify(res);
       if (out.kind === 'existing' && out.completed) {
-        // A record left from a Start that was finished since: never reopen it, start fresh.
-        WorkoutStart.forget(store, account);
-        payload = build(WorkoutStart.freshKey(newStartKey));
-        exact = true;
-        if (!payload) { showToast(START_FAIL); return 'done'; }
-        WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, payload, Date.now());
+        // This key's workout was finished since (on this or another device, perhaps after a lost
+        // answer). Never reopened, and never replaced automatically: a new workout for the same
+        // session needs the person's explicit choice. Declined, the record is kept, so every later
+        // retry still answers for that same finished workout.
+        if (restarted || !(typeof confirm === 'function' && confirm(START_DONE_ASK))) {
+          showToast(START_DONE); return 'done';
+        }
+        restarted = true;
+        var fresh = build(WorkoutStart.freshKey(newStartKey));
+        if (!fresh) { showToast(START_FAIL); return 'done'; }
+        if (!WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, fresh, Date.now())) {
+          showToast(START_STORE_FAIL); return 'done';   // the old record may be gone: nothing is sent
+        }
+        payload = fresh; exact = true;
         continue;
       }
       if (out.kind === 'transient' && tries < 3) continue;   // same key and request: never a second workout

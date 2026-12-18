@@ -851,15 +851,20 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   exercise ↔ target consistency) and returns null rather than a request the database would refuse; `classify` reads
   the answer (`created`, `existing`, `key_conflict` = this key made a different request, nothing written,
   `active_exists`, `unavailable` = not deployed, `transient` = may have committed, retry with the same key and
-  request, `refused`); `attachIds` maps saved ids back only when the answer matches the request exactly. A record
-  whose workout was finished is never reopened (fresh key). `existing` is forgotten only once the workout is back on
+  request, `refused`); `attachIds` maps saved ids back only when the answer matches the request exactly. The record
+  is written BEFORE the request and must read back: storage disabled, full or silently dropped → nothing is sent (a
+  toast). A record whose workout was finished since (this or another device, perhaps after a lost answer) is never
+  reopened and never replaced automatically: a new workout needs an explicit "start it again" confirm, and declined,
+  the record is kept so every later retry answers for that same workout. **Set-count invariant:** `target_sets` =
+  the snapshot item's `sets` = the original prescribed target; the set rows are the validated resolved plan (a
+  recommendation may add or drop sets), bounded 1–20 on their own. `existing` is forgotten only once the workout is back on
   screen; `key_conflict` and `active_exists` resume what the database holds. Cross-device and old-client races are
   serialized by the per-user lock that both the RPC and the insert trigger take; a direct unfinished insert beside
   an atomic unfinished workout is refused. Trust model: server-enforced atomicity, client-authored content (as
   p6_1); `start_key` is identity, never authorization or entitlement, and the guard flag is evidence against API
   writes only, not proof against a role that can run SQL directly. Tests: `workout-start.test.js`,
   `rep-range-flow.test.js` (FakeDB emulates the RPC's validation, digest and faults at every table and lost
-  responses), `program-access.test.js`, `benchmarks/test-p6_3-start.sh` (real PostgreSQL, 120 checks).
+  responses), `program-access.test.js`, `benchmarks/test-p6_3-start.sh` (real PostgreSQL, 127 checks).
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;

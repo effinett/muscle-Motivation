@@ -162,4 +162,11 @@ test('the module and the RPC agree on limits and field names', () => {
   assert.match(html, /if \(prescribedStartRequired\(programSlug\)\) \{\n\s+await atomicProgramStart\([\s\S]{0,240}\);\n\s+return;\n\s+\}/);
   assert.doesNotMatch(html.slice(html.indexOf('async function atomicProgramStart('), html.indexOf('// ── Custom Workout templates')), /'fallback'/, 'no fallback to the multi-request inserts');
   assert.equal((html.match(/\.rpc\('start_workout'/g) || []).length, 1);
+  // Owner correction 2026-12-18: every record write is checked before anything is sent, and a
+  // finished key is replaced only after an explicit confirm().
+  const start = html.slice(html.indexOf('async function atomicProgramStart('), html.indexOf('// ── Custom Workout templates'));
+  const writes = start.match(/WorkoutStart\.remember\(/g) || [];
+  assert.ok(writes.length >= 2);
+  assert.equal((start.match(/!WorkoutStart\.remember\(/g) || []).length, writes.length, 'no unchecked remember()');
+  assert.match(start, /if \(out\.kind === 'existing' && out\.completed\) \{[\s\S]{0,600}confirm\(START_DONE_ASK\)/);
 });

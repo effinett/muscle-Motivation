@@ -91,8 +91,8 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   entitlement: RLS decides every row. No policy or grant on a table changes; no existing row changes. FRESH, REPLAY
   (columns, both constraints, trigger shape, both digests and the full security state) and abort on partial or
   tampered state. Recovery locks `workouts`, then removes it only while no workout has a key. Proven on disposable
-  PostgreSQL 16 by `benchmarks/test-p6_3-start.sh` (120 checks: every interruption boundary, every bound and
-  consistency rule, key reuse with a changed request, lost responses, duplicate retries, two devices at once, an old
+  PostgreSQL 16 by `benchmarks/test-p6_3-start.sh` (127 checks: every interruption boundary, every bound and
+  consistency rule, the set-count invariant (target_sets = snapshot = original target; set rows = the resolved plan, 1–20), key reuse with a changed request, lost responses, duplicate retries, two devices at once, an old
   client racing an atomic Start, cross-user, signed out, historical rows, tampering, recovery; synthetic data only).
   **Deploy order:** apply p6_1, then p6_3, then (separately) the flags. With the flag on, the prescribed Start uses
   only this RPC and **fails closed** while it is absent; flags off, the RPC is never called and the direct inserts run

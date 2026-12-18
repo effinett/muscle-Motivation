@@ -17,11 +17,15 @@
  *     a second one (and a changed request under the same key is a key_conflict,
  *     never a silent stand-in). It matches only the same Program, session and
  *     local date, and lapses after 24 hours; another account never reads it.
+ *     The record is written BEFORE the request: remember() is true only when it
+ *     reads back, and a Start whose record cannot be stored is never sent.
  *   buildPayload({ startKey, workout, exercises }) — the exact request shape the
  *     RPC accepts, or null when it cannot be sent whole (never a partial list).
  *   classify({ data, error }) — one of:
  *     created        { workoutId, exercises: [{ id, setIds }] }
- *     existing       { workoutId, completed }  this key already made a workout
+ *     existing       { workoutId, completed }  this key already made a workout (completed: it
+ *                                             was finished since; a new Start needs the person's
+ *                                             explicit choice, never an automatic fresh key)
  *     key_conflict   { workoutId }             this key made a DIFFERENT request: nothing written
  *     active_exists  { workoutId }             another unfinished workout: resume it
  *     unavailable    the RPC is not deployed: nothing was written. On the flag-on
@@ -63,13 +67,19 @@
     return { key: rec.key, payload: rec.payload };
   }
 
+  // Saves the retry record BEFORE the request is sent. true only when it is durably stored; on
+  // false the Start must not be sent (it fails closed: an unrecorded attempt could not be retried
+  // with its key after a lost answer, so a second click could make a second workout).
   function remember(storage, account, slug, session, date, payload, now) {
     if (!storage || typeof account !== 'string' || !UUID.test(account) || !payload || !UUID.test(payload.start_key)) return false;
+    var text = JSON.stringify({ v: 1, slug: slug, session: session, date: date,
+      key: payload.start_key, payload: payload, at: now });
     try {
-      storage.setItem(pendingName(account), JSON.stringify({ v: 1, slug: slug, session: session, date: date,
-        key: payload.start_key, payload: payload, at: now }));
-      return true;
-    } catch (e) { return false; }   // the attempt still works; only a later retry loses its key
+      storage.setItem(pendingName(account), text);
+      // Durable only if it reads back byte for byte: a write that was refused (storage disabled,
+      // quota full) or silently dropped is a failure, and the caller must not send the request.
+      return storage.getItem(pendingName(account)) === text;
+    } catch (e) { return false; }
   }
 
   function forget(storage, account) {
@@ -135,6 +145,9 @@
         if (!intIn(e.reps_low, 1, 100) || !intIn(e.reps_high, 1, 100) || e.reps_low > e.reps_high) return null;
         row.reps_low = e.reps_low; row.reps_high = e.reps_high;
       }
+      // Set-count invariant: target_sets and the snapshot's `sets` are the ORIGINAL prescribed target
+      // (they must be equal); the set rows are the validated resolved plan (today's recommendation
+      // may add or drop sets), so their count is bounded 1–20 on its own and never compared with it.
       if (!intIn(e.target_sets, 1, MAX_SETS)) return null;
       row.target_sets = e.target_sets;
       // Snapshot ↔ exercise: same catalog identity, name and target set count, in the same position.
