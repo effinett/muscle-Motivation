@@ -121,11 +121,59 @@ class FakeDB {
     return null;
   }
   // p6_3 emulation: the whole Start in one transaction (rolls back on any failure), idempotent
-  // by start_key, and refused while another unfinished workout exists. Mirrors the SQL draft.
+  // by start_key AND the request digest (same key, different request = key_conflict), and
+  // refused while another unfinished workout exists. Mirrors the SQL draft's validation:
+  // exact keys, bounded integers, lower-case uuids, sets numbered 1..n, and a prescription
+  // whose items match the exercises one to one.
   startWorkout(p) {
-    const keys = p && typeof p === 'object' ? Object.keys(p).sort().join(',') : '';
-    if (keys !== 'exercises,start_key,workout') return { data: null, error: { code: '22023', message: 'start_workout: malformed request' } };
+    const res = this.startWorkoutTx(p);
+    // The answer (any answer) is lost on the way back this many times; what committed stays.
+    if (this.rpcLosses > 0 && res.data) { this.rpcLosses--; return { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }; }
+    return res;
+  }
+  startWorkoutTx(p) {
+    const bad = () => ({ data: null, error: { code: '22023', message: 'start_workout: malformed request' } });
+    const keys = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).sort().join(',') : null);
+    const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    const str = (v, n) => typeof v === 'string' && v.length >= 1 && v.length <= n;
+    const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if (keys(p) !== 'exercises,start_key,workout' || !UUIDRE.test(p.start_key)) return bad();
+    const w0 = p.workout, ex = p.exercises;
+    const allowed = ['date', 'mode', 'name', 'prescription', 'program_slug', 'session_key', 'template_id'];
+    if (!keys(w0) || Object.keys(w0).some((k) => !allowed.includes(k))) return bad();
+    if (!str(w0.name, 200) || !str(w0.program_slug, 64) || !str(w0.session_key, 64) || !str(w0.mode, 64)) return bad();
+    if (typeof w0.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w0.date)) return bad();
+    if (w0.template_id != null && !UUIDRE.test(w0.template_id)) return bad();
+    const pres = w0.prescription;
+    if (!pres || !RampExposure.validSnapshot(pres)) return bad();
+    if (!Array.isArray(ex) || ex.length < 1 || ex.length > 40 || ex.length !== pres.items.length) return bad();
+    for (let i = 0; i < ex.length; i++) {
+      const x = ex[i], it = pres.items[i];
+      const k = keys(x); if (!k) return bad();
+      const okKeys = ['exercise_id', 'exercise_name', 'reps_high', 'reps_low', 'sets', 'target_sets', 'user_exercise_id'];
+      if (Object.keys(x).some((kk) => !okKeys.includes(kk))) return bad();
+      if (!str(x.exercise_name, 200)) return bad();
+      if (x.exercise_id != null && !UUIDRE.test(x.exercise_id)) return bad();
+      if (x.user_exercise_id != null && !UUIDRE.test(x.user_exercise_id)) return bad();
+      if (x.exercise_id != null && x.user_exercise_id != null) return bad();
+      if ((x.reps_low == null) !== (x.reps_high == null)) return bad();
+      if (x.reps_low != null && !(int(x.reps_low, 1, 100) && int(x.reps_high, 1, 100) && x.reps_low <= x.reps_high)) return bad();
+      if (!int(x.target_sets, 1, 20) || x.target_sets !== it.sets) return bad();
+      if ((it.exercise_id == null ? null : it.exercise_id) !== (x.exercise_id == null ? null : x.exercise_id)) return bad();
+      if (typeof it.name === 'string' && it.name !== x.exercise_name) return bad();
+      if (!Array.isArray(x.sets) || x.sets.length < 1 || x.sets.length > 20) return bad();
+      for (let j = 0; j < x.sets.length; j++) {
+        const st = x.sets[j];
+        if (keys(st) !== 'set_number,weight_lbs' || st.set_number !== j + 1) return bad();
+        if (st.weight_lbs != null && !(typeof st.weight_lbs === 'number' && st.weight_lbs >= 0 && st.weight_lbs <= 2000)) return bad();
+      }
+    }
+    const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+      : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+      : JSON.stringify(v));
+    const digest = canon({ workout: p.workout, exercises: p.exercises });
     const found = this.tables.workouts.find((w) => w.user_id === USER && w.start_key === p.start_key);
+    if (found && found.start_digest !== digest) return { data: { status: 'key_conflict', workout_id: found.id }, error: null };
     if (found) return { data: { status: 'existing', workout_id: found.id, completed: !!found.completed }, error: null };
     const open = this.tables.workouts.filter((w) => w.user_id === USER && !w.completed).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
     if (open) return { data: { status: 'active_exists', workout_id: open.id }, error: null };
@@ -137,7 +185,7 @@ class FakeDB {
     };
     let e = fault('workouts'); if (e) return rollback(e);
     const w = Object.assign({ id: this.id(), created_at: this.now(), user_id: USER, completed: false, start_key: p.start_key,
-      template_id: null, prescription: null }, p.workout);
+      start_digest: digest }, p.workout);
     const chk = this.checkRow('workouts', w); if (chk) return rollback(chk);
     this.tables.workouts.push(w);
     const out = [];
@@ -151,15 +199,15 @@ class FakeDB {
       const c2 = this.checkRow('workout_exercises', we); if (c2) return rollback(c2);
       this.tables.workout_exercises.push(we);
       const setIds = [];
-      for (const st of x.sets) {
+      for (let j = 0; j < x.sets.length; j++) {
+        const st = x.sets[j];
         e = fault('workout_sets'); if (e) return rollback(e);
-        const sd = { id: this.id(), created_at: this.now(), workout_exercise_id: we.id, set_number: st.set_number,
+        const sd = { id: this.id(), created_at: this.now(), workout_exercise_id: we.id, set_number: j + 1,
           weight_lbs: st.weight_lbs == null ? null : st.weight_lbs, reps: null, completed: false, is_warmup: false };
         this.tables.workout_sets.push(sd); setIds.push(sd.id);
       }
       out.push({ id: we.id, set_ids: setIds });
     }
-    if (this.rpcLosses > 0) { this.rpcLosses--; return { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }; }
     return { data: { status: 'created', workout_id: w.id, exercises: out, sets: out.reduce((n, x) => n + x.set_ids.length, 0) }, error: null };
   }
   project(table, row, sel) {
@@ -247,6 +295,15 @@ function makeClient(db) {
           if (bad) { const e = { code: 'PGRST204', message: "Could not find the '" + bad + "' column of '" + table + "'" }; db.errors.push(e); return { data: null, error: e }; }
           const row = Object.assign({ id: db.id(), created_at: db.now() }, p);
           if (table === 'workouts' && row.completed === undefined) row.completed = false;
+          if (table === 'workouts' && db.startRpc && !row.completed &&
+              t.some((o) => o.user_id === row.user_id && !o.completed && o.start_key)) {
+            const e = { code: '55000', message: 'an unfinished workout started atomically exists: resume it instead' };
+            db.errors.push(e); return { data: null, error: e };
+          }
+          if (table === 'workouts' && db.startRpc && (p.start_key !== undefined || p.start_digest !== undefined)) {
+            const e = { code: '42501', message: 'workouts.start_key is set only by public.start_workout' };
+            db.errors.push(e); return { data: null, error: e };
+          }
           if (table === 'workout_sets' && row.is_warmup === undefined) row.is_warmup = false;
           if (table === 'workout_exercises' && db.migrated) {
             if (row.reps_low === undefined) row.reps_low = null;
@@ -294,7 +351,7 @@ function makeClient(db) {
   return {
     from: builder,
     rpc: async (name, args) => {
-      db.calls.push({ table: 'rpc:' + name, op: 'rpc', keys: Object.keys(args || {}) });
+      db.calls.push({ table: 'rpc:' + name, op: 'rpc', keys: Object.keys(args || {}), p: args && args.p });
       if (name === 'start_workout' && db.startRpc) return db.startWorkout(args && args.p);
       return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name + '(p) in the schema cache' } };
     },
@@ -979,6 +1036,11 @@ test('saved values always satisfy the migration CHECK', () => {
 
 // Adaptive Muscle Gain uses the same persisted targets and page harness as every other Program.
 // Only the entitled Routine join and the ramp-progress read are simulated here.
+// The flag-on prescribed Start needs p6_1 and p6_3 deployed (it fails closed without them), so
+// every flag-on Start test runs against a database that has both.
+const directWrites = (db) => db.calls.filter((c) => ['workouts', 'workout_exercises', 'workout_sets'].includes(c.table) && c.op === 'insert').length;
+const rpcCalls = (db) => db.calls.filter((c) => c.table === 'rpc:start_workout').length;
+const deployed = (o) => new FakeDB(Object.assign({ prescriptionColumn: true, startRpc: true }, o));
 function pilotPage(db, opts = {}) {
   const W = makePage('workout.html', db);
   const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
@@ -987,6 +1049,7 @@ function pilotPage(db, opts = {}) {
     workout_templates: { id: a.routineId, visibility: 'published', is_platform: true, exercises: a.exercises, name: a.name } };
   const gym = { programRoutineId: a.programRoutineId, session_name: 'Gym A', exercises: a.exercises, lengthPlan: a.lengthPlan };
   W.currentUser = { id: USER };
+  W.crypto = { randomUUID: () => require('node:crypto').randomUUID() };   // as in any secure-context browser
   W.sessionProfile = { id: USER, training_days: 3, training_experience: 'beginner', equipment: ['dumbbells'],
     active_program: 'muscle_gain', workout_minutes: 60, ...opts.profile };
   W.ADAPTIVE_EQUIPMENT_GATE = !opts.off;
@@ -1034,7 +1097,7 @@ function pilotPage(db, opts = {}) {
 }
 
 test('adaptive preview and Start agree, a second device and flag rollback keep saved targets', async () => {
-  const db = new FakeDB();
+  const db = deployed();
   const W = pilotPage(db);
   await W.renderActiveProgramSession(W.sessionProfile);
   assert.equal(W.__elements.recommendedName.textContent, W.homeFixture.workout_templates.name);
@@ -1087,9 +1150,11 @@ test('adaptive Start rejects inaccessible, malformed and ineligible home session
 
 test('gym choice, legacy sessions and gate-off launch keep the baseline insert', async () => {
   for (const opts of [{ search: '?setup=gym' }, { key: 'push' }, { off: true, search: '?setup=home' }]) {
-    const db = new FakeDB(), W = pilotPage(db, opts);
+    const db = deployed(), W = pilotPage(db, opts);
     await W.startProgramSession('muscle_gain', opts.key || 'full_a', 'progression');
+    assert.equal(db.tables.workouts.length, 1, JSON.stringify(opts));
     assert.equal(db.tables.workouts[0].template_id, undefined);
+    assert.equal(rpcCalls(db), opts.off ? 0 : 1, 'flag-on: the one atomic call; flags off: never');
     if (opts.off || opts.key) assert.equal(W.variantReads, 0);
   }
 });
@@ -1118,7 +1183,7 @@ test('pilot uses authored experience and frequency overrides and blocks an uncer
 // standard session; a session that cannot be built fails safely and names only
 // lengths that pass the same checks.
 test('an optional session outside the weekly plan is the standard session, validated and labelled', async () => {
-  const db = new FakeDB();
+  const db = deployed();
   const W = pilotPage(db, { profile: { training_days: 4 }, search: '?length=60' });   // 4 days: upper/lower; full_a is an extra
   const input = await W.pilotInputs('muscle_gain', 'full_a', { programRoutineId: W.homeFixture.program_routine_id });
   assert.deepEqual([...input.scheduleKeys], ['upper_a', 'lower_a', 'upper_b', 'lower_b']);
@@ -1164,7 +1229,7 @@ test('a home session that cannot fit fails safely and offers only lengths that p
 });
 
 test('resume keeps the saved prescription after the length, schedule and experience change', async () => {
-  const db = new FakeDB();
+  const db = deployed();
   const W = pilotPage(db, { search: '?length=60&setup=home' });
   await W.startProgramSession('muscle_gain', 'full_a', 'progression');
   const saved = JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.reps_low, e.reps_high, e.target_sets]));
@@ -1208,15 +1273,16 @@ test('beginner ramp reads qualifying sessions, not raw completed rows', async ()
 });
 
 test('Start saves the original prescription once; resume and a later swap never rewrite it', async () => {
-  const db = new FakeDB({ prescriptionColumn: true });
+  const db = deployed();
   const W = pilotPage(db, { search: '?length=60&setup=home' });
   await W.startProgramSession('muscle_gain', 'full_a', 'progression');
   const snap = db.tables.workouts[0].prescription;
   assert.equal(snap.v, 1);
   assert.equal(JSON.stringify(snap.items.map((i) => [i.exercise_id, i.sets])),
     JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.target_sets])));
-  // Atomic: the snapshot travels in the INSERT that creates the workout; no workouts update carries it.
-  assert.ok(db.calls.find((c) => c.table === 'workouts' && c.op === 'insert').keys.includes('prescription'));
+  // Atomic: the snapshot travels in the one request that creates the workout; no workouts update carries it.
+  assert.equal(JSON.stringify(db.calls.find((c) => c.table === 'rpc:start_workout').p.workout.prescription), JSON.stringify(snap));
+  assert.equal(directWrites(db), 0);
   assert.ok(!db.calls.some((c) => c.table === 'workouts' && c.op === 'update' && c.keys.includes('prescription')));
   const before = JSON.stringify(snap);
   const fresh = pilotPage(db, { search: '?length=30', profile: { training_days: 2 } });
@@ -1229,19 +1295,25 @@ test('Start saves the original prescription once; resume and a later swap never 
   await O.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(off.tables.workouts[0].prescription, undefined);
   assert.ok(!off.calls.some((c) => c.table === 'workouts' && c.op === 'update'));
-  // Today's schema (no column): the Start still completes; there is simply no snapshot.
+  // Flags off on today's schema (no column): the Start completes exactly as before, no snapshot.
   const today = new FakeDB();
-  const T = pilotPage(today, { search: '?length=60&setup=home' });
+  const T = pilotPage(today, { off: true, search: '?length=60&setup=home' });
   await T.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(today.tables.workouts.length, 1);
   assert.equal(today.tables.workouts[0].prescription, undefined);
   assert.ok(today.tables.workout_exercises.length);
-  // …by one refused INSERT (unknown column) and one retry without it: still exactly one workout.
-  assert.deepStrictEqual(today.calls.filter((c) => c.table === 'workouts' && c.op === 'insert').map((c) => c.keys.includes('prescription')), [true, false]);
+  // Flag ON on today's schema (neither p6_1 nor p6_3): owner correction 2026-12-17 — the
+  // prescribed Start fails closed. Nothing is written, there is no snapshot-less stand-in.
+  const bare = new FakeDB();
+  const B = pilotPage(bare, { search: '?length=60&setup=home' });
+  await B.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(bare.tables.workouts.length + bare.tables.workout_exercises.length + bare.tables.workout_sets.length, 0);
+  assert.equal(directWrites(bare), 0);
+  assert.equal(B.currentWorkout, null);
 });
 
 test('p6_1 emulation: a saved prescription cannot be changed, removed or added later', async () => {
-  const db = new FakeDB({ prescriptionColumn: true });
+  const db = deployed();
   const W = pilotPage(db, { search: '?length=60&setup=home' });
   await W.startProgramSession('muscle_gain', 'full_a', 'progression');
   const id = db.tables.workouts[0].id;
@@ -1260,40 +1332,61 @@ test('p6_1 emulation: a saved prescription cannot be changed, removed or added l
 
 /* ── p6_3 (pending): the whole Start in one transaction ─────────────────────
    FakeDB({ startRpc: true }) emulates public.start_workout as drafted: every
-   row or none, idempotent by start_key, refused while another workout is
-   unfinished. Without it the RPC answers "function not found" (PGRST202), as
-   the live server does today, and the direct inserts run unchanged. */
+   row or none, idempotent by start_key and request digest, refused while
+   another workout is unfinished. Without it the RPC answers "function not
+   found" (PGRST202), as the live server does today — and the flag-on
+   prescribed Start then fails closed (owner correction 2026-12-17). */
+const PENDING = 'wkt_startpending_' + USER;
 function atomicPage(db, opts) {
   const W = pilotPage(db, Object.assign({ search: '?length=60&setup=home' }, opts));
-  const store = new Map();
-  W.sessionStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-  W.crypto = { randomUUID: () => require('node:crypto').randomUUID() };
-  W.__keys = store;
+  W.__pending = () => W.localStorage.getItem(PENDING);
   return W;
 }
-const directWrites = (db) => db.calls.filter((c) => ['workouts', 'workout_exercises', 'workout_sets'].includes(c.table) && c.op === 'insert').length;
-const rpcCalls = (db) => db.calls.filter((c) => c.table === 'rpc:start_workout').length;
+const START_FAIL = 'We couldn’t start this workout safely. Check your connection and try again.';
 const shape = (db) => JSON.stringify({
   w: db.tables.workouts.map((w) => [w.name, w.date, w.program_slug, w.session_key, w.mode, w.template_id || null, JSON.stringify(w.prescription || null), w.completed]),
   e: db.tables.workout_exercises.map((e) => [e.exercise_name, e.order_index, e.exercise_id, e.user_exercise_id || null, e.reps_low, e.reps_high, e.target_sets]),
   s: db.tables.workout_sets.map((x) => [x.set_number, x.weight_lbs == null ? null : x.weight_lbs, x.reps, x.completed]) });
+// A Start whose every answer was lost and whose follow-up lookup also failed: the workout is
+// committed, and the page still holds the durable retry record (key + exact request).
+// The page's own pre-Start lookup misses the workout once (offline, or raced), then works.
+function missFirstLookup(W) {
+  const real = W.checkActiveWorkout; let first = true;
+  W.checkActiveWorkout = async () => { if (first) { first = false; return undefined; } return real(); };
+}
+async function interruptedStart(db) {
+  db.rpcLosses = 9;
+  const W = atomicPage(db);
+  W.checkActiveWorkout = async () => {};          // offline: the page could not look
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  db.rpcLosses = 0;
+  return W.__pending();
+}
 
 test('p6_3: the atomic Start writes exactly what the direct Start writes, in one call', async () => {
   for (const search of ['?length=60&setup=home', '?length=45&setup=gym', '?length=30']) {
+    // The reference: the same page with the old multi-request inserts forced (a test seam only;
+    // the product never takes that path with the flag on).
     const direct = new FakeDB({ prescriptionColumn: true });
-    await atomicPage(direct, { search }).startProgramSession('muscle_gain', 'full_a', 'progression');
-    const db = new FakeDB({ prescriptionColumn: true, startRpc: true });
+    const D = atomicPage(direct, { search });
+    D.prescribedStartRequired = () => false;
+    await D.startProgramSession('muscle_gain', 'full_a', 'progression');
+    assert.equal(direct.tables.workouts.length, 1, search);
+    const db = deployed();
     const W = atomicPage(db, { search });
     await W.startProgramSession('muscle_gain', 'full_a', 'progression');
     assert.equal(rpcCalls(db), 1, search);
     assert.equal(directWrites(db), 0, 'no row is written outside the transaction: ' + search);
     assert.equal(shape(db), shape(direct), 'same workout, exercises, targets, weights and sets: ' + search);
     assert.ok(db.tables.workouts[0].start_key, 'the key is saved with the workout');
+    // The snapshot and the exercise rows agree item by item (start_workout refuses any difference).
+    assert.equal(JSON.stringify(db.tables.workouts[0].prescription.items.map((i) => [i.exercise_id, i.name, i.sets])),
+      JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_id, e.exercise_name, e.target_sets])));
     // The page holds the saved ids, so logging a set updates the rows the database created.
     assert.equal(JSON.stringify(W.exercises.map((e) => e.id)), JSON.stringify(db.tables.workout_exercises.map((e) => e.id)));
     assert.equal(JSON.stringify(W.exercises.flatMap((e) => e.sets.map((x) => x.id))), JSON.stringify(db.tables.workout_sets.map((x) => x.id)));
     assert.equal(W.currentWorkout.id, db.tables.workouts[0].id);
-    assert.equal(W.__keys.size, 0, 'the key is cleared once the Start is settled');
+    assert.equal(W.__pending(), null, 'the retry record is cleared once the Start is settled');
   }
 });
 
@@ -1312,7 +1405,7 @@ test('p6_3: a failure anywhere in the Start leaves nothing behind', async () => 
 
 test('p6_3: a lost response or a retry never creates a second workout', async () => {
   // Committed, response lost once: the retry with the same key gets the same workout back.
-  const db = new FakeDB({ prescriptionColumn: true, startRpc: true });
+  const db = deployed();
   db.rpcLosses = 1;
   const W = atomicPage(db);
   await W.startProgramSession('muscle_gain', 'full_a', 'progression');
@@ -1321,25 +1414,73 @@ test('p6_3: a lost response or a retry never creates a second workout', async ()
   assert.equal(W.currentWorkout.id, db.tables.workouts[0].id, 'resumed from the database, not rebuilt');
   assert.equal(W.exercises.length, db.tables.workout_exercises.length);
   assert.equal(directWrites(db), 0);
-  // Every answer lost: the page looks for the workout instead of guessing, and keeps the key.
-  const lost = new FakeDB({ prescriptionColumn: true, startRpc: true });
+  const calls = db.calls.filter((c) => c.table === 'rpc:start_workout');
+  assert.equal(JSON.stringify(calls[1].p), JSON.stringify(calls[0].p), 'the retry resends the exact request');
+  // Every answer lost: the page looks for the workout instead of guessing.
+  const lost = deployed();
   lost.rpcLosses = 9;
   const L = atomicPage(lost);
   await L.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(lost.tables.workouts.length, 1, 'one workout, whatever the number of retries');
   assert.equal(L.currentWorkout.id, lost.tables.workouts[0].id, 'it found and resumed it');
-  // A second tap with the same stored key (a reload in the same tab) is the same Start.
-  const again = new FakeDB({ prescriptionColumn: true, startRpc: true });
-  const A = atomicPage(again);
-  A.__keys.set('wkt_startkey_muscle_gain_full_a', '0a000000-0000-4000-8000-0000000000aa');
-  again.rpcLosses = 1;
-  await A.startProgramSession('muscle_gain', 'full_a', 'progression');
-  assert.equal(again.tables.workouts[0].start_key, '0a000000-0000-4000-8000-0000000000aa');
+  // Reload or a closed app: the durable record survives, and the next Start resends its exact
+  // request, so the database answers "existing" for the workout it already made.
+  const again = deployed();
+  const rec = await interruptedStart(again);
+  assert.ok(rec, 'the record outlives the page');
   assert.equal(again.tables.workouts.length, 1);
+  const A = atomicPage(again);
+  A.localStorage.setItem(PENDING, rec);
+  missFirstLookup(A);                              // otherwise the reload simply resumes it from the database
+  await A.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(again.tables.workouts.length, 1, 'never a second workout');
+  assert.equal(again.tables.workouts[0].start_key, JSON.parse(rec).key);
+  assert.equal(A.currentWorkout.id, again.tables.workouts[0].id);
+  assert.equal(JSON.stringify(again.calls.filter((c) => c.table === 'rpc:start_workout').pop().p), JSON.stringify(JSON.parse(rec).payload));
+  assert.equal(A.__pending(), null);
+});
+
+test('p6_3: a reused key with a different request is a key_conflict: nothing new, the workout is resumed', async () => {
+  const db = deployed();
+  const rec = JSON.parse(await interruptedStart(db));
+  const before = shape(db);
+  // The same key with a changed request (another weight): never a silent second Start.
+  rec.payload.exercises[0].sets[0].weight_lbs = 135;
+  const W = atomicPage(db);
+  W.localStorage.setItem(PENDING, JSON.stringify(rec));
+  missFirstLookup(W);
+  await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(db.calls.filter((c) => c.table === 'rpc:start_workout').length, 4, '3 lost + this one');
+  assert.equal(JSON.stringify(db.calls.filter((c) => c.table === 'rpc:start_workout').pop().p), JSON.stringify(rec.payload));
+  assert.equal(shape(db), before, 'nothing was written or changed');
+  assert.equal(W.currentWorkout.id, db.tables.workouts[0].id, 'the workout that key made is resumed');
+  assert.ok(W.__toasts.includes('We found the workout you already started.'), W.__toasts.join(' | '));
+  assert.equal(W.__pending(), null);
+});
+
+test('p6_3: the retry record belongs to one account, one Start and one day', async () => {
+  const db = deployed();
+  const rec = await interruptedStart(db);
+  // Another account on the same device: its Start never reads this record.
+  const other = 'bbbbbbbb-0000-4000-8000-000000000002';
+  const WS = require('./workout-start.js');
+  const store = new Map([[PENDING, rec]]);
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const r = JSON.parse(rec);
+  assert.equal(WS.pending(storage, other, 'muscle_gain', 'full_a', r.date, r.at), null);
+  assert.ok(store.has(PENDING), 'and never removes it either');
+  // Another session or another day: dropped, a fresh key.
+  assert.equal(WS.pending(storage, USER, 'muscle_gain', 'full_b', r.date, r.at), null);
+  store.set(PENDING, rec);
+  assert.equal(WS.pending(storage, USER, 'muscle_gain', 'full_a', '2000-01-01', r.at), null);
+  store.set(PENDING, rec);
+  assert.equal(WS.pending(storage, USER, 'muscle_gain', 'full_a', r.date, r.at + WS.PENDING_TTL_MS), null, 'it lapses after 24 hours');
+  store.set(PENDING, rec);
+  assert.equal(WS.pending(storage, USER, 'muscle_gain', 'full_a', r.date, r.at).key, r.key);
 });
 
 test('p6_3: another device\'s unfinished workout is resumed, and a finished key is never reopened', async () => {
-  const db = new FakeDB({ prescriptionColumn: true, startRpc: true });
+  const db = deployed();
   db.tables.workouts.push({ id: 'other-device', user_id: USER, name: 'Gym A', completed: false, created_at: db.now(), program_slug: 'muscle_gain', session_key: 'full_b' });
   const W = atomicPage(db);
   const real = W.checkActiveWorkout; let first = true;
@@ -1348,33 +1489,59 @@ test('p6_3: another device\'s unfinished workout is resumed, and a finished key 
   assert.equal(rpcCalls(db), 1);
   assert.equal(db.tables.workouts.length, 1, 'no second workout');
   assert.ok(W.__toasts.some((t) => /unfinished workout/.test(t)));
-  // A key left from a Start that was later finished: a fresh key, a new workout.
-  const done = new FakeDB({ prescriptionColumn: true, startRpc: true });
-  done.tables.workouts.push({ id: 'finished', user_id: USER, completed: true, created_at: done.now(), start_key: '0a000000-0000-4000-8000-0000000000bb' });
+  // A record left from a Start that was later finished: a fresh key, a new workout.
+  const done = deployed();
+  const rec = JSON.parse(await interruptedStart(done));
+  done.tables.workouts[0].completed = true;
   const D = atomicPage(done);
-  D.__keys.set('wkt_startkey_muscle_gain_full_a', '0a000000-0000-4000-8000-0000000000bb');
+  D.localStorage.setItem(PENDING, JSON.stringify(rec));
   await D.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(done.tables.workouts.length, 2);
-  assert.notEqual(done.tables.workouts[1].start_key, '0a000000-0000-4000-8000-0000000000bb');
+  assert.notEqual(done.tables.workouts[1].start_key, rec.key);
   assert.equal(D.currentWorkout.id, done.tables.workouts[1].id);
-  assert.equal(done.tables.workouts.find((w) => w.id === 'finished').completed, true, 'the finished workout is untouched');
+  assert.equal(done.tables.workouts[0].completed, true, 'the finished workout is untouched');
 });
 
-test('p6_3: before the migration, and with flags off, the Start is unchanged', async () => {
-  // Function not deployed (today): one refused call, then exactly the direct inserts.
+test('p6_3: an old client cannot add a second unfinished workout beside an atomic one', async () => {
+  const db = deployed();
+  await atomicPage(db).startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(db.tables.workouts.length, 1);
+  // A flags-off page (an old client) whose pre-Start check raced the atomic Start.
+  const O = atomicPage(db, { off: true });
+  O.checkActiveWorkout = async () => {};
+  await O.startProgramSession('muscle_gain', 'full_a', 'progression');
+  assert.equal(db.tables.workouts.length, 1, 'the trigger refuses its direct INSERT (55000)');
+  assert.ok(db.errors.some((e) => e.code === '55000'));
+});
+
+test('p6_3: flag on, the prescribed Start fails closed; flags off, it is unchanged', async () => {
+  // Function not deployed (today's server): one refused call, nothing written, no fallback.
   const today = new FakeDB({ prescriptionColumn: true });
   const T = atomicPage(today);
   await T.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(rpcCalls(today), 1);
-  assert.equal(today.tables.workouts.length, 1);
-  assert.equal(today.tables.workouts[0].start_key, undefined);
-  assert.equal(T.__keys.size, 0);
-  // Flags off: never called, even when deployed.
-  const off = new FakeDB({ prescriptionColumn: true, startRpc: true });
+  assert.equal(today.tables.workouts.length + today.tables.workout_exercises.length + today.tables.workout_sets.length, 0);
+  assert.equal(directWrites(today), 0, 'never the multi-request inserts');
+  assert.deepStrictEqual(T.__toasts, [START_FAIL]);
+  assert.equal(T.__pending(), null);
+  // No module, no key source, or no snapshot: nothing is sent at all.
+  for (const breakIt of [(W) => { W.WorkoutStart = undefined; }, (W) => { W.crypto = undefined; },
+    (W) => { W.RampExposure = Object.assign({}, W.RampExposure, { snapshotOf: () => null }); }]) {
+    const db = deployed();
+    const W = atomicPage(db);
+    breakIt(W);
+    await W.startProgramSession('muscle_gain', 'full_a', 'progression');
+    assert.equal(rpcCalls(db) + directWrites(db), 0);
+    assert.deepStrictEqual(W.__toasts, [START_FAIL]);
+  }
+  // Flags off: never called, even when deployed; the legacy direct Start runs as before.
+  const off = deployed();
   const O = atomicPage(off, { off: true, search: '?length=60' });
   await O.startProgramSession('muscle_gain', 'full_a', 'progression');
   assert.equal(rpcCalls(off), 0);
+  assert.equal(off.tables.workouts.length, 1);
   assert.equal(off.tables.workouts[0].start_key, undefined);
+  assert.equal(off.tables.workouts[0].prescription, undefined);
   // The atomic path adopts the workout with the same statements as the direct path.
   const src = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
   const adopt = src.slice(src.indexOf('function adoptStartedWorkout('), src.indexOf('function newStartKey('));

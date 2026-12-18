@@ -13,7 +13,9 @@ BEGIN
   END IF;
   DROP FUNCTION IF EXISTS public.start_workout(jsonb);
   DROP TRIGGER IF EXISTS workouts_start_key_guard ON public.workouts;
+  ALTER TABLE public.workouts DROP CONSTRAINT IF EXISTS workouts_start_digest_pair;
   ALTER TABLE public.workouts DROP CONSTRAINT IF EXISTS workouts_start_key_key;
+  ALTER TABLE public.workouts DROP COLUMN IF EXISTS start_digest;
   ALTER TABLE public.workouts DROP COLUMN IF EXISTS start_key;
   DROP FUNCTION IF EXISTS mm_private.workout_start_key_guard();
   RAISE NOTICE 'p6_3 recovery: removed.';

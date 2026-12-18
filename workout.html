@@ -3306,6 +3306,11 @@
     if (ADAPTIVE_EQUIPMENT_GATE !== true || programSlug !== 'muscle_gain' || typeof RampExposure === 'undefined') return null;
     return RampExposure.snapshotOf(exList);
   }
+  // The flag-on prescribed Start (same condition as a snapshot being due): it must go through
+  // public.start_workout or not happen at all.
+  function prescribedStartRequired(programSlug) {
+    return ADAPTIVE_EQUIPMENT_GATE === true && programSlug === 'muscle_gain';
+  }
 
   var STANDARD_SESSION_NOTE = 'Standard session: this workout isn’t in your weekly plan, so it uses the Program’s standard version, adjusted for your equipment, experience and workout length.';
   function resolvePilot(inputs, setup, minutes) {
@@ -4821,12 +4826,14 @@
     }
     var snap = sessData && typeof startPrescription === 'function' ? startPrescription(programSlug, exList) : null;
     // p6_3 (pending migration): the adaptive pilot's Start is one database transaction, so an
-    // interruption leaves the whole workout or nothing. Flags off, snap is null: never reached.
-    if (snap && typeof WorkoutStart !== 'undefined' && exList && exList.length) {
-      var atomic = await atomicProgramStart({ programSlug: programSlug, sessionKey: sessionKey, mode: mode, home: home,
+    // interruption leaves the whole workout or nothing. On that flag-on path it is the ONLY way to
+    // start: without the module, a session, a prescription, a request or the RPC, it fails closed and
+    // never falls back to the multi-request inserts below. Flags off: never reached, nothing changes.
+    if (prescribedStartRequired(programSlug)) {
+      await atomicProgramStart({ programSlug: programSlug, sessionKey: sessionKey, mode: mode, home: home,
         choice: choice, todaySetup: todaySetup, workoutName: workoutName, exList: exList, lenPlanned: lenPlanned,
-        lengthMin: lengthMin, snap: snap });
-      if (atomic !== 'fallback') return;
+        lengthMin: lengthMin });
+      return;
     }
     var { data: workout, error } = await supabaseClient
       .from('workouts')
@@ -4938,13 +4945,17 @@
     var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
-  function startKeyStore() { try { return window.sessionStorage; } catch (e) { return null; } }
+  // Durable across reloads and app restarts; the record inside is scoped to the signed-in account.
+  function startKeyStore() { try { return window.localStorage; } catch (e) { return null; } }
 
   // The whole Start through public.start_workout (p6_3, workout-start.js). Same exercises,
-  // targets, identity, recommended weights and set counts as the direct inserts below;
-  // only the writes move into one transaction. 'fallback' = the RPC is not deployed or
-  // the request does not fit it, and nothing was written: the caller runs the old path.
+  // targets, identity, recommended weights and set counts as the direct inserts below; only the
+  // writes move into one transaction. Fails closed: when anything it needs is missing, nothing is
+  // written and the person is told; it never runs the old path.
+  var START_FAIL = 'We couldn’t start this workout safely. Check your connection and try again.';
   async function atomicProgramStart(c) {
+    if (typeof WorkoutStart === 'undefined' || typeof RampExposure === 'undefined' || !currentUser
+        || !Array.isArray(c.exList) || !c.exList.length) { showToast(START_FAIL); return 'done'; }
     var planned = [];
     for (var i = 0; i < c.exList.length; i++) {
       var ex = c.exList[i];
@@ -4964,12 +4975,27 @@
       planned.push({ newEx: newEx, name: ex.name, exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id,
         reps_low: ptarget.reps_low, reps_high: ptarget.reps_high, target_sets: ptarget.target_sets, weights: weights });
     }
-    var store = startKeyStore();
-    var key = WorkoutStart.startKey(store, c.programSlug, c.sessionKey, newStartKey);
-    var workoutFields = { name: c.workoutName, date: whLocalDate(), program_slug: c.programSlug, session_key: c.sessionKey,
-      mode: c.mode, template_id: c.home ? c.choice.identity.routineId : null, prescription: c.snap };
-    var payload = key && WorkoutStart.buildPayload({ startKey: key, workout: workoutFields, exercises: planned });
-    if (!payload) return 'fallback';
+    // The snapshot is built from the identities actually saved, so it and the exercise rows agree
+    // (start_workout refuses any difference).
+    var snap = RampExposure.snapshotOf(planned.map(function (p) { return { exercise_id: p.exercise_id, name: p.name, sets: p.target_sets }; }));
+    if (!snap) { showToast(START_FAIL); return 'done'; }
+    var store = startKeyStore(), account = currentUser.id, date = whLocalDate();
+    var workoutFields = { name: c.workoutName, date: date, program_slug: c.programSlug, session_key: c.sessionKey,
+      mode: c.mode, template_id: c.home ? c.choice.identity.routineId : null, prescription: snap };
+    function build(key) { return key ? WorkoutStart.buildPayload({ startKey: key, workout: workoutFields, exercises: planned }) : null; }
+    // A Start interrupted earlier (lost answer, reload, closed app) is retried with its key AND its exact
+    // request, so the database recognises it. "exact" = today's rebuild is byte-identical to it.
+    var rec = WorkoutStart.pending(store, account, c.programSlug, c.sessionKey, date, Date.now());
+    var payload, exact = true;
+    if (rec) {
+      payload = rec.payload;
+      var again = build(rec.key);
+      exact = !!again && JSON.stringify(again) === JSON.stringify(rec.payload);
+    } else {
+      payload = build(WorkoutStart.freshKey(newStartKey));
+      if (payload) WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, payload, Date.now());
+    }
+    if (!payload) { showToast(START_FAIL); return 'done'; }
 
     var out = null;
     for (var tries = 1; tries <= 3; tries++) {
@@ -4978,41 +5004,47 @@
       catch (e) { res = { data: null, error: { message: String(e && e.message || e), code: '' } }; }
       out = WorkoutStart.classify(res);
       if (out.kind === 'existing' && out.completed) {
-        // A key left from a Start that was finished since: never reopen it, start fresh.
-        WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
-        key = WorkoutStart.startKey(store, c.programSlug, c.sessionKey, newStartKey);
-        if (!key) return 'fallback';
-        payload.start_key = key;
+        // A record left from a Start that was finished since: never reopen it, start fresh.
+        WorkoutStart.forget(store, account);
+        payload = build(WorkoutStart.freshKey(newStartKey));
+        exact = true;
+        if (!payload) { showToast(START_FAIL); return 'done'; }
+        WorkoutStart.remember(store, account, c.programSlug, c.sessionKey, date, payload, Date.now());
         continue;
       }
-      if (out.kind === 'transient' && tries < 3) continue;   // same key: never a second workout
+      if (out.kind === 'transient' && tries < 3) continue;   // same key and request: never a second workout
       break;
     }
 
-    if (out.kind === 'unavailable') { WorkoutStart.clearKey(store, c.programSlug, c.sessionKey); return 'fallback'; }
-    if (out.kind === 'refused' || (out.kind === 'existing' && out.completed)) {
-      WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
-      showToast('Error starting workout.');
-      return 'done';
-    }
     if (out.kind === 'transient') {
-      // It may have committed. Keep the key (a retry stays idempotent) and look.
+      // It may have committed. Keep the record (a retry stays idempotent) and look.
       await checkActiveWorkout();
       if (!currentWorkout) showToast('We couldn’t confirm your workout started. Check your connection and try again.');
-      else if (currentWorkout.start_key === key) WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
+      else if (currentWorkout.start_key === payload.start_key) WorkoutStart.forget(store, account);
       return 'done';
     }
-    WorkoutStart.clearKey(store, c.programSlug, c.sessionKey);
-    if (out.kind === 'existing' || out.kind === 'active_exists') {
-      // A retry of a Start that already committed, or another device's unfinished
-      // workout: resume what the database holds, never rebuild it.
+    if (out.kind === 'existing' && !out.completed) {
+      // A retry of a Start that already committed: resume what the database holds, never rebuild it.
+      // The record is kept until the workout is actually back on screen.
+      await checkActiveWorkout();
+      if (currentWorkout) WorkoutStart.forget(store, account);
+      else showToast('We couldn’t confirm your workout started. Check your connection and try again.');
+      return 'done';
+    }
+    WorkoutStart.forget(store, account);
+    if (out.kind === 'unavailable') { showToast(START_FAIL); return 'done'; }
+    if (out.kind === 'refused' || out.kind === 'existing') { showToast('Error starting workout.'); return 'done'; }
+    if (out.kind === 'active_exists' || out.kind === 'key_conflict') {
+      // Another device's unfinished workout, or a key that already made a different workout:
+      // nothing was written; resume what the database holds.
       await checkActiveWorkout();
       if (out.kind === 'active_exists') showToast('You have an unfinished workout — finish or discard it before starting another.');
-      else if (!currentWorkout) showToast('Error starting workout.');
+      else if (currentWorkout) showToast('We found the workout you already started.');
+      else showToast('Error starting workout.');
       return 'done';
     }
-    var attached = WorkoutStart.attachIds(out, planned);
-    var row = await supabaseClient.from('workouts').select('*').eq('id', out.workoutId).maybeSingle();
+    var attached = exact ? WorkoutStart.attachIds(out, planned) : null;
+    var row = attached ? await supabaseClient.from('workouts').select('*').eq('id', out.workoutId).maybeSingle() : null;
     if (!attached || !row || row.error || !row.data) {
       await checkActiveWorkout();   // the workout is whole in the database: resume it from there
       return 'done';

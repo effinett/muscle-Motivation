@@ -14,43 +14,95 @@ function memory() {
 }
 const ex = (o) => Object.assign({ name: 'Goblet Squat', exercise_id: '72f1d568-5da2-4351-8bac-9656c99f3557', reps_low: 8, reps_high: 12, target_sets: 3, weights: [40, 40, 40] }, o);
 
-test('startKey: one key per attempted Start of a session, reused until cleared', () => {
-  const s = memory(); let n = 0;
-  const id = () => ['0A000000-0000-4000-8000-00000000000' + (++n)][0];
-  const a = WS.startKey(s, 'muscle_gain', 'full_a', id);
-  assert.equal(a, '0a000000-0000-4000-8000-000000000001', 'lower-cased');
-  assert.equal(WS.startKey(s, 'muscle_gain', 'full_a', id), a, 'a retry reuses it');
-  assert.notEqual(WS.startKey(s, 'muscle_gain', 'full_b', id), a, 'another session has its own');
-  WS.clearKey(s, 'muscle_gain', 'full_a');
-  assert.notEqual(WS.startKey(s, 'muscle_gain', 'full_a', id), a, 'a settled Start never lends its key to the next');
-  s.setItem(WS.keyName('muscle_gain', 'full_c'), 'tampered');
-  assert.equal(WS.startKey(s, 'muscle_gain', 'full_c', () => K), K, 'a malformed stored key is replaced');
-  assert.equal(WS.startKey(null, 'x', 'y', () => K), K, 'no storage: the key still works for this attempt');
-  assert.equal(WS.startKey(s, 'x', 'y', () => ''), null, 'no key at all: the caller uses the direct path');
-  const throwing = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
-  assert.equal(WS.startKey(throwing, 'x', 'y', () => K), K);
+const ACC = 'aaaaaaaa-0000-4000-8000-000000000001';
+const T0 = Date.UTC(2026, 11, 14, 12);
+const item = (e) => ({ exercise_id: e.exercise_id == null ? null : e.exercise_id, name: e.name, sets: e.target_sets });
+const W0 = { name: 'Full A — Mon', date: '2026-12-14', program_slug: 'muscle_gain', session_key: 'full_a', mode: 'progression' };
+const req = (exercises, wo) => ({ startKey: K, exercises,
+  workout: Object.assign({}, W0, { prescription: { v: 1, items: exercises.map((e) => (e ? item(e) : null)) } }, wo) });
+
+test('the retry record: one per account, for one Start, kept until settled, never shared', () => {
+  const s = memory();
+  const payload = WS.buildPayload(req([ex()]));
+  assert.ok(payload);
+  assert.equal(WS.pending(s, ACC, 'muscle_gain', 'full_a', '2026-12-14', T0), null, 'nothing stored yet');
+  assert.equal(WS.remember(s, ACC, 'muscle_gain', 'full_a', '2026-12-14', payload, T0), true);
+  assert.deepEqual([...s.m.keys()], [WS.pendingName(ACC)], 'stored under the account, not the session');
+  const got = WS.pending(s, ACC, 'muscle_gain', 'full_a', '2026-12-14', T0 + 1000);
+  assert.equal(got.key, K);
+  assert.equal(JSON.stringify(got.payload), JSON.stringify(payload), 'the exact request, byte for byte');
+  // Another account never reads (or clears) it.
+  assert.equal(WS.pending(s, 'bbbbbbbb-0000-4000-8000-000000000002', 'muscle_gain', 'full_a', '2026-12-14', T0), null);
+  assert.equal(s.m.size, 1);
+  assert.equal(WS.pending(s, 'not-a-uuid', 'muscle_gain', 'full_a', '2026-12-14', T0), null);
+  // A different Start, day, an expired or a tampered record: dropped.
+  const keep = s.m.get(WS.pendingName(ACC));
+  for (const [args, why] of [[['muscle_gain', 'full_b', '2026-12-14', T0], 'another session'],
+    [['fat_loss', 'full_a', '2026-12-14', T0], 'another Program'], [['muscle_gain', 'full_a', '2026-12-15', T0], 'another day'],
+    [['muscle_gain', 'full_a', '2026-12-14', T0 + WS.PENDING_TTL_MS], 'older than 24 hours'],
+    [['muscle_gain', 'full_a', '2026-12-14', T0 - 1], 'from the future']]) {
+    s.m.set(WS.pendingName(ACC), keep);
+    assert.equal(WS.pending(s, ACC, ...args), null, why);
+    assert.equal(s.m.size, 0, why + ': removed');
+  }
+  for (const tamper of ['not json', JSON.stringify(Object.assign(JSON.parse(keep), { key: 'nope' })),
+    JSON.stringify(Object.assign(JSON.parse(keep), { key: '0a000000-0000-4000-8000-000000000009' })), JSON.stringify(Object.assign(JSON.parse(keep), { v: 2 }))]) {
+    s.m.set(WS.pendingName(ACC), tamper);
+    assert.equal(WS.pending(s, ACC, 'muscle_gain', 'full_a', '2026-12-14', T0), null, tamper.slice(0, 40));
+  }
+  s.m.set(WS.pendingName(ACC), keep);
+  WS.forget(s, ACC);
+  assert.equal(s.m.size, 0);
+  // Storage that refuses: the attempt still works, only a later retry loses its key.
+  const throwing = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
+  assert.equal(WS.remember(throwing, ACC, 'muscle_gain', 'full_a', '2026-12-14', payload, T0), false);
+  assert.equal(WS.pending(throwing, ACC, 'muscle_gain', 'full_a', '2026-12-14', T0), null);
+  WS.forget(throwing, ACC);
+  assert.equal(WS.remember(null, ACC, 'muscle_gain', 'full_a', '2026-12-14', payload, T0), false);
+  // Fresh keys: lower-cased uuids, or null (and then the Start fails closed).
+  assert.equal(WS.freshKey(() => K.toUpperCase()), K);
+  assert.equal(WS.freshKey(() => ''), null);
+  assert.equal(WS.freshKey(() => 'x'), null);
 });
 
 test('buildPayload: exactly the RPC shape, or nothing (never a partial list)', () => {
-  const p = WS.buildPayload({ startKey: K, workout: { name: 'Full A — Mon', date: '2026-12-14', program_slug: 'muscle_gain',
-    session_key: 'full_a', mode: 'progression', template_id: null, prescription: { v: 1, items: [] }, user_id: 'x', completed: true },
-    exercises: [ex(), ex({ name: 'My Curl', exercise_id: null, user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001', reps_low: null, reps_high: null, target_sets: null, weights: [null, 'heavy', Infinity] })] });
+  const custom = ex({ name: 'My Curl', exercise_id: null, user_exercise_id: 'AAAAAAAA-CCCC-4CCC-8CCC-000000000001', reps_low: null, reps_high: null, target_sets: 3, weights: [null, null, 25] });
+  const p = WS.buildPayload(req([ex(), custom], { template_id: null, user_id: 'x', completed: true }));
   assert.deepEqual(Object.keys(p).sort(), ['exercises', 'start_key', 'workout']);
   assert.deepEqual(Object.keys(p.workout).sort(), ['date', 'mode', 'name', 'prescription', 'program_slug', 'session_key'],
     'only the allowed fields; the owner and completion are never sent; nulls are omitted');
   assert.deepEqual(p.exercises[0], { exercise_name: 'Goblet Squat', exercise_id: '72f1d568-5da2-4351-8bac-9656c99f3557', reps_low: 8, reps_high: 12, target_sets: 3,
     sets: [{ set_number: 1, weight_lbs: 40 }, { set_number: 2, weight_lbs: 40 }, { set_number: 3, weight_lbs: 40 }] });
-  assert.deepEqual(p.exercises[1], { exercise_name: 'My Curl', user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001',
-    sets: [{ set_number: 1, weight_lbs: null }, { set_number: 2, weight_lbs: null }, { set_number: 3, weight_lbs: null }] }, 'unreadable weights are blank, never guessed');
-  for (const bad of [
-    { startKey: 'nope', exercises: [ex()] }, { startKey: K.toUpperCase(), exercises: [ex()] }, { startKey: K, exercises: [] },
-    { startKey: K, exercises: Array.from({ length: 41 }, () => ex()) }, { startKey: K, exercises: [ex({ weights: new Array(21).fill(1) })] },
-    { startKey: K, exercises: [ex({ name: '' })] }, { startKey: K, exercises: [ex({ user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001' })] },
-    { startKey: K, exercises: [ex(), null] }, null]) {
-    assert.equal(WS.buildPayload(bad), null, JSON.stringify(bad && bad.exercises && bad.exercises.length));
+  assert.deepEqual(p.exercises[1], { exercise_name: 'My Curl', user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001', target_sets: 3,
+    sets: [{ set_number: 1, weight_lbs: null }, { set_number: 2, weight_lbs: null }, { set_number: 3, weight_lbs: 25 }] }, 'ids are lower-cased');
+  assert.equal(WS.buildPayload(req([ex()], { template_id: 'B2449156-E279-5D9A-813E-D57AB9CA9664' })).workout.template_id, 'b2449156-e279-5d9a-813e-d57ab9ca9664');
+  const withPres = (exs, pres) => ({ startKey: K, exercises: exs, workout: Object.assign({}, W0, { prescription: pres }) });
+  for (const [bad, why] of [
+    [Object.assign(req([ex()]), { startKey: 'nope' }), 'key not a uuid'], [Object.assign(req([ex()]), { startKey: K.toUpperCase() }), 'key not lower-case'],
+    [req([]), 'no exercises'], [req(Array.from({ length: 41 }, () => ex())), '41 exercises'],
+    [req([ex({ weights: new Array(21).fill(1) })]), '21 sets'], [req([ex({ weights: [] })]), 'no sets'],
+    [req([ex({ name: '' })]), 'no name'], [req([ex({ name: 'x'.repeat(201) })]), 'name too long'],
+    [req([ex({ user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001' })]), 'two identities'],
+    [req([ex({ exercise_id: 'bench' })]), 'catalog id not a uuid'], [req([ex({ exercise_id: null, user_exercise_id: 7 })]), 'custom id not a uuid'],
+    [req([ex({ reps_low: 8, reps_high: undefined })]), 'half a range'], [req([ex({ reps_low: 12, reps_high: 8 })]), 'low above high'],
+    [req([ex({ reps_low: 0, reps_high: 8 })]), 'reps below 1'], [req([ex({ reps_low: 8, reps_high: 101 })]), 'reps above 100'],
+    [req([ex({ reps_low: 8.5, reps_high: 12 })]), 'fractional reps'],
+    [req([ex({ target_sets: null })]), 'no target sets'], [req([ex({ target_sets: 21, weights: [1] })]), 'target sets above 20'],
+    [req([ex({ weights: [40, 'heavy', 40] })]), 'unreadable weight'], [req([ex({ weights: [40, Infinity, 40] })]), 'infinite weight'],
+    [req([ex({ weights: [-5, 40, 40] })]), 'negative weight'], [req([ex({ weights: [2001, 40, 40] })]), 'weight above 2000'],
+    [req([ex()], { name: '' }), 'no workout name'], [req([ex()], { session_key: 'x'.repeat(65) }), 'session key too long'],
+    [req([ex()], { date: '14/12/2026' }), 'date not ISO'], [req([ex()], { template_id: 'routine-1' }), 'template not a uuid'],
+    [req([ex()], { mode: undefined }), 'no mode'],
+    [withPres([ex()], null), 'no prescription'], [withPres([ex()], { v: 1, items: [] }), 'prescription shorter than the list'],
+    [withPres([ex()], { v: 1, items: [item(ex()), item(ex())] }), 'prescription longer than the list'],
+    [withPres([ex()], { v: 1, items: [item(ex({ exercise_id: '78e38f1f-b560-40e7-ac1d-770e56b2f96e' }))] }), 'snapshot names another exercise'],
+    [withPres([ex()], { v: 1, items: [item(ex({ name: 'Front Squat' }))] }), 'snapshot has another name'],
+    [withPres([ex()], { v: 1, items: [item(ex({ target_sets: 4 }))] }), 'snapshot has another set count'],
+    [req([ex(), null]), 'a hole in the list'], [null, 'nothing']]) {
+    assert.equal(WS.buildPayload(bad), null, why);
   }
-  assert.ok(WS.buildPayload({ startKey: K, exercises: Array.from({ length: 40 }, () => ex({ weights: new Array(20).fill(5) })) }), '40 × 20 is the limit');
-  assert.equal(WS.buildPayload({ startKey: K, exercises: [ex({ reps_low: 8, reps_high: undefined })] }).exercises[0].reps_low, undefined, 'a half range is not sent');
+  assert.ok(WS.buildPayload(req(Array.from({ length: 40 }, () => ex({ target_sets: 20, weights: new Array(20).fill(2000) })))), '40 × 20 at 2000 lb is the limit');
+  assert.ok(WS.buildPayload(req([ex({ weights: [0, null, 0] })])), 'zero and blank are allowed');
 });
 
 test('classify: every answer the database or the network can give', () => {
@@ -60,6 +112,7 @@ test('classify: every answer the database or the network can give', () => {
   assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: false } }), { kind: 'existing', workoutId: W, completed: false });
   assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: true } }), { kind: 'existing', workoutId: W, completed: true });
   assert.deepEqual(WS.classify({ data: { status: 'active_exists', workout_id: W } }), { kind: 'active_exists', workoutId: W });
+  assert.deepEqual(WS.classify({ data: { status: 'key_conflict', workout_id: W } }), { kind: 'key_conflict', workoutId: W });
   assert.equal(WS.classify({ error: { code: 'PGRST202', message: 'Could not find the function public.start_workout(p) in the schema cache' } }).kind, 'unavailable');
   assert.equal(WS.classify({ error: { code: '42883', message: 'function public.start_workout(jsonb) does not exist' } }).kind, 'unavailable');
   assert.equal(WS.classify({ error: { code: 'PGRST202', message: 'Could not find the function public.other' } }).kind, 'refused', 'only this RPC being absent means "not deployed"');
@@ -90,17 +143,23 @@ test('attachIds: the saved ids for the planned exercises, only when the answer m
 test('the module and the RPC agree on limits and field names', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'pending', 'phase_439h_p6_3_atomic_workout_start.sql'), 'utf8');
   assert.match(sql, new RegExp('NOT BETWEEN 1 AND ' + WS.MAX_EXERCISES));
-  assert.match(sql, new RegExp("jsonb_array_length\\(ex->'sets'\\) > " + WS.MAX_SETS));
+  assert.match(sql, new RegExp("jsonb_array_length\\(ex->'sets'\\) NOT BETWEEN 1 AND " + WS.MAX_SETS));
   assert.match(sql, /x NOT IN \('name', 'date', 'program_slug', 'session_key', 'mode', 'template_id', 'prescription'\)/);
   assert.match(sql, /x NOT IN \('exercise_name', 'exercise_id', 'user_exercise_id', 'reps_low', 'reps_high', 'target_sets', 'sets'\)/);
   assert.match(sql, /x NOT IN \('set_number', 'weight_lbs'\)/);
+  assert.match(sql, /NOT BETWEEN 0 AND 2000/, 'the weight bound');
+  assert.match(sql, /'key_conflict'/);
+  assert.match(sql, /start_digest/);
   assert.match(sql, /LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = ''/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.start_workout\(jsonb\) FROM PUBLIC, anon;/);
   assert.match(sql, /UNIQUE \(user_id, start_key\)/);
   assert.doesNotMatch(sql, /CREATE UNIQUE INDEX[^;]*WHERE/i, 'a partial unique index would break PostgREST conflict targets (AGENTS.md §9)');
   const html = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
   assert.ok(html.indexOf('<script src="workout-start.js"></script>') > html.indexOf('<script src="supabase.js"></script>'));
-  // Flag-gated: the RPC is reached only with a Start snapshot, which only the adaptive gate produces.
-  assert.match(html, /if \(snap && typeof WorkoutStart !== 'undefined' && exList && exList\.length\) \{/);
+  // Flag-gated and fail-closed: the prescribed Start (adaptive gate on, muscle_gain) goes only through the
+  // RPC; flags off it is never reached and the direct inserts run unchanged.
+  assert.match(html, /return ADAPTIVE_EQUIPMENT_GATE === true && programSlug === 'muscle_gain';/);
+  assert.match(html, /if \(prescribedStartRequired\(programSlug\)\) \{\n\s+await atomicProgramStart\([\s\S]{0,240}\);\n\s+return;\n\s+\}/);
+  assert.doesNotMatch(html.slice(html.indexOf('async function atomicProgramStart('), html.indexOf('// ── Custom Workout templates')), /'fallback'/, 'no fallback to the multi-request inserts');
   assert.equal((html.match(/\.rpc\('start_workout'/g) || []).length, 1);
 });

@@ -835,21 +835,31 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   on the day count nothing (a conflict). Rows without an id are never counted. Missing a week never resets the
   count, and the `rampWeeks × trainingDays` threshold is unchanged. A read failure is `null` and blocks the home
   plan. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
-- **Atomic Start (`workout-start.js`, p6_3 pending; owner round 4, 2026-12-17).** The direct Start writes the
-  workout, then each exercise, then each set, as separate requests, so an interruption could leave a workout with
-  part of its list, which Resume then treated as the session, and a lost response made a retry start a second
-  workout. On the flag-on adaptive path the page now builds the full list first (identity, saved targets,
-  recommended weights and set counts exactly as the direct inserts do) and sends it once to
-  `public.start_workout`, which writes all of it in one transaction or nothing. `workout-start.js` is pure:
-  `startKey` keeps one idempotency key per attempted Start in `sessionStorage` (a retry reuses it; it is cleared once
-  the Start is settled); `buildPayload` returns the exact request or null (never a partial list); `classify` reads
-  the answer (`created`, `existing`, `active_exists`, `unavailable` = not deployed, `transient` = may have
-  committed, so retry with the same key, `refused`); `attachIds` maps the saved ids back only when the answer
-  matches the request exactly. A stale key whose workout was finished is never reopened. `existing` and
-  `active_exists` resume what the database holds (never rebuilt). `unavailable` falls back to the unchanged direct
-  inserts; flags off, the RPC is never called. Trust model: server-enforced atomicity, client-authored content (as
-  p6_1). Tests: `workout-start.test.js`, `rep-range-flow.test.js` (FakeDB emulates the RPC, incl. faults at every
-  table and lost responses), `benchmarks/test-p6_3-start.sh` (real PostgreSQL).
+- **Atomic Start (`workout-start.js`, p6_3 pending; owner round 4 and corrections, 2026-12-17).** The direct Start
+  writes the workout, then each exercise, then each set, as separate requests, so an interruption could leave a
+  workout with part of its list, which Resume then treated as the session, and a lost response made a retry start a
+  second workout. On the flag-on prescribed path (`prescribedStartRequired`: `ADAPTIVE_EQUIPMENT_GATE` and
+  `muscle_gain`) the page builds the full list first (identity, saved targets, recommended weights and set counts
+  exactly as the direct inserts do), builds the snapshot from the identities actually saved, and sends it once to
+  `public.start_workout`, which writes all of it in one transaction or nothing. That is the **only** way to start
+  there: without the module, a key source, a snapshot, a valid request or the deployed RPC it **fails closed** (a
+  toast, nothing written, never the old multi-request inserts). Flags off, the RPC is never called and the direct
+  Start is unchanged. `workout-start.js` is pure: `pending` / `remember` / `forget` keep ONE durable retry record per
+  signed-in account in `localStorage` (`wkt_startpending_<uid>`: key + the exact request; same Program, session and
+  local date; 24-hour lapse; another account never reads it), so a retry after a lost answer, reload or closed app
+  resends the same bytes; `buildPayload` enforces the server's rules (bounds, integers, lower-case uuids, snapshot ↔
+  exercise ↔ target consistency) and returns null rather than a request the database would refuse; `classify` reads
+  the answer (`created`, `existing`, `key_conflict` = this key made a different request, nothing written,
+  `active_exists`, `unavailable` = not deployed, `transient` = may have committed, retry with the same key and
+  request, `refused`); `attachIds` maps saved ids back only when the answer matches the request exactly. A record
+  whose workout was finished is never reopened (fresh key). `existing` is forgotten only once the workout is back on
+  screen; `key_conflict` and `active_exists` resume what the database holds. Cross-device and old-client races are
+  serialized by the per-user lock that both the RPC and the insert trigger take; a direct unfinished insert beside
+  an atomic unfinished workout is refused. Trust model: server-enforced atomicity, client-authored content (as
+  p6_1); `start_key` is identity, never authorization or entitlement, and the guard flag is evidence against API
+  writes only, not proof against a role that can run SQL directly. Tests: `workout-start.test.js`,
+  `rep-range-flow.test.js` (FakeDB emulates the RPC's validation, digest and faults at every table and lost
+  responses), `program-access.test.js`, `benchmarks/test-p6_3-start.sh` (real PostgreSQL, 120 checks).
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
