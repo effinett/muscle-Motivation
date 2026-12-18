@@ -94,12 +94,45 @@ test('Advanced Home Strength keeps its Home Setup promise: dumbbells, bands and 
 
 /* ── Correction proposal (owner corrections 2026-12-17): synthetic, reviewable, applied in memory only ── */
 
-test('corrections: data only — no applied migration, schedule or approved session is changed', () => {
-  // Applied migrations are byte-identical to main (the review reads them; it never writes).
+// Owner correction 2026-12-18: the "nothing applied changes" guarantee must never pass silently. It rests on an
+// immutable baseline that runs everywhere (shallow CI included) and fails closed; the git comparison with main is
+// an extra check that is SKIPPED, visibly, when main is not in the checkout — never passed vacuously.
+const crypto = require('node:crypto');
+const APPLIED_READ = {   // the two applied migrations this review reads, pinned to their recorded production bytes
+  '20261118005437_phase_439l_advanced_drafts.sql': '638e14feec60efc17fd1fbeb586c97e3ece8863e288de5e9779c32f61b1cc6a6',
+  '20261125200034_phase_439l_advanced_day_splits.sql': 'ac1081e08869d58945d4be002d17466e8675cf1c96e2915b6bec34a6caa7d757',
+};
+
+test('immutable baseline (always runs, fails closed): the applied migrations the review reads and the live schedules are unchanged', () => {
+  const dir = path.join(__dirname, 'supabase', 'migrations');
+  for (const [f, sha] of Object.entries(APPLIED_READ)) {
+    assert.ok(fs.existsSync(path.join(dir, f)), f + ' is missing');
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex'), sha, f + ' changed: applied history is never edited');
+  }
+  assert.equal(fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).length, 94, 'this review adds no migration');
+  // Live schedules: both Advanced Programs keep the approved four-session rotation at every frequency (the
+  // schedules.js behaviour this review must not change), and no split key reaches a live map.
+  const S = schedules();
+  for (const slug of Object.keys(R.PROGRAMS)) {
+    for (const d of R.DAYS) assert.deepEqual(plain(S.getScheduleForDays(slug, d)), ['upper_a', 'lower_a', 'upper_b', 'lower_b'], slug + ' ' + d);
+    assert.deepEqual(Object.values(S.PROGRAM_SCHEDULES[slug]).flat().filter((k) => SPLIT_KEYS.includes(k)), [], slug);
+  }
+  // The review is read-only by construction: no file, process or network write anywhere in it.
+  const src = fs.readFileSync(path.join(__dirname, 'benchmarks', 'advanced-day-splits-review.js'), 'utf8');
+  assert.doesNotMatch(src, /\b(writeFile|appendFile|createWriteStream|unlink|rmSync|mkdir|rename)\w*\(|child_process|\bfetch\(/);
+});
+
+test('no diff from main in applied migrations or schedules.js (skipped, never passed, without main)', (t) => {
   const { execFileSync } = require('node:child_process');
-  let changed = '';
-  try { changed = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', 'supabase/migrations', 'schedules.js'], { encoding: 'utf8' }); } catch (e) { changed = ''; }
+  let base = null;
+  try { base = execFileSync('git', ['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { base = null; }
+  if (!base) { t.skip('origin/main is not in this checkout (e.g. shallow CI): the immutable baseline test enforces it'); return; }
+  // main is present: any git failure from here is a failure, never an empty diff.
+  const changed = execFileSync('git', ['diff', '--name-only', base, '--', 'supabase/migrations', 'schedules.js'], { encoding: 'utf8' });
   assert.equal(changed.trim(), '', 'no applied migration or schedules.js change on this branch');
+});
+
+test('corrections: data only — no applied migration, schedule or approved session is changed', () => {
   for (const slug of Object.keys(R.CORRECTIONS)) {
     for (const k of Object.keys(R.CORRECTIONS[slug])) assert.ok(!R.APPROVED.includes(k) && SPLIT_KEYS.includes(k), slug + ':' + k + ' is a private split session');
     // The approved four sessions are exactly as applied, so 4 days is unchanged.
