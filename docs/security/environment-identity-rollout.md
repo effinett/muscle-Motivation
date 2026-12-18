@@ -31,6 +31,10 @@ on the check below, and not on a configuration screen alone.
   `GET /api/usda-search` answered `This deployment is not connected.`, and the scoped runtime log read
   `environment guard: disabled (VERCEL_ENV=preview without MM_ENVIRONMENT=qa); "external" refused`. System
   identity reaches a Preview function. No share link, redeploy or configuration change.
+- **Vercel metadata read-back (owner, 2026-12-18, #179 comment 7844913043).** `SUPABASE_URL` is
+  Production-only and of the sensitive type. No project entry named `MM_ENVIRONMENT`, `MM_QA_PROJECT_REF`
+  or `VERCEL_ENV` exists, so nothing overrides the system variable and Production carries no QA marker
+  (gate step 4). Values were not decrypted, so the URL's value is still for the owner to confirm (step 3).
 - **Still not proven:** production runtime identity. The proof above is for that earlier head; the head
   after the 2026-12-18 endpoint correction needs a fresh, equivalent Preview check before any authorized
   rollout.
