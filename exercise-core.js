@@ -293,6 +293,9 @@
     'arnold press': 'overhead-press',
     'cable lateral raise': 'lateral-raise', 'machine lateral raise': 'lateral-raise', 'band lateral raise': 'lateral-raise',
     'upright row': 'upright-row',
+    // 4.3.9H catalog release 4 (DRAFT, migration not applied): name-keyed, inert until the rows exist.
+    'cable upright row': 'upright-row', 'dumbbell upright row': 'upright-row', 'band upright row': 'upright-row',
+    'cable front raise': 'front-raise', 'band front raise': 'front-raise', 'plate front raise': 'front-raise',
     'rear delt fly': 'rear-delt-fly', 'reverse pec deck': 'rear-delt-fly', 'band pull apart': 'rear-delt-fly',
     'barbell shrug': 'shrug', 'dumbbell shrug': 'shrug',
     'preacher curl': 'biceps-curl', 'incline dumbbell curl': 'biceps-curl', 'concentration curl': 'biceps-curl',
@@ -896,6 +899,9 @@
     'skull crusher': { position: 'lying' }, 'triceps kickback': { position: 'bent' },
     'preacher curl': { position: 'arm_supported' }, 'spider curl': { position: 'arm_supported' },
     'arnold press': { grip: 'rotating' },
+    // Release 4 (DRAFT): two hands on one plate; two free handles with independent hand paths. Each is
+    // one movement difference from the bar version, so close, never direct (owner 2026-12-17).
+    'plate front raise': { grip: 'plate' }, 'dumbbell upright row': { grip: 'independent' },
     // Rows, from each row's catalog aliases: bent over (hip hinged, torso free), seated, chest
     // supported, or inverted under a bar. The name alone marked only one of the five bent-over rows.
     'barbell row': { position: 'bent' }, 't bar row': { position: 'bent' }, 'pendlay row': { position: 'bent' },
