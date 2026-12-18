@@ -70,6 +70,20 @@
 
   var ENDPOINT = 'https://igzvphmhyrdjjvzbxnuh.supabase.co/rest/v1/funnel_events';
   var PUBLISHABLE_KEY = 'sb_publishable_LzaTBAZzmu1EOO6MsTSiFA_2BdMq9j6';
+  // app-config.js decides the environment when the page loads it. Without it, the values above are used
+  // only on a production host; anywhere else nothing is sent (owner round 4: never a fallback to
+  // production). A QA or disabled environment has no endpoint, so nothing is sent.
+  var PRODUCTION_HOSTS = ['musclemotivation.fit', 'www.musclemotivation.fit'];
+  function target() {
+    var g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {});
+    var c = g.MMAppConfig && typeof g.MMAppConfig.current === 'function' ? g.MMAppConfig.current() : null;
+    if (!c) {
+      var loc = g.location || (typeof location !== 'undefined' ? location : null);
+      var host = loc && loc.hostname ? String(loc.hostname).toLowerCase().replace(/\.$/, '') : '';
+      return PRODUCTION_HOSTS.indexOf(host) !== -1 ? { url: ENDPOINT, key: PUBLISHABLE_KEY } : null;
+    }
+    return c.analyticsEndpoint ? { url: c.analyticsEndpoint, key: c.supabaseAnonKey } : null;
+  }
 
   var FUNNEL_ID_MIN = 8;
   var FUNNEL_ID_MAX = 24;
@@ -236,11 +250,13 @@
   function send(row) {
     try {
       if (typeof fetch !== 'function') return false;
-      fetch(ENDPOINT, {
+      var t = target();
+      if (!t) return false;
+      fetch(t.url, {
         method: 'POST',
         keepalive: true,
         headers: {
-          'apikey': PUBLISHABLE_KEY,
+          'apikey': t.key,
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         },

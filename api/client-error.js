@@ -27,6 +27,7 @@
 // keys, and drops everything else. It never logs headers, cookies, the client
 // IP, or any field it was not explicitly told to keep.
 
+const { allowRoute } = require('./_environment');
 const MAX_BODY_BYTES = 2048;   // a report is ~400 bytes; this is generous
 const MAX_MESSAGE = 300;
 const MAX_NAME = 60;
@@ -66,6 +67,9 @@ function normalize(body) {
 
 // CommonJS, matching every other route in this directory.
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'logs'.
+  if (!allowRoute(res, 'logs')) return;
   // Reporting must never slow the page down or surface its own failure, so
   // every path answers 204 and nothing here can throw into the response.
   if (req.method !== 'POST') {

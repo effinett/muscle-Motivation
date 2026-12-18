@@ -10,6 +10,7 @@
 // Separate from /api/usda-search (its ranking is untouched). Key stays server-side;
 // the page calls this with its Supabase token. Long CDN cache — detail is static.
 
+const { allowRoute } = require('./_environment');
 const SUPABASE_URL      = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const USDA_API_KEY      = process.env.USDA_API_KEY;
@@ -115,6 +116,9 @@ function trimPortions(food) {
 }
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'external'.
+  if (!allowRoute(res, 'external')) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });

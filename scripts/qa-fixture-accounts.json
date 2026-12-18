@@ -1,0 +1,4 @@
+{
+  "note": "Owner-approved synthetic QA accounts (created in the QA project only, never production). Empty: no QA project exists. Adding an entry is a reviewed change; the preflight accepts only ids listed here.",
+  "accounts": []
+}

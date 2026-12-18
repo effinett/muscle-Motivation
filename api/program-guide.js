@@ -20,6 +20,7 @@
 // private and uncacheable. GET only. No guide text is ever logged.
 
 'use strict';
+const { allowRoute } = require('./_environment');
 
 const { resolveProgramAccess } = require('../entitlement-core.js');
 
@@ -76,6 +77,9 @@ function send(res, status, body) {
 }
 
 module.exports = async function handler(req, res) {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'database'.
+  if (!allowRoute(res, 'database')) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'Method not allowed' });

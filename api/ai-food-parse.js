@@ -17,6 +17,7 @@
 // Env: ANTHROPIC_API_KEY (required), AI_FOOD_MODEL (default claude-haiku-4-5),
 //      AI_FOOD_DAILY_LIMIT (default 30), plus the usual SUPABASE_* vars.
 
+const { allowRoute } = require('./_environment');
 const Anthropic = require('@anthropic-ai/sdk');
 
 const SUPABASE_URL          = process.env.SUPABASE_URL;
@@ -179,6 +180,9 @@ async function parseFoods(text) {
 /* ── handler ────────────────────────────────────────────────────────────── */
 
 module.exports = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'ai'.
+  if (!allowRoute(res, 'ai')) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

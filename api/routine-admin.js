@@ -1,3 +1,4 @@
+const { allowRoute } = require('./_environment');
 /* ──────────────────────────────────────────────────────────────────────────
  * Muscle Motivation — Platform Routine authoring  ·  Phase 4.3.6 (CP6)
  *
@@ -369,6 +370,9 @@ const ACTIONS = {
 /* ── handler ────────────────────────────────────────────────────────────── */
 
 module.exports = async function handler(req, res) {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'database'.
+  if (!allowRoute(res, 'database')) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

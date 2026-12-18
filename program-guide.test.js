@@ -6,6 +6,13 @@
 // No network: Supabase auth and REST are stubbed at global.fetch.
 
 'use strict';
+// These route tests model a production deployment: Vercel sets VERCEL_ENV, and api/_environment.js
+// refuses every route without it (no production fallback from absent metadata).
+process.env.VERCEL_ENV = 'production';
+// Its database endpoint is the pinned production URL (any other host is refused in production). Every
+// request is answered by a stub: an unstubbed fetch throws, so no test can reach a real server.
+const PRODUCTION_URL = require('./api/_environment.js').PRODUCTION_URL;
+global.fetch = async (url) => { throw new Error('unstubbed network request in a test: ' + url); };
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -70,7 +77,7 @@ function installFetch() {
 }
 
 function route() {
-  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_URL = PRODUCTION_URL;
   process.env.SUPABASE_ANON_KEY = 'anon';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service';
   delete require.cache[require.resolve(ROUTE_PATH)];

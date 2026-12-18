@@ -139,10 +139,12 @@ test('CSP allows Turnstile for scripts and frames only', () => {
 
 /* ── supabase.js: sign-out in another tab ──────────────────────────────── */
 
-function loadSupabaseJs(session) {
+function loadSupabaseJs(session, hostname) {
   const listeners = [];
   const ctx = {
     console,
+    // A production page (supabase.js connects only on a production host or through MMAppConfig).
+    location: { hostname: hostname === undefined ? 'musclemotivation.fit' : hostname },
     window: {
       location: { href: '', replace(u) { this.replaced = u; } },
       supabase: { createClient: () => ({ auth: {
@@ -172,6 +174,17 @@ test('no listener is registered for a visitor without a session', async () => {
   await assert.rejects(() => ctx.requireAuth());
   assert.strictEqual(listeners.length, 0);
   assert.strictEqual(ctx.window.location.href, 'auth.html');
+});
+
+test('without app-config.js, a non-production host gets no client at all (never production)', async () => {
+  for (const host of ['', 'localhost', 'muscle-motivation-git-x.vercel.app', 'musclemotivation.fit.evil.example']) {
+    const { ctx, listeners } = loadSupabaseJs({ access_token: 't', user: { id: 'u' } }, host);
+    assert.strictEqual(vm.runInContext('supabaseClient', ctx), null, host);
+    await assert.rejects(() => ctx.requireAuth(), host);
+    assert.strictEqual(listeners.length, 0);
+  }
+  const { ctx } = loadSupabaseJs(null, 'WWW.MuscleMotivation.fit.');
+  assert.notStrictEqual(vm.runInContext('supabaseClient', ctx), null, 'the production host, normalized');
 });
 
 test('session storage is unchanged: one default client, no custom storage', () => {
