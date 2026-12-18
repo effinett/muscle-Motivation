@@ -746,7 +746,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
 
-### Adaptive goal Programs engine — `program-variants.js` (`Planned`; not loaded by any page, roadmap 4.3.9H phase 2)
+### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 
 - Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
   Reads two shared modules: the equipment-free allowlist from `exercise-filters.js` and `estimate` /
@@ -787,9 +787,84 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `isDirty` gates the write (`profile.html` adds `equipment` to the existing update only when `PROFILE_EQUIPMENT_CHECKLIST` is on and the
   list changed; the column itself arrives with p5_2). `SessionLoader.loadSession` decides baseline / variant / blocked for one session
   from the flag, entitlement, the person's inventory and the variant rows (`null` rows = load failure = blocked); `resolveToday` keeps a
-  started workout's stored setup; `setupOptions` lists the today-only chips. `workout.html` carries the choice in `&setup=` and
-  `localStorage wkt_setup_<id>` only — never the profile. Tests: `equipment-checklist.test.js`, `profile-equipment.test.js`,
-  `session-loader.test.js`, `today-setup.test.js`.
+  started workout's stored setup. After Program authorization, `session-variants.js` reads a single published
+  platform home Routine scoped to the parent. Train preview and Start call `SessionLoader.preparePilot` with
+  the signed-in profile and the beginner's **qualifying** Program sessions (`ramp-exposure.js`, below). The engine
+  selects the authored experience and frequency/length plan before adaptation. An unavailable home session blocks a
+  home launch. `fit` reports what was built, from the same selection `adaptSession` uses
+  (`PV.selectAuthored`): `'personalized'` when the session is in the person's weekly plan (`getScheduleForDays`)
+  or the build used an authored experience plan (for their experience, and their training days where bound) or a
+  session plan (their training days and length); `fitBasis` lists which. Otherwise `'standard'`: the Routine's base
+  plan, adjusted for equipment, ability and length through the same safety and entitlement checks, and the page
+  says "Standard session". A test over the applied p5_4 rows proves every standard build is identical to a build
+  without authored data. A valid build that runs over the length or leaves a slot unfilled is blocked as `no_fit`;
+  `preparePilot` names only the lengths that pass the same checks. Gym is offered only when the profile confirms a
+  gym (`gymConfirmed`, the one equipment rule) and the page's gym length build fits (`gymFits`). Unknown means
+  not offered, which is always the case for a home profile today. Nothing is written.
+  Start rechecks access and stores the home Routine in `workouts.template_id`. Gym inserts stay unchanged.
+  Resume uses the saved exercise targets even with the flag off. A fresh access check gates home Add and Swap.
+  The URL carries the selected setup for one launch. The local cache cannot override the saved Routine.
+  See `rep-range-flow.test.js`, `session-loader.test.js`, `today-setup.test.js` and `profile-equipment.test.js`.
+- **Beginner ramp exposure (`ramp-exposure.js`, owner-approved 2026-12-17; corrected the same day).**
+  `completedInProgram` is the number of distinct local days with a qualifying session. A session qualifies when:
+  - it is the same Program with a Program session key (scheduled, optional, gym or home alike);
+  - it is saved as completed;
+  - it carries its **original prescription**: `workouts.prescription`, written in the Start INSERT itself from the
+    final list (`snapshotOf`, flag-gated) and never by a swap, removal, addition or resume. With p6_1 the database
+    enforces it: the shape check accepts exactly what `validSnapshot` reads, and a trigger rejects any later change,
+    including giving a legacy workout a snapshot. `snapshotOf` returns null if any entry cannot be recorded
+    (dropping one would make the session easier to qualify). **Trust model:** immutable but client-authored. It
+    proves what the person's app recorded at Start, not a server-computed prescription; it only shortens that
+    person's own ramp, which they can already leave by setting their experience. A server-authored snapshot would
+    need the session built server-side (not planned). Duplicate Starts are two rows; a day counts once;
+  - ≥ ⅔ of the snapshot's sets are done (ticked, reps > 0, not a warm-up, each item capped at its own sets);
+  - every compound pattern in the snapshot (squat, hinge, lunge, horizontal/vertical push/pull) has at least half
+    its sets done (minimum 1).
+
+  Each item takes at most one performed row: the same exercise first, then a direct or close replacement by
+  `classifySuitability`. Only rows saved with `target_sets` are candidates, so a hand-added exercise never stands
+  in, and an unrelated swap or a removal leaves its item at 0. The saved rows alone cannot prove the original:
+  a swap rewrites the row and keeps `target_sets`, and a removal deletes the row. So a workout with no valid
+  snapshot never counts. That covers all history and everything until the proposed column exists
+  (`supabase/pending/phase_439h_p6_1_workouts_prescription.sql`, **not applied**; until then the read reports 0
+  and the beginner keeps the ramp).
+
+  Days are real calendar dates only (month 01–12, day within the month, leap years). They are compared as the
+  saved local string, so neither the time zone nor DST can split or merge a day. Duplicate ids are reconciled
+  regardless of order: a non-qualifying copy never hides a qualifying one, and qualifying copies that disagree
+  on the day count nothing (a conflict). Rows without an id are never counted. Missing a week never resets the
+  count, and the `rampWeeks × trainingDays` threshold is unchanged. A read failure is `null` and blocks the home
+  plan. Tests: `ramp-exposure.test.js`, `rep-range-flow.test.js`.
+- **Atomic Start (`workout-start.js`, p6_3 pending; owner round 4 and corrections, 2026-12-17).** The direct Start
+  writes the workout, then each exercise, then each set, as separate requests, so an interruption could leave a
+  workout with part of its list, which Resume then treated as the session, and a lost response made a retry start a
+  second workout. On the flag-on prescribed path (`prescribedStartRequired`: `ADAPTIVE_EQUIPMENT_GATE` and
+  `muscle_gain`) the page builds the full list first (identity, saved targets, recommended weights and set counts
+  exactly as the direct inserts do), builds the snapshot from the identities actually saved, and sends it once to
+  `public.start_workout`, which writes all of it in one transaction or nothing. That is the **only** way to start
+  there: without the module, a key source, a snapshot, a valid request or the deployed RPC it **fails closed** (a
+  toast, nothing written, never the old multi-request inserts). Flags off, the RPC is never called and the direct
+  Start is unchanged. `workout-start.js` is pure: `pending` / `remember` / `forget` keep ONE durable retry record per
+  signed-in account in `localStorage` (`wkt_startpending_<uid>`: key + the exact request; same Program, session and
+  local date; 24-hour lapse; another account never reads it), so a retry after a lost answer, reload or closed app
+  resends the same bytes; `buildPayload` enforces the server's rules (bounds, integers, lower-case uuids, snapshot ↔
+  exercise ↔ target consistency) and returns null rather than a request the database would refuse; `classify` reads
+  the answer (`created`, `existing`, `key_conflict` = this key made a different request, nothing written,
+  `active_exists`, `unavailable` = not deployed, `transient` = may have committed, retry with the same key and
+  request, `refused`); `attachIds` maps saved ids back only when the answer matches the request exactly. The record
+  is written BEFORE the request and must read back: storage disabled, full or silently dropped → nothing is sent (a
+  toast). A record whose workout was finished since (this or another device, perhaps after a lost answer) is never
+  reopened and never replaced automatically: a new workout needs an explicit "start it again" confirm, and declined,
+  the record is kept so every later retry answers for that same workout. **Set-count invariant:** `target_sets` =
+  the snapshot item's `sets` = the original prescribed target; the set rows are the validated resolved plan (a
+  recommendation may add or drop sets), bounded 1–20 on their own. A `created` answer clears the record only once that workout is adopted on screen (a failed read-back and recovery keep it). `existing` is forgotten only once that same workout is back on
+  screen; `key_conflict` and `active_exists` resume what the database holds. Cross-device and old-client races are
+  serialized by the per-user lock that both the RPC and the insert trigger take; a direct unfinished insert beside
+  an atomic unfinished workout is refused. Trust model: server-enforced atomicity, client-authored content (as
+  p6_1); `start_key` is identity, never authorization or entitlement, and the guard flag is evidence against API
+  writes only, not proof against a role that can run SQL directly. Tests: `workout-start.test.js`,
+  `rep-range-flow.test.js` (FakeDB emulates the RPC's validation, digest and faults at every table and lost
+  responses), `program-access.test.js`, `benchmarks/test-p6_3-start.sh` (real PostgreSQL, 127 checks).
 - **Experience.** `applyExperience(exercises, { experience, completedInProgram, trainingDays, plan })`:
   beginner option swap (keeps `sets`), starting-volume ramp for the first `2 × trainingDays` workouts
   (essentials to their floor, resolved exactly as `WorkoutDuration.build` does: by id or name, default 3;
@@ -858,6 +933,18 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   are gated too, for every level: an unknown ability is never a demonstrated one, so the slot's options or
   fallback are used. The gate applies to every adapted setup except `gym` (trainer-written gym Routines are
   not adapted by ability; their review is separate).
+  **Loading (owner round 3, 2026-12-17).** `session-loader.js` passes `abilities: abilitiesOf(profile)` to the
+  home build. The only source is an explicit, versioned record the person states,
+  `profiles.movement_abilities = {v:1, items:[{code, can}]}` (pending proposal p6_2, not applied; no page reads
+  or writes it, and it reaches the loader only through the flag-gated `sessionProfile`). Codes are
+  `ABILITY_CODES` (derived from `ABILITY_REQUIREMENTS`); unknown codes, malformed items, a malformed record and
+  a code stated both ways all grant nothing; nothing is inferred from equipment, experience or eligibility.
+  `ability-loading.test.js` runs every applied p5_4 row × 2–6 days × beginner/intermediate × 30–90 min × five
+  kits × no/all/each ability (20,640 builds): every gated pick has its ability and its equipment, length is
+  never exceeded, and primary coverage changes only where the written session wins back — a fallback stand-in
+  pattern the written session lacks (full_b: the written Chin-Up returns, the row its `move_sets` fallback
+  supplied goes) or a pattern the authored `lengthPlan.trim` cuts before the restored gated exercise (upper_a at
+  30 min: Shoulder Press before Chin-Up).
   `ITEMS` gains `loop_band` (a pull-up assistance band; ordinary bands never stand in for it).
 - **Weekly evaluation.** `evaluateWeek(sessions, catalog)` → per group (`GROUPS`) `direct`, `indirect`
   (raw secondary-muscle sets) and `effective` (`direct + 0.5 × indirect`, the only place the weight
