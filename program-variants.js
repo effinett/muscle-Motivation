@@ -523,24 +523,37 @@
     return match ? Object.assign({}, plan, match.plan) : plan;
   }
 
-  function adaptSession(routine, plan, ctx) {
+  // Which authored prescription a session uses: the ONE selection adaptSession
+  // builds from, and the only evidence for calling a session personalized.
+  // A separately authored experience-specific session is a whole workout,
+  // not a substitute for an exercise with a different movement pattern.
+  // Only select it where experience rules already apply; unknown experience,
+  // gym sessions and legacy plans retain their previous behavior.
+  function selectAuthored(routine, plan, ctx) {
     ctx = ctx || {};
-    var setup = ctx.setup || 'home';
-    var W = duration();
-    var lengthMin = ctx.lengthMin;
     plan = plan || {};
-    // A separately authored experience-specific session is a whole workout,
-    // not a substitute for an exercise with a different movement pattern.
-    // Only select it where experience rules already apply; unknown experience,
-    // gym sessions and legacy plans retain their previous behavior.
+    var setup = ctx.setup || 'home';
+    var experience = false;
     var authored = setup !== 'gym' && experienceRulesApply(setup, ctx.policy) && plan.experiencePlans &&
       plan.experiencePlans[normalizeExperience(ctx.experience)];
     if (authored && authored.trainingDays != null && Number(ctx.trainingDays) !== authored.trainingDays) authored = null;
     if (authored && Array.isArray(authored.routine) && authored.plan) {
       routine = authored.routine;
       plan = authored.plan;
+      experience = true;
     }
-    plan = setup === 'gym' ? plan : sessionPlan(plan, ctx);
+    var chosen = setup === 'gym' ? plan : sessionPlan(plan, ctx);
+    return { routine: routine, plan: chosen, experiencePlan: experience, sessionPlan: chosen !== plan };
+  }
+
+  function adaptSession(routine, plan, ctx) {
+    ctx = ctx || {};
+    var setup = ctx.setup || 'home';
+    var W = duration();
+    var lengthMin = ctx.lengthMin;
+    var sel = selectAuthored(routine, plan, ctx);
+    routine = sel.routine;
+    plan = sel.plan;
     if (setup === 'gym' || !W) return adapt(W ? W.build(routine, plan, lengthMin) : routine, ctx);
     var changes = [];
     var useExp = experienceRulesApply(setup, ctx.policy);
@@ -810,7 +823,7 @@
     adaptForEquipment: adaptForEquipment,
     reviewSlots: reviewSlots,
     adapt: adapt, adaptSession: adaptSession,
-    sessionPlan: sessionPlan,
+    sessionPlan: sessionPlan, selectAuthored: selectAuthored,
     evaluateWeek: evaluateWeek,
     reviewTriggers: reviewTriggers,
     hardChecks: hardChecks

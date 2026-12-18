@@ -139,7 +139,7 @@ function makeClient(opts) {
 const FN_NAMES = [
   'programAccessDenied', 'loadPurchaseRowsOnce', 'authorizeProgramSession',
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
-  'advanceProgramSession', 'readTodaySetupParam',
+  'advanceProgramSession', 'readTodaySetupParam', 'prescribedStartRequired',
 ];
 
 function makeSandbox(opts) {
