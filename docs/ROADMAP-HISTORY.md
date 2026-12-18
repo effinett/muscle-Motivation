@@ -2248,3 +2248,10 @@ so system identity reaches a Preview function. Production runtime identity is no
 from #179 comment 7831205781 were made on draft PRs #203, #218 and #221, and #219 was refreshed; each
 records its own detail (roadmap Phase 6 block). No migration, deployment, activation, credential change
 or customer-data access.
+
+## 2026-12-18 — #219 merged (offline workout outbox prototype)
+
+Appended. The owner merged #219 (exact head `12a41b55…`, merge `463635f`): a synthetic-only prototype,
+its tests and docs. No migration, no activation, no data change. The #203 recovery edge found in the
+same review (a `created` Start never shown cleared its retry record) is corrected on draft #203.
+

@@ -1166,6 +1166,16 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     - **#221:** the applied-migration guarantee is an always-on immutable baseline; the git comparison with main
       is skipped visibly without main, never passed vacuously. Fitness review still pending.
     - **#219:** refreshed on `17ff0cc`. Exact-head CI is green.
+    **Independent checkpoint (2026-12-18, #179 comment 7843228466).** #219 merged by the owner (`463635f`); its diff
+    was synthetic prototype, test and doc files only. No migration or activation. Every PR below is a draft
+    containing `463635f`:
+    - **#203:** a `created` answer clears the retry record only once that workout is on screen (adopted, or
+      resumed by the same id). Created with a failed read-back and recovery now keeps the record, so a retry after
+      another device finished that workout asks before starting another (tested both ways).
+    - **#218:** refreshed only. The protected-Preview runtime check must be repeated on its final head, and the owner
+      confirms the non-secret production `SUPABASE_URL` equals the pin; production identity stays unproven directly.
+    - **#221:** refreshed only. Recorded fitness gaps remain for the owner's review: no calves in the approved 4-day
+      home rotation, calves once at 5 days, and 2–3 day hinges if trained on consecutive days. No publish permission.
   - **Phase 5 storage: APPLIED (corrected 2026-12-17).** Applied migrations: p5_1 `20261210192956`,
     p5_2 `20261210193146`, p5_3 `20261210193455` and p5_4 `20261210212809`. The p5_4 payload is #182's `1b5bfc13…`,
     per handoff (aa), **verified read-only 2026-12-17**. The 13 home Routines are private; nothing is published or activated. On main
