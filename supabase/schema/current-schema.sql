@@ -1043,3 +1043,92 @@ create policy user_exercise_progressions_insert_own
 
 revoke all on public.user_exercise_progressions from anon;
 revoke update, delete, truncate on public.user_exercise_progressions from authenticated;
+
+-- ── Adaptive Programs phase 5 storage (migrations 20261210192956 p5_1, 20261210193146 p5_2,
+--    20261210193455 p5_3; applied 2026-12-10) ─────────────────────────────────────────────
+-- Added by hand on 2026-12-17 (owner round 4 WP9). NOT a full dump and NOT re-fingerprinted.
+-- Sources, and nothing else:
+--   (a) DDL and policy expressions: the exact applied migration text in supabase/migrations/;
+--   (b) ACLs, owners and RLS flags: the owner-supplied read-only catalog read "MM1" (2026-12-17).
+-- Only OBSERVED privileges are written. Recommended changes are findings in supabase/README.md,
+-- never applied here. p5_4 (20261210212809) is data only: no structure.
+-- Pending migrations (supabase/pending/) are NOT applied and must never appear in this file
+-- (enforced by current-schema.test.js).
+
+-- mm_private: not exposed through the API. MM1 schema ACL: postgres=UC/postgres, authenticated=U/postgres.
+CREATE SCHEMA IF NOT EXISTS mm_private;
+REVOKE ALL ON SCHEMA mm_private FROM PUBLIC;
+GRANT USAGE ON SCHEMA mm_private TO authenticated;
+
+-- MM1: sql, STABLE, SECURITY DEFINER, search_path 'public','pg_temp', owner postgres;
+-- ACL postgres=X/postgres, authenticated=X/postgres (no PUBLIC, anon or service_role).
+CREATE OR REPLACE FUNCTION mm_private.platform_routine_published(p_routine uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $fn$ SELECT EXISTS (SELECT 1 FROM public.workout_templates w
+                              WHERE w.id = p_routine AND w.is_platform AND w.visibility = 'published') $fn$;
+REVOKE ALL ON FUNCTION mm_private.platform_routine_published(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION mm_private.platform_routine_published(uuid) TO authenticated;
+
+CREATE TABLE public."program_routine_variants" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "program_routine_id" uuid NOT NULL,
+  "setup" text NOT NULL,
+  "routine_id" uuid NOT NULL,
+  "length_plan" jsonb,
+  "slot_spec" jsonb DEFAULT '{}'::jsonb NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE public."program_routine_variants" ADD CONSTRAINT "program_routine_variants_pkey" PRIMARY KEY (id);
+ALTER TABLE public."program_routine_variants" ADD CONSTRAINT "program_routine_variants_setup_check" CHECK ((setup = 'home'::text));
+ALTER TABLE public."program_routine_variants" ADD CONSTRAINT "program_routine_variants_one_per_setup" UNIQUE (program_routine_id, setup);
+CREATE INDEX program_routine_variants_routine_id_idx ON public.program_routine_variants USING btree (routine_id);
+ALTER TABLE public."program_routine_variants" ADD CONSTRAINT "program_routine_variants_program_routine_id_fkey" FOREIGN KEY (program_routine_id) REFERENCES public.program_routines(id) ON DELETE CASCADE;
+ALTER TABLE public."program_routine_variants" ADD CONSTRAINT "program_routine_variants_routine_id_fkey" FOREIGN KEY (routine_id) REFERENCES public.workout_templates(id) ON DELETE RESTRICT;
+-- MM1: RLS enabled, not forced.
+ALTER TABLE public."program_routine_variants" ENABLE ROW LEVEL SECURITY;
+-- MM1: authenticated SELECT only; service_role all seven table privileges; nothing for anon or PUBLIC.
+REVOKE ALL ON TABLE public."program_routine_variants" FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public."program_routine_variants" TO "authenticated";
+GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public."program_routine_variants" TO "service_role";
+-- Policy expression: applied p5_1 text.
+CREATE POLICY "program_routine_variants_read_entitled" ON public."program_routine_variants" AS PERMISSIVE FOR SELECT TO "authenticated"
+  USING (mm_private.platform_routine_published(routine_id) AND EXISTS (
+        SELECT 1
+          FROM program_routines pr
+          JOIN programs g ON g.id = pr.program_id
+          JOIN purchases p ON p.user_id = auth.uid() AND p.status = ANY (ARRAY['active', 'past_due'])
+         WHERE pr.id = program_routine_variants.program_routine_id
+           AND (p.product = g.slug
+                OR (p.product = 'ai_membership' AND g.included_with_membership AND g.status = 'published'))));
+CREATE TRIGGER program_routine_variants_set_updated_at BEFORE UPDATE ON public.program_routine_variants FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- p5_2: MM1 profiles.equipment text[] nullable, no default. Comment: applied p5_2 text.
+ALTER TABLE public."profiles" ADD COLUMN "equipment" text[];
+COMMENT ON COLUMN public."profiles"."equipment" IS 'Owned equipment items (roadmap 4.3.9H; program-variants.js ITEMS, or full_gym). NULL = not set: keep deriving from gym_access, exactly as before. An empty array {} = the person has said they own no equipment (equipment-free). NULL and {} are different answers and must never be treated as the same.';
+
+-- p5_3: the second read path of workout_templates_select (applied p5_3 text, verbatim). It replaces
+-- the expression created in the Policies section above, exactly as the migration did in production.
+ALTER POLICY workout_templates_select ON public.workout_templates
+  USING (
+  (auth.uid() = user_id)
+  OR (is_platform = true AND visibility = 'published' AND EXISTS (
+        SELECT 1
+          FROM program_routines pr
+          JOIN programs g ON g.id = pr.program_id
+          JOIN purchases p ON p.user_id = auth.uid() AND p.status = ANY (ARRAY['active', 'past_due'])
+         WHERE pr.routine_id = workout_templates.id
+           AND (p.product = g.slug
+                OR (p.product = 'ai_membership' AND g.included_with_membership AND g.status = 'published'))))
+  OR (is_platform = true AND visibility = 'published' AND EXISTS (
+        SELECT 1
+          FROM program_routine_variants v
+          JOIN program_routines pr ON pr.id = v.program_routine_id
+          JOIN programs g ON g.id = pr.program_id
+          JOIN purchases p ON p.user_id = auth.uid() AND p.status = ANY (ARRAY['active', 'past_due'])
+         WHERE v.routine_id = workout_templates.id
+           AND (p.product = g.slug
+                OR (p.product = 'ai_membership' AND g.included_with_membership AND g.status = 'published')))));
