@@ -897,6 +897,16 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   week built under the same detailed estimate (`gymDetailed()`); the package also shows the live gym
   prescription.
 
+### Offline workout outbox — `workout-outbox.js` (SYNTHETIC PROTOTYPE; loaded by no page, roadmap §10.19 / QA-12, 2026-12-17)
+
+- Proves #180's protocol: per-(account, workout) versioned snapshot plus an ordered outbox, written in one
+  transaction (injected store: `memoryStore()` with IndexedDB semantics, `idbStore()`), single-flight sync with a
+  store lease, removal only on server ack, idempotency by client `opId`, conflicts by server revision
+  (`needs_attention`, never overwrite), and no operation may carry `prescription` or `target_sets`.
+- Lease fencing (round 4): unique run id + rising epoch, renewed before each send, checked in the same transaction before every post-round-trip write and before release; acks must name the `opId`; `confirmedRevision` never decreases (`docs/offline-persistence-prototype.md` §3a).
+- Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
+  Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
+
 ### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
 
 - **What it owns:** saving and restoring the live workout's rest period, so leaving the workout, reloading
