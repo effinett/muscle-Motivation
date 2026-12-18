@@ -189,7 +189,13 @@
     '868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a': [['step']], // Bodyweight Step-Up (a stable elevated surface; not equipment-free)
     '9e8aa6e2-0ce5-4fa8-9b05-ce76c6714ca8': [['resistance_bands', 'door_anchor']], // Band Face Pull (anchor HIGH)
     '75e29e34-abb8-4c5d-b1f0-f894a9777e0d': [['resistance_bands', 'door_anchor', 'ankle_strap']], // Band Glute Kickback (anchor LOW + ankle strap)
-    'b907586a-bbb3-4c22-b767-24ba009adf41': [DB]  // Floor Dumbbell Fly (floor, no bench)
+    'b907586a-bbb3-4c22-b767-24ba009adf41': [DB], // Floor Dumbbell Fly (floor, no bench)
+    // 4.3.9H catalog release 4 (DRAFT, migration not applied; inert until the rows exist). Standing on
+    // the band needs no anchor. Cable Front Raise, Plate Front Raise and Cable Upright Row get no entry:
+    // gym only (benchmarks/home-catalog-additions-4.js REQUIREMENT_ADDITIONS is the reviewed list).
+    '8c09ef4f-58ae-48d4-b7c9-35072a8fdf32': [['resistance_bands']], // Band Front Raise
+    '922aec08-32a9-4bb7-a89b-4984e5e99e08': [DB], // Dumbbell Upright Row
+    '364b98f9-64fa-44d9-b56e-446ddb63282d': [['resistance_bands']] // Band Upright Row
   });
 
   // ── Needs nothing, but outside the Program pool ─────────────────────────
