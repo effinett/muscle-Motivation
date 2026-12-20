@@ -2294,3 +2294,16 @@ corrections are prepared, with a synthetic harness.
 
 No merge, migration, deployment, publication, activation, credential change or customer-data access. Production
 runtime identity remains unverified.
+
+## 2026-12-20 — #218 evidence design revised; #221 test material approved (nothing executed)
+
+Appended.
+- **#218.** The owner kept the staged probe rejected and withdrew the report-only mode. #218 keeps its reviewed
+  fail-closed guard unchanged (sha256 `8a90454c…`). Production configuration evidence is proposed as a separate,
+  diagnostic-only release based on `main`, needing its own review and production authorization.
+- **#221.** The corrected migration plans and the synthetic generator and harness are retained. The generator is
+  approved as test material only.
+
+No production read, SQL drafting, migration, deployment, publication, activation, credential change or
+customer-data access.
+

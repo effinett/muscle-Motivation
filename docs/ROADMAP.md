@@ -1199,7 +1199,7 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     50379101736. Protected Previews built automatically.
 
     **Independent review (2026-12-18) and current state.** Nothing is merged, applied, deployed, published or
-    activated. Every flag stays OFF. The corrections below are prepared locally for the next review.
+    activated. Every flag stays OFF. The corrections below are pushed to the draft PRs for independent review (2026-12-20). The diagnostic branch is not pushed.
     - **#218 — corrected-head protected Preview PASSED** (owner, #218 comment 7852683883):
       - deployment `dpl_Bu4CBEN8JoMs2NzW6d5TFtJum1VN`, bound to `7537bcb882f52eeeaaa7e09124de07516dcbfac4`;
       - log: `environment guard: disabled (VERCEL_ENV=preview without MM_ENVIRONMENT=qa); "external" refused`;
@@ -1211,21 +1211,31 @@ question and ignoring the answer is not acceptable in a paid personalization pro
       - build/install commands running with production variables;
       - alias, protection and cost guarantees resting on procedure.
 
-      Its replacement, prepared for review, is a **two-release rollout**:
-      - **Release 1** is report-only in production. Production is never refused, as on `main` today. One
-        names-only `environment report:` PASS/FAIL line per instance carries the commit id and guard sha256.
-        Preview/Development stay enforced. The mode is a code constant.
-      - **Release 2** (enforce) is a separate reviewed change, made only after a production PASS.
+      **Owner decision 2026-12-20.** The probe stays rejected, and the report-only mode proposed in its place is
+      **withdrawn**. #218 keeps its fail-closed guard **byte-identical** to the reviewed head (sha256
+      `8a90454c…`): exact URL validation, and 503 for missing, malformed or unknown deployment identity. There is
+      no report or fail-open mode.
 
-      The probe's command line now refuses to build.
+      Production evidence is proposed as a **separate diagnostic-only release based on `main`**
+      (`docs/security/production-compatibility-diagnostic.md`). It is prepared on a local branch, `783c757`, which
+      is **not pushed**:
+      - It holds a byte copy of the reviewed guard that no route obeys.
+      - A hook in usda-search writes one names-only log line per instance:
+        `DIAGNOSTIC ONLY, NOT ENFORCEMENT verdict=WOULD_PASS|WOULD_FAIL`, with the commit id and the diagnostic
+        and guard sha256.
+      - It makes no network or database call and changes no access decision.
+      - A test on #218 makes enforcement unmergeable while the diagnostic exists.
+
+      The probe's command line refuses to build.
       **Production runtime identity and the actual `SUPABASE_URL` value remain UNVERIFIED.**
       **Outstanding gates, each its own owner decision:**
-      - independent review of the report-only design;
-      - a protected Preview check on its new head (the guard hash changes);
-      - a read-back of the effective build/install settings, Deployment Protection and plan usage;
-      - merging release 1;
-      - reading the production report;
-      - release 2.
+      - review of the diagnostic, then authorization to push it and open its own draft PR;
+      - its Preview check (`WOULD_FAIL`, routes as on `main`);
+      - the build/install, protection and usage read-back;
+      - **production authorization** to merge the diagnostic;
+      - reading a production `WOULD_PASS` for the merge commit with `guard_reviewed=match`;
+      - rebasing #218 to remove the diagnostic;
+      - a fresh Preview check, independent review and the #218 merge.
     - **#221 — migration plans corrected** (#221 comment 7852566930):
       - The whole-table template fingerprint and the member workout/exercise/set counts are removed. Production is
         asked only about the 17 named platform Routines, their links, Programs and catalog rows.
@@ -1237,7 +1247,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
       - A synthetic PostgreSQL harness (`benchmarks/test-s6s7-synthetic.sh`, 47 checks) demonstrates
         unrelated-row and history preservation. It is test material, not a migration.
 
-      **No production SQL is drafted or run.**
+      The synthetic generator and harness are approved as **test material only** (owner, 2026-12-20), not as a
+      production migration. **No production SQL is drafted or run; no production fingerprint read.**
       **Outstanding gates, each its own owner decision, for §6 and §7 separately:**
       - the targeted read-only production read;
       - SQL drafting;
