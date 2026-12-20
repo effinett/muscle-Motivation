@@ -637,6 +637,8 @@ async function addCommunityFoods(q, out) {
 }
 
 module.exports = async (req, res) => {
+  // Production compatibility DIAGNOSTIC ONLY, not enforcement: one names-only log line per instance (api/_compat-diagnostic.js).
+  try { require('./_compat-diagnostic.js').reportOnce(process.env); } catch (e) { /* never affects the request */ }
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
