@@ -466,3 +466,10 @@ test('preflight CLI: never prints a secret value', () => {
   assert.equal(emit.status, 0);
   assert.equal(emit.stdout, PF.overlayScript(JSON.stringify(QA())));
 });
+
+test('enforcement never coexists with the production compatibility diagnostic', () => {
+  // The diagnostic (docs/security/production-compatibility-diagnostic.md) is a separate, temporary release based on
+  // main. If it is ever merged, this enforcing branch cannot be merged on top of it without removing it.
+  assert.equal(fs.existsSync('api/_compat-diagnostic.js'), false, 'remove api/_compat-diagnostic.js and its usda-search hook');
+  assert.ok(!/_compat-diagnostic/.test(fs.readFileSync('api/usda-search.js', 'utf8')));
+});

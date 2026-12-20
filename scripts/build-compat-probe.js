@@ -50,6 +50,9 @@ function build(out, expected) {
 }
 
 if (require.main === module) {
+  // SUPERSEDED 2026-12-18 (#218 review 7852567252): the command line never builds a deployable probe any more.
+  console.error('build-compat-probe: superseded, do not deploy (rejected 2026-12-20; see docs/security/production-compatibility-diagnostic.md)');
+  process.exit(1);
   const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
   try {
     const manifest = build(arg('--out'), arg('--expect-guard-sha256'));

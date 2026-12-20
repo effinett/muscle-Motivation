@@ -1,4 +1,4 @@
-/* scripts/compat-probe/probe.js — the production compatibility probe for PR #218 (owner planning, 2026-12-18).
+/* scripts/compat-probe/probe.js — SUPERSEDED 2026-12-18, DO NOT DEPLOY (#218 review 7852567252; see docs/security/environment-identity-rollout.md). Kept as review history only.
  *
  * NOT part of the website: scripts/ is excluded by .vercelignore, and this file is never under /api in the
  * repository. scripts/build-compat-probe.js copies it, with the byte-identical reviewed api/_environment.js, into

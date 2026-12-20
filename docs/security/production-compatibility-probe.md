@@ -1,8 +1,16 @@
-# Production compatibility probe for PR #218 (proposal — NOT run)
+# Production compatibility probe for PR #218 — SUPERSEDED, DO NOT DEPLOY
 
-Status: **planning artifact, owner planning authorization 2026-12-18.** Nothing in this document has been
-deployed or run. Building the probe is local and harmless. **Deploying it is a separate owner action that
-needs its own authorization.**
+> **Superseded 2026-12-18** after the independent review (#218 comment 7852567252) held it. These risks had no
+> technical prevention:
+> - a probe-only deployment could replace the live site if promoted;
+> - the project's effective build and install commands would run with production variables;
+> - alias, protection and cost guarantees rested on procedure.
+>
+> **Rejected by the owner (2026-12-20)**, and so is the report-only mode proposed in its place. The proposed
+> replacement is a separate diagnostic-only release based on `main`, not part of #218:
+> `docs/security/production-compatibility-diagnostic.md`. This document and `scripts/compat-probe/` are kept
+> only as review history.
+> Removing them is an owner decision. Nothing here was ever deployed or run.
 
 ## 1. Why
 

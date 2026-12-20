@@ -60,10 +60,10 @@ on the check below, and not on a configuration screen alone.
    Vercel screen that the Production value is that URL, without copying it anywhere. The service-role key's
    decoded `ref` claim, if it is JWT-format, must be that project; this is a consistency check on an
    unverified claim, not proof of the key's origin.
-3a. **Production compatibility probe (proposed 2026-12-18; needs its own authorization).** A staged,
-   domain-less production deployment of the three-file probe returns `PASS` or `FAIL` for steps 3 and 4
-   and the guard's decision, without exposing a value: `docs/security/production-compatibility-probe.md`.
-   Not run.
+3a. **Production compatibility evidence (proposed 2026-12-20; separate review and authorization).** The staged
+   probe and the report-only mode are both rejected. #218 stays fail-closed, unchanged. Evidence for steps 3
+   and 4 comes from a **separate diagnostic-only release based on `main`**, which changes no access decision:
+   `docs/security/production-compatibility-diagnostic.md`. Not run.
 4. **Production carries no QA marker.** `MM_ENVIRONMENT` is unset or `production`, and `MM_QA_PROJECT_REF`
    is unset in the Production scope.
 

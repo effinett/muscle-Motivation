@@ -156,3 +156,11 @@ test('probe sources are never part of the website', () => {
   assert.ok(!fs.existsSync(path.join(__dirname, 'api', 'mm-compat-probe.js')), 'no probe route in the app');
   assert.ok(!fs.readdirSync(path.join(__dirname, 'api')).some((f) => /probe/i.test(f)));
 });
+
+test('the probe is superseded: its command line refuses and writes nothing', () => {
+  const out = path.join(tmp(), 'never');
+  const r = require('node:child_process').spawnSync(process.execPath, ['scripts/build-compat-probe.js', '--out', out, '--expect-guard-sha256', GUARD_SHA], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /superseded, do not deploy/);
+  assert.equal(fs.existsSync(out), false);
+});
