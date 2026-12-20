@@ -1,7 +1,8 @@
 # `main` protection — current state and recommended ruleset (owner round 4 WP2, 2026-12-17)
 
-**Status: PROPOSAL. Nothing here has been applied.** The live ruleset was read (read-only API) and
-left unchanged. Applying the change is an owner action (§3 "auth or permission changes").
+**Status: APPLIED BY THE OWNER (read back 2026-12-18).** The live ruleset now includes the `pull_request`
+rule (0 approvals) and `strict` required checks. See `docs/ROADMAP-HISTORY.md` → 2026-12-18. Claude
+changed no ruleset; the text below is the 2026-12-17 proposal, kept as history.
 
 ## 1. What is live today (read back 2026-12-17)
 

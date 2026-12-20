@@ -1,5 +1,11 @@
 # Adaptive Programs — Phase 5 approval packages (p5_1, p5_2; p5_3 for security review)
 
+> **Correction (2026-12-17):** p5_4 **was applied** by the owner on 2026-12-10 as `20261210212809`.
+> The payload was #182 `c934efc`, SHA-256 `1b5bfc13…5b35`, and independent verification passed
+> ([handoff (aa)](https://github.com/effinett/muscle-Motivation/pull/179#issuecomment-7601077604)). The sentence below
+> saying "p5_4 is NOT applied" predates that. Main's pending p5_4 (`1c2ebbb2…`) is still the stale payload:
+> never replay it. Reconciliation: `docs/adaptive-programs-p182-reconciliation.md`.
+>
 > **Status (2026-12-10): p5_1 (`20261210192956`), p5_2 (`20261210193146`) and p5_3 (`20261210193455`) are APPLIED to
 > production, each individually approved and verified. p5_4 is NOT applied.** The 2026-12-06 hold on p5_4 is
 > **reconciled**: the revised 30/45-minute workouts were approved by the owner on 2026-12-07 at #182 `7350b1b`, and the

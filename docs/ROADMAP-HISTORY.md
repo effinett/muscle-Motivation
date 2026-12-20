@@ -2222,3 +2222,88 @@ non-fast-forward, and the required `verify` check with `strict=false`. There is 
 and no bypass actors, and classic branch protection is absent. The `verify` requirement (roadmap §2.2)
 stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
 No ruleset was changed.
+
+## 2026-12-18 — Branch protection applied by the owner (read back)
+
+Appended. The owner applied the recommended rules in the GitHub UI and reported them independently
+verified (2026-12-17). A read-only read-back on 2026-12-18 of ruleset "Protect main" (id `20273941`,
+enforcement `active`, target `~DEFAULT_BRANCH`, no bypass actors, updated 2026-12-18T01:27Z) shows:
+
+- deletion blocked;
+- non-fast-forward blocked;
+- required status check **`verify`** with `strict_required_status_checks_policy: true`, so branches
+  must be up to date;
+- a **`pull_request`** rule: 0 required approvals, stale reviews dismissed on push, and merge, squash
+  and rebase allowed.
+
+A required pull request and the up-to-date requirement are now enforced by GitHub. Claude made no
+ruleset change.
+
+## 2026-12-18 — #216 merged; owner correction round 2 recorded
+
+Appended. The owner merged #216 (exact head `bca21f5e…`, merge `17ff0cc`); the catalog release 4
+migration is **not applied**. The owner's protected-Preview check for #218 passed: the runtime log of
+`dpl_4Gi7ePu7TrxqDz77YEzpZkAGLaQW` (head `b0d6061`) read `VERCEL_ENV=preview without MM_ENVIRONMENT=qa`,
+so system identity reaches a Preview function. Production runtime identity is not proven. Corrections
+from #179 comment 7831205781 were made on draft PRs #203, #218 and #221, and #219 was refreshed; each
+records its own detail (roadmap Phase 6 block). No migration, deployment, activation, credential change
+or customer-data access.
+
+## 2026-12-18 — #219 merged (offline workout outbox prototype)
+
+Appended. The owner merged #219 (exact head `12a41b55…`, merge `463635f`): a synthetic-only prototype,
+its tests and docs. No migration, no activation, no data change. The #203 recovery edge found in the
+same review (a `created` Start never shown cleared its retry record) is corrected on draft #203.
+
+## 2026-12-18 — #203 merged (atomic workout Start, flag OFF)
+
+Appended. The owner merged #203 (exact head `7351dfaf…`, merge `dca2d79`) after independent review.
+The adaptive flag stays `false`, so the atomic Start code is not reached by any member. The p6_1 and
+p6_3 SQL files remain pending and unapplied. No migration, activation or data change.
+
+
+## 2026-12-18 — Owner planning decisions for #218 and #221 (nothing executed)
+
+Appended. #218's protected Preview check passed on exact head `41328cf`. Production runtime identity is still
+unverified. The owner approved preparing two things:
+- a staged production compatibility probe;
+- an exact-URL correction (`:443` and other non-exact forms refused).
+
+Neither is deployed. The owner approved implementation planning, separately, for #221 §6 (split-Routine corrections)
+and §7 (calves in the two approved 4-day Home lower sessions). Two separate guarded migration plans were prepared.
+- No migration was drafted or applied.
+- No schedule changed.
+- Nothing was published or certified.
+
+The 4-day Home chest-frequency finding remains recorded. There was no merge, push, deployment, credential change or
+customer-data access.
+
+## 2026-12-18 — Planning heads pushed; independent review corrections prepared (nothing executed)
+
+Appended. With the owner's authorization these were pushed as fast-forwards to draft PRs, with exact-head `verify` green:
+- #218 `7537bcb`;
+- #221 `3fb61b7`;
+- #215 `a44cd58`.
+
+The corrected-head protected Preview check of #218 passed on `dpl_Bu4CBEN8JoMs2NzW6d5TFtJum1VN` (#218 comment
+7852683883).
+
+The independent review held the staged production probe. It replaced the probe with a report-only first release,
+prepared for review. It also required the #221 plans to drop every production-wide and member-table query; those
+corrections are prepared, with a synthetic harness.
+
+No merge, migration, deployment, publication, activation, credential change or customer-data access. Production
+runtime identity remains unverified.
+
+## 2026-12-20 — #218 evidence design revised; #221 test material approved (nothing executed)
+
+Appended.
+- **#218.** The owner kept the staged probe rejected and withdrew the report-only mode. #218 keeps its reviewed
+  fail-closed guard unchanged (sha256 `8a90454c…`). Production configuration evidence is proposed as a separate,
+  diagnostic-only release based on `main`, needing its own review and production authorization.
+- **#221.** The corrected migration plans and the synthetic generator and harness are retained. The generator is
+  approved as test material only.
+
+No production read, SQL drafting, migration, deployment, publication, activation, credential change or
+customer-data access.
+
