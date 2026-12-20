@@ -1,6 +1,14 @@
-# Production compatibility diagnostic for #218 (proposal; DIAGNOSTIC ONLY, NOT ENFORCEMENT)
+# Production compatibility diagnostic for #218 (DIAGNOSTIC ONLY, NOT ENFORCEMENT)
 
-**Status: proposal. Not pushed, not deployed, not run.** On 2026-12-20 the owner rejected the staged production probe,
+> **Status 2026-12-20: completed and being removed.** Pushed as draft PR #222 (`783c757`), merged by ChatGPT after
+> exact-head verification (`main` `af049ead27774947b008d455c202fa5e656effd5`), deployed by the ordinary Git path as
+> `dpl_Ew6XLJhdXJq1wJVrgjstV7JxVUn4`. Production read: `WOULD_PASS`, `vercel_env=production`, `guard_reviewed=match`,
+> all eight checks passed, missing `none`. The #218 release candidate removes `api/_compat-diagnostic.js`, its
+> `usda-search` hook and `compat-diagnostic.test.js`, keeps the guard byte-identical, and keeps a test that fails if
+> any of them returns. The evidence and its limits are recorded in `docs/security/environment-identity-rollout.md`.
+> The text below is the design as reviewed, kept for the record.
+
+**Original status (before PR #222): proposal.** On 2026-12-20 the owner rejected the staged production probe,
 because accidental promotion cannot be prevented, and asked for the report-only mode to be revised. #218 keeps its
 fail-closed guard **unchanged**:
 - exact URL validation;
@@ -13,8 +21,7 @@ needing its own review and its own production authorization.
 
 ## 1. What it is
 
-A local branch `diag/production-compat-diagnostic`, commit `783c757`, on `main` `dca2d79`. **It is not pushed:** this
-round authorized pushes only to the three existing PR branches. Three changes:
+Branch `diag/production-compat-diagnostic`, commit `783c757`, on `main` `dca2d79` (later PR #222). Three changes:
 
 | File | Change |
 |---|---|
@@ -83,7 +90,7 @@ Aliases and protection are those of an ordinary `main` deploy. Cost: one ordinar
      - `guard_reviewed=match`.
    - `WOULD_FAIL`: production keeps working unchanged. Fix the configuration (names only in the line), redeploy,
      and re-read.
-6. Rebase #218 on the new `main`. Remove the diagnostic file and its hook, which the #218 coexistence test forces,
+6. Refresh #218 on the new `main` (a merge of `main`, no force-push). Remove the diagnostic file and its hook, which the #218 coexistence test forces,
    keeping the guard byte-identical. Then a fresh protected Preview check, independent review and the #218 merge
    approval.
 

@@ -468,8 +468,17 @@ test('preflight CLI: never prints a secret value', () => {
 });
 
 test('enforcement never coexists with the production compatibility diagnostic', () => {
-  // The diagnostic (docs/security/production-compatibility-diagnostic.md) is a separate, temporary release based on
-  // main. If it is ever merged, this enforcing branch cannot be merged on top of it without removing it.
-  assert.equal(fs.existsSync('api/_compat-diagnostic.js'), false, 'remove api/_compat-diagnostic.js and its usda-search hook');
-  assert.ok(!/_compat-diagnostic/.test(fs.readFileSync('api/usda-search.js', 'utf8')));
+  // The diagnostic (docs/security/production-compatibility-diagnostic.md) was a separate, temporary,
+  // observational release (PR #222). This enforcing release replaces it: neither the diagnostic module, its
+  // tests nor its hook may remain anywhere, and the guard stays the reviewed byte-for-byte copy.
+  assert.equal(fs.existsSync('api/_compat-diagnostic.js'), false, 'remove api/_compat-diagnostic.js');
+  assert.equal(fs.existsSync('compat-diagnostic.test.js'), false, 'remove compat-diagnostic.test.js');
+  const sources = fs.readdirSync('api').filter((f) => f.endsWith('.js')).map((f) => 'api/' + f)
+    .concat(fs.readdirSync('.').filter((f) => /\.(js|html)$/.test(f)));
+  for (const f of sources) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.ok(!/_compat-diagnostic|reportOnce\(|DIAGNOSTIC ONLY, NOT ENFORCEMENT/.test(src) || f === 'app-config.test.js', f + ' still carries the diagnostic');
+  }
+  const sha = require('node:crypto').createHash('sha256').update(fs.readFileSync('api/_environment.js')).digest('hex');
+  assert.equal(sha, '8a90454c3d045bc4e03368df9c42cfcee77843ec17b2e1776cb47231c45d0af6', 'the reviewed guard changed');
 });
