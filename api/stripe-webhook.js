@@ -9,6 +9,7 @@
 //   invoice.payment_failed                  → flip status to 'past_due'
 //   charge.refunded                         → revoke a fully-refunded one-time purchase
 
+const { allowRoute } = require('./_environment');
 const Stripe = require('stripe');
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -19,6 +20,9 @@ const WEBHOOK_SECRET       = process.env.STRIPE_WEBHOOK_SECRET;
 // Vercel must NOT parse the body — Stripe signature verification
 // requires the raw bytes exactly as Stripe sent them.
 const handler = async (req, res) => {
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'payments'.
+  if (!allowRoute(res, 'payments')) return;
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });

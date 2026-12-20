@@ -15,6 +15,13 @@
 // rusk, zwieback) are intent-aware NEGATIVE_TERMS.
 
 'use strict';
+// These route tests model a production deployment: Vercel sets VERCEL_ENV, and api/_environment.js
+// refuses every route without it (no production fallback from absent metadata).
+process.env.VERCEL_ENV = 'production';
+// Its database endpoint is the pinned production URL (any other host is refused in production). Every
+// request is answered by a stub: an unstubbed fetch throws, so no test can reach a real server.
+const PRODUCTION_URL = require('./api/_environment.js').PRODUCTION_URL;
+global.fetch = async (url) => { throw new Error('unstubbed network request in a test: ' + url); };
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -494,7 +501,7 @@ test('route: correction lookup runs alongside the USDA fetches, not ahead of the
 function freshRoute() {
   const saved = { usda: process.env.USDA_API_KEY, url: process.env.SUPABASE_URL, svc: process.env.SUPABASE_SERVICE_ROLE_KEY };
   process.env.USDA_API_KEY = 'test-usda-key';
-  process.env.SUPABASE_URL = 'https://sb.test';
+  process.env.SUPABASE_URL = PRODUCTION_URL;
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc-key';
   const id = require.resolve('./api/usda-search.js');
   const prior = require.cache[id];
@@ -656,7 +663,7 @@ test('response cache: off without the service key; slow or failing storage is ju
     });
     assert.strictEqual(touched, 0, 'no key → no request');
 
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'; process.env.SUPABASE_URL = 'https://sb.test';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'; process.env.SUPABASE_URL = PRODUCTION_URL;
     await withFetch(async () => ({ ok: false, status: 500, json: async () => ({}) }), async () => {
       assert.strictEqual(await responseCacheGet('k|banana'), null, 'error → miss');
     });

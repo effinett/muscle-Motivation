@@ -26,6 +26,7 @@
 // and warn loudly in the logs + response. SUPABASE_URL + SUPABASE_ANON_KEY are
 // already set for the Stripe routes. The key is never sent to the browser.
 
+const { allowRoute } = require('./_environment');
 const ranking = require('../food-ranking.js');
 const memory  = require('../food-memory.js');
 const mealctx = require('../food-meal.js');
@@ -637,8 +638,9 @@ async function addCommunityFoods(q, out) {
 }
 
 module.exports = async (req, res) => {
-  // Production compatibility DIAGNOSTIC ONLY, not enforcement: one names-only log line per instance (api/_compat-diagnostic.js).
-  try { require('./_compat-diagnostic.js').reportOnce(process.env); } catch (e) { /* never affects the request */ }
+  // Server-side environment identity (api/_environment.js): refused with 503 outside production
+  // unless this deployment is a valid QA environment that may use 'external'.
+  if (!allowRoute(res, 'external')) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
