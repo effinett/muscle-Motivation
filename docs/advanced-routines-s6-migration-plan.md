@@ -141,7 +141,7 @@ must be re-checked in QA certification (G-E) so that essentials and minimum sets
 
 The production SQL is **not drafted**: drafting is gate G-B, after the targeted read (G-A). The design below
 is demonstrated with synthetic data by `benchmarks/s6s7-synthetic.js`. That file is test material, never a
-migration and never a draft.
+migration and never a draft (owner approval as test material, 2026-12-20).
 
 **What production is asked, and only that.** Every production query names the 15 Routine ids in §1, their
 `program_routines` links, their two Programs and the catalog exercise ids they use. The plan no longer contains:

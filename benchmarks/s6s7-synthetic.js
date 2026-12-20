@@ -1,8 +1,9 @@
 /* benchmarks/s6s7-synthetic.js — SYNTHETIC test material for the §6/§7 Routine migration PLANS
  * (docs/advanced-routines-s6-migration-plan.md, docs/advanced-routines-s7-migration-plan.md).
  *
- * NOT a migration and NOT a production draft. It is not in supabase/, it is never applied, and the owner has
- * not approved drafting production SQL. benchmarks/test-s6s7-synthetic.sh runs its output ONLY against a
+ * NOT a migration and NOT a production draft. The owner approved it on 2026-12-20 as test material only, not as a
+ * production migration. It is not in supabase/, it is never applied, and drafting production SQL is still a separate,
+ * unapproved gate. benchmarks/test-s6s7-synthetic.sh runs its output ONLY against a
  * throwaway local PostgreSQL cluster with synthetic accounts, to demonstrate the properties the plans require:
  * - only the named platform rows change;
  * - unrelated rows and workout history are preserved;

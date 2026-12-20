@@ -86,7 +86,7 @@ existing exercise, set count or rest changes, so `progression.js` behaves exactl
 
 The production SQL is **not drafted**: drafting is gate G7-B, after the targeted read (G7-A). The design below
 is demonstrated with synthetic data by `benchmarks/s6s7-synthetic.js`. That file is test material, never a
-migration and never a draft.
+migration and never a draft (owner approval as test material, 2026-12-20).
 
 **What production is asked, and only that.** Every production query names the 2 Routine ids in §1, their
 `program_routines` links, their Program and the catalog exercise ids they use. The plan no longer contains:
