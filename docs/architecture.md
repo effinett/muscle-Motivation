@@ -2,7 +2,8 @@
 
 Per-module detail for every shared core: contracts, invariants, seams, load order and test
 coverage. Moved verbatim from the rules file (`AGENTS.md` §10) on 2026-10-19 so the rules file
-stays short. **`AGENTS.md` §10 holds the one-line invariants; this file holds the detail.**
+stays short. [AGENTS.md §10](../AGENTS.md#10-shared-modules) links to the
+[module invariants](agent-reference.md#10-shared-modules). This file holds the detail.
 Read the relevant section before changing a shared module, and update it in the same change when a
 contract or invariant changes.
 
