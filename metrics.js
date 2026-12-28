@@ -147,7 +147,7 @@ function bfModalMarkup() {
     '<div class="modal-box">' +
       '<div class="modal-header">' +
         '<div class="modal-title" id="bfModalTitle">Log Body Fat</div>' +
-        '<button class="modal-close" onclick="document.getElementById(\'bfModal\').classList.remove(\'open\')">✕</button>' +
+        '<button class="modal-close" onclick="bfCloseModal()">✕</button>' +
       '</div>' +
       '<div class="field-group">' +
         '<label class="field-label">Body Fat (%)</label>' +
@@ -336,7 +336,7 @@ function msModalMarkup() {
     '<div class="modal-box">' +
       '<div class="modal-header">' +
         '<div class="modal-title" id="msModalTitle">Log Measurements</div>' +
-        '<button class="modal-close" onclick="document.getElementById(\'msModal\').classList.remove(\'open\')">✕</button>' +
+        '<button class="modal-close" onclick="msCloseModal()">✕</button>' +
       '</div>' +
       '<div class="ms-grid">' + fields + '</div>' +
       '<div class="field-hint">Fill in what you measured — the rest stays blank.</div>' +

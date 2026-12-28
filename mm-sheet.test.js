@@ -370,6 +370,16 @@ test('consumers: every page hosting an overlay loads the primitive, script and C
   }
 });
 
+test('consumers: the weight, body fat and measurement close buttons release the page', () => {
+  for (const [file, id, close] of [['weight.js', 'weightModal', 'wlCloseModal'],
+    ['metrics.js', 'bfModal', 'bfCloseModal'], ['metrics.js', 'msModal', 'msCloseModal']]) {
+    const src = read(file);
+    const markup = src.slice(src.indexOf(`id="${id}"`));
+    assert.match(markup, new RegExp(`^[\\s\\S]*?class="modal-close" onclick="${close}\\(\\)"`), `${id} ✕ closes through MMSheet`);
+    assert.ok(src.includes(`function ${close}() { MMSheet.close(document.getElementById('${id}')); }`), close);
+  }
+});
+
 test('consumers: no overlay toggles the open class behind the primitive\'s back', () => {
   // The primitive owns the scroll lock and the focus ring; a direct class toggle
   // would open a dialog with neither, which is exactly the state 4.3.5C removed.
@@ -382,7 +392,11 @@ test('consumers: no overlay toggles the open class behind the primitive\'s back'
   };
   for (const c of CONSUMERS) {
     const src = read(c.file);
-    const hits = (src.match(/[\w.'()\[\]]*\.classList\.(add|remove|toggle)\('open'\)/g) || [])
+    // Inline handlers inside JS strings escape their quotes. Unescape first, or
+    // those calls are invisible here: that is how three modals' close buttons
+    // kept hiding the dialog while leaving the page behind it frozen.
+    const code = src.replace(/\\'/g, "'");
+    const hits = (code.match(/[\w.'()\[\]]*\.classList\.(add|remove|toggle)\('open'\)/g) || [])
       .filter((h) => !(EXEMPT[c.file] || []).some((e) => e.endsWith(h) || h.endsWith(e.split('.').pop())));
     const unexpected = hits.filter((h) => !(EXEMPT[c.file] || []).some((e) => e.includes(h)));
     assert.deepStrictEqual(unexpected, [],

@@ -1156,8 +1156,11 @@ the script and does nothing else.
   buttons, and is reduced near an edge so the touched point stays inside. A press therefore cannot
   move a button out from under a finger or cursor.
 - **Lifecycle:** press on `pointerdown`, spring back on `pointerup`, settle without a bounce on
-  `pointercancel` (a touch that became a scroll), window blur and page hide. A quick tap finishes its
-  press before releasing.
+  `pointercancel` (a touch that became a scroll) and window blur. A quick tap finishes its press before
+  releasing.
+- **Never sticks:** a phone can take a touch over and never report its end. A press therefore has a time
+  limit, a new press on the same element replaces the old one, and page hide and page show clear every
+  press. Large links also turn off the iPhone link preview and drag in `app-shell.css`.
 - **Limits:** passive listeners only. No event is prevented, stopped or delayed. No page state is read.
 - **Reduced motion:** the module does nothing and the shell dims the pressed control.
 
