@@ -5,6 +5,18 @@
 const { entHasQualifyingMembership } = require('../entitlement-core');
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
+async function verifyMember(authorization, services) {
+  if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) return { status: 401 };
+  try {
+    const user = await services.verifyBearer(authorization.slice(7));
+    if (typeof user?.id !== 'string' || !user.id.trim()) return { status: 401 };
+    const rows = await services.purchasesFor(user.id);
+    if (!Array.isArray(rows) || rows.some(row => row?.user_id !== user.id)) return { status: 503 };
+    if (!entHasQualifyingMembership(rows)) return { status: 403 };
+    return { status: 200, user: { id: user.id } };
+  } catch { return { status: 503 }; }
+}
+
 async function authorize({ feature, authorization, requestId }, policy, services) {
   if (feature !== 'photo' && feature !== 'coach') return { status: 403 };
   const limit = policy?.features?.[feature];
@@ -15,13 +27,10 @@ async function authorize({ feature, authorization, requestId }, policy, services
     return { status: 503 };
   }
   if (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestId)) return { status: 400 };
-  if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) return { status: 401 };
+  const member = await verifyMember(authorization, services);
+  if (member.status !== 200) return member;
+  const user = member.user;
   try {
-    const user = await services.verifyBearer(authorization.slice(7));
-    if (typeof user?.id !== 'string' || !user.id.trim()) return { status: 401 };
-    const rows = await services.purchasesFor(user.id);
-    if (!Array.isArray(rows) || rows.some(row => row?.user_id !== user.id)) return { status: 503 };
-    if (!entHasQualifyingMembership(rows)) return { status: 403 };
     // A single durable transaction must claim this request and reserve the
     // upper bound across both features before any provider call. A replay
     // never grants a second call. Unknown outcomes keep the reservation.
@@ -38,7 +47,7 @@ async function authorize({ feature, authorization, requestId }, policy, services
     return { status: 503 };
   }
 }
-module.exports = { authorize };
+module.exports = { authorize, verifyMember };
 
 // Offline integration seam. No endpoint, credential or transport is configured.
 // A provider gets only the selected model and feature input. Never forward the
