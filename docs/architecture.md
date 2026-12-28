@@ -1167,4 +1167,25 @@ Tests: `mm-press.test.js`.
 
 One renderer owns every weight, body-fat and measurement line. Options change presentation only.
 `sparkline: true` (Home) returns the same coordinates without labels, fill or per-entry markers and is
-always decorative, so the caller must state the value and change in words.
+always decorative, so the caller must state the value and change in words. `axis: true` (Progress) adds
+guides and labels for the high, middle and low value, the end dates and an emphasised latest entry. Pass
+the container's measured width with it so labels keep their real size on a phone. Past 31 entries only the
+latest keeps a marker; the line always includes every entry.
+
+### Body map — `body-map.js` + `body-map.css` (Progress 2.0)
+
+A front/back figure with one callout per measurement site. `BodyMap.mount(el, { onSelect })` draws it
+once; `set({ view, selected, values })` updates it without replacing the buttons, so focus and the press
+animation survive.
+
+- **Boundary:** it draws and reports taps. No fetching, storage or calculation. A missing value shows a
+  dash, never an estimate.
+- **Sites:** `SITES` keys are the `metrics.js` `MS_SITES` columns. Adding a measurement means a column, an
+  `MS_SITES` entry and a `SITES` entry; the tests fail if the lists differ.
+- **Access:** the callout buttons are the control. The drawing is `aria-hidden`; tapping a muscle is a
+  shortcut to the same selection.
+- **Artwork:** `ART` is an owner-approved original drawing. Do not redraw it as part of other work.
+- **Numbers:** `metrics.js` `msWindow(logs, site, days)` is the one definition of a site over a time range.
+  The change and the chart read the same rows, and the page states the real days between them.
+
+Tests: `body-map.test.js`.

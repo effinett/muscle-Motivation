@@ -194,6 +194,10 @@ function wlChangeStr(delta) {
 // Home's small trend line. It returns before any of that is built, so it still
 // shares every coordinate with the full chart.
 //
+// opts.axis is the Progress look: dashed guides at the high, middle and low
+// value, readable labels on the right, and an emphasised latest entry. Pass the
+// container's real width with it, so type is drawn at its true size on a phone.
+//
 // Colour comes from `currentColor`, set by whichever container the chart is
 // dropped into, so a future user-selectable accent flows through both sizes.
 // The neutral label grey is chrome, not accent, and stays fixed.
@@ -225,15 +229,20 @@ function wlChartSVG(logs, opts) {
   var rangeY = maxY - minY;
   minY -= rangeY * 0.12; maxY += rangeY * 0.12; rangeY = maxY - minY;
 
-  var plotW = w - pad * 2, plotH = h - pad * 2;
-  function X(t) { return pad + (maxX === minX ? plotW / 2 : (t - minX) / (maxX - minX) * plotW); }
-  function Y(v) { return pad + (1 - (v - minY) / rangeY) * plotH; }
+  // The axis labels need a gutter on the right and nothing above the line, so
+  // the plot fills the space the plain chart keeps for its left-hand labels.
+  var axis = !!opts.axis;
+  var gutter = axis ? Math.round(labelSize * 3.8) : pad;
+  var left = axis ? 4 : pad, top = axis ? 2 : pad;
+  var plotW = w - left - gutter, plotH = h - top - pad;
+  function X(t) { return left + (maxX === minX ? plotW / 2 : (t - minX) / (maxX - minX) * plotW); }
+  function Y(v) { return top + (1 - (v - minY) / rangeY) * plotH; }
 
   var line = pts.map(function (p, i) {
     return (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ' ' + Y(ys[i]).toFixed(1);
   }).join(' ');
-  var area = line + ' L ' + X(maxX).toFixed(1) + ' ' + (pad + plotH).toFixed(1) +
-             ' L ' + X(minX).toFixed(1) + ' ' + (pad + plotH).toFixed(1) + ' Z';
+  var area = line + ' L ' + X(maxX).toFixed(1) + ' ' + (top + plotH).toFixed(1) +
+             ' L ' + X(minX).toFixed(1) + ' ' + (top + plotH).toFixed(1) + ' Z';
   var dots = pts.map(function (p, i) {
     return '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(ys[i]).toFixed(1) + '" r="' + dotR + '" fill="currentColor"/>';
   }).join('');
@@ -251,6 +260,50 @@ function wlChartSVG(logs, opts) {
   }
 
   var hi = Math.max.apply(null, ys), lo = Math.min.apply(null, ys);
+
+  // A chart that sits inside its own labelled control announces the control,
+  // not a wall of coordinates — so the drawing can opt out of the a11y tree.
+  var a11y = opts.decorative
+    ? 'aria-hidden="true" focusable="false"'
+    : 'role="img" aria-label="' + wlEsc(opts.ariaLabel || 'Weight trend') + '"';
+
+  function svg(marks) {
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block" ' + a11y + '>' +
+      '<defs><linearGradient id="' + wlEsc(gradId) + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="currentColor" stop-opacity="0.32"/>' +
+      '<stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
+      marks + '</svg>';
+  }
+  var areaPath = '<path d="' + area + '" fill="url(#' + wlEsc(gradId) + ')"/>';
+  var linePath = '<path d="' + line + '" fill="none" stroke="currentColor" stroke-width="' + strokeW +
+    '" stroke-linejoin="round" stroke-linecap="round"/>';
+
+  function axisText(x, y, text, anchor) {
+    return '<text x="' + x + '" y="' + y + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') +
+      ' style="fill:var(--mm-text-secondary,#B8B3B4)" font-size="' + labelSize +
+      '" font-family="Barlow,sans-serif">' + text + '</text>';
+  }
+  if (axis) {
+    var last = pts.length - 1;
+    var guide = function (v) {
+      return '<line x1="' + left + '" x2="' + (left + plotW) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) +
+        '" style="stroke:var(--mm-line-strong,#443C3D)" stroke-dasharray="4 6"/>' +
+        axisText(w, (Y(v) + labelSize * 0.35).toFixed(1), (+v).toFixed(1), 'end');
+    };
+    // A flat series has one value to name, not three.
+    var guides = (hi === lo ? [hi] : [hi, (hi + lo) / 2, lo]).map(guide).join('');
+    // Past a month of entries the markers would merge into a second line.
+    var marks = pts.map(function (p, i) {
+      if (i !== last && pts.length > 31) return '';
+      return '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(ys[i]).toFixed(1) + '" r="' +
+        (i === last ? 4.5 : 2.2) + '" fill="currentColor"' +
+        (i === last ? ' stroke="currentColor" stroke-opacity="0.28" stroke-width="9"' : '') + '/>';
+    }).join('');
+    return svg(guides + areaPath + linePath + marks +
+      axisText(0, h - 4, wlEsc(wlFmtDate(pts[0].logged_on))) +
+      axisText(left + plotW, h - 4, wlEsc(wlFmtDate(pts[last].logged_on)), 'end'));
+  }
+
   // Label offsets track the label SIZE rather than being fixed pixel constants.
   // At the default 11px these round to the original 5 / 14 / 8, so the full
   // chart is unchanged; at a larger compact size the rows move apart with the
@@ -272,20 +325,7 @@ function wlChartSVG(logs, opts) {
     label(pad, h - bottom, wlEsc(wlFmtDate(pts[0].logged_on))) +
     label(w - pad, h - bottom, wlEsc(wlFmtDate(pts[pts.length - 1].logged_on)), 'end');
 
-  // A chart that sits inside its own labelled control announces the control,
-  // not a wall of coordinates — so the drawing can opt out of the a11y tree.
-  var a11y = opts.decorative
-    ? 'aria-hidden="true" focusable="false"'
-    : 'role="img" aria-label="' + wlEsc(opts.ariaLabel || 'Weight trend') + '"';
-
-  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block" ' + a11y + '>' +
-    '<defs><linearGradient id="' + wlEsc(gradId) + '" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0%" stop-color="currentColor" stop-opacity="0.32"/>' +
-    '<stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
-    '<path d="' + area + '" fill="url(#' + wlEsc(gradId) + ')"/>' +
-    '<path d="' + line + '" fill="none" stroke="currentColor" stroke-width="' + strokeW + '" stroke-linejoin="round" stroke-linecap="round"/>' +
-    dots + yLabels + xLabels +
-    '</svg>';
+  return svg(areaPath + linePath + dots + yLabels + xLabels);
 }
 
 /* ── shared Log / Edit Weight modal ────────────────────────────────────── */

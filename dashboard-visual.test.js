@@ -703,15 +703,15 @@ test('weight: the compact chart keeps every feature of the full chart', () => {
 });
 
 test('weight: the full Progress chart did not regress', () => {
-  // Defaults reproduce the previous output exactly; only the colour literal
-  // became currentColor, and the page sets that colour to the same red.
+  // The colour comes from the page through currentColor.
   const page = read('weight-history.html');
   assert.match(page, /\.chart-card\s*\{[^}]*color:\s*var\(--mm-trend\)/,
     'the card supplies the chart colour from the trend category token');
   assert.match(SHELL, /--mm-trend:\s*#[0-9A-Fa-f]{6}/, 'a literal category colour');
-  // Progress still calls the renderer with no size options at all.
-  assert.match(page, /var svg = wlChartSVG\(logs\);/, 'weight chart: bare call');
-  assert.ok(!/wlChartSVG\(logs, \{\s*width/.test(page), 'no size override crept in');
+  // Progress 2.0 draws at the card's real width so labels keep their true size;
+  // a fixed width here would shrink them again on a phone.
+  assert.match(page, /var svg = wlChartSVG\(logs, \{ axis: true, width: chartWidth\(wrap\)/, 'weight chart: measured width');
+  assert.ok(!/wlChartSVG\([^;]*width: \d/.test(page), 'no fixed width crept in');
   assert.match(page, /wlChartSVG\(bfLogs, \{ yField: 'body_fat_pct'/, 'body-fat chart unchanged');
   assert.match(page, /wlChartSVG\(series, \{ yField: site/, 'measurement chart unchanged');
 });

@@ -226,17 +226,41 @@ function msSiteSeries(logs, siteKey) {
   return (logs || []).filter(function (l) { return l[siteKey] != null; });
 }
 
+// One site over a trailing window (days; falsy = everything), oldest → newest.
+// The ONE definition of "this site over N days": the number and the chart both
+// read it, so they always describe the same entries. `change` runs from the
+// first entry in the window to the last and `spanDays` is the real time between
+// them, which is what the page says instead of the window's nominal length.
+function msWindow(logs, siteKey, days) {
+  var cutoff = null;
+  if (days) {
+    cutoff = wlParseDate(wlToday());
+    cutoff.setDate(cutoff.getDate() - days);
+  }
+  var rows = msSiteSeries(logs, siteKey).filter(function (l) {
+    return !cutoff || wlParseDate(l.logged_on) >= cutoff;
+  }).sort(function (a, b) {
+    return a.logged_on < b.logged_on ? -1 : a.logged_on > b.logged_on ? 1 : 0;
+  });
+  if (rows.length < 2) return { rows: rows, change: null, spanDays: null };
+  var first = rows[0], last = rows[rows.length - 1];
+  return {
+    rows: rows,
+    change: +last[siteKey] - +first[siteKey],
+    spanDays: Math.round((wlParseDate(last.logged_on) - wlParseDate(first.logged_on)) / 86400000),
+  };
+}
+
 function msStats(logs, siteKey) {
   var desc = msSiteSeries(logs, siteKey).slice().sort(function (a, b) {
     return a.logged_on < b.logged_on ? 1 : a.logged_on > b.logged_on ? -1 : 0;
   });
   if (!desc.length) return { count: 0, current: null, change30: null };
-  var current = +desc[0][siteKey];
-  var today = wlParseDate(wlToday());
-  var thirtyAgo = new Date(today); thirtyAgo.setDate(thirtyAgo.getDate() - 30);
-  var win30 = desc.filter(function (l) { return wlParseDate(l.logged_on) >= thirtyAgo; });
-  var change30 = win30.length >= 2 ? current - (+win30[win30.length - 1][siteKey]) : null;
-  return { count: desc.length, current: current, change30: change30 };
+  return {
+    count: desc.length,
+    current: +desc[0][siteKey],
+    change30: msWindow(desc, siteKey, 30).change,
+  };
 }
 
 /* Node (AI-coach route / offline tests): export the PURE helpers only.
@@ -249,7 +273,7 @@ if (typeof module !== 'undefined' && module.exports) {
   }
   module.exports = {
     MS_SITES: MS_SITES,
-    bfStats: bfStats, msStats: msStats, msSiteSeries: msSiteSeries,
+    bfStats: bfStats, msStats: msStats, msSiteSeries: msSiteSeries, msWindow: msWindow,
   };
 }
 
