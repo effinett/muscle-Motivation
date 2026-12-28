@@ -16,6 +16,9 @@
  *     so logging, saving and timers run exactly as they did.
  *   • It never costs a tap. The shrink is limited so the point under the finger
  *     stays inside the button (see pressScale).
+ *   • It never sticks. A phone can take a touch over (link preview, drag, edge
+ *     swipe) and never report its end, so every press also has a time limit, a
+ *     new press replaces an old one, and leaving or returning clears them all.
  *   • It animates the individual `scale` property, so an element's own
  *     `transform` is untouched.
  *   • Reduced motion: no movement. app-shell.css dims the pressed button instead.
@@ -27,6 +30,7 @@
 
   var PRESS_MS = 90;
   var RELEASE_MS = 340;
+  var MAX_HOLD_MS = 1000;   // a press with no reported end lets go by itself
   var PRESS_EASE = 'cubic-bezier(0.2, 0, 0, 1)';
   var RELEASE_EASE = 'cubic-bezier(0.34, 1.5, 0.64, 1)';   // small overshoot
 
@@ -65,7 +69,16 @@
   function init(doc, win) {
     if (!doc || !win || !win.Element || !win.Element.prototype.animate) return false;
     var reduce = win.matchMedia ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    var active = null;               // { el, anim, id }
+    var active = null;               // { el, to, anim, timer }
+    var held = [];                   // every press still shrinking an element
+
+    function drop(p) {
+      var i = held.indexOf(p);
+      if (i < 0) return;
+      held.splice(i, 1);
+      win.clearTimeout(p.timer);
+      p.anim.cancel();
+    }
 
     function release(cancelled) {
       var p = active;
@@ -73,13 +86,19 @@
       active = null;
       // Let the press finish first, so a very fast tap is still visible.
       p.anim.finished.then(function () {
-        if (active && active.el === p.el) return;      // pressed again already
+        if (held.indexOf(p) < 0) return;               // already cleared
         p.el.animate([{ scale: p.to }, { scale: 1 }], {
           duration: cancelled ? 160 : RELEASE_MS,
           easing: cancelled ? 'ease-out' : RELEASE_EASE,
         });
-        p.anim.cancel();
-      }, function () { /* superseded by a newer press */ });
+        drop(p);
+      }, function () { /* cleared before it finished */ });
+    }
+
+    // Back to rest at once, without an animation.
+    function reset() {
+      active = null;
+      held.slice().forEach(drop);
     }
 
     doc.addEventListener('pointerdown', function (e) {
@@ -91,22 +110,33 @@
       var r = el.getBoundingClientRect();
       var to = pressScale({ width: r.width, height: r.height },
         { x: e.clientX - (r.left + r.width / 2), y: e.clientY - (r.top + r.height / 2) });
+      held.filter(function (p) { return p.el === el; }).forEach(drop);
       if (to >= 1) return;
-      active = {
+      var press = {
         el: el, to: to,
         anim: el.animate([{ scale: to }],
           { duration: PRESS_MS, easing: PRESS_EASE, fill: 'forwards' }),
+        timer: win.setTimeout(function () {
+          if (active === press) release(true); else drop(press);
+        }, MAX_HOLD_MS),
       };
+      press.anim.finished.catch(function () { /* cleared before it finished */ });
+      held.push(press);
+      active = press;
     }, { passive: true, capture: true });
 
-    doc.addEventListener('pointerup', function () { release(false); },
-      { passive: true, capture: true });
-    // Fires when a touch turns into a scroll: settle quietly, no bounce.
-    doc.addEventListener('pointercancel', function () { release(true); },
-      { passive: true, capture: true });
+    function on(type, cancelled) {
+      doc.addEventListener(type, function () { release(cancelled); }, { passive: true, capture: true });
+    }
+    on('pointerup', false);
+    on('touchend', false);
+    // A touch that became a scroll, a drag or a long-press menu: settle quietly.
+    ['pointercancel', 'touchcancel', 'dragstart', 'contextmenu'].forEach(function (t) { on(t, true); });
     win.addEventListener('blur', function () { release(true); });
-    // Returning through the back/forward cache must not show a held button.
-    win.addEventListener('pagehide', function () { release(true); });
+    // The phone may keep this page as it is and bring it back later. It must be
+    // put away at rest, and checked again on return.
+    win.addEventListener('pagehide', reset);
+    win.addEventListener('pageshow', reset);
     return true;
   }
 
