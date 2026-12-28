@@ -160,7 +160,7 @@ Premium · Athletic · Clean · Masculine · Minimal · Motivating
 | **Bebas Neue** | Page and hero titles, program titles, big numbers (20px+) |
 | **Barlow** | Everything else: section and card titles, buttons, paragraphs, forms, labels |
 
-**2.0 direction (owner-approved 2026-12-28).** Home follows it now. Progress, Nutrition and Active
+**2.0 direction (owner-approved 2026-12-28).** Home and Progress follow it now. Nutrition and Active
 Workout keep their earlier treatment (Bebas section titles, uppercase labels and buttons) until each
 is redesigned, so do not restyle them piecemeal. On a 2.0 page, section titles, labels and buttons
 use sentence case. Uppercase stays for Bebas titles and the single eyebrow in the hero card.
@@ -171,6 +171,7 @@ use sentence case. Uppercase stays for Bebas titles and the single eyebrow in th
 - **Primary (2.0):** `.mm-hero-cta`. Deep red, white Barlow 700 in sentence case, full width of its
   card, 54px tall. One per screen.
 - **Quick add (2.0):** `.mm-pill`. Quiet dark pill with a plus, for logging actions.
+- **Choice of a few (2.0):** `.mm-segment`, such as Front / Back or 7D / 30D / 90D / All.
 - **Pages not yet on 2.0:** primary is deep red, white, bold uppercase; secondary is a dark surface
   with a gray border.
 - **CTA examples:** Start workout · View programs · Log weight · Ask Coach
@@ -481,7 +482,9 @@ roadmap 4.5.9).
 - **app.html** — Member dashboard (returning users)
 - **profile.html** — Account / profile (secondary destination reached from Home, not a primary tab)
 - **nutrition.html** — Nutrition tracking + food logging
-- **weight-history.html** — Weight trend + logging
+- **weight-history.html** — Progress. Body map (front/back, six measurement sites), the chosen site's
+  trend (7D / 30D / 90D / All), measurements, body weight and body fat. Each log shows its latest three
+  entries with "Show all". **Log entry** chooses between measurements, body weight and body fat
 - **workout.html / workout-history.html / workout-complete.html** — Workout logging + history
 - **program-fat-loss.html / program-muscle-gain.html / program-glute-builder.html** — Program pages (`Live`)
 - **reset-password.html** — Password reset
