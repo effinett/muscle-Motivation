@@ -172,6 +172,7 @@ function bfModalMarkup() {
 var MS_SITES = [
   { key: 'waist_in', label: 'Waist' },
   { key: 'neck_in',  label: 'Neck'  },
+  { key: 'shoulders_in', label: 'Shoulders' },
   { key: 'chest_in', label: 'Chest' },
   { key: 'hips_in',  label: 'Hips'  },
   { key: 'arm_in',   label: 'Arm'   },
@@ -186,7 +187,7 @@ async function msFetchLogs(userId, limit) {
   try {
     var q = supabaseClient
       .from('measurement_logs')
-      .select('id, logged_on, waist_in, neck_in, chest_in, hips_in, arm_in, thigh_in, note')
+      .select('id, logged_on, waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in, note')
       .eq('user_id', userId)
       .order('logged_on', { ascending: false });
     if (limit) q = q.limit(limit);
@@ -363,7 +364,7 @@ function msModalMarkup() {
         '<button class="modal-close" onclick="msCloseModal()">✕</button>' +
       '</div>' +
       '<div class="ms-grid">' + fields + '</div>' +
-      '<div class="field-hint">Fill in what you measured — the rest stays blank.</div>' +
+      '<div class="field-hint">Fill in what you measured — the rest stays blank. For shoulders, go round the widest part with your arms relaxed.</div>' +
       '<div class="field-group">' +
         '<label class="field-label">Date</label>' +
         '<input type="date" id="msDate" onchange="msDateChanged()">' +
