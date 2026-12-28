@@ -56,17 +56,35 @@ function matchState(rec) {
   return rec.status === 'exact' && rec.motionReviewed === true ? 'exact' : 'to match';
 }
 
+// Include ability-gated alternatives even if a default simulated member
+// never gets them. Walk the stored rows, including nested beginner options.
+function homeIds(variants) {
+  const ids = new Set();
+  function visit(value) {
+    if (!value || typeof value !== 'object') return;
+    if (Object.hasOwn(value, 'exercise_id')) ids.add(value.exercise_id);
+    Object.values(value).forEach(visit);
+  }
+  for (const row of variants) {
+    visit(row.exercises);
+    visit(row.slotSpec);
+    visit(row.lengthPlan);
+  }
+  return ids;
+}
+const home = homeIds(require('./muscle-gain-home-applied-p5_4.json').rows);
+
 function rows() {
   const used = new Map();
   for (const [slug, ids] of Object.entries(PROGRAMS)) if (Array.isArray(ids)) ids.forEach((id) => {
     if (!used.has(id)) used.set(id, new Set()); used.get(id).add(slug);
   });
   const known = new Set(EXERCISE_CATALOG.map(e => e.id));
-  for (const id of [...used.keys(), ...Object.keys(MATCHES)]) {
+  for (const id of [...used.keys(), ...home, ...Object.keys(MATCHES)]) {
     if (!known.has(id)) throw new Error('Unknown exercise ID in worksheet inputs: ' + id);
   }
   const out = EXERCISE_CATALOG.map((e) => ({
-    key: e.id, name: e.name, equipment: e.equipment, pattern: e.movement_pattern || '—',
+    key: e.id, home: home.has(e.id), name: e.name, equipment: e.equipment, pattern: e.movement_pattern || '—',
     programs: used.has(e.id) ? used.get(e.id).size : 0, term: searchTerm(e.name, e.equipment),
     flags: flags(e), status: matchState(MATCHES[e.id]), match: MATCHES[e.id] || null, candidate: false
   }));
@@ -94,6 +112,12 @@ function report() {
   const used = cat.filter(r => r.programs > 0);
   p('| Exercises in the Program snapshot | ' + used.length + ' |');
   p('| Snapshot exercises with a candidate or reviewed ID | ' + used.filter(r => ['ambiguous', 'exact'].includes(r.status)).length + ' |');
+  const combined = cat.filter(r => r.home || r.programs);
+  const proposed = combined.filter(r => ['ambiguous', 'exact'].includes(r.status));
+  p('| Stored Muscle Gain home options including ability gates | ' + home.size + ' |');
+  p('| Unique exercises across both snapshots | ' + combined.length + ' |');
+  p('| Combined exercises with candidate or reviewed video | ' + proposed.length + ' |');
+  p('| Combined exercises with motion reviewed | ' + proposed.filter(r => r.status === 'exact').length + ' |');
   const ids = cat.filter(r => r.match?.id).map(r => r.match.id);
   p('| Distinct video references across the catalog | ' + new Set(ids).size + ' |');
   p('| Snapshot exercises with a reviewed match | ' + used.filter(r => r.status === 'exact').length + ' |');
@@ -112,6 +136,10 @@ function report() {
   p();
   p('**Snapshot gaps** — ' + (used.filter(r => r.status === 'to match').map(r => r.name).join(', ') || 'None'));
   p();
+  p('**Combined gaps** — ' + (combined.filter(r => !proposed.includes(r)).map(r => r.name).join(', ') || 'None'));
+  p();
+  p('The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), including conditional substitutions. These are potential requirements. Selection depends on equipment, ability, experience and duration.');
+  p();
   for (const ref of new Set(ids)) {
     const shared = cat.filter(r => r.match?.id === ref);
     if (shared.length > 1) p('**Shared reference ' + ref + '** — ' + shared.map(r => r.name).join(', ') + '. Verify both before ordering.');
@@ -122,6 +150,7 @@ function report() {
   rs.forEach((r, i) => {
     const id = r.status === 'exact' ? r.match.id : r.status === 'ambiguous' ? r.match.id + ' (ambiguous)' :
       r.status === 'none' ? 'none (no match)' : r.status;
+    if (r.match?.check) r.flags.push(r.match.title + ' — ' + r.match.check);
     if (r.match?.equipment && r.match.equipment !== r.equipment) r.flags.push('vendor equipment ' + r.match.equipment);
     p('| ' + (i + 1) + ' | ' + r.name + ' | ' + r.equipment + ' | ' + (r.candidate ? '—' : r.programs) + ' | ' + r.term +
       ' | ' + (r.flags.join('; ') || '—') + ' | ' + id + ' | ' + r.key + ' |');
@@ -138,4 +167,4 @@ if (require.main === module) {
   } else process.stdout.write(out);
 }
 
-module.exports = { rows, report, searchTerm, matchState, CANDIDATES };
+module.exports = { homeIds, rows, report, searchTerm, matchState, CANDIDATES };

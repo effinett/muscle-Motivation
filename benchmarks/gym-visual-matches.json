@@ -163,5 +163,8 @@
   "5e8a4b0f-49f8-4934-baf6-5fef814b736f": {"status": "ambiguous", "id": "1212012", "equipment": "Body weight"},
   "52a4da76-6108-408d-a98a-ba1efdbc5b7f": {"status": "ambiguous", "id": "405112", "equipment": "Body weight"},
   "b907586a-bbb3-4c22-b767-24ba009adf41": {"status": "ambiguous", "id": "414912", "equipment": "Dumbbell"},
-  "2330c564-65e0-4041-961d-5079b79592cc": {"status": "ambiguous", "id": "555512", "equipment": "Body weight"}
+  "2330c564-65e0-4041-961d-5079b79592cc": {"status": "ambiguous", "id": "555512", "equipment": "Body weight"},
+  "58a46efc-d166-47be-8b9e-2b26211e2e59": {"status": "ambiguous", "id": "371312", "equipment": "Dumbbell", "title": "Dumbbell Standing Single Leg Calf Raise", "check": "verify support and range on the standing version"},
+  "2b6979a0-e50b-47ae-92db-a4c0b81d5c1d": {"status": "ambiguous", "id": "339512", "equipment": "Body weight", "title": "Sliding Leg Curl on Floor with Towel", "check": "towel variation, verify hip position and sliding direction"},
+  "6debc9ed-70d0-4bc2-ae12-819d7c1a90de": {"status": "ambiguous", "id": "472512", "equipment": "Body weight", "title": "Chin-up (izometric and negative)", "check": "verify step setup and eccentric motion, vendor includes an isometric hold"}
 }

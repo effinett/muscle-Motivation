@@ -57,3 +57,22 @@ test('snapshot rows are unique, with release 4 excluded from current coverage', 
   assert.strictEqual(rows.find(r => r.name === 'Cable Kickback').match.id, '022812');
   assert.strictEqual(rows.find(r => r.name === 'Band Face Pull').candidate, false);
 });
+
+test('stored variants cover conditional exercises beyond the routine snapshot', () => {
+  const rows = G.rows();
+  assert.strictEqual(rows.filter(r => r.home).length, 51);
+  assert.strictEqual(rows.filter(r => r.home || r.programs).length, 130);
+  const conditional = rows.find(r => r.name === 'Negative Chin-Up');
+  assert.ok(conditional.home && !conditional.programs);
+  for (const name of ['Negative Chin-Up','Slider Leg Curl','Single-Leg Dumbbell Calf Raise']) {
+    const row = rows.find(r => r.name === name);
+    assert.ok(row.home && row.match.check);
+    assert.strictEqual(row.status,'ambiguous');
+  }
+});
+
+test('counts nested exercise options once and ignores unrelated IDs', () => {
+  const ids = G.homeIds([{routineId:'other',exercises:[{exercise_id:'a',beginner_option:{exercise_id:'b'}}],
+    slotSpec:{a:{options:[{exercise_id:'a'},{exercise_id:'c'}]}}}]);
+  assert.deepStrictEqual([...ids].sort(),['a','b','c']);
+});

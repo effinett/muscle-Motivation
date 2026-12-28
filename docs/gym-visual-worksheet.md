@@ -10,11 +10,15 @@
 | Catalog exercises | 187 |
 | Exercises in the Program snapshot | 113 |
 | Snapshot exercises with a candidate or reviewed ID | 111 |
-| Distinct video references across the catalog | 164 |
+| Stored Muscle Gain home options including ability gates | 51 |
+| Unique exercises across both snapshots | 130 |
+| Combined exercises with candidate or reviewed video | 125 |
+| Combined exercises with motion reviewed | 0 |
+| Distinct video references across the catalog | 167 |
 | Snapshot exercises with a reviewed match | 0 |
-| Still to match in the catalog | 22 |
+| Still to match in the catalog | 19 |
 | Matched to a Gym Visual ID (exact) | 0 |
-| Ambiguous (ID recorded, not complete) | 165 |
+| Ambiguous (ID recorded, not complete) | 168 |
 | No suitable video (`none`) | 0 |
 | Flagged as possibly ambiguous | 107 |
 | Audit candidates (match only if approved) | 7 |
@@ -26,6 +30,10 @@
 A reviewed match does not establish paid-app rights. Record the license per asset before publication. Deduplicate approved IDs before requesting the bulk order.
 
 **Snapshot gaps** — Pike Lean, Supine Hamstring Stretch
+
+**Combined gaps** — Pike Lean, Supine Hamstring Stretch, Dumbbell Floor Press, Floor Dumbbell Pullover, Hamstring Walkout
+
+The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), including conditional substitutions. These are potential requirements. Selection depends on equipment, ability, experience and duration.
 
 **Shared reference 058612** — Leg Curl, Lying Leg Curl. Verify both before ordering.
 
@@ -189,7 +197,7 @@ A reviewed match does not establish paid-app rights. Record the license per asse
 | 156 | Machine Hip Thrust | Machine | 0 | Machine Hip Thrust | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 1078912 (ambiguous) | 7ef7b658-31d6-45cc-8208-aa44e77acedd |
 | 157 | Machine Lateral Raise | Machine | 0 | Machine Lateral Raise | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 058412 (ambiguous) | 63712c1d-a425-4bad-a2b6-6f2aad31e4d5 |
 | 158 | Machine Row | Machine | 0 | Machine Row | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 135012 (ambiguous) | b966a5d5-ba1c-4dfe-a5f1-5f95a99b44e9 |
-| 159 | Negative Chin-Up | Bodyweight | 0 | Negative Chin-Up | tempo/assistance detail may not show | to match | 6debc9ed-70d0-4bc2-ae12-819d7c1a90de |
+| 159 | Negative Chin-Up | Bodyweight | 0 | Negative Chin-Up | tempo/assistance detail may not show; Chin-up (izometric and negative) — verify step setup and eccentric motion, vendor includes an isometric hold; vendor equipment Body weight | 472512 (ambiguous) | 6debc9ed-70d0-4bc2-ae12-819d7c1a90de |
 | 160 | Pendlay Row | Barbell | 0 | Barbell Pendlay Row | — | 301712 (ambiguous) | 63bef612-9476-4854-abec-af32c9a90baf |
 | 161 | Pistol Squat | Bodyweight | 0 | Pistol Squat | confirm one-side vs alternating version | to match | 8a56a474-29e1-47b1-a68f-8cb98718223e |
 | 162 | Preacher Curl | Barbell | 0 | Barbell Preacher Curl | — | 007012 (ambiguous) | a2508a8b-00b5-4868-9de6-efbf1ee7be74 |
@@ -198,9 +206,9 @@ A reviewed match does not establish paid-app rights. Record the license per asse
 | 165 | Single-Arm Lat Pulldown | Cable | 0 | Cable Single-Arm Lat Pulldown | attachment and cable height must match; confirm one-side vs alternating version | 120412 (ambiguous) | 0f7ac00e-5221-4c34-b5ff-e3e1543ec3ab |
 | 166 | Single-Arm Triceps Pushdown | Cable | 0 | Cable Single-Arm Triceps Pushdown | attachment and cable height must match; confirm one-side vs alternating version | 172312 (ambiguous) | ce5dbcff-6951-4c55-9b3f-7668aca5d089 |
 | 167 | Single-Leg Bodyweight Calf Raise | Bodyweight | 0 | Single-Leg Bodyweight Calf Raise | confirm one-side vs alternating version | to match | 87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3 |
-| 168 | Single-Leg Dumbbell Calf Raise | Dumbbell | 0 | Single-Leg Dumbbell Calf Raise | confirm one-side vs alternating version | to match | 58a46efc-d166-47be-8b9e-2b26211e2e59 |
+| 168 | Single-Leg Dumbbell Calf Raise | Dumbbell | 0 | Single-Leg Dumbbell Calf Raise | confirm one-side vs alternating version; Dumbbell Standing Single Leg Calf Raise — verify support and range on the standing version | 371312 (ambiguous) | 58a46efc-d166-47be-8b9e-2b26211e2e59 |
 | 169 | Sit-Up | Bodyweight | 0 | Sit-Up | vendor equipment Body weight | 073512 (ambiguous) | c84d3609-cca3-4652-a1ee-b119105aac1a |
-| 170 | Slider Leg Curl | Bodyweight | 0 | Slider Leg Curl | uncommon name: may be missing | to match | 2b6979a0-e50b-47ae-92db-a4c0b81d5c1d |
+| 170 | Slider Leg Curl | Bodyweight | 0 | Slider Leg Curl | uncommon name: may be missing; Sliding Leg Curl on Floor with Towel — towel variation, verify hip position and sliding direction; vendor equipment Body weight | 339512 (ambiguous) | 2b6979a0-e50b-47ae-92db-a4c0b81d5c1d |
 | 171 | Smith Machine Bench Press | Smith | 0 | Smith Machine Bench Press | vendor equipment Smith machine | 074812 (ambiguous) | b7f0edb8-f473-45da-8488-8a325265b26f |
 | 172 | Smith Machine Hip Thrust | Smith | 0 | Smith Machine Hip Thrust | vendor equipment Smith machine | 311012 (ambiguous) | 9e3f944f-fee5-45bc-bd5c-c28dafeb676f |
 | 173 | Smith Machine Row | Smith | 0 | Smith Machine Row | — | to match | ccb0656f-0ff1-4cf7-8846-f5c65845bcd9 |
