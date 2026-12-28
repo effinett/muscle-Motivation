@@ -90,3 +90,18 @@ test('floor exercise candidates stay distinct from bench versions and await move
     assert.notStrictEqual(floor.match.id,rows.find(r=>r.name===bench).match.id);
   }
 });
+
+test('title-only leads remain unapproved and their review questions stay visible', () => {
+  const report = G.report();
+  for (const [name,ref,detail] of [
+    ['Pike Lean','1094112','forward shoulder lean'],
+    ['Supine Hamstring Stretch','151112','lying on back'],
+    ['Hamstring Walkout','731912','heel steps out and back']
+  ]) {
+    const row = G.rows().find(r=>r.name === name);
+    assert.strictEqual(row.status,'ambiguous');
+    assert.strictEqual(row.match.id,ref);
+    assert.ok(row.match.check.includes(detail));
+    assert.ok(report.includes('**'+name+'** · '+ref+' · '+row.match.title+' — '+row.match.check));
+  }
+});

@@ -9,16 +9,16 @@
 |---|---|
 | Catalog exercises | 187 |
 | Exercises in the Program snapshot | 113 |
-| Snapshot exercises with a candidate or reviewed ID | 111 |
+| Snapshot exercises with a candidate or reviewed ID | 113 |
 | Stored Muscle Gain home options including ability gates | 51 |
 | Unique exercises across both snapshots | 130 |
-| Combined exercises with candidate or reviewed video | 127 |
+| Combined exercises with candidate or reviewed video | 130 |
 | Combined exercises with motion reviewed | 0 |
-| Distinct video references across the catalog | 169 |
+| Distinct video references across the catalog | 183 |
 | Snapshot exercises with a reviewed match | 0 |
-| Still to match in the catalog | 17 |
+| Still to match in the catalog | 3 |
 | Matched to a Gym Visual ID (exact) | 0 |
-| Ambiguous (ID recorded, not complete) | 170 |
+| Ambiguous (ID recorded, not complete) | 184 |
 | No suitable video (`none`) | 0 |
 | Flagged as possibly ambiguous | 107 |
 | Audit candidates (match only if approved) | 7 |
@@ -29,11 +29,26 @@
 
 A reviewed match does not establish paid-app rights. Record the license per asset before publication. Deduplicate approved IDs before requesting the bulk order.
 
-**Snapshot gaps** — Pike Lean, Supine Hamstring Stretch
+**Snapshot gaps** — None
 
-**Combined gaps** — Pike Lean, Supine Hamstring Stretch, Hamstring Walkout
+**Combined gaps** — None
 
 The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), including conditional substitutions. These are potential requirements. Selection depends on equipment, ability, experience and duration.
+
+### Priority motion checks
+
+These title matches need a visual comparison before any order. Reject a clip when its posture, support or movement differs from the prescribed exercise.
+
+- **Pike Lean** · 1094112 · Pike Hold — alias match only, verify straight arms and forward shoulder lean during the hold.
+- **Supine Hamstring Stretch** · 151112 · Hamstring Stretch — generic title only, verify lying on back, unilateral and unassisted without equipment.
+- **Dumbbell Floor Press** · 366812 · Dumbbell Lying on Floor Chest Press — confirm simultaneous two-dumbbell press and upper arms pausing on the floor.
+- **Floor Dumbbell Pullover** · 431812 · Dumbbell Pullover on floor — confirm one dumbbell held with both hands and floor-limited range.
+- **Hamstring Walkout** · 731912 · Glute Bridge Walk (male) — verify alternating heel steps out and back while hips stay raised, reject marching in place.
+- **Negative Chin-Up** · 472512 · Chin-up (izometric and negative) — verify step setup and eccentric motion, vendor includes an isometric hold.
+- **Single-Leg Dumbbell Calf Raise** · 371312 · Dumbbell Standing Single Leg Calf Raise — verify support and range on the standing version.
+- **Slider Leg Curl** · 339512 · Sliding Leg Curl on Floor with Towel — towel variation, verify hip position and sliding direction.
+
+### Catalog review
 
 **Shared reference 058612** — Leg Curl, Lying Leg Curl. Verify both before ordering.
 
@@ -136,7 +151,7 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 95 | Kettlebell Swing | Kettlebell | 1 | Kettlebell Swing | — | 054912 (ambiguous) | 1d49b4cb-7006-4a4b-99ed-390d0f7c2072 |
 | 96 | Kneeling Hip Flexor Stretch | Bodyweight | 1 | Kneeling Hip Flexor Stretch | confirm one-side vs alternating version; mobility/stretch set, not strength; vendor equipment Body weight | 105312 (ambiguous) | 6962172b-18eb-4def-88d3-acc67c62f9ce |
 | 97 | Lying Leg Raise | Bodyweight | 1 | Lying Leg Raise | vendor equipment Body weight | 116312 (ambiguous) | 0b519d3f-6a32-4883-955c-ad9c87f7385f |
-| 98 | Pike Lean | Bodyweight | 1 | Pike Lean | uncommon name: may be missing | to match | c3d81925-04dc-4caf-b5ef-5b42740028e8 |
+| 98 | Pike Lean | Bodyweight | 1 | Pike Lean | uncommon name: may be missing; Pike Hold — alias match only, verify straight arms and forward shoulder lean during the hold; vendor equipment Body weight | 1094112 (ambiguous) | c3d81925-04dc-4caf-b5ef-5b42740028e8 |
 | 99 | Pike Push-Up | Bodyweight | 1 | Pike Push-Up | vendor equipment Body weight | 292112 (ambiguous) | b1f4c7a2-3e58-4d91-9c26-7a0d8e5f1b34 |
 | 100 | Pull-Up | Bodyweight | 1 | Pull-Up | vendor equipment Body weight | 065212 (ambiguous) | 39e89b3b-bc0c-4cf3-b78f-dff5fcdc6481 |
 | 101 | Quadruped Thoracic Rotation | Bodyweight | 1 | Quadruped Thoracic Rotation | confirm one-side vs alternating version; mobility/stretch set, not strength; vendor equipment Body weight | 637012 (ambiguous) | 44ebe984-c8e9-4842-8617-7f54f1179d2b |
@@ -146,16 +161,16 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 105 | Skull Crusher | Barbell | 1 | Barbell Skull Crusher | — | 1038012 (ambiguous) | 2d8cc32e-b73f-40ac-b45f-c4a84642866a |
 | 106 | Standing Ankle Rock | Bodyweight | 1 | Standing Ankle Rock | confirm one-side vs alternating version; uncommon name: may be missing; mobility/stretch set, not strength; vendor equipment Body weight | 671212 (ambiguous) | 53c57e39-51e9-42e5-991a-3357bd610b4a |
 | 107 | Straight-Arm Pulldown | Cable | 1 | Cable Straight-Arm Pulldown | attachment and cable height must match | 023812 (ambiguous) | 5507d975-d03b-48ac-b461-821cd91d8663 |
-| 108 | Supine Hamstring Stretch | Bodyweight | 1 | Supine Hamstring Stretch | confirm one-side vs alternating version; mobility/stretch set, not strength | to match | 4b0b5faa-4704-4959-a550-c01de705a540 |
+| 108 | Supine Hamstring Stretch | Bodyweight | 1 | Supine Hamstring Stretch | confirm one-side vs alternating version; mobility/stretch set, not strength; Hamstring Stretch — generic title only, verify lying on back, unilateral and unassisted without equipment; vendor equipment Body weight | 151112 (ambiguous) | 4b0b5faa-4704-4959-a550-c01de705a540 |
 | 109 | Supine Spinal Twist | Bodyweight | 1 | Supine Spinal Twist | confirm one-side vs alternating version; mobility/stretch set, not strength; vendor equipment Body weight | 149112 (ambiguous) | fd10bcf3-a09f-41fe-aca5-7996972d496f |
 | 110 | Trap Bar Deadlift | Barbell | 1 | Barbell Trap Bar Deadlift | vendor equipment Trap bar | 081112 (ambiguous) | 939dc433-4dc7-45ce-bc2a-e1dd5f10405a |
 | 111 | Triceps Kickback | Dumbbell | 1 | Dumbbell Triceps Kickback | confirm one-side vs alternating version | 033312 (ambiguous) | 62d76b3c-e7ee-4cfe-871d-f302d0b6bf72 |
 | 112 | Wall Push-Up | Bodyweight | 1 | Wall Push-Up | vendor equipment Body weight | 065812 (ambiguous) | 784a0508-84c3-42a6-98b1-c00cc780e5cd |
 | 113 | Wall Slide | Bodyweight | 1 | Wall Slide | uncommon name: may be missing; mobility/stretch set, not strength; vendor equipment Body weight | 294112 (ambiguous) | e3f12784-cf40-4aa5-ae41-6770416c4d1f |
-| 114 | Ab Wheel Rollout | Bodyweight | 0 | Ab Wheel Rollout | — | to match | 9d60b74a-91d4-4059-89fa-ac53160ca767 |
+| 114 | Ab Wheel Rollout | Bodyweight | 0 | Ab Wheel Rollout | Wheel Rollout — confirm starting posture and ab wheel range; vendor equipment Wheel roller | 085712 (ambiguous) | 9d60b74a-91d4-4059-89fa-ac53160ca767 |
 | 115 | Assisted Dip | Machine | 0 | Lever Assisted Dip | machine design varies (lever vs selectorised); tempo/assistance detail may not show; vendor equipment Leverage machine | 001912 (ambiguous) | eacdfefa-beb3-4bd5-84af-0ac023adf611 |
 | 116 | Assisted Pull-Up | Machine | 0 | Lever Assisted Pull-Up | machine design varies (lever vs selectorised); tempo/assistance detail may not show; vendor equipment Leverage machine | 001712 (ambiguous) | 2e7fab32-3500-4687-b2ff-68117ec96654 |
-| 117 | Back Extension | Bodyweight | 0 | Back Extension | — | to match | b0c178b6-bd81-477d-ae23-2a9aa40d67b4 |
+| 117 | Back Extension | Bodyweight | 0 | Back Extension | Hyperextension — verify bench angle, hip hinge and no external load; vendor equipment Body weight | 048912 (ambiguous) | b0c178b6-bd81-477d-ae23-2a9aa40d67b4 |
 | 118 | Band Face Pull | Band | 0 | Band Face Pull | band set-up (anchor height, loop or long band) must match ours | 560712 (ambiguous) | 9e8aa6e2-0ce5-4fa8-9b05-ce76c6714ca8 |
 | 119 | Band Glute Kickback | Band | 0 | Band Glute Kickback | band set-up (anchor height, loop or long band) must match ours; confirm one-side vs alternating version | 403412 (ambiguous) | 75e29e34-abb8-4c5d-b1f0-f894a9777e0d |
 | 120 | Band Lat Pulldown | Band | 0 | Band Lat Pulldown | band set-up (anchor height, loop or long band) must match ours | 435812 (ambiguous) | b3f2adba-39c3-44f2-bf28-899aabc2308d |
@@ -167,7 +182,7 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 126 | Bodyweight Donkey Kick | Bodyweight | 0 | Bodyweight Donkey Kick | confirm one-side vs alternating version; vendor equipment Body weight | 1212012 (ambiguous) | 5e8a4b0f-49f8-4934-baf6-5fef814b736f |
 | 127 | Bodyweight Good Morning | Bodyweight | 0 | Bodyweight Good Morning | vendor equipment Body weight | 555512 (ambiguous) | 2330c564-65e0-4041-961d-5079b79592cc |
 | 128 | Bodyweight Step-Up | Bodyweight | 0 | Bodyweight Step-Up | confirm one-side vs alternating version; vendor equipment Body weight | 1210612 (ambiguous) | 868bab2c-ac59-4a4b-a08d-d07c3e0d3c6a |
-| 129 | Box Jump | Bodyweight | 0 | Box Jump | — | to match | 0d298f82-6688-46ab-82e1-2ea3e914fc84 |
+| 129 | Box Jump | Bodyweight | 0 | Box Jump | Jump Box (male) — confirm two-foot jump onto a box, exclude jump overs and drop jumps; vendor equipment Body weight | 496512 (ambiguous) | 0d298f82-6688-46ab-82e1-2ea3e914fc84 |
 | 130 | Brisk Walk | Bodyweight | 0 | Brisk Walk | uncommon name: may be missing; vendor equipment Body weight | 300412 (ambiguous) | 445751b6-cf79-4253-ae21-92fbb71b1d57 |
 | 131 | Cable Pullover | Cable | 0 | Cable Pullover | attachment and cable height must match | to match | bdb2c659-f671-4b48-9e2e-fc231e66f91d |
 | 132 | Cable Woodchopper | Cable | 0 | Cable Woodchopper | attachment and cable height must match; confirm one-side vs alternating version | 802312 (ambiguous) | 7b0466c1-dfe6-4866-acbc-f63574a7d570 |
@@ -175,7 +190,7 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 134 | Close-Grip Push-Up | Bodyweight | 0 | Close-Grip Push-Up | grip variant; vendor equipment Body weight | 025912 (ambiguous) | b2993bba-0903-45e1-8754-f0cca728f47d |
 | 135 | Crunches | Bodyweight | 0 | Crunches | vendor equipment Body weight | 027412 (ambiguous) | 0d28f8c9-7485-4b0a-9552-b56cf3c556bf |
 | 136 | Decline Bench Press | Barbell | 0 | Barbell Decline Bench Press | bench angle | 003312 (ambiguous) | 9e91fb9f-c790-4890-abad-0a2e4cc13374 |
-| 137 | Dips | Bodyweight | 0 | Dips | — | to match | d609a511-99d8-46a2-8dad-674b03c7f1ec |
+| 137 | Dips | Bodyweight | 0 | Dips | Triceps Dip — verify parallel bars, no bench or assistance, confirm triceps emphasis; vendor equipment Body weight | 081412 (ambiguous) | d609a511-99d8-46a2-8dad-674b03c7f1ec |
 | 138 | Donkey Calf Raise | Machine | 0 | Lever Donkey Calf Raise | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 125312 (ambiguous) | b776418e-19b1-4981-b99d-3199ca3c9b33 |
 | 139 | Dumbbell Bent-Over Row | Dumbbell | 0 | Dumbbell Bent-Over Row | — | 029312 (ambiguous) | a654e83f-dc8a-43d9-a860-2faa0ba9872b |
 | 140 | Dumbbell Floor Press | Dumbbell | 0 | Dumbbell Floor Press | Dumbbell Lying on Floor Chest Press — confirm simultaneous two-dumbbell press and upper arms pausing on the floor | 366812 (ambiguous) | 78e38f1f-b560-40e7-ac1d-770e56b2f96e |
@@ -186,12 +201,12 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 145 | Floor Dumbbell Pullover | Dumbbell | 0 | Floor Dumbbell Pullover | Dumbbell Pullover on floor — confirm one dumbbell held with both hands and floor-limited range | 431812 (ambiguous) | 76be692e-a88b-45c2-aaae-7f3d8e27d3ca |
 | 146 | Forward Lunge | Bodyweight | 0 | Forward Lunge | confirm one-side vs alternating version; vendor equipment Body weight | 347012 (ambiguous) | a3ffb069-e0ea-4d01-a038-f9f72b1dd7fe |
 | 147 | Good Morning | Barbell | 0 | Barbell Good Morning | — | 004412 (ambiguous) | 967e443d-f423-496b-a125-ee51406b1529 |
-| 148 | Hamstring Walkout | Bodyweight | 0 | Hamstring Walkout | uncommon name: may be missing | to match | c12c6fa0-e0cd-442f-8115-6ce0b8983ec2 |
-| 149 | Hip Adduction | Machine | 0 | Lever Hip Adduction | machine design varies (lever vs selectorised) | to match | 074c569f-6f2c-4ced-a46d-8c90a683cf94 |
+| 148 | Hamstring Walkout | Bodyweight | 0 | Hamstring Walkout | uncommon name: may be missing; Glute Bridge Walk (male) — verify alternating heel steps out and back while hips stay raised, reject marching in place; vendor equipment Body weight | 731912 (ambiguous) | c12c6fa0-e0cd-442f-8115-6ce0b8983ec2 |
+| 149 | Hip Adduction | Machine | 0 | Lever Hip Adduction | machine design varies (lever vs selectorised); Lever Seated Hip Adduction — verify seated machine, inward motion and thigh pads; vendor equipment Leverage machine | 059812 (ambiguous) | 074c569f-6f2c-4ced-a46d-8c90a683cf94 |
 | 150 | Incline Push-Up | Bodyweight | 0 | Incline Push-Up | bench angle; vendor equipment Body weight | 049312 (ambiguous) | c6b852dd-8773-4417-9244-b51989a308b1 |
 | 151 | Incline Treadmill Walk | Machine | 0 | Lever Incline Treadmill Walk | machine design varies (lever vs selectorised); bench angle; vendor equipment Leverage machine | 366612 (ambiguous) | 41836fa8-d808-4ca1-893b-39e01c95766b |
 | 152 | Inverted Row | Bodyweight | 0 | Inverted Row | vendor equipment Body weight | 049912 (ambiguous) | d75c33fa-5435-47f5-93fc-e796ad22322e |
-| 153 | Leg Press Calf Raise | Machine | 0 | Leg Press Calf Raise | machine design varies (lever vs selectorised) | to match | f7734fc2-a2fd-47c6-9d59-450bd5114382 |
+| 153 | Leg Press Calf Raise | Machine | 0 | Leg Press Calf Raise | machine design varies (lever vs selectorised); Sled Calf Press On Leg Press — verify bilateral calf press and machine position; vendor equipment Sled machine | 139112 (ambiguous) | f7734fc2-a2fd-47c6-9d59-450bd5114382 |
 | 154 | Lying Leg Curl | Machine | 0 | Lying Leg Curl | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 058612 (ambiguous) | c0d5c180-10ea-420f-8c55-fb07cfe5a7d2 |
 | 155 | Machine Chest Press | Machine | 0 | Machine Chest Press | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 057712 (ambiguous) | 3d8d2c2b-8770-4c5b-8b8d-fa467c5da0d4 |
 | 156 | Machine Hip Thrust | Machine | 0 | Machine Hip Thrust | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 1078912 (ambiguous) | 7ef7b658-31d6-45cc-8208-aa44e77acedd |
@@ -199,30 +214,30 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 158 | Machine Row | Machine | 0 | Machine Row | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 135012 (ambiguous) | b966a5d5-ba1c-4dfe-a5f1-5f95a99b44e9 |
 | 159 | Negative Chin-Up | Bodyweight | 0 | Negative Chin-Up | tempo/assistance detail may not show; Chin-up (izometric and negative) — verify step setup and eccentric motion, vendor includes an isometric hold; vendor equipment Body weight | 472512 (ambiguous) | 6debc9ed-70d0-4bc2-ae12-819d7c1a90de |
 | 160 | Pendlay Row | Barbell | 0 | Barbell Pendlay Row | — | 301712 (ambiguous) | 63bef612-9476-4854-abec-af32c9a90baf |
-| 161 | Pistol Squat | Bodyweight | 0 | Pistol Squat | confirm one-side vs alternating version | to match | 8a56a474-29e1-47b1-a68f-8cb98718223e |
+| 161 | Pistol Squat | Bodyweight | 0 | Pistol Squat | confirm one-side vs alternating version; One Leg Squat — verify unsupported full-depth squat with free leg forward; vendor equipment Body weight | 147612 (ambiguous) | 8a56a474-29e1-47b1-a68f-8cb98718223e |
 | 162 | Preacher Curl | Barbell | 0 | Barbell Preacher Curl | — | 007012 (ambiguous) | a2508a8b-00b5-4868-9de6-efbf1ee7be74 |
 | 163 | Reverse Curl | Barbell | 0 | Barbell Reverse Curl | grip variant | 008012 (ambiguous) | b4a75911-7040-4868-96b9-1d86d2c68109 |
 | 164 | Side-Lying Hip Abduction | Bodyweight | 0 | Side-Lying Hip Abduction | confirm one-side vs alternating version; vendor equipment Body weight | 405112 (ambiguous) | 52a4da76-6108-408d-a98a-ba1efdbc5b7f |
 | 165 | Single-Arm Lat Pulldown | Cable | 0 | Cable Single-Arm Lat Pulldown | attachment and cable height must match; confirm one-side vs alternating version | 120412 (ambiguous) | 0f7ac00e-5221-4c34-b5ff-e3e1543ec3ab |
 | 166 | Single-Arm Triceps Pushdown | Cable | 0 | Cable Single-Arm Triceps Pushdown | attachment and cable height must match; confirm one-side vs alternating version | 172312 (ambiguous) | ce5dbcff-6951-4c55-9b3f-7668aca5d089 |
-| 167 | Single-Leg Bodyweight Calf Raise | Bodyweight | 0 | Single-Leg Bodyweight Calf Raise | confirm one-side vs alternating version | to match | 87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3 |
+| 167 | Single-Leg Bodyweight Calf Raise | Bodyweight | 0 | Single-Leg Bodyweight Calf Raise | confirm one-side vs alternating version; One Leg Floor Calf Raise — confirm standing single-leg floor setup and no external load; vendor equipment Body weight | 138712 (ambiguous) | 87af5d58-cc55-4cd2-96b5-1e6f97c0b4f3 |
 | 168 | Single-Leg Dumbbell Calf Raise | Dumbbell | 0 | Single-Leg Dumbbell Calf Raise | confirm one-side vs alternating version; Dumbbell Standing Single Leg Calf Raise — verify support and range on the standing version | 371312 (ambiguous) | 58a46efc-d166-47be-8b9e-2b26211e2e59 |
 | 169 | Sit-Up | Bodyweight | 0 | Sit-Up | vendor equipment Body weight | 073512 (ambiguous) | c84d3609-cca3-4652-a1ee-b119105aac1a |
 | 170 | Slider Leg Curl | Bodyweight | 0 | Slider Leg Curl | uncommon name: may be missing; Sliding Leg Curl on Floor with Towel — towel variation, verify hip position and sliding direction; vendor equipment Body weight | 339512 (ambiguous) | 2b6979a0-e50b-47ae-92db-a4c0b81d5c1d |
 | 171 | Smith Machine Bench Press | Smith | 0 | Smith Machine Bench Press | vendor equipment Smith machine | 074812 (ambiguous) | b7f0edb8-f473-45da-8488-8a325265b26f |
 | 172 | Smith Machine Hip Thrust | Smith | 0 | Smith Machine Hip Thrust | vendor equipment Smith machine | 311012 (ambiguous) | 9e3f944f-fee5-45bc-bd5c-c28dafeb676f |
-| 173 | Smith Machine Row | Smith | 0 | Smith Machine Row | — | to match | ccb0656f-0ff1-4cf7-8846-f5c65845bcd9 |
+| 173 | Smith Machine Row | Smith | 0 | Smith Machine Row | Smith Bent Over Row — confirm bent torso and guided bar without chest support; vendor equipment Smith machine | 135912 (ambiguous) | ccb0656f-0ff1-4cf7-8846-f5c65845bcd9 |
 | 174 | Smith Machine Shoulder Press | Smith | 0 | Smith Machine Shoulder Press | vendor equipment Smith machine | 076612 (ambiguous) | 0b878c01-4ace-424c-9e85-872d265e0e2a |
 | 175 | Smith Machine Squat | Smith | 0 | Smith Machine Squat | vendor equipment Smith machine | 077012 (ambiguous) | 5632af50-2230-4d80-8c14-8ac56761a7ce |
 | 176 | Spider Curl | Dumbbell | 0 | Dumbbell Spider Curl | — | 993112 (ambiguous) | 0b493aa0-a10c-4b39-97c1-38a9ba394fab |
-| 177 | Standing Band Hip Adduction | Band | 0 | Standing Band Hip Adduction | band set-up (anchor height, loop or long band) must match ours; confirm one-side vs alternating version | to match | b4b4da00-7f90-49fa-87b5-43fcd13540ec |
+| 177 | Standing Band Hip Adduction | Band | 0 | Standing Band Hip Adduction | band set-up (anchor height, loop or long band) must match ours; confirm one-side vs alternating version; Band Hip Adduction (male) — verify standing posture and low anchor, leg moves inward | 402912 (ambiguous) | b4b4da00-7f90-49fa-87b5-43fcd13540ec |
 | 178 | Standing Bent-Knee Calf Raise | Bodyweight | 0 | Standing Bent-Knee Calf Raise | — | to match | 1f5a3ef0-90b7-4838-ad92-fafbee193b7a |
 | 179 | Standing Bodyweight Calf Raise | Bodyweight | 0 | Standing Bodyweight Calf Raise | vendor equipment Body weight | 137312 (ambiguous) | 67b27413-bf52-4b97-948b-6fe80dbfc8db |
 | 180 | Standing Dumbbell Calf Raise | Dumbbell | 0 | Standing Dumbbell Calf Raise | — | 041712 (ambiguous) | 74914ea0-30e3-4852-91a2-194763d810f2 |
 | 181 | Stiff-Leg Deadlift | Barbell | 0 | Barbell Stiff-Leg Deadlift | — | 154312 (ambiguous) | 1254ff9a-3bee-4fc1-b7db-819d6a359866 |
 | 182 | Suitcase Carry | Dumbbell | 0 | Dumbbell Suitcase Carry | confirm one-side vs alternating version | 291012 (ambiguous) | a7631ecc-4ea3-475a-99ec-30f03f58020a |
 | 183 | Sumo Deadlift | Barbell | 0 | Barbell Sumo Deadlift | — | 011712 (ambiguous) | 93bedb5c-8df3-4e82-bfa7-f0a4bfed3499 |
-| 184 | T-Bar Row | Barbell | 0 | Barbell T-Bar Row | — | to match | 59e8959d-6be5-467a-8450-3c24cce8fdf0 |
+| 184 | T-Bar Row | Barbell | 0 | Barbell T-Bar Row | Landmine Bent over Row with V-bar (plate loaded) — confirm landmine setup, close grip and unsupported torso | 320012 (ambiguous) | 59e8959d-6be5-467a-8450-3c24cce8fdf0 |
 | 185 | Treadmill Run | Machine | 0 | Lever Treadmill Run | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 068412 (ambiguous) | 5ad5a346-c7fc-4ea3-b078-f0daddf9b899 |
 | 186 | Upright Row | Barbell | 0 | Barbell Upright Row | — | 012112 (ambiguous) | 14b53488-c28c-4cb5-ac80-e679c111c4df |
 | 187 | Wide-Grip Lat Pulldown | Cable | 0 | Cable Wide-Grip Lat Pulldown | attachment and cable height must match; grip variant | to match | 151c7147-c4d9-4826-8d23-2030b690ab6d |

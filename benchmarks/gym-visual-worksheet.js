@@ -140,6 +140,16 @@ function report() {
   p();
   p('The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), including conditional substitutions. These are potential requirements. Selection depends on equipment, ability, experience and duration.');
   p();
+  p('### Priority motion checks');
+  p();
+  p('These title matches need a visual comparison before any order. Reject a clip when its posture, support or movement differs from the prescribed exercise.');
+  p();
+  for (const r of combined.filter(r => r.status === 'ambiguous' && r.match?.check)) {
+    p('- **' + r.name + '** · ' + r.match.id + ' · ' + r.match.title + ' — ' + r.match.check + '.');
+  }
+  p();
+  p('### Catalog review');
+  p();
   for (const ref of new Set(ids)) {
     const shared = cat.filter(r => r.match?.id === ref);
     if (shared.length > 1) p('**Shared reference ' + ref + '** — ' + shared.map(r => r.name).join(', ') + '. Verify both before ordering.');
