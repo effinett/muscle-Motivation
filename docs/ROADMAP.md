@@ -189,7 +189,9 @@ Delivered: premium mobile-first Home · Today's Plan · weekly training progress
 nutrition snapshot · Coach Insight · progress snapshot · Home / Train / Nutrition / Progress bottom
 navigation · theme-token foundation · modular dashboard architecture.
 
-**Default Home nutrition remains Calories + Protein.** Carbs and Fat are optional customization in 4.9.3.
+**Home nutrition default (owner decision 2026-12-28): Calories, Protein, Carbs and Fat.** This replaces the
+original Calories + Protein default and arrives with the 2.0 Home design (PR #234). Choosing which metrics
+to show stays in 4.9.3.
 
 The `app-nav.js` route registry reserves a **Coach** destination (`available: false`) that renders nothing
 until 4.4 ships. The nav carries `data-mm-sw-bottom-control`, and `--mm-nav-base-height` /
@@ -313,7 +315,8 @@ code is what was actually measured.**
 
 ### 4.3.5A — Dashboard micro-polish
 - Slightly enlarge the top-left Muscle Motivation logo; preserve header balance.
-- Nutrition **always** renders Calories + Protein progress tracks.
+- Nutrition **always** renders Calories + Protein progress tracks. *(Home updated 2026-12-28: calories as a
+  number with target and remaining, plus Protein, Carbs and Fat tracks; see 4.3.4.)*
 - With nothing logged, show zero-state numbers and **empty bars** — do not replace the module with only
   "Nothing logged yet."
 - Preserve the minimal Home hierarchy.
@@ -1616,7 +1619,8 @@ unstable session identity would produce exactly the second workout system this p
 
 - **4.9.1 — Dashboard customization.** Users choose supported Home modules; the default stays curated.
 - **4.9.2 — Dashboard reordering.** Do not destroy the high-quality default.
-- **4.9.3 — Nutrition metric choices.** Default **Calories + Protein**; optional Carbs and Fat.
+- **4.9.3 — Nutrition metric choices.** Default **Calories, Protein, Carbs and Fat** (owner decision
+  2026-12-28); users choose which to show.
 - **4.9.4 — User accent color.** Muscle Motivation red remains the default.
 - **4.9.5 — User preference framework.** Reusable settings architecture for future display/behavior
   preferences. This is **UI personalization** — distinct from the AI preference *learning* in 5.5.10.
@@ -2481,8 +2485,8 @@ optimization: **77 of 77 accounted for · 0 cancelled · 0 silently reassigned.*
 owner are annotated inline below; the decision record is `docs/ROADMAP-HISTORY.md`, 2026-09-02.
 
 - dashboard customization
-- optional Carbs/Fat on Home
-- Calories + Protein default
+- optional Carbs/Fat on Home *(shown by default from 2026-12-28; the option to hide them stays in 4.9.3)*
+- Calories + Protein default — **`CANCELLED — 2026-12-28 — owner decision: Home shows Calories, Protein, Carbs and Fat by default`**
 - user accent colors
 - shared swipe actions
 - swipe-to-delete

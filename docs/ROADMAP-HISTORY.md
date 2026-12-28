@@ -2222,3 +2222,10 @@ non-fast-forward, and the required `verify` check with `strict=false`. There is 
 and no bypass actors, and classic branch protection is absent. The `verify` requirement (roadmap §2.2)
 stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
 No ruleset was changed.
+
+## 2026-12-28 — Home nutrition default changed (owner decision)
+
+The owner approved the 2.0 Home design and this roadmap update. Home now defaults to Calories, Protein,
+Carbs and Fat, replacing Calories + Protein (4.3.4). The protected commitment "Calories + Protein default" is
+cancelled with that reason; "optional Carbs/Fat on Home" is kept as the choice to hide them in 4.9.3. The
+implementation is PR #234. No phase was closed, reordered or renumbered.
