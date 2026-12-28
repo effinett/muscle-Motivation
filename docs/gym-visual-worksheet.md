@@ -12,13 +12,13 @@
 | Snapshot exercises with a candidate or reviewed ID | 111 |
 | Stored Muscle Gain home options including ability gates | 51 |
 | Unique exercises across both snapshots | 130 |
-| Combined exercises with candidate or reviewed video | 125 |
+| Combined exercises with candidate or reviewed video | 127 |
 | Combined exercises with motion reviewed | 0 |
-| Distinct video references across the catalog | 167 |
+| Distinct video references across the catalog | 169 |
 | Snapshot exercises with a reviewed match | 0 |
-| Still to match in the catalog | 19 |
+| Still to match in the catalog | 17 |
 | Matched to a Gym Visual ID (exact) | 0 |
-| Ambiguous (ID recorded, not complete) | 168 |
+| Ambiguous (ID recorded, not complete) | 170 |
 | No suitable video (`none`) | 0 |
 | Flagged as possibly ambiguous | 107 |
 | Audit candidates (match only if approved) | 7 |
@@ -31,7 +31,7 @@ A reviewed match does not establish paid-app rights. Record the license per asse
 
 **Snapshot gaps** — Pike Lean, Supine Hamstring Stretch
 
-**Combined gaps** — Pike Lean, Supine Hamstring Stretch, Dumbbell Floor Press, Floor Dumbbell Pullover, Hamstring Walkout
+**Combined gaps** — Pike Lean, Supine Hamstring Stretch, Hamstring Walkout
 
 The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), including conditional substitutions. These are potential requirements. Selection depends on equipment, ability, experience and duration.
 
@@ -178,12 +178,12 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 | 137 | Dips | Bodyweight | 0 | Dips | — | to match | d609a511-99d8-46a2-8dad-674b03c7f1ec |
 | 138 | Donkey Calf Raise | Machine | 0 | Lever Donkey Calf Raise | machine design varies (lever vs selectorised); vendor equipment Leverage machine | 125312 (ambiguous) | b776418e-19b1-4981-b99d-3199ca3c9b33 |
 | 139 | Dumbbell Bent-Over Row | Dumbbell | 0 | Dumbbell Bent-Over Row | — | 029312 (ambiguous) | a654e83f-dc8a-43d9-a860-2faa0ba9872b |
-| 140 | Dumbbell Floor Press | Dumbbell | 0 | Dumbbell Floor Press | — | to match | 78e38f1f-b560-40e7-ac1d-770e56b2f96e |
+| 140 | Dumbbell Floor Press | Dumbbell | 0 | Dumbbell Floor Press | Dumbbell Lying on Floor Chest Press — confirm simultaneous two-dumbbell press and upper arms pausing on the floor | 366812 (ambiguous) | 78e38f1f-b560-40e7-ac1d-770e56b2f96e |
 | 141 | Dumbbell Fly | Dumbbell | 0 | Dumbbell Fly | — | 030812 (ambiguous) | d4b9f7e6-06f3-4caf-aaee-977061ee9258 |
 | 142 | Dumbbell Hip Thrust | Dumbbell | 0 | Dumbbell Hip Thrust | — | 474212 (ambiguous) | 5a710af9-c11c-4ab3-91b9-7e12354d8260 |
 | 143 | Dumbbell Pullover | Dumbbell | 0 | Dumbbell Pullover | — | 037512 (ambiguous) | a3694127-7d5e-47e7-a3ed-2107972f94ee |
 | 144 | Floor Dumbbell Fly | Dumbbell | 0 | Floor Dumbbell Fly | — | 414912 (ambiguous) | b907586a-bbb3-4c22-b767-24ba009adf41 |
-| 145 | Floor Dumbbell Pullover | Dumbbell | 0 | Floor Dumbbell Pullover | — | to match | 76be692e-a88b-45c2-aaae-7f3d8e27d3ca |
+| 145 | Floor Dumbbell Pullover | Dumbbell | 0 | Floor Dumbbell Pullover | Dumbbell Pullover on floor — confirm one dumbbell held with both hands and floor-limited range | 431812 (ambiguous) | 76be692e-a88b-45c2-aaae-7f3d8e27d3ca |
 | 146 | Forward Lunge | Bodyweight | 0 | Forward Lunge | confirm one-side vs alternating version; vendor equipment Body weight | 347012 (ambiguous) | a3ffb069-e0ea-4d01-a038-f9f72b1dd7fe |
 | 147 | Good Morning | Barbell | 0 | Barbell Good Morning | — | 004412 (ambiguous) | 967e443d-f423-496b-a125-ee51406b1529 |
 | 148 | Hamstring Walkout | Bodyweight | 0 | Hamstring Walkout | uncommon name: may be missing | to match | c12c6fa0-e0cd-442f-8115-6ce0b8983ec2 |

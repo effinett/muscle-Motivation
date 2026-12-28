@@ -76,3 +76,17 @@ test('counts nested exercise options once and ignores unrelated IDs', () => {
     slotSpec:{a:{options:[{exercise_id:'a'},{exercise_id:'c'}]}}}]);
   assert.deepStrictEqual([...ids].sort(),['a','b','c']);
 });
+
+test('floor exercise candidates stay distinct from bench versions and await movement review', () => {
+  const rows = G.rows();
+  for (const [exercise, ref, bench] of [
+    ['Dumbbell Floor Press','366812','Dumbbell Press'],
+    ['Floor Dumbbell Pullover','431812','Dumbbell Pullover']
+  ]) {
+    const floor = rows.find(r=>r.name===exercise);
+    assert.strictEqual(floor.match.id,ref);
+    assert.strictEqual(floor.status,'ambiguous');
+    assert.match(floor.match.title,/floor/i);
+    assert.notStrictEqual(floor.match.id,rows.find(r=>r.name===bench).match.id);
+  }
+});

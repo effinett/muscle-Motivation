@@ -166,5 +166,7 @@
   "2330c564-65e0-4041-961d-5079b79592cc": {"status": "ambiguous", "id": "555512", "equipment": "Body weight"},
   "58a46efc-d166-47be-8b9e-2b26211e2e59": {"status": "ambiguous", "id": "371312", "equipment": "Dumbbell", "title": "Dumbbell Standing Single Leg Calf Raise", "check": "verify support and range on the standing version"},
   "2b6979a0-e50b-47ae-92db-a4c0b81d5c1d": {"status": "ambiguous", "id": "339512", "equipment": "Body weight", "title": "Sliding Leg Curl on Floor with Towel", "check": "towel variation, verify hip position and sliding direction"},
-  "6debc9ed-70d0-4bc2-ae12-819d7c1a90de": {"status": "ambiguous", "id": "472512", "equipment": "Body weight", "title": "Chin-up (izometric and negative)", "check": "verify step setup and eccentric motion, vendor includes an isometric hold"}
+  "6debc9ed-70d0-4bc2-ae12-819d7c1a90de": {"status": "ambiguous", "id": "472512", "equipment": "Body weight", "title": "Chin-up (izometric and negative)", "check": "verify step setup and eccentric motion, vendor includes an isometric hold"},
+  "78e38f1f-b560-40e7-ac1d-770e56b2f96e": {"status": "ambiguous", "id": "366812", "equipment": "Dumbbell", "title": "Dumbbell Lying on Floor Chest Press", "check": "confirm simultaneous two-dumbbell press and upper arms pausing on the floor"},
+  "76be692e-a88b-45c2-aaae-7f3d8e27d3ca": {"status": "ambiguous", "id": "431812", "equipment": "Dumbbell", "title": "Dumbbell Pullover on floor", "check": "confirm one dumbbell held with both hands and floor-limited range"}
 }
