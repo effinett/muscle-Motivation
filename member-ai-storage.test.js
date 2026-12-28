@@ -32,3 +32,55 @@ test('reservation locks shared month before counting and recording, including re
     cursor = next;
   }
 });
+
+const { reservationService } = require('./api/_member-ai-reservation');
+const fixture = { userId:'00000000-0000-4000-8000-000000000001', requestId:'sample-request-0001',
+  feature:'photo', model:'fixture', maxMicros:7, dailyRequests:5, memberMonthlyMicros:50, monthlyMicros:500 };
+
+test('dispatches only the eight SQL parameters for both features', async () => {
+  const signature = sql.split('create function public.reserve_member_ai(')[1].split(') returns')[0];
+  const names = signature.split(',').map(s=>s.trim().split(' ')[0]);
+  for (const feature of ['photo','coach']) {
+    const calls = [];
+    const reserve = reservationService({rpc:async (...args)=>{
+      calls.push(args);
+      return {data:'reserved',error:null};
+    }});
+    assert.equal(await reserve({...fixture,feature,token:'private',image:'private',prompt:'private'}),'reserved');
+    assert.equal(calls.length,1);
+    const [name,params] = calls[0];
+    assert.equal(name,'reserve_member_ai');
+    assert.deepEqual(Object.keys(params),names);
+    assert.deepEqual(params,{p_user_id:fixture.userId,p_request_id:fixture.requestId,p_feature:feature,
+      p_model:'fixture',p_max_micros:7,p_daily_requests:5,p_member_monthly_micros:50,p_monthly_micros:500});
+  }
+});
+
+test('refuses missing identity, invalid limits and unsupported feature before RPC', async () => {
+  let calls = 0;
+  const reserve=reservationService({rpc:async()=>{calls++;}});
+  for (const patch of [{userId:'other'},{requestId:'x'},{feature:'text'},{model:' '},{model:'x'.repeat(129)},
+    {maxMicros:51},{monthlyMicros:6},{memberMonthlyMicros:NaN},{maxMicros:1.5},{dailyRequests:2147483648},
+    {monthlyMicros:Number.MAX_SAFE_INTEGER+1},{dailyRequests:0}]) {
+    assert.equal(await reserve({...fixture,...patch}),'unavailable');
+  }
+  assert.equal(calls,0);
+  assert.equal(await reservationService(null)(fixture),'unavailable');
+});
+
+test('never retries ambiguous outcomes or treats malformed success as approval', async () => {
+  for (const result of [null,{}, {data:'reserved'}, {data:'reserved',error:{message:'private'}},
+    {data:['reserved'],error:null},{data:'ok',error:null},new Error('private')]) {
+    let calls=0;
+    const reserve=reservationService({rpc:async()=>{
+      calls++;
+      if (result instanceof Error) throw result;
+      return result;
+    }});
+    assert.equal(await reserve(fixture),'unavailable');
+    assert.equal(calls,1);
+  }
+  for (const data of ['exhausted','duplicate']) {
+    assert.equal(await reservationService({rpc:async()=>({data,error:null})})(fixture),data);
+  }
+});

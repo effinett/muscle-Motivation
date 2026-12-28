@@ -11,3 +11,9 @@ This proposal complements the guard in #229. It has no runtime caller. Do not ap
 - Test browser roles have no direct reads or writes and cannot execute the reservation function. Confirm the existing own-usage read policy exposes no private content. Recovery starts with disabling callers. Preserve accounting and history until an approved recovery plan is tested.
 
 The Node suite checks SQL structure only. Runtime isolation, lock behavior and recovery remain unverified.
+
+## Offline reservation adapter
+
+`api/_member-ai-reservation.js` exposes a factory for the guard's server-side `reserveOnce` dependency. Supply only a trusted RPC client after the route environment check. The adapter forwards the eight named parameters in the pending SQL signature. Only an explicit `reserved` response with a null error allows inference. A transport error can follow a committed transaction, so callers must preserve the original request ID and avoid automatic retries.
+
+Tests use a simulated client. No client is configured or connected here. The SQL checks and simulated calls cannot verify deployment privileges, actual transaction isolation or real provider billing.
