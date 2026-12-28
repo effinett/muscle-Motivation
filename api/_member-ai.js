@@ -39,3 +39,28 @@ async function authorize({ feature, authorization, requestId }, policy, services
   }
 }
 module.exports = { authorize };
+
+// Offline integration seam. No endpoint, credential or transport is configured.
+// A provider gets only the selected model and feature input. Never forward the
+// request, purchase rows, bearer, or arbitrary fields from the provider response.
+async function runMemberAI(request, policy, services, input) {
+  const feature = request?.feature;
+  if (feature !== 'photo' && feature !== 'coach') return { status: 403 };
+  const adapter = services?.adapters?.[feature];
+  if (typeof adapter?.prepare !== 'function' || typeof adapter?.invoke !== 'function' ||
+      typeof adapter?.review !== 'function') return { status: 503 };
+  // prepare performs local size and format checks only, without I/O.
+  let payload;
+  try { payload = adapter.prepare(input); } catch { return { status: 400 }; }
+  if (payload == null || typeof payload.then === 'function') return { status: 400 };
+  const grant = await authorize(request, policy, services);
+  if (grant.status !== 200) return grant;
+  try {
+    // Never retry an ambiguous provider outcome. Leave the reservation intact.
+    const raw = await adapter.invoke(grant.model, payload);
+    const proposal = await adapter.review(raw);
+    if (proposal == null) return { status: 502 };
+    return { status: 200, proposal };
+  } catch { return { status: 502 }; }
+}
+module.exports.runMemberAI = runMemberAI;
