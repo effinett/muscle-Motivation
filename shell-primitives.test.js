@@ -26,7 +26,7 @@ function rulesFor(sel) {
 }
 const bodiesFor = (sel) => rulesFor(sel).map((r) => r.body).join('\n');
 
-const PRIMITIVES = ['.mm-section', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-hero', '.mm-card', '.mm-pill'];
+const PRIMITIVES = ['.mm-section', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-hero', '.mm-card', '.mm-pill', '.mm-segment'];
 
 /* ── Existence + token discipline ───────────────────────────────────────── */
 
@@ -51,7 +51,7 @@ test('primitives: none hard-codes a colour value', () => {
 });
 
 test('primitives: every colour they use comes from the token layer', () => {
-  const allowed = /^--mm-(accent|accent-bright|accent-contrast|success-soft|icon-arrow|icon-chevron|icon-plus|accent-soft|accent-border|success|warning|danger|text|text-secondary|text-tertiary|surface|surface-raised|surface-high|line|line-subtle|line-strong|bg|white|neutral-light|neutral-muted|brand-red|meter-pct|meter-height|nav-base-height|bottom-clearance)$/;
+  const allowed = /^--mm-(accent|accent-bright|accent-contrast|success-soft|icon-arrow|icon-chevron|icon-plus|accent-soft|accent-border|success|warning|danger|text|text-secondary|text-tertiary|surface|surface-raised|surface-high|line|line-subtle|line-strong|bg|white|neutral-light|neutral-muted|brand-red|meter-pct|meter-height|seg-n|seg-i|nav-base-height|bottom-clearance)$/;
   for (const p of PRIMITIVES) {
     const body = bodiesFor(p);
     for (const m of body.matchAll(/var\(\s*(--[\w-]+)/g)) {
@@ -273,4 +273,15 @@ test('primitives: Home actually consumes every one of them', () => {
     assert.ok(!selectors.includes(p),
       `app.html must not redefine ${p} — it belongs to the shell`);
   }
+});
+
+/* ── .mm-segment ────────────────────────────────────────────────────────── */
+
+test('segment: the chosen option is a pressed state, and every option is tappable', () => {
+  assert.match(bodiesFor('.mm-segment button[aria-pressed="true"]'), /font-weight:\s*700/,
+    'weight as well as colour marks the choice');
+  const button = rulesFor('.mm-segment button').find((r) => r.selector === '.mm-segment button').body;
+  const reach = +rulesFor('.mm-segment button::after')[0].body.match(/inset:\s*-(\d+)px/)[1];
+  assert.ok(+button.match(/min-height:\s*(\d+)px/)[1] + 2 * reach >= 44, 'height');
+  assert.ok(+button.match(/min-width:\s*(\d+)px/)[1] >= 44, 'width');
 });

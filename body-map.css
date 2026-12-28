@@ -1,0 +1,87 @@
+/* ──────────────────────────────────────────────────────────────────────────
+ * Muscle Motivation — Body map (CSS half of body-map.js; link them together)
+ * Needs the app-shell.css tokens.
+ * ──────────────────────────────────────────────────────────────────────── */
+.bm-stage { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 358 / 392; }
+.bm-svg { display: block; width: 100%; height: 100%; }
+
+.bm-rings { fill: none; stroke: var(--mm-line); stroke-dasharray: 5 6; }
+.bm-shadow { fill: var(--mm-bg); }
+
+/* ── figure ───────────────────────────────────────────────────────────── */
+.bm-stage[data-view="front"] .bm-view[data-view="back"],
+.bm-stage[data-view="back"] .bm-view[data-view="front"] { display: none; }
+.bm-view { animation: bm-fade 0.22s ease-out; }
+.bm-base { fill: url(#bmBase); }
+.bm-edge { stroke: #76777c; stroke-width: 4.4; stroke-linejoin: round; paint-order: stroke; }
+.bm-head { fill: url(#bmHead); }
+.bm-facet { fill: #8d8e94; fill-opacity: 0.42; }
+.bm-ear { fill: #76777c; }
+.bm-occ { fill: #8d8e94; fill-opacity: 0.24; }
+.bm-nuchal { fill: #7f8086; fill-opacity: 0.26; }
+.bm-hand { fill: #66676c; stroke: #66676c; }
+.bm-handin { fill: url(#bmHand); stroke: url(#bmHand); }
+.bm-hand path:first-child, .bm-handin path:first-child { stroke: none; }
+.bm-f { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bm-a { fill: url(#bmA); }
+.bm-b { fill: url(#bmB); }
+
+/* Measured muscles are tappable. */
+[data-region="neck"], [data-region="chest"], [data-region="arm"],
+[data-region="waist"], [data-region="hips"], [data-region="thigh"] { cursor: pointer; }
+
+/* Lit muscles follow the accent, so a future theme reaches them too. */
+.bm-on-hi, .bm-on-mid { stop-color: var(--mm-accent-bright); }
+.bm-on-lo { stop-color: var(--mm-accent); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .bm-on-hi { stop-color: color-mix(in srgb, var(--mm-accent-bright) 84%, var(--mm-white)); }
+  .bm-on-lo { stop-color: color-mix(in srgb, var(--mm-accent-bright) 45%, var(--mm-accent)); }
+}
+.bm-m.is-on { fill: url(#bmOn); animation: bm-fade 0.22s ease-out; }
+
+/* ── callouts ─────────────────────────────────────────────────────────── */
+.bm-callouts { pointer-events: none; }
+.bm-callout polyline { fill: none; stroke: var(--mm-text-tertiary); stroke-width: 1.2; }
+.bm-callout .bm-dot { fill: var(--mm-neutral-muted); stroke: var(--mm-surface-high); stroke-width: 1.4; }
+.bm-callout.is-on polyline { stroke: var(--mm-accent-bright); stroke-width: 1.5; }
+.bm-callout.is-on .bm-dot { fill: var(--mm-white); stroke: none; }
+.bm-halo { fill: var(--mm-accent-bright); fill-opacity: 0.35; }
+
+.bm-site {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 72px;
+  min-height: 50px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  color: var(--mm-text);
+  font-family: 'Barlow', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bm-site.is-left { left: 0; }
+.bm-site.is-right { right: 0; text-align: right; }
+.bm-site-label, .bm-site-value { color: var(--mm-text-secondary); white-space: nowrap; }
+.bm-site-value b { color: var(--mm-text); font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+.bm-site-value i { font-style: normal; }
+.bm-site.is-empty b { color: var(--mm-text-tertiary); }
+.bm-site.is-empty i { display: none; }
+.bm-site[aria-pressed="true"] span,
+.bm-site[aria-pressed="true"] b,
+.bm-site[aria-pressed="true"] i { color: var(--mm-accent-bright); }
+.bm-site:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; }
+
+@keyframes bm-fade { from { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .bm-view, .bm-m.is-on { animation: none; }
+}

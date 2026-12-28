@@ -19,25 +19,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script defer src="https://unpkg.com/lucide@1.23.0/dist/umd/lucide.min.js" integrity="sha384-ouAVEJVCMsf8Svzn+BwqbaBhxBEA0xgeVBhHnxmWd+Wqyv18yhWCQwGegFD/OHLq" crossorigin="anonymous"></script>
   <style>
+    /* Fallback palette only — app-shell.css defines the canonical tokens and
+       overrides these. Kept so the page degrades sanely if the shell 404s. */
     :root {
-      --red:         #B1121B;
-      --red-muted:   rgba(177,18,27,0.12);
-      --red-border:  rgba(177,18,27,0.28);
-      --bg:          #080808;
-      --surface-1:   #0d0d0d;
-      --surface-2:   #131313;
-      --surface-3:   #1a1a1a;
-      --border-1:    #1c1c1c;
-      --border-2:    #252525;
-      --border-3:    #2f2f2f;
-      --text:        #ffffff;
-      --text-2:      #a0a0a0;
-      --text-muted:  #555555;
+      --bg:           #121011;
+      --text:         #F7F5F2;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Barlow', sans-serif;
-      background: var(--bg); color: var(--text);
+      background: var(--mm-bg, var(--bg)); color: var(--mm-text, var(--text));
       min-height: 100vh; overflow-x: hidden;
     }
 
@@ -46,165 +37,179 @@
       align-items: center; justify-content: center; min-height: 100vh;
     }
     #authGate img { width: 72px; margin-bottom: 16px; opacity: 0.6; }
-    #authGate p { color: var(--text-muted); font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; }
+    #authGate p { color: var(--mm-text-tertiary); font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; }
 
     /* header / .header-logo / .mm-back now live in app-shell.css */
 
     /* Bottom padding = the page's own breathing room + the shared app-shell
        clearance (nav height + home indicator). See app-shell.css. */
-    .container { max-width: 680px; margin: 0 auto; padding: 28px 16px calc(24px + var(--mm-bottom-clearance, 0px)); }
+    .container { max-width: 680px; margin: 0 auto; padding: 20px 16px calc(24px + var(--mm-bottom-clearance, 0px)); }
 
-    .page-title { font-family: 'Bebas Neue', sans-serif; font-size: 34px; letter-spacing: 1.5px; }
-    .page-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; margin-bottom: 8px; }
+    /* ── Title + Log entry ─────────────────────────────────────────────── */
+    .prog-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .page-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 48px; font-weight: 400; line-height: 1; letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .prog-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .prog-map { padding-bottom: 12px; }
 
-    .section-label {
-      font-family: 'Barlow', sans-serif; font-size: 11px; font-weight: 700;
-      letter-spacing: 2px; color: var(--red); text-transform: uppercase;
-      margin-bottom: 12px; margin-top: 24px;
-      display: flex; align-items: center; gap: 10px;
+    /* ── Reading for the chosen measurement ────────────────────────────── */
+    .prog-read {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 2px 12px; margin-top: 8px;
     }
-    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border-1); }
+    .prog-value {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 42px; line-height: 1.05; letter-spacing: 0.3px;
+    }
+    .prog-value small {
+      font-family: 'Barlow', sans-serif; font-size: 17px; font-weight: 500;
+      letter-spacing: 0; color: var(--mm-text-secondary);
+    }
+    /* The trend colour, up or down: it names the kind of data and never says
+       whether the change is good. The sign and the words carry direction. */
+    .prog-change { font-size: 15px; font-weight: 600; color: var(--mm-trend); }
+    .prog-change.is-quiet { color: var(--mm-text-secondary); font-weight: 500; }
 
-    /* Log Weight CTA */
-    .btn-log-weight {
-      display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
-      padding: 11px 20px; background: var(--red); border: none; border-radius: 8px;
-      color: white; font-family: 'Bebas Neue', sans-serif; font-size: 18px;
-      letter-spacing: 2px; cursor: pointer; transition: opacity 0.2s; text-decoration: none;
-    }
-    .btn-log-weight:hover { opacity: 0.85; }
-    .btn-log-weight i { width: 18px; height: 18px; }
-
-    /* Summary cards */
-    .summary-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
-    }
-    .summary-cell {
-      background: var(--surface-1); border: 1px solid var(--border-2);
-      border-radius: 10px; padding: 14px 16px; border-left: 2px solid var(--red);
-    }
-    .summary-label {
-      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
-      text-transform: uppercase; color: var(--text-muted);
-    }
-    .summary-val {
-      font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1;
-      margin-top: 5px; color: var(--text);
-    }
-    .summary-val small { font-family: 'Barlow', sans-serif; font-size: 12px; color: var(--text-muted); font-weight: 600; }
-    .summary-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
-
-    /* Chart card */
+    /* ── Charts ────────────────────────────────────────────────────────── */
     .chart-card {
-      background: var(--surface-1); border: 1px solid var(--border-2);
-      border-radius: 10px; padding: 16px 14px 8px;
+      margin-top: 8px;
       /* wlChartSVG strokes and fills with currentColor, so the card picks the
          chart colour: the trend-chart category token from app-shell.css. */
       color: var(--mm-trend);
     }
-    .chart-hint { font-size: 12px; color: var(--text-muted); padding: 18px 4px; text-align: center; }
+    .chart-hint { font-size: 14px; line-height: 1.5; color: var(--mm-text-secondary); padding: 14px 0 4px; }
 
-    /* Entry rows */
+    /* ── Body weight and body fat ──────────────────────────────────────── */
+    .section-label { font-size: 15px; font-weight: 600; color: var(--mm-text-secondary); margin-top: 18px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 12px; }
+    .summary-label { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); }
+    .summary-val { font-size: 24px; font-weight: 700; line-height: 1.15; margin-top: 2px; white-space: nowrap; }
+    .summary-val small { font-size: 15px; font-weight: 500; color: var(--mm-text-secondary); }
+
+    #msHistoryList, #historyList, #bfHistoryList { margin-top: 8px; }
+
+    /* ── Entries ───────────────────────────────────────────────────────── */
     .wh-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: var(--surface-1); border: 1px solid var(--border-2);
-      border-radius: 10px; padding: 13px 16px; margin-bottom: 8px;
+      min-height: 60px; padding: 8px 0; border-top: 1px solid var(--mm-line);
     }
+    .wh-row:first-child { border-top: none; }
     .wh-main { min-width: 0; }
-    .wh-weight { font-family: 'Bebas Neue', sans-serif; font-size: 24px; line-height: 1; letter-spacing: 1px; }
-    .wh-weight small { font-family: 'Barlow', sans-serif; font-size: 12px; color: var(--text-muted); font-weight: 600; letter-spacing: 0; }
-    .wh-date { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
-    .wh-note { font-size: 12px; color: var(--text-2); margin-top: 3px; }
-    .wh-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-    .wh-delta { font-size: 13px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
-    .wh-delta.same { color: var(--text-muted); }
-    .wh-actions { display: flex; gap: 6px; }
+    .wh-weight { font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .wh-weight small { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); }
+    .wh-date { font-size: 14px; color: var(--mm-text-secondary); margin-top: 2px; }
+    .wh-date--lead { font-size: 15px; font-weight: 600; color: var(--mm-text); margin-top: 0; }
+    .wh-note { font-size: 14px; color: var(--mm-text-secondary); margin-top: 2px; overflow-wrap: anywhere; }
+    .ms-sites { font-size: 14px; line-height: 1.45; color: var(--mm-text-secondary); margin-top: 2px; }
+    .wh-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    /* Neutral on purpose: whether a change is good depends on the goal. */
+    .wh-delta { font-size: 14px; font-weight: 600; color: var(--mm-text-secondary); white-space: nowrap; }
+    .wh-actions { display: flex; margin-right: -12px; }
     .wh-icon-btn {
-      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-      background: transparent; border: 1px solid var(--border-2); border-radius: 7px;
-      color: var(--text-muted); cursor: pointer; transition: border-color .2s, color .2s;
+      width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 12px;
+      color: var(--mm-text-tertiary); cursor: pointer; transition: color .2s;
+      -webkit-tap-highlight-color: transparent;
     }
-    .wh-icon-btn i { width: 15px; height: 15px; }
-    .wh-icon-btn.edit:hover { border-color: var(--text-2); color: var(--text-2); }
-    .wh-icon-btn.del:hover  { border-color: var(--red); color: var(--red); }
+    .wh-icon-btn i, .wh-icon-btn svg { width: 18px; height: 18px; }
+    .wh-icon-btn:hover { color: var(--mm-text); }
+    .wh-icon-btn:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+    .log-more {
+      display: block; width: 100%; min-height: 44px; margin: 4px 0 -8px;
+      background: none; border: none; border-top: 1px solid var(--mm-line);
+      color: var(--mm-text-secondary); font-family: 'Barlow', sans-serif;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .log-more:hover { color: var(--mm-text); }
+    .log-more:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 10px; }
 
-    .empty-state { text-align: center; padding: 40px 0; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
-    .empty-state a { color: var(--red); text-decoration: none; font-weight: 600; }
-    .empty-state a:hover { text-decoration: underline; }
+    .empty-state { padding: 10px 0 2px; color: var(--mm-text-secondary); font-size: 15px; line-height: 1.5; }
+    .empty-state strong { color: var(--mm-text); }
 
-    /* ── Shared modal (mirrors app.html) ───────────────────────────── */
+    /* ── Log entry chooser ─────────────────────────────────────────────── */
+    .log-pick {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; min-height: 56px; margin-bottom: 10px; padding: 0 16px;
+      background: var(--mm-surface-high); border: none; border-radius: 14px;
+      color: var(--mm-text); font-family: 'Barlow', sans-serif;
+      font-size: 17px; font-weight: 600; text-align: left; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .log-pick::after {
+      content: ''; width: 18px; height: 18px; background: var(--mm-text-tertiary);
+      -webkit-mask: var(--mm-icon-chevron) center / contain no-repeat;
+      mask: var(--mm-icon-chevron) center / contain no-repeat;
+    }
+    .log-pick:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+
+    /* ── Shared modals (same treatment as app.html) ────────────────────── */
     .modal-overlay {
       display: none; position: fixed; inset: 0; z-index: 200;
       background: rgba(0,0,0,0.82); backdrop-filter: blur(6px);
-      align-items: center; justify-content: center; padding: 20px;
+      align-items: center; justify-content: center; padding: 16px;
     }
     .modal-overlay.open { display: flex; }
     .modal-box {
-      background: var(--surface-1); border: 1px solid var(--border-2);
-      border-radius: 14px; padding: 28px 24px; width: 100%; max-width: 420px;
-      max-height: 90vh; overflow-y: auto;
+      background: var(--mm-surface-raised); border: 1px solid var(--mm-line);
+      border-radius: 20px; padding: 22px 18px;
+      width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto;
     }
-    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px;
+    }
     .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 1.5px; }
     .modal-close {
-      background: none; border: none; color: var(--text-muted);
-      font-size: 18px; cursor: pointer; padding: 4px 8px; transition: color 0.2s;
+      min-width: 44px; min-height: 44px; background: none; border: none;
+      color: var(--mm-text-tertiary); font-size: 18px; cursor: pointer;
     }
-    .modal-close:hover { color: var(--text); }
+    .modal-close:hover { color: var(--mm-text); }
+    .modal-close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 6px; }
     .field-group { margin-bottom: 14px; }
     .field-label {
       display: block; font-size: 11px; font-weight: 700;
       letter-spacing: 1.5px; text-transform: uppercase;
-      color: var(--text-muted); margin-bottom: 6px;
+      color: var(--mm-text-tertiary); margin-bottom: 6px;
     }
     .field-optional { font-weight: 400; text-transform: none; letter-spacing: 0; }
     .field-group input {
-      width: 100%; padding: 10px 12px;
-      background: var(--surface-2); border: 1px solid var(--border-2);
-      border-radius: 8px; color: var(--text);
-      font-family: 'Barlow', sans-serif; font-size: 14px;
-      appearance: none; outline: none; transition: border-color 0.2s;
+      width: 100%; min-height: 44px; padding: 10px 12px;
+      background: var(--mm-surface); border: 1px solid var(--mm-line);
+      border-radius: 12px; color: var(--mm-text);
+      font-family: 'Barlow', sans-serif; font-size: 16px; appearance: none;
     }
-    .field-group input:focus { border-color: var(--red); }
-    /* Make the native date picker indicator visible on the dark theme */
-    .field-group input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+    .field-group input:focus-visible {
+      outline: 2px solid var(--mm-accent); outline-offset: 1px; border-color: var(--mm-accent);
+    }
     .btn-calc {
-      width: 100%; margin-top: 8px; padding: 12px;
-      background: var(--red); border: none; border-radius: 8px;
-      color: white; font-family: 'Bebas Neue', sans-serif;
-      font-size: 18px; letter-spacing: 2px; cursor: pointer; transition: opacity 0.2s;
+      width: 100%; min-height: 52px; margin-top: 8px; padding: 12px;
+      background: var(--mm-accent); border: none; border-radius: 14px;
+      color: var(--mm-accent-contrast);
+      font-family: 'Barlow', sans-serif; font-size: 17px; font-weight: 700;
+      cursor: pointer;
     }
-    .btn-calc:hover { opacity: 0.85; }
+    .btn-calc:focus-visible { outline: 2px solid var(--mm-accent-contrast); outline-offset: 2px; }
+
+    .field-group input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
     .btn-calc:disabled { opacity: 0.5; cursor: default; }
-
-    /* .toast now lives in app-shell.css */
-
-    /* ── Body Fat + Measurements sections (Phase 4.0) ─────────────────── */
-    .metric-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 38px 0 10px; }
-    .metric-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1.5px; }
-    .btn-log-sm {
-      display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-      background: transparent; border: 1px solid var(--border-2); border-radius: 8px;
-      color: var(--text-2); cursor: pointer; font-family: 'Barlow', sans-serif;
-      font-size: 12px; font-weight: 700; letter-spacing: 0.5px; padding: 7px 12px;
-      transition: border-color .2s, color .2s;
-    }
-    .btn-log-sm:hover { border-color: var(--red-border); color: var(--text); }
-    .btn-log-sm i { width: 14px; height: 14px; }
     .ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-    .field-hint { font-size: 11px; color: var(--text-muted); margin: -4px 0 12px; }
-    .ms-select {
-      padding: 9px 12px; margin-bottom: 12px;
-      background: var(--surface-2); border: 1px solid var(--border-2);
-      border-radius: 8px; color: var(--text);
-      font-family: 'Barlow', sans-serif; font-size: 13px; font-weight: 600;
-      outline: none; transition: border-color .2s;
-    }
-    .ms-select:focus { border-color: var(--red); }
-    .ms-sites { font-size: 12px; color: var(--text-2); margin-top: 3px; }
+    .field-hint { font-size: 14px; line-height: 1.45; color: var(--mm-text-secondary); margin: 0 0 12px; }
 
-    @media (max-width: 480px) {
-      .container { padding: 20px 12px calc(24px + var(--mm-bottom-clearance, 0px)); }
+    /* .toast lives in app-shell.css */
+
+    @media (max-width: 340px) {
+      .page-title { font-size: 42px; }
+      .mm-segment--range button { padding: 0 6px; min-width: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wh-icon-btn { transition: none; }
     }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -228,6 +233,7 @@
   <script src="mm-sheet.js" defer></script>
   <link rel="stylesheet" href="mm-sheet.css">
   <link rel="stylesheet" href="app-shell.css">
+  <link rel="stylesheet" href="body-map.css">
   <link rel="stylesheet" href="safe-area.css">
   <script src="mm-errors.js" defer></script>
 </head>
@@ -248,44 +254,91 @@
   </header>
 
   <main class="container" id="mmMain" tabindex="-1">
-    <h1 class="page-title">Progress</h1>
-    <div class="page-sub">Scale weight, body composition, and measurements — the full picture. One entry per day, log again to update it.</div>
-    <button class="btn-log-weight" onclick="wlOpenModal()"><i data-lucide="scale"></i> Log Weight</button>
-
-    <!-- ── Weight (existing section, unchanged) ── -->
-    <!-- Summary -->
-    <div id="summaryWrap"></div>
-
-    <!-- Trend chart -->
-    <div id="chartWrap"></div>
-
-    <!-- Full log -->
-    <div class="section-label">All Weigh-Ins</div>
-    <div id="historyList">
-      <div class="empty-state">Loading…</div>
+    <div class="prog-top">
+      <h1 class="page-title">Progress</h1>
+      <button type="button" class="mm-pill" onclick="logOpen()">Log entry</button>
     </div>
 
-    <!-- ── Body Fat ── -->
-    <div class="metric-bar">
-      <div class="metric-title">Body Fat</div>
-      <button class="btn-log-sm" onclick="bfOpenModal()"><i data-lucide="percent"></i> Log Body Fat</button>
-    </div>
-    <div id="bfSummaryWrap"></div>
-    <div id="bfChartWrap"></div>
-    <div id="bfHistoryList"><div class="empty-state">Loading…</div></div>
+    <div class="prog-cards">
+      <!-- ── Body map: pick a measurement (body-map.js) ── -->
+      <section class="mm-card prog-map" aria-labelledby="mapTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="mapTitle">Body map</h2>
+          <div class="mm-segment" id="mapView" role="group" aria-label="Body map view" style="--mm-seg-n:2">
+            <button type="button" data-value="front" aria-pressed="true">Front</button>
+            <button type="button" data-value="back" aria-pressed="false">Back</button>
+          </div>
+        </div>
+        <div id="bodyMap"></div>
+      </section>
 
-    <!-- ── Measurements ── -->
-    <div class="metric-bar">
-      <div class="metric-title">Measurements</div>
-      <button class="btn-log-sm" onclick="msOpenModal()"><i data-lucide="ruler"></i> Log Measurements</button>
+      <!-- ── The chosen measurement over time ── -->
+      <section class="mm-card" aria-labelledby="msTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="msTitle">Waist</h2>
+          <div class="mm-segment mm-segment--range" id="msRange" role="group" aria-label="Time range" style="--mm-seg-n:4;--mm-seg-i:1">
+            <button type="button" data-value="7" aria-pressed="false" aria-label="7 days">7D</button>
+            <button type="button" data-value="30" aria-pressed="true" aria-label="30 days">30D</button>
+            <button type="button" data-value="90" aria-pressed="false" aria-label="90 days">90D</button>
+            <button type="button" data-value="0" aria-pressed="false" aria-label="All entries">All</button>
+          </div>
+        </div>
+        <div class="prog-read" aria-live="polite">
+          <div class="prog-value" id="msValue"></div>
+          <div class="prog-change" id="msChange"></div>
+        </div>
+        <div id="msChartWrap"><div class="empty-state">Loading…</div></div>
+      </section>
+
+      <section class="mm-card" aria-labelledby="msLogTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="msLogTitle">Measurements</h2>
+          <button type="button" class="mm-pill" onclick="msOpenModal()" aria-label="Log measurements">Log</button>
+        </div>
+        <div id="msHistoryList"><div class="empty-state">Loading…</div></div>
+      </section>
+
+      <!-- ── Body weight ── -->
+      <section class="mm-card" aria-labelledby="wtTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="wtTitle">Body weight</h2>
+          <button type="button" class="mm-pill" onclick="wlOpenModal()">Log weight</button>
+        </div>
+        <div id="summaryWrap"></div>
+        <!-- Home's Body weight card links here. -->
+        <div id="chartWrap"></div>
+        <div id="historyList"><div class="empty-state">Loading…</div></div>
+      </section>
+
+      <!-- ── Body fat ── -->
+      <section class="mm-card" aria-labelledby="bfTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="bfTitle">Body fat</h2>
+          <button type="button" class="mm-pill" onclick="bfOpenModal()">Log body fat</button>
+        </div>
+        <div id="bfSummaryWrap"></div>
+        <div id="bfChartWrap"></div>
+        <div id="bfHistoryList"><div class="empty-state">Loading…</div></div>
+      </section>
     </div>
-    <select class="ms-select" id="msSiteSelect" onchange="msRender()" aria-label="Measurement site"></select>
-    <div id="msChartWrap"></div>
-    <div id="msHistoryList"><div class="empty-state">Loading…</div></div>
   </main>
 
   <!-- Shared primary navigation (markup owned by app-nav.js) -->
   <div id="appNavMount"></div>
+</div>
+
+<!-- Log entry: choose what to log, then that log's own modal opens. -->
+<div class="modal-overlay" id="logModal">
+  <div class="modal-box" aria-labelledby="logModalTitle">
+    <div class="modal-header">
+      <div class="modal-title" id="logModalTitle">Log entry</div>
+      <button type="button" class="modal-close" aria-label="Close" onclick="MMSheet.close(document.getElementById('logModal'))">✕</button>
+    </div>
+    <button type="button" class="log-pick" onclick="logPick(msOpenModal)">Measurements</button>
+    <button type="button" class="log-pick" onclick="logPick(wlOpenModal)">Body weight</button>
+    <button type="button" class="log-pick" onclick="logPick(bfOpenModal)">Body fat</button>
+    <p class="field-hint">One entry per day. Logging the same day again updates it.</p>
+  </div>
 </div>
 
 <!-- Log / Edit modals (markup injected by weight.js / metrics.js) -->
@@ -301,6 +354,7 @@
 <script src="supabase.js"></script>
 <script src="weight.js"></script>
 <script src="metrics.js"></script>
+<script src="body-map.js"></script>
 <script>
   var currentUserId = null;
   var currentProfile = null;
@@ -319,6 +373,59 @@
     setTimeout(function () { t.classList.remove('show'); }, 3000);
   }
 
+  /* ── Log entry chooser ───────────────────────────────────────────── */
+  function logOpen() {
+    MMSheet.open(document.getElementById('logModal'), { initialFocus: '.log-pick' });
+  }
+  function logPick(openModal) {
+    MMSheet.close(document.getElementById('logModal'));   // focus returns to the page first
+    openModal();
+  }
+
+  /* ── Shared drawing helpers ──────────────────────────────────────── */
+  // Every chart is drawn at its card's real width, so its labels stay readable
+  // on a phone and do not balloon on a desktop.
+  function chartWidth(wrap) { return Math.max(240, wrap.clientWidth || 0); }
+
+  // Long logs open on the latest few. "Show all" keeps every entry one tap away.
+  var LOG_PREVIEW = 3;
+  var logExpanded = {};
+  function renderLog(id, rows) {
+    var el = document.getElementById(id);
+    var open = !!logExpanded[id];
+    el.innerHTML = '<div>' + (open ? rows : rows.slice(0, LOG_PREVIEW)).join('') + '</div>' +
+      (rows.length > LOG_PREVIEW
+        ? '<button type="button" class="log-more" aria-expanded="' + open + '" onclick="toggleLog(\'' + id + '\')">' +
+          (open ? 'Show fewer' : 'Show all ' + rows.length) + '</button>'
+        : '');
+    lucide.createIcons();
+  }
+  function toggleLog(id) {
+    logExpanded[id] = !logExpanded[id];
+    ({ historyList: function () { renderList(currentLogs); }, bfHistoryList: bfRenderList, msHistoryList: msRenderList })[id]();
+    var more = document.querySelector('#' + id + ' .log-more');
+    if (more) more.focus({ preventScroll: true });
+  }
+  function rowActions(id, what, editFn, deleteFn) {
+    return '<div class="wh-actions">' +
+      '<button type="button" class="wh-icon-btn edit" aria-label="Edit ' + what + '" data-id="' + id + '" onclick="' + editFn + '(this)"><i data-lucide="pencil"></i></button>' +
+      '<button type="button" class="wh-icon-btn del" aria-label="Delete ' + what + '" data-id="' + id + '" onclick="' + deleteFn + '(this)"><i data-lucide="trash-2"></i></button>' +
+    '</div>';
+  }
+
+  // One chosen button in a .mm-segment. onPick gets its data-value.
+  function wireSegment(id, onPick) {
+    var el = document.getElementById(id);
+    var buttons = Array.prototype.slice.call(el.querySelectorAll('button'));
+    buttons.forEach(function (b, i) {
+      b.addEventListener('click', function () {
+        el.style.setProperty('--mm-seg-i', i);
+        buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        onPick(b.getAttribute('data-value'));
+      });
+    });
+  }
+
   function renderSummary(stats) {
     var wrap = document.getElementById('summaryWrap');
     if (!stats || stats.count === 0) { wrap.innerHTML = ''; return; }
@@ -326,15 +433,15 @@
     cells.push('<div class="summary-cell"><div class="summary-label">Current</div><div class="summary-val">' + wlRound1(stats.current) + ' <small>lbs</small></div></div>');
     cells.push('<div class="summary-cell"><div class="summary-label">Entries</div><div class="summary-val">' + stats.count + '</div></div>');
     if (stats.avg7 != null)
-      cells.push('<div class="summary-cell"><div class="summary-label">7-Day Avg</div><div class="summary-val">' + wlRound1(stats.avg7) + ' <small>lbs</small></div></div>');
+      cells.push('<div class="summary-cell"><div class="summary-label">7-day average</div><div class="summary-val">' + wlRound1(stats.avg7) + ' <small>lbs</small></div></div>');
     if (stats.change30 != null)
-      cells.push('<div class="summary-cell"><div class="summary-label">30-Day Change</div><div class="summary-val" style="font-size:22px;">' + wlChangeStr(stats.change30) + '</div></div>');
-    wrap.innerHTML = '<div class="section-label">Summary</div><div class="summary-grid">' + cells.join('') + '</div>';
+      cells.push('<div class="summary-cell"><div class="summary-label">30-day change</div><div class="summary-val">' + wlChangeStr(stats.change30) + '</div></div>');
+    wrap.innerHTML = '<div class="summary-grid">' + cells.join('') + '</div>';
   }
 
   function renderChart(logs) {
     var wrap = document.getElementById('chartWrap');
-    var svg = wlChartSVG(logs);
+    var svg = wlChartSVG(logs, { axis: true, width: chartWidth(wrap), height: 156, pad: 24, labelSize: 14 });
     if (!svg) {
       // Only show the trend section once there are at least 2 points.
       wrap.innerHTML = (logs && logs.length === 1)
@@ -348,17 +455,14 @@
   function renderList(logs) {
     var el = document.getElementById('historyList');
     if (!logs || logs.length === 0) {
-      var fb = currentProfile && currentProfile.weight_lbs
-        ? 'No weigh-ins yet. Your starting weight is <strong>' + wlEsc(wlRound1(currentProfile.weight_lbs)) + ' lbs</strong>.<br><a href="#" onclick="wlOpenModal(); return false;">Log your first weigh-in →</a>'
-        : 'No weigh-ins yet.<br><a href="#" onclick="wlOpenModal(); return false;">Log your first weigh-in →</a>';
-      el.innerHTML = '<div class="empty-state">' + fb + '</div>';
+      el.innerHTML = '<div class="empty-state">' + (currentProfile && currentProfile.weight_lbs
+        ? 'No weigh-ins yet. Your starting weight is <strong>' + wlEsc(wlRound1(currentProfile.weight_lbs)) + ' lbs</strong>.'
+        : 'No weigh-ins yet.') + '</div>';
       return;
     }
-    el.innerHTML = logs.map(function (l, i) {
+    renderLog('historyList', logs.map(function (l, i) {
       var prev  = logs[i + 1]; // next older (desc order)
       var delta = prev ? (+l.weight_lbs - +prev.weight_lbs) : null;
-      var deltaHTML = delta == null ? '' :
-        '<span class="wh-delta ' + (wlRound1(delta) === 0 ? 'same' : '') + '">' + wlChangeStr(delta) + '</span>';
       return '<div class="wh-row">' +
         '<div class="wh-main">' +
           '<div class="wh-weight">' + wlRound1(l.weight_lbs) + ' <small>lbs</small></div>' +
@@ -366,15 +470,11 @@
           (l.note ? '<div class="wh-note">' + wlEsc(l.note) + '</div>' : '') +
         '</div>' +
         '<div class="wh-right">' +
-          deltaHTML +
-          '<div class="wh-actions">' +
-            '<button class="wh-icon-btn edit" title="Edit" data-id="' + l.id + '" onclick="editEntry(this)"><i data-lucide="pencil"></i></button>' +
-            '<button class="wh-icon-btn del" title="Delete" data-id="' + l.id + '" onclick="deleteEntry(this)"><i data-lucide="trash-2"></i></button>' +
-          '</div>' +
+          (delta == null ? '' : '<span class="wh-delta">' + wlChangeStr(delta) + '</span>') +
+          rowActions(l.id, 'weigh-in', 'editEntry', 'deleteEntry') +
         '</div>' +
       '</div>';
-    }).join('');
-    lucide.createIcons();
+    }));
   }
 
   function editEntry(btn) {
@@ -438,26 +538,29 @@
       cells.push('<div class="summary-cell"><div class="summary-label">Current</div><div class="summary-val">' + wlRound1(stats.current) + ' <small>%</small></div></div>');
       cells.push('<div class="summary-cell"><div class="summary-label">Entries</div><div class="summary-val">' + stats.count + '</div></div>');
       if (stats.change30 != null)
-        cells.push('<div class="summary-cell"><div class="summary-label">30-Day Change</div><div class="summary-val" style="font-size:22px;">' + fmtSignedPct(stats.change30) + '</div></div>');
+        cells.push('<div class="summary-cell"><div class="summary-label">30-day change</div><div class="summary-val">' + fmtSignedPct(stats.change30) + '</div></div>');
       sw.innerHTML = '<div class="summary-grid">' + cells.join('') + '</div>';
     }
 
     var cw = document.getElementById('bfChartWrap');
-    var svg = wlChartSVG(bfLogs, { yField: 'body_fat_pct', gradId: 'bfgrad', ariaLabel: 'Body fat trend' });
+    var svg = wlChartSVG(bfLogs, { yField: 'body_fat_pct', gradId: 'bfgrad', ariaLabel: 'Body fat trend',
+      axis: true, width: chartWidth(cw), height: 156, pad: 24, labelSize: 14 });
     cw.innerHTML = svg
       ? '<div class="section-label">Trend</div><div class="chart-card">' + svg + '</div>'
       : (bfLogs.length === 1 ? '<div class="section-label">Trend</div><div class="chart-card"><div class="chart-hint">Log one more day to see your trend line.</div></div>' : '');
 
+    bfRenderList();
+  }
+
+  function bfRenderList() {
     var el = document.getElementById('bfHistoryList');
     if (!bfLogs.length) {
-      el.innerHTML = '<div class="empty-state">No body fat logs yet.<br><a href="#" onclick="bfOpenModal(); return false;">Log your first →</a></div>';
+      el.innerHTML = '<div class="empty-state">No body fat entries yet.</div>';
       return;
     }
-    el.innerHTML = bfLogs.map(function (l, i) {
+    renderLog('bfHistoryList', bfLogs.map(function (l, i) {
       var prev = bfLogs[i + 1];
       var delta = prev ? (+l.body_fat_pct - +prev.body_fat_pct) : null;
-      var deltaHTML = delta == null ? '' :
-        '<span class="wh-delta ' + (wlRound1(delta) === 0 ? 'same' : '') + '">' + fmtSignedPct(delta) + '</span>';
       return '<div class="wh-row">' +
         '<div class="wh-main">' +
           '<div class="wh-weight">' + wlRound1(l.body_fat_pct) + ' <small>%</small></div>' +
@@ -465,15 +568,11 @@
           (l.note ? '<div class="wh-note">' + wlEsc(l.note) + '</div>' : '') +
         '</div>' +
         '<div class="wh-right">' +
-          deltaHTML +
-          '<div class="wh-actions">' +
-            '<button class="wh-icon-btn edit" title="Edit" data-id="' + l.id + '" onclick="editBfEntry(this)"><i data-lucide="pencil"></i></button>' +
-            '<button class="wh-icon-btn del" title="Delete" data-id="' + l.id + '" onclick="deleteBfEntry(this)"><i data-lucide="trash-2"></i></button>' +
-          '</div>' +
+          (delta == null ? '' : '<span class="wh-delta">' + fmtSignedPct(delta) + '</span>') +
+          rowActions(l.id, 'body fat entry', 'editBfEntry', 'deleteBfEntry') +
         '</div>' +
       '</div>';
-    }).join('');
-    lucide.createIcons();
+    }));
   }
 
   async function bfRefresh() {
@@ -502,55 +601,80 @@
   window.onBodyFatSaved = bfRefresh;
 
   /* ── Measurements section ────────────────────────────────────────── */
-  function msSelectedSite() {
-    var sel = document.getElementById('msSiteSelect');
-    return sel.value || 'waist_in';
+  // One chosen site drives the body map, the reading and the chart.
+  var msState = { site: 'waist_in', days: 30, view: 'front' };
+  var bodyMap = BodyMap.mount(document.getElementById('bodyMap'), {
+    onSelect: function (key) { msState.site = key; msRender(); },
+  });
+  wireSegment('mapView', function (v) { msState.view = v; msRenderMap(); });
+  wireSegment('msRange', function (v) { msState.days = +v; msRender(); });
+
+  function msRenderMap() {
+    var values = {};
+    MS_SITES.forEach(function (s) { values[s.key] = msStats(msLogs, s.key).current; });
+    bodyMap.set({ view: msState.view, selected: msState.site, values: values });
+  }
+
+  function msFmtChange(win) {
+    var r = wlRound1(win.change);
+    var span = 'over ' + win.spanDays + (win.spanDays === 1 ? ' day' : ' days');
+    if (r === 0) return 'No change ' + span;
+    return (r > 0 ? '+' : '−') + Math.abs(r).toFixed(1) + ' in ' + span;
   }
 
   function msRender() {
-    var site = msSelectedSite();
+    msRenderMap();
+    var site = msState.site;
     var siteLabel = MS_SITES.filter(function (s) { return s.key === site; })[0].label;
-    var series = msSiteSeries(msLogs, site);
+    var name = siteLabel.toLowerCase();
+    var all = msWindow(msLogs, site, 0).rows;
+    var latest = all[all.length - 1];
+    var win = msWindow(msLogs, site, msState.days);
+    var series = win.rows;
+
+    document.getElementById('msTitle').textContent = siteLabel;
+    document.getElementById('msValue').innerHTML = latest
+      ? (+latest[site]).toFixed(1) + ' <small>in</small>' : '—';
+    var change = document.getElementById('msChange');
+    var moved = win.change != null && wlRound1(win.change) !== 0;
+    change.classList.toggle('is-quiet', !moved);
+    change.textContent = win.change != null ? msFmtChange(win)
+      : latest ? 'Measured ' + wlFmtDate(latest.logged_on) : '';
 
     var cw = document.getElementById('msChartWrap');
-    var svg = wlChartSVG(series, { yField: site, gradId: 'msgrad', ariaLabel: siteLabel + ' trend' });
-    cw.innerHTML = svg
-      ? '<div class="chart-card">' + svg + '</div>'
-      : '<div class="chart-card"><div class="chart-hint">' +
-          (series.length === 1
-            ? 'Log ' + wlEsc(siteLabel) + ' one more day to see your trend line.'
-            : 'No ' + wlEsc(siteLabel) + ' entries yet.') +
-        '</div></div>';
+    var svg = wlChartSVG(series, { yField: site, gradId: 'msgrad', ariaLabel: siteLabel + ' trend',
+      axis: true, width: chartWidth(cw), height: 164, pad: 24, labelSize: 14 });
+    // Say what is missing instead of drawing a line from nothing.
+    var hint = !latest ? 'No ' + name + ' measurements yet. Log one to start your trend.'
+      : all.length === 1 ? 'Log your ' + name + ' on one more day to see a trend line.'
+      : 'Not enough ' + name + ' entries in the last ' + msState.days + ' days for a trend line. Try a longer range.';
+    cw.innerHTML = '<div class="chart-card">' + (svg || '<div class="chart-hint">' + hint + '</div>') + '</div>';
+  }
 
-    var el = document.getElementById('msHistoryList');
+  function msRenderList() {
     if (!msLogs.length) {
-      el.innerHTML = '<div class="empty-state">No measurements yet.<br><a href="#" onclick="msOpenModal(); return false;">Log your first →</a></div>';
+      document.getElementById('msHistoryList').innerHTML = '<div class="empty-state">No measurements yet.</div>';
       return;
     }
-    el.innerHTML = msLogs.map(function (l) {
+    renderLog('msHistoryList', msLogs.map(function (l) {
       var sites = MS_SITES.filter(function (s) { return l[s.key] != null; })
-        .map(function (s) { return s.label + ' ' + wlRound1(l[s.key]); }).join(' · ');
+        .map(function (s) { return s.label + '\u00a0' + wlRound1(l[s.key]); }).join(' · ');
       return '<div class="wh-row">' +
         '<div class="wh-main">' +
-          '<div class="wh-date" style="margin-top:0;">' + wlEsc(wlFmtDateLong(l.logged_on)) + '</div>' +
-          '<div class="ms-sites">' + wlEsc(sites) + ' <small>in</small></div>' +
+          '<div class="wh-date wh-date--lead">' + wlEsc(wlFmtDateLong(l.logged_on)) + '</div>' +
+          '<div class="ms-sites">' + wlEsc(sites) + '\u00a0in</div>' +
           (l.note ? '<div class="wh-note">' + wlEsc(l.note) + '</div>' : '') +
         '</div>' +
-        '<div class="wh-right">' +
-          '<div class="wh-actions">' +
-            '<button class="wh-icon-btn edit" title="Edit" data-id="' + l.id + '" onclick="editMsEntry(this)"><i data-lucide="pencil"></i></button>' +
-            '<button class="wh-icon-btn del" title="Delete" data-id="' + l.id + '" onclick="deleteMsEntry(this)"><i data-lucide="trash-2"></i></button>' +
-          '</div>' +
-        '</div>' +
+        '<div class="wh-right">' + rowActions(l.id, 'measurements', 'editMsEntry', 'deleteMsEntry') + '</div>' +
       '</div>';
-    }).join('');
-    lucide.createIcons();
+    }));
   }
 
   async function msRefresh() {
     if (!currentUserId) return;
     msLogs = await msFetchLogs(currentUserId, 365);
     msRender();
+    msRenderList();
   }
 
   function editMsEntry(btn) {
@@ -571,10 +695,16 @@
 
   window.onMeasurementsSaved = msRefresh;
 
-  // Site dropdown options come from the one MS_SITES vocabulary.
-  document.getElementById('msSiteSelect').innerHTML = MS_SITES.map(function (s) {
-    return '<option value="' + s.key + '">' + s.label + '</option>';
-  }).join('');
+  msRenderMap();   // in place before the data, so nothing below it jumps
+
+  // Charts are drawn at a measured width: redraw when it really changes.
+  var drawnWidth = 0;
+  window.addEventListener('resize', function () {
+    var w = document.getElementById('msChartWrap').clientWidth;
+    if (!currentUserId || !w || w === drawnWidth) return;
+    drawnWidth = w;
+    msRender(); renderChart(currentLogs); bfRender();
+  });
 
   window.addEventListener('load', function () {
     (async () => {
@@ -595,10 +725,13 @@
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
 
+        // Measurements sit above the weight chart, so they settle before the
+        // page scrolls to it.
+        var measurements = msRefresh();
+        bfRefresh();
+        await measurements;
         await refresh();
         scrollToTrendFromHash();
-        bfRefresh();
-        msRefresh();
         lucide.createIcons();
       } catch (err) {
         console.error('Progress page error:', err);

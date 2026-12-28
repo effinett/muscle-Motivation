@@ -232,14 +232,38 @@ test('chart: values stay inside the box so the line is never clipped', () => {
   }
 });
 
+test('chart: the axis form plots the same entries, labels real values and marks the latest', () => {
+  const rows = W.wlRecentSeries([row(0, 195), row(7, 197.5), row(21, 200)], 30);
+  const svg = chart(rows, { axis: true });
+  const pts = pointsOf(svg);
+  assert.strictEqual(pts.length, rows.length, 'one marker per entry, nothing invented');
+  assert.ok(pts[1].x - pts[0].x > pts[2].x - pts[1].x, 'still spaced by date');
+  for (const p of pts) assert.ok(p.x >= 0 && p.x <= OPTS.width && p.y >= 0 && p.y <= OPTS.height);
+  assert.deepStrictEqual([...svg.matchAll(/text-anchor="end"[^>]*>([\d.]+)</g)].map((m) => m[1]),
+    ['200.0', '197.5', '195.0'], 'high, midpoint and low');
+  assert.ok(svg.includes(W.wlFmtDate(rows[0].logged_on)) && svg.includes(W.wlFmtDate(rows[2].logged_on)));
+  assert.strictEqual((svg.match(/stroke-opacity/g) || []).length, 1, 'only the latest is emphasised');
+});
+
+test('chart: the axis form names a flat value once and thins a long history to its latest marker', () => {
+  const flat = chart([row(0, 200), row(9, 200)], { axis: true });
+  assert.strictEqual((flat.match(/>200\.0</g) || []).length, 1);
+  const long = Array.from({ length: 60 }, (_, i) => row(i, 200 - i * 0.1));
+  const svg = chart(long, { axis: true });
+  assert.strictEqual(pointsOf(svg).length, 1);
+  assert.strictEqual(svg.match(/<path d="([^"]+)" fill="none"/)[1].split('L').length, 60, 'the line keeps every entry');
+  assert.strictEqual(chart([row(0, 200)], { axis: true }), '', 'one entry is still not a trend');
+});
+
 /* ── Scope: the Home sparkline gate is not a weight semantic ────────────── */
 
 test('scope: the Progress page keeps its own full-size rendering', () => {
   const page = read('weight-history.html');
-  // Progress calls the shared renderer with NO size options, so it gets the
-  // full 640x200 chart it always had. Home's compact options never reach it.
-  assert.match(page, /var svg = wlChartSVG\(logs\);/, 'the bare, full-size call');
-  assert.ok(!/HOME_TREND|labelSize|dotRadius|decorative/.test(page),
+  // Progress 2.0: all three charts use the labelled `axis` form at their card's
+  // measured width. Home's sparkline and compact options never reach them.
+  assert.strictEqual((page.match(/wlChartSVG\(/g) || []).length, 3, 'weight, body fat, measurement');
+  assert.strictEqual((page.match(/axis: true, width: chartWidth\(\w+\)/g) || []).length, 3, 'one shared form');
+  assert.ok(!/HOME_TREND|sparkline|dotRadius|decorative/.test(page),
     'no Home presentation option leaked onto the Progress page');
   assert.ok(!/home-trendcard/.test(page), 'nor the Home card');
   // And Progress reads the same shared stats it always did.
