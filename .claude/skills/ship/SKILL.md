@@ -15,14 +15,14 @@ the rules live in `AGENTS.md`.
 
 1. **Understand.** If it names a phase or says "next", read `docs/ROADMAP.md` §13 and the phase
    entry. Read the relevant code and the matching section of `docs/architecture.md`.
-2. **Decide if a plan approval is needed.** Only for work in §3's "get approval first" list
-   (deleting features or files, schema, auth, payments, edits across many files) or a genuine product
-   decision. If so, post a short plan and stop. Otherwise go straight on — don't ask.
-3. **Branch** from fresh `main`: `git -C <repo> fetch origin`, then
+2. **Check AGENTS.md §3.** Apply the shared approval rules, including the isolated locked
+   dependency restore exception. Ask only for missing approvals and continue independent work.
+3. **Branch** for new work from fresh `main`: `git -C <repo> fetch origin`, then
    `git -C <repo> switch --no-track -c <type>/<short-name> origin/main`.
-4. **Implement** with surgical edits; add or update tests.
-5. **Verify:** `npm run verify` until green. Never update baselines to force it. If it cannot be
-   made green honestly, stop and report.
+   For existing work, follow §8.3 and use the owned branch.
+4. **Implement** with focused edits and targeted tests. Checkpoint at milestones per §8.3.
+5. **Verify** the final tree with `npm run verify` per §8, including docs. Never change
+   baselines to force a pass. Follow §8.1 for blocked or incomplete work.
 6. **Commit** with a conventional message matching recent `git log` style.
 7. **Push and open the PR:** `git -C <repo> push -u origin <branch>`, then `gh pr create --base main`
    (if `gh` isn't logged in, use the GitHub MCP `create_pull_request`). The PR body is the §8.2
@@ -34,8 +34,3 @@ the rules live in `AGENTS.md`.
 Read the PR's review comments yourself (`gh pr view N --comments` or the GitHub MCP
 `pull_request_read`). Fix what's valid on the same branch, push, and reply on the PR saying what you
 fixed and what you disagreed with and why. Don't ask Effi to paste anything.
-
-## Always stop and ask for
-
-Merging, deploys, Supabase migrations or data writes, Stripe writes, env vars or deploy config,
-package installs, and deletes. Ship everything else as the PR and ask for that one step.
