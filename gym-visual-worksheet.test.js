@@ -105,3 +105,11 @@ test('title-only leads remain unapproved and their review questions stay visible
     assert.ok(report.includes('**'+name+'** · '+ref+' · '+row.match.title+' — '+row.match.check));
   }
 });
+
+test('direct previews preserve candidate references and the separate motion review', () => {
+  const report = G.report();
+  assert.ok(report.includes('https://docs.google.com/spreadsheets/d/'));
+  assert.ok(report.includes('https://gymvisual.com/12-videos'));
+  assert.match(report, /Dumbbell Floor Press.*366812.*Preview.*8012-dumbbell-lying-on-floor-chest-press/);
+  assert.equal(G.rows().find(r => r.name === 'Dumbbell Floor Press').status, 'ambiguous');
+});

@@ -128,11 +128,11 @@ function report() {
   p('| Flagged as possibly ambiguous | ' + cat.filter((r) => r.flags.length).length + ' |');
   p('| Audit candidates (match only if approved) | ' + (rs.length - cat.length) + ' |');
   p();
-  p('**Source** — [Gym Visual exercise index](https://gymvisual.com/content/10-list-of-exercises), Videos tab, male model, checked December 27, 2026. Preserve leading zeros. The URL number is not the video reference.');
+  p('**Source** — [Exercise spreadsheet](https://docs.google.com/spreadsheets/d/1dUMCUSk8rqPoLZ5Xltg7shqgfqyHfALq/edit) · [Video gallery](https://gymvisual.com/12-videos), Videos tab, male model, checked December 27, 2026. Preserve leading zeros. The URL number is not the video reference.');
   p();
   p('**Review** — Look up the video ID and compare movement, equipment, position and range of motion. Keep uncertain choices ambiguous. Only set `status` to `exact` with `motionReviewed` true after visual verification. Record missing variants as `none`. Edit the JSON by exercise ID and regenerate this report.');
   p();
-  p('A reviewed match does not establish paid-app rights. Record the license per asset before publication. Deduplicate approved IDs before requesting the bulk order.');
+  p('Gym Visual confirmed its commercial license covers paid subscription web and mobile apps. Keep purchase and license records for each selected asset before publication. Deduplicate approved IDs before requesting the bulk order.');
   p();
   p('**Snapshot gaps** — ' + (used.filter(r => r.status === 'to match').map(r => r.name).join(', ') || 'None'));
   p();
@@ -144,8 +144,19 @@ function report() {
   p();
   p('These title matches need a visual comparison before any order. Reject a clip when its posture, support or movement differs from the prescribed exercise.');
   p();
+  const previews = {
+    'Hamstring Stretch': '9422-hamstring-stretch',
+    'Dumbbell Lying on Floor Chest Press': '8012-dumbbell-lying-on-floor-chest-press',
+    'Dumbbell Pullover on floor': '9772-dumbbell-pullover-on-floor',
+    'Dumbbell Standing Single Leg Calf Raise': '12865-dumbbell-standing-single-leg-calf-raise',
+    'Sliding Leg Curl on Floor with Towel': '7628-sliding-leg-curl-on-floor-with-towel'
+  };
+  p('Preview links open possible matches by title. Confirm the model and reference before ordering.');
+  p();
   for (const r of combined.filter(r => r.status === 'ambiguous' && r.match?.check)) {
-    p('- **' + r.name + '** · ' + r.match.id + ' · ' + r.match.title + ' — ' + r.match.check + '.');
+    const page = previews[r.match.title];
+    const link = page ? ' [Preview](https://gymvisual.com/videos/' + page + '.html)' : '';
+    p('- **' + r.name + '** · ' + r.match.id + ' · ' + r.match.title + ' — ' + r.match.check + '.' + link);
   }
   p();
   p('### Catalog review');

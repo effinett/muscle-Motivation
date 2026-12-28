@@ -23,11 +23,11 @@
 | Flagged as possibly ambiguous | 107 |
 | Audit candidates (match only if approved) | 7 |
 
-**Source** — [Gym Visual exercise index](https://gymvisual.com/content/10-list-of-exercises), Videos tab, male model, checked December 27, 2026. Preserve leading zeros. The URL number is not the video reference.
+**Source** — [Exercise spreadsheet](https://docs.google.com/spreadsheets/d/1dUMCUSk8rqPoLZ5Xltg7shqgfqyHfALq/edit) · [Video gallery](https://gymvisual.com/12-videos), Videos tab, male model, checked December 27, 2026. Preserve leading zeros. The URL number is not the video reference.
 
 **Review** — Look up the video ID and compare movement, equipment, position and range of motion. Keep uncertain choices ambiguous. Only set `status` to `exact` with `motionReviewed` true after visual verification. Record missing variants as `none`. Edit the JSON by exercise ID and regenerate this report.
 
-A reviewed match does not establish paid-app rights. Record the license per asset before publication. Deduplicate approved IDs before requesting the bulk order.
+Gym Visual confirmed its commercial license covers paid subscription web and mobile apps. Keep purchase and license records for each selected asset before publication. Deduplicate approved IDs before requesting the bulk order.
 
 **Snapshot gaps** — None
 
@@ -39,14 +39,16 @@ The second snapshot covers the 13 stored Muscle Gain home variants (p5_4), inclu
 
 These title matches need a visual comparison before any order. Reject a clip when its posture, support or movement differs from the prescribed exercise.
 
+Preview links open possible matches by title. Confirm the model and reference before ordering.
+
 - **Pike Lean** · 1094112 · Pike Hold — alias match only, verify straight arms and forward shoulder lean during the hold.
-- **Supine Hamstring Stretch** · 151112 · Hamstring Stretch — generic title only, verify lying on back, unilateral and unassisted without equipment.
-- **Dumbbell Floor Press** · 366812 · Dumbbell Lying on Floor Chest Press — confirm simultaneous two-dumbbell press and upper arms pausing on the floor.
-- **Floor Dumbbell Pullover** · 431812 · Dumbbell Pullover on floor — confirm one dumbbell held with both hands and floor-limited range.
+- **Supine Hamstring Stretch** · 151112 · Hamstring Stretch — generic title only, verify lying on back, unilateral and unassisted without equipment. [Preview](https://gymvisual.com/videos/9422-hamstring-stretch.html)
+- **Dumbbell Floor Press** · 366812 · Dumbbell Lying on Floor Chest Press — confirm simultaneous two-dumbbell press and upper arms pausing on the floor. [Preview](https://gymvisual.com/videos/8012-dumbbell-lying-on-floor-chest-press.html)
+- **Floor Dumbbell Pullover** · 431812 · Dumbbell Pullover on floor — confirm one dumbbell held with both hands and floor-limited range. [Preview](https://gymvisual.com/videos/9772-dumbbell-pullover-on-floor.html)
 - **Hamstring Walkout** · 731912 · Glute Bridge Walk (male) — verify alternating heel steps out and back while hips stay raised, reject marching in place.
 - **Negative Chin-Up** · 472512 · Chin-up (izometric and negative) — verify step setup and eccentric motion, vendor includes an isometric hold.
-- **Single-Leg Dumbbell Calf Raise** · 371312 · Dumbbell Standing Single Leg Calf Raise — verify support and range on the standing version.
-- **Slider Leg Curl** · 339512 · Sliding Leg Curl on Floor with Towel — towel variation, verify hip position and sliding direction.
+- **Single-Leg Dumbbell Calf Raise** · 371312 · Dumbbell Standing Single Leg Calf Raise — verify support and range on the standing version. [Preview](https://gymvisual.com/videos/12865-dumbbell-standing-single-leg-calf-raise.html)
+- **Slider Leg Curl** · 339512 · Sliding Leg Curl on Floor with Towel — towel variation, verify hip position and sliding direction. [Preview](https://gymvisual.com/videos/7628-sliding-leg-curl-on-floor-with-towel.html)
 
 ### Catalog review
 
