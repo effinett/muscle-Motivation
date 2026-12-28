@@ -26,11 +26,11 @@ function rulesFor(sel) {
 }
 const bodiesFor = (sel) => rulesFor(sel).map((r) => r.body).join('\n');
 
-const PRIMITIVES = ['.mm-section', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-hero'];
+const PRIMITIVES = ['.mm-section', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-hero', '.mm-card', '.mm-pill'];
 
 /* ── Existence + token discipline ───────────────────────────────────────── */
 
-test('primitives: all five requested primitives are defined', () => {
+test('primitives: every shared primitive primitives are defined', () => {
   for (const p of PRIMITIVES) {
     assert.ok(rulesFor(p).length > 0, `${p} is defined in the shell`);
   }
@@ -51,7 +51,7 @@ test('primitives: none hard-codes a colour value', () => {
 });
 
 test('primitives: every colour they use comes from the token layer', () => {
-  const allowed = /^--mm-(accent|accent-contrast|accent-soft|accent-border|success|warning|danger|text|text-secondary|text-tertiary|surface|surface-raised|surface-high|line|line-subtle|line-strong|bg|white|neutral-light|neutral-muted|brand-red|meter-pct|meter-height|nav-base-height|bottom-clearance)$/;
+  const allowed = /^--mm-(accent|accent-bright|accent-contrast|success-soft|icon-arrow|icon-chevron|icon-plus|accent-soft|accent-border|success|warning|danger|text|text-secondary|text-tertiary|surface|surface-raised|surface-high|line|line-subtle|line-strong|bg|white|neutral-light|neutral-muted|brand-red|meter-pct|meter-height|nav-base-height|bottom-clearance)$/;
   for (const p of PRIMITIVES) {
     const body = bodiesFor(p);
     for (const m of body.matchAll(/var\(\s*(--[\w-]+)/g)) {
@@ -95,22 +95,19 @@ test('daystrip: exactly seven columns for a calendar week', () => {
 });
 
 test('daystrip: state is never conveyed by colour alone', () => {
-  // Completed draws a check (a shape), today draws a ring (a border change).
-  assert.match(CODE, /\.mm-day\.is-done \.mm-day-dot::after[^{]*\{([^}]*)\}/,
-    'completed days draw a check glyph');
+  // Completed replaces the date with a drawn check (a shape).
   const check = CODE.match(/\.mm-day\.is-done \.mm-day-dot::after[^{]*\{([^}]*)\}/)[1];
   assert.match(check, /border-width:\s*0 2px 2px 0/, 'the check is drawn, not coloured in');
   assert.match(check, /transform:\s*rotate\(45deg\)/);
-  // Today, on its own, is a single accent OUTLINE at the normal dot size.
+  // Today inverts light and dark, a luminance change that survives greyscale.
   const today = CODE.match(/\.mm-day\.is-today \.mm-day-dot[^{]*\{([^}]*)\}/)[1];
-  assert.match(today, /border-color:\s*var\(--mm-accent\)/, 'today is an accent outline');
-  assert.ok(!/box-shadow/.test(today), 'no outer ring on its own — that reads as two circles');
-  // Only when today is ALSO completed does a detached outer ring appear: the
-  // dot is then filled with the accent, so a border could not carry "today",
-  // and the ring drawn outside it can.
+  assert.match(today, /background:\s*var\(--mm-text\)/);
+  assert.match(today, /color:\s*var\(--mm-bg\)/);
+  assert.ok(!/box-shadow/.test(today), 'no ring on its own');
+  // Today AND completed keeps the check and adds a detached ring.
   const combined = CODE.match(/\.mm-day\.is-today\.is-done \.mm-day-dot[^{]*\{([^}]*)\}/)[1];
-  assert.match(combined, /box-shadow:\s*0 0 0 [\d.]+px var\(--mm-bg\), 0 0 0 [\d.]+px var\(--mm-accent\)/,
-    'the combined state adds a ring outside the filled dot');
+  assert.match(combined, /background:\s*var\(--mm-success-soft\)/, 'the check stays on its green fill');
+  assert.match(combined, /box-shadow:\s*0 0 0 [\d.]+px var\(--mm-bg\), 0 0 0 [\d.]+px var\(--mm-text\)/);
 });
 
 test('daystrip: has no "scheduled" state — we never imply a weekday plan', () => {
@@ -118,7 +115,7 @@ test('daystrip: has no "scheduled" state — we never imply a weekday plan', () 
   // so a "scheduled" state would be fabricated data.
   assert.ok(!/\.mm-day\.is-scheduled|\.mm-day\.is-planned/.test(CODE),
     'no scheduled/planned day state exists');
-  for (const state of ['is-done', 'is-today', 'is-future']) {
+  for (const state of ['is-done', 'is-today']) {
     assert.ok(CODE.includes(`.mm-day.${state}`), `${state} is a supported state`);
   }
 });
@@ -127,7 +124,8 @@ test('daystrip: has no "scheduled" state — we never imply a weekday plan', () 
 
 test('insight: defaults to the accent, not a warning treatment', () => {
   const base = rulesFor('.mm-insight').find((r) => r.selector === '.mm-insight');
-  assert.match(base.body, /border-left:\s*2px solid var\(--mm-accent\)/,
+  assert.match(bodiesFor('.mm-insight-icon'), /color:\s*var\(--mm-accent-bright\)/, 'the icon carries the accent');
+  assert.match(base.body, /border:\s*1px solid var\(--mm-line\)/,
     'a routine coaching nudge must not look like an error');
   assert.ok(!/var\(--mm-warning\)|var\(--mm-danger\)/.test(base.body),
     'semantic colours are opt-in modifiers only');
@@ -143,7 +141,7 @@ test('insight: semantic modifiers exist for genuinely semantic insights', () => 
 test('insight: the optional action is a real tap target', () => {
   const action = rulesFor('.mm-insight-action').find((r) => r.selector === '.mm-insight-action');
   assert.match(action.body, /min-height:\s*44px/, 'action clears 44px');
-  assert.match(action.body, /color:\s*var\(--mm-accent\)/);
+  assert.match(action.body, /color:\s*var\(--mm-text\)/, 'small text on dark stays readable');
   assert.ok(rulesFor('.mm-insight-action:focus-visible').length, 'action has a focus ring');
 });
 
@@ -183,7 +181,8 @@ test('hero: no photography was introduced in this phase', () => {
 
 test('hero: CTA is a tappable, theme-aware primary action', () => {
   const cta = rulesFor('.mm-hero-cta').find((r) => r.selector === '.mm-hero-cta');
-  assert.match(cta.body, /min-height:\s*48px/, 'comfortably past 44px');
+  assert.match(cta.body, /min-height:\s*54px/, 'comfortably past 44px');
+  assert.match(cta.body, /width:\s*100%/, 'spans the card for one-handed reach');
   assert.match(cta.body, /background:\s*var\(--mm-accent\)/);
   assert.match(cta.body, /color:\s*var\(--mm-accent-contrast\)/,
     'on-accent text follows the theme, so a light accent stays readable');
@@ -196,12 +195,30 @@ test('hero: long titles wrap instead of overflowing', () => {
   assert.match(title.body, /clamp\(/, 'title scales with viewport');
 });
 
+/* ── .mm-card and .mm-pill ──────────────────────────────────────────────── */
+
+test('card: one stretched link, with the quick action above it', () => {
+  assert.match(CODE, /\.mm-card-link::before\s*\{[^}]*position:\s*absolute;\s*inset:\s*0/, 'the whole card is the target');
+  const pill = rulesFor('.mm-pill').find((r) => r.selector === '.mm-pill').body;
+  assert.match(pill, /z-index:\s*1/, 'the quick action is not covered by the card link');
+  assert.match(CODE, /\.mm-card-link:focus-visible::before\s*\{[^}]*outline:\s*2px solid var\(--mm-accent\)/,
+    'keyboard focus outlines the whole card');
+});
+
+test('pill: compact to look at, at least 44px to touch', () => {
+  const pill = rulesFor('.mm-pill').find((r) => r.selector === '.mm-pill').body;
+  const visible = Number(pill.match(/min-height:\s*(\d+)px/)[1]);
+  const extend = Number(CODE.match(/\.mm-pill::after\s*\{[^}]*inset:\s*-(\d+)px/)[1]);
+  assert.ok(visible + extend * 2 >= 44, `${visible}px + ${extend}px each side`);
+  assert.ok(!/background:\s*var\(--mm-accent\)/.test(pill), 'never rivals the primary action');
+});
+
 /* ── Cross-cutting ──────────────────────────────────────────────────────── */
 
 test('primitives: animated ones are covered by reduced motion', () => {
   const rm = [...SHELL.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)]
     .map((m) => m[1]).join('\n');
-  for (const sel of ['.mm-meter-fill', '.mm-hero-cta']) {
+  for (const sel of ['.mm-meter-fill', '.mm-hero-cta', '.mm-hero-cta::after', '.mm-card', '.mm-pill', '.mm-day.is-new']) {
     assert.ok(rm.includes(sel), `${sel} transition is disabled under reduced motion`);
   }
 });
@@ -243,7 +260,7 @@ test('header: growing the logo did not change the header geometry', () => {
 
 test('primitives: Home actually consumes every one of them', () => {
   const home = read('app.html');
-  for (const p of ['mm-section', 'mm-meter', 'mm-daystrip', 'mm-insight', 'mm-hero']) {
+  for (const p of ['mm-section', 'mm-meter', 'mm-daystrip', 'mm-insight', 'mm-hero', 'mm-card', 'mm-pill']) {
     assert.ok(home.includes(p), `app.html consumes ${p}`);
   }
   // They are used as the shared primitives, not re-implemented locally. A page
@@ -252,7 +269,7 @@ test('primitives: Home actually consumes every one of them', () => {
   const css = (home.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
   const selectors = [...css.matchAll(/(^|})\s*([^{}@]+)\{/g)]
     .flatMap((m) => m[2].split(',').map((s) => s.trim()));
-  for (const p of ['.mm-hero', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-section']) {
+  for (const p of ['.mm-hero', '.mm-meter', '.mm-daystrip', '.mm-insight', '.mm-section', '.mm-card', '.mm-pill']) {
     assert.ok(!selectors.includes(p),
       `app.html must not redefine ${p} — it belongs to the shell`);
   }

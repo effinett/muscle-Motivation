@@ -43,7 +43,7 @@ test('today: an unfinished session outranks everything else', () => {
   });
   assert.strictEqual(t.state, 'resume');
   assert.strictEqual(t.title, 'Upper Body');
-  assert.strictEqual(t.cta.label, 'Resume Workout');
+  assert.strictEqual(t.cta.label, 'Resume workout');
   assert.strictEqual(t.secondary.action, 'discard', 'discard stays reachable');
 });
 
@@ -75,9 +75,9 @@ test('today: the completed label belongs to the completed state alone', () => {
   assert.strictEqual(completed.secondary.label, 'Choose a workout');
   // The programmed state proposes a session, so its alternate is still phrased
   // against that proposal — and it keeps START WORKOUT as the primary action.
-  assert.strictEqual(programmed.cta.label, 'Start Workout');
+  assert.strictEqual(programmed.cta.label, 'Start workout');
   assert.strictEqual(programmed.secondary.label, 'Choose a different workout');
-  assert.strictEqual(noProgram.cta.label, 'Start Workout', 'the open state is untouched');
+  assert.strictEqual(noProgram.cta.label, 'Start workout', 'the open state is untouched');
   assert.strictEqual(noProgram.secondary, null);
   // The old wording is gone from every state.
   for (const t of [completed, programmed, noProgram]) {
@@ -93,7 +93,7 @@ test('today: an active program surfaces the next session as the CTA', () => {
   assert.strictEqual(t.state, 'start');
   assert.strictEqual(t.title, 'Upper Body');
   assert.strictEqual(t.status, 'Muscle Gain');
-  assert.strictEqual(t.cta.label, 'Start Workout');
+  assert.strictEqual(t.cta.label, 'Start workout');
   assert.match(t.cta.href, /mode=progression/);
 });
 
@@ -123,7 +123,7 @@ test('week: completed vs planned when a target exists', () => {
     training: { thisWeekCount: 3, streak: 2, weekAdherence: { planned: 4, completed: 3 } },
   }) });
   assert.strictEqual(w.hasData, true);
-  assert.strictEqual(w.label, '3 / 4 workouts');
+  assert.strictEqual(w.label, '3 of 4 workouts');
   assert.strictEqual(w.pct, 75);
   assert.strictEqual(w.complete, false);
 });
@@ -588,4 +588,34 @@ test('home: one snapshot pass replaces the per-metric loaders', () => {
   const froms = html.match(/\.from\('([a-z_]+)'\)/g) || [];
   assert.deepStrictEqual([...new Set(froms)], [".from('workouts')"],
     'Home queries only the in-progress workout directly');
+});
+
+/* ── Home redesign (2026-12-28) ─────────────────────────────────────────── */
+
+test('nutrition: carbs and fat come from the snapshot and the saved targets', () => {
+  const n = DM.buildNutrition({
+    profile: { target_calories: 3000, protein_target: 200, carb_target: 370, fat_target: 80 },
+    snapshot: { nutrition: { today: { calories: 1950, protein: 142, carbs: 223.6, fat: 96 } } },
+  });
+  assert.deepStrictEqual(n.carbs, { consumed: 224, target: 370, pct: 60 });
+  assert.deepStrictEqual(n.fat, { consumed: 96, target: 80, pct: 100 }, 'the bar caps, the number does not');
+});
+
+test('nutrition: a missing macro target stays null and is never invented', () => {
+  const n = DM.buildNutrition({
+    profile: { target_calories: 2400 },
+    snapshot: { nutrition: { today: { calories: 500, protein: 30 } } },
+  });
+  assert.deepStrictEqual(n.carbs, { consumed: 0, target: null, pct: 0 });
+  assert.deepStrictEqual(n.fat, { consumed: 0, target: null, pct: 0 });
+});
+
+test('initials: first and last name, one name, and no usable name', () => {
+  assert.strictEqual(DM.initials('Ada Fixture'), 'AF');
+  assert.strictEqual(DM.initials('  ada  mary   fixture '), 'AF');
+  assert.strictEqual(DM.initials('Ada'), 'AD');
+  assert.strictEqual(DM.initials('élodie o’neil'), 'ÉO');
+  for (const none of [null, undefined, '', '   ', '--', 42]) {
+    assert.strictEqual(DM.initials(none), null, 'the header keeps its icon');
+  }
 });

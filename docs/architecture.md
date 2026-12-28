@@ -1144,3 +1144,27 @@ The Swap sheet in `workout.html` (live workout and Routine draft). `findSubstitu
   (roadmap §10.16b). Tests: `exercise-substitution.test.js`, `exercise-suitability.test.js`,
   `equipment-free-picks.test.js`.
 
+### Shared Press Feedback — `mm-press.js` (Home 2.0)
+
+One delegated listener gives every button on the shell pages the same press and release. A page links
+the script and does nothing else.
+
+- **What presses:** `PRESSABLE` in the module. A `.mm-card-link` presses its whole `.mm-card`. Bottom
+  navigation is excluded because `app-shell.css` owns its press. `data-mm-press` opts an element in;
+  `data-mm-no-press` opts a subtree out.
+- **How far:** `pressScale(box, point)` is pure. Travel is constant in pixels with a floor for small
+  buttons, and is reduced near an edge so the touched point stays inside. A press therefore cannot
+  move a button out from under a finger or cursor.
+- **Lifecycle:** press on `pointerdown`, spring back on `pointerup`, settle without a bounce on
+  `pointercancel` (a touch that became a scroll), window blur and page hide. A quick tap finishes its
+  press before releasing.
+- **Limits:** passive listeners only. No event is prevented, stopped or delayed. No page state is read.
+- **Reduced motion:** the module does nothing and the shell dims the pressed control.
+
+Tests: `mm-press.test.js`.
+
+### Weight chart sizes — `weight.js` `wlChartSVG`
+
+One renderer owns every weight, body-fat and measurement line. Options change presentation only.
+`sparkline: true` (Home) returns the same coordinates without labels, fill or per-entry markers and is
+always decorative, so the caller must state the value and change in words.

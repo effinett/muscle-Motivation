@@ -183,12 +183,16 @@ function wlChangeStr(delta) {
 // opts.gradId (unique per chart when several render on one page). Rows must
 // carry logged_on. Existing weight callers pass no opts and are unchanged.
 //
-// ONE renderer, two sizes. Home draws a COMPACT preview of this same chart, so
+// ONE renderer, every size. A caller may draw a COMPACT version of this chart, so
 // what varies is presentation only — box, padding, label size, marker size —
 // never what the chart means. Data, scaling, point selection and the x/y
 // mapping below are shared, so the small chart and the large one can never tell
 // different stories. Every default reproduces the full chart byte for byte, so
 // the Progress page is unaffected by the parameterisation.
+//
+// opts.sparkline strips the surroundings (labels, area, per-entry markers) for
+// Home's small trend line. It returns before any of that is built, so it still
+// shares every coordinate with the full chart.
 //
 // Colour comes from `currentColor`, set by whichever container the chart is
 // dropped into, so a future user-selectable accent flows through both sizes.
@@ -233,6 +237,18 @@ function wlChartSVG(logs, opts) {
   var dots = pts.map(function (p, i) {
     return '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(ys[i]).toFixed(1) + '" r="' + dotR + '" fill="currentColor"/>';
   }).join('');
+
+  // Sparkline: the same points, scaling and calendar spacing with nothing
+  // around the line. Only the latest weigh-in keeps its marker.
+  if (opts.sparkline) {
+    var end = pts.length - 1;
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h +
+      '" aria-hidden="true" focusable="false">' +
+      '<path d="' + line + '" fill="none" stroke="currentColor" stroke-width="' + strokeW +
+      '" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + X(xs[end]).toFixed(1) + '" cy="' + Y(ys[end]).toFixed(1) +
+      '" r="' + dotR + '" fill="currentColor"/></svg>';
+  }
 
   var hi = Math.max.apply(null, ys), lo = Math.min.apply(null, ys);
   // Label offsets track the label SIZE rather than being fixed pixel constants.

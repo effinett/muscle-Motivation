@@ -39,7 +39,7 @@
         state: 'resume',
         title: input.inProgressWorkout.name || 'Workout',
         status: 'In progress',
-        cta: { label: 'Resume Workout', href: 'workout.html' },
+        cta: { label: 'Resume workout', href: 'workout.html' },
         secondary: { label: 'Discard', action: 'discard' },
       };
     }
@@ -64,7 +64,7 @@
         state: 'start',
         title: program.sessionLabel,
         status: program.name || null,
-        cta: { label: 'Start Workout', href: program.href },
+        cta: { label: 'Start workout', href: program.href },
         // "a different workout" because a specific session IS already proposed
         // above it — the label names the alternative to that, not a first
         // choice. Same destination and behaviour as before.
@@ -78,7 +78,7 @@
         state: 'choose',
         title: 'Choose your program',
         status: null,
-        cta: { label: 'Choose Program', href: 'profile.html#programs' },
+        cta: { label: 'Choose program', href: 'profile.html#programs' },
         secondary: { label: 'Choose workout', href: 'workout.html' },
       };
     }
@@ -89,7 +89,7 @@
       state: 'open',
       title: 'Ready to train',
       status: null,
-      cta: { label: 'Start Workout', href: 'workout.html' },
+      cta: { label: 'Start workout', href: 'workout.html' },
       secondary: null,
     };
   }
@@ -123,7 +123,7 @@
       planned: planned,
       pct: planned ? Math.min(100, Math.round((completed / planned) * 100)) : 0,
       label: planned != null
-        ? completed + ' / ' + planned + ' workouts'
+        ? completed + ' of ' + planned + ' workouts'
         : completed + (completed === 1 ? ' workout' : ' workouts'),
       complete: complete,
       streak: num(training.streak) || 0,
@@ -136,9 +136,17 @@
   }
 
   /* ── C · NUTRITION ──────────────────────────────────────────────────────
-   * Calories remaining is the headline; protein is the one macro that earns a
-   * place on Home. Without a calorie target we show consumed totals and say so
-   * rather than computing a meaningless "left". */
+   * Calories eaten against the target lead, with what is left beside them, then
+   * the three macros (owner-approved Home direction, 2026-12-28). Without a
+   * target we show the consumed total alone rather than inventing one. */
+  function buildMacro(value, target) {
+    return {
+      consumed: Math.round(value || 0),
+      target: target,
+      pct: target ? Math.min(100, Math.round(((value || 0) / target) * 100)) : 0,
+    };
+  }
+
   function buildNutrition(input) {
     var snap = input.snapshot || null;
     var profile = input.profile || {};
@@ -166,6 +174,8 @@
         pct: proTarget ? Math.min(100, Math.round(((protein || 0) / proTarget) * 100)) : 0,
         behind: proTarget ? (protein || 0) < proTarget : false,
       },
+      carbs: buildMacro(num(today.carbs), num(profile.carb_target)),
+      fat: buildMacro(num(today.fat), num(profile.fat_target)),
       href: 'nutrition.html',
     };
     if (calTarget) {
@@ -324,6 +334,21 @@
     };
   }
 
+  /* ── HEADER · PROFILE INITIALS ──────────────────────────────────────────
+   * First and last word of the saved name, or the first two letters of a single
+   * name. Returns null when there is no usable name, so the header keeps its
+   * person icon instead of showing a made-up monogram. */
+  function initials(fullName) {
+    var words = (typeof fullName === 'string' ? fullName : '').trim().split(/\s+/)
+      .map(function (w) { return Array.from(w.replace(/[^\p{L}\p{N}]/gu, '')); })
+      .filter(function (w) { return w.length > 0; });
+    if (!words.length) return null;
+    var picked = words.length === 1
+      ? words[0].slice(0, 2)
+      : [words[0][0], words[words.length - 1][0]];
+    return picked.join('').toLocaleUpperCase('en-US');
+  }
+
   /* ── Assembly ───────────────────────────────────────────────────────────── */
   function buildDashboardModel(input) {
     input = input || {};
@@ -343,6 +368,7 @@
     buildNutrition: buildNutrition,
     buildFocus: buildFocus,
     buildProgress: buildProgress,
+    initials: initials,
     // Home presentation threshold — exposed so tests can pin that it gates the
     // DRAWING and nothing else. Not a weight-domain semantic.
     HOME_SPARK_MIN_POINTS: HOME_SPARK_MIN_POINTS,
