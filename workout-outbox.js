@@ -113,12 +113,24 @@
   }
 
   /* ── reducer: what an operation does to the local snapshot ── */
+  // Same ownership rule as the workout page. A swap cannot rewrite the
+  // movement that earned a completed set, even after local recovery.
+  function invalidAttribution(sets, type, p) {
+    if (type === 'exercise.swap' && Object.keys(sets).some(function (id) {
+      return sets[id].rowId === p.rowId && sets[id].done;
+    })) return 'cannot swap an exercise with completed sets';
+    if (type === 'set.put' && Object.prototype.hasOwnProperty.call(sets, p.setId) &&
+        sets[p.setId].rowId !== p.rowId) return 'set belongs to another exercise';
+    return null;
+  }
   function reduce(snap, op) {
     var s = clone(snap);
     var p = op.payload || {};
     IMMUTABLE_FIELDS.forEach(function (f) { if (Object.prototype.hasOwnProperty.call(p, f)) throw new Error('an operation can never change ' + f); });
     if (s.completed && op.type !== 'workout.finish') throw new Error('workout already finished on this device');
     var row = function (id) { var r = s.exercises.filter(function (e) { return e.rowId === id; })[0]; if (!r) throw new Error('unknown exercise row ' + id); return r; };
+    var invalid = invalidAttribution(s.sets, op.type, p);
+    if (invalid) throw new Error(invalid);
     switch (op.type) {
       case 'set.put':
         row(p.rowId);
@@ -132,7 +144,7 @@
         s.exercises = s.exercises.filter(function (e) { return e.rowId !== p.rowId; });
         Object.keys(s.sets).forEach(function (k) { if (s.sets[k].rowId === p.rowId) delete s.sets[k]; });
         break;
-      case 'workout.finish': s.completed = true; s.finishedAt = p.finishedAt; break;
+      case 'workout.finish': s.completed = true; s.restEndsAt = null; s.finishedAt = p.finishedAt; break;
       default: throw new Error('unknown operation ' + op.type);
     }
     return s;
@@ -189,6 +201,8 @@
     function setRest(workoutId, seconds) {
       return store.tx('readwrite', function (api) {
         return readSnap(api, workoutId).then(function (snap) {
+          if (!snap) throw new Error('no local workout ' + workoutId);
+          if (snap.completed) throw new Error('workout already finished on this device');
           snap.restEndsAt = seconds ? now() + seconds * 1000 : null;
           return api.put(snapKey(account, workoutId), snap).then(function () { return snap.restEndsAt; });
         });
@@ -197,7 +211,7 @@
     // Remaining rest after a reload. Wall clock only (no monotonic clock survives a reload); a clock moved
     // back can lengthen it, so it is capped at the originally set duration's upper bound (15 min, rest-timer.js).
     function restRemaining(snap) {
-      if (!snap || !snap.restEndsAt) return 0;
+      if (!snap || snap.completed || !snap.restEndsAt) return 0;
       var left = Math.ceil((snap.restEndsAt - now()) / 1000);
       return Math.max(0, Math.min(left, 15 * 60));
     }
@@ -401,6 +415,9 @@
       }
       if (ww.completed && op.type !== 'workout.finish') return Promise.resolve({ status: 'conflict', reason: 'finished_elsewhere', revision: ww.revision });
       var p = op.payload;
+      if (invalidAttribution(ww.sets, op.type, p)) {
+        return Promise.resolve({ status: 'conflict', reason: 'exercise_changed', revision: ww.revision, opId: op.opId });
+      }
       var row = ww.rows.filter(function (r) { return r.rowId === p.rowId; })[0];
       if (op.type === 'set.put') ww.sets[p.setId] = { rowId: p.rowId, reps: p.reps, weight: p.weight, done: !!p.done, set_number: p.set_number };
       if (op.type === 'set.delete') delete ww.sets[p.setId];
