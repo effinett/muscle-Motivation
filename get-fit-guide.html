@@ -204,6 +204,33 @@ p{margin-bottom:1.25rem;color:var(--text-2);font-weight:400}
   </nav>
 </header>
 
+<style>
+#capture{margin:auto;background:#161616;color:#f2f2f2;width:min(92vw,410px);border:1px solid #444;border-radius:18px;padding:24px;font:16px Barlow,sans-serif}
+#capture::backdrop{background:#000c}
+#capture h2{font:32px 'Bebas Neue',sans-serif;margin:0 0 10px}
+#capture input:not([type=checkbox]){width:100%;border:1px solid #555;border-radius:9px;background:#101010;color:white;padding:13px;font:16px Barlow,sans-serif}
+#capture label{display:block;margin:14px 0;text-transform:none;font:15px/1.4 Barlow,sans-serif;color:#ddd}
+#capture input[type=checkbox]{appearance:auto;width:18px;height:18px;vertical-align:middle;margin-right:6px;accent-color:#25d366}
+#capture button,#retryGuide{background:#b1121b;color:white;width:100%;border:none;border-radius:10px;min-height:48px;font:600 16px Barlow,sans-serif}
+#capture button[type=button]{background:transparent}
+#delivery{color:#25d366;text-align:center}
+</style>
+<dialog id="capture" aria-labelledby="contactTitle"><form method="dialog">
+<h2 id="contactTitle">Get my free guide</h2>
+<p>Enter your email for immediate access and a copy by email. No account required.</p>
+<label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+<label>Phone (optional)<input type="tel" name="phone" autocomplete="tel" maxlength="24"></label>
+<label><input type="checkbox" name="mail">Email me Muscle Motivation tips and offers.</label>
+<label><input type="checkbox" name="sms">I agree to receive promotional texts from Muscle Motivation. Frequency varies. Message and data rates may apply. Reply STOP to opt out.</label>
+<p style="font-size:14px">Both choices are optional. We store your contact details, request, goal if supplied and preferences, and may match your email to a verified account.</p>
+<p role="status"></p><button type="submit">Get my free guide</button>
+<button type="button" onclick="this.closest('dialog').close()">Back</button></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
+<script src="app-config.js"></script>
+<script src="supabase.js"></script>
+<script src="growth.js"></script>
+<button id="retryGuide" onclick="Growth.unlock()">Open the Getting Fit Guide</button>
+<div id="book" hidden><p id="delivery" role="status"></p>
 <!-- GUIDE NAV -->
 <nav class="guide-nav">
   <div class="nav-logo">GUIDE</div>
@@ -653,6 +680,7 @@ p{margin-bottom:1.25rem;color:var(--text-2);font-weight:400}
 </div>
 
 <!-- SITE FOOTER -->
+</div>
 <footer class="site-footer">
   <img src="logow.png" alt="Muscle Motivation">
   <nav class="footer-links">
@@ -678,5 +706,21 @@ function showPage(id) {
   });
 }
 </script>
-</body>
+<script>
+const book = document.getElementById('book')
+new MutationObserver(()=>{ document.getElementById('retryGuide').hidden=!book.hidden }).observe(book,{attributes:true})
+const manage = location.hash.match(/^#(stop|confirm)=([a-f0-9-]{36})$/)
+if (manage) {
+  const button = document.getElementById('retryGuide')
+  button.textContent = manage[1]==='stop'?'Unsubscribe from email':'Confirm email tips and offers'
+  button.onclick = async ()=>{
+    try {
+      await Growth.request({action:manage[1],key:manage[2]})
+      button.textContent='Preference request processed'
+      button.disabled=true
+      history.replaceState(null,'',location.pathname)
+    } catch { button.textContent='Please retry' }
+  }
+} else Growth.unlock()
+</script></body>
 </html>

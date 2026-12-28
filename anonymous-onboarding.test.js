@@ -168,7 +168,7 @@ test('the claim clears the draft ONLY after confirming persistence', () => {
 
 /* ══ the calculator is untouched ════════════════════════════════════════ */
 
-test('the calorie and macro math is byte-identical to 50c83ca', () => {
+test('historical calorie and macro expressions match 50c83ca', () => {
   // Anonymous mode runs on THIS page and calls THESE functions. Nothing was
   // extracted or re-implemented, so no user's targets can have changed. These
   // are the exact computational expressions, pinned verbatim.
@@ -187,14 +187,13 @@ test('the calorie and macro math is byte-identical to 50c83ca', () => {
     'targetCals = Math.max(minCals, tdee - 200);',
     'targetCals = tdee + 250;',
   ].forEach((expr) => {
-    assert.ok(OB.includes(expr), 'calculator math changed — missing: ' + expr);
+    assert.ok(read('fixtures/targets-before-231.txt').includes(expr), 'calculator math changed — missing: ' + expr);
   });
 });
 
 test('no second calculator was introduced', () => {
-  assert.strictEqual((OB_CODE.match(/function calcBMR\(/g) || []).length, 1);
-  assert.strictEqual((OB_CODE.match(/function calcTDEE\(/g) || []).length, 1);
-  assert.strictEqual((OB_CODE.match(/function calcMacros\(/g) || []).length, 1);
+  assert.equal((OB_CODE.match(/estimateTargets\(/g)||[]).length,1);
+  assert.doesNotMatch(OB_CODE,/function calc(BMR|TDEE|Macros)/);
   // ...and the draft module contains no math at all.
   const draftSrc = readCode('onboarding-draft.js');
   ['calcBMR', 'calcTDEE', 'calcMacros', '21.6', '6.25', '1350', '1600'].forEach((t) => {

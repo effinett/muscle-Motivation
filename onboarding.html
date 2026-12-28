@@ -411,6 +411,7 @@
   <script src="pwa-install-register.js" defer></script>
   <link rel="stylesheet" href="safe-area.css">
   <script src="mm-errors.js" defer></script>
+<script src="targets.js"></script>
 </head>
 <body>
 
@@ -444,7 +445,7 @@
     <div class="section-label">About You</div>
     <div class="card">
       <div class="step-title">Tell us about yourself</div>
-      <div class="step-desc">We use this to calculate your exact calorie and macro targets.</div>
+      <div class="step-desc">We use this to calculate your estimated calorie and macro targets.</div>
 
       <div class="field">
         <label>Your Name</label>
@@ -463,8 +464,8 @@
 
       <div class="field" id="field-ob-age">
         <label>Age</label>
-        <input type="number" id="ob-age" placeholder="e.g. 32" min="14" max="99" />
-        <div class="error-msg">Please enter a valid age (14–99).</div>
+        <input type="number" id="ob-age" placeholder="e.g. 32" min="18" max="99" />
+        <div class="error-msg">Please enter a valid age (18–99).</div>
       </div>
     </div>
     <div class="nav-row">
@@ -490,13 +491,14 @@
 
       <div class="field" id="field-ob-weight">
         <label>Current Weight (lbs)</label>
+        <p style="color:#aaa;font:14px Barlow,sans-serif;margin:8px 0">Adult estimates only. Do not use during pregnancy or breastfeeding.</p>
         <input type="number" id="ob-weight" placeholder="e.g. 185" min="80" max="600" />
         <div class="error-msg">Please enter a valid weight.</div>
       </div>
 
       <div class="field">
-        <label>Body Fat % <span class="optional-tag">optional — improves accuracy</span></label>
-        <input type="number" id="ob-bodyfat" placeholder="e.g. 22" min="4" max="60" />
+        <label>Body Fat % <span class="optional-tag">optional · leave blank if unsure</span></label>
+        <input type="number" id="ob-bodyfat" placeholder="e.g. 22" min="5" max="55" />
       </div>
     </div>
     <div class="nav-row">
@@ -532,7 +534,7 @@
           <option value="4">4 days</option>
           <option value="5">5 days</option>
           <option value="6">6+ days</option>
-        </select>
+        </select></div><div class="field"><label for="ob-intensity">Workout intensity</label><select id="ob-intensity"><option value="low">Low</option><option selected value="moderate">Moderate</option><option value="high">High</option></select>
       </div>
 
       <!-- Phase 4.3.9G. The usual workout length. Train builds each session
@@ -719,6 +721,7 @@
 <script src="program-catalog.js"></script>
 <script src="personalization-core.js"></script>
 <script src="onboarding-draft.js"></script>
+<script src="setup-progress.js"></script>
 <script src="analytics-core.js"></script>
 <script src="checkout-intent.js"></script>
 <script>
@@ -734,7 +737,7 @@
   }
 
   let currentUser = null;
-  let generatedPlan = {};
+  let generatedPlan = null;
   // Phase 4.3.7B. True when the wizard is running WITHOUT a session. Gates
   // draft persistence and the account-creation copy; it never affects the
   // calculator or the personalization engine, which behave identically in
@@ -823,7 +826,19 @@
         mmFunnel('onboarding_started', 'authenticated');
       }
 
+      const recovery = !draft && !OnboardingDraft.pendingConfirmation(Date.now())
+        ? await SetupProgress.restore(currentUser) : null;
       if (draft) restoreDraft(draft);
+      else if (recovery && (currentUser || confirm('Continue the unfinished setup on this device? Cancel to start over.'))) {
+        restoreDraft(recovery);
+      } else if (recovery) SetupProgress.clear(null);
+      const wizard = document.getElementById('onboardingContent');
+      wizard.addEventListener('input', () => {
+        persistDraft(currentStep());
+        SetupProgress.save(currentUser,collectAnswers(),currentStep());
+      });
+      window.addEventListener('online',()=>SetupProgress.sync(currentUser));
+      window.addEventListener('pagehide',()=>SetupProgress.sync(currentUser));
 
       // CLAIM (Phase 4.3.7B2): a freshly-created account carrying the answers
       // the visitor gave before signing up. Only attempted when the draft
@@ -882,7 +897,7 @@
       gender:              checked ? checked.value : null,
       age:                 parseFloat(document.getElementById('ob-age').value),
       weight_lbs:          parseFloat(document.getElementById('ob-weight').value),
-      body_fat_pct:        parseFloat(document.getElementById('ob-bodyfat').value) || null,
+      body_fat_pct:        (document.getElementById('ob-bodyfat').value === '' ? null : Number(document.getElementById('ob-bodyfat').value)),
       goal:                document.getElementById('ob-goal').value,
       timeline:            document.getElementById('ob-timeline').value,
       goal_weight_lbs:     parseFloat(document.getElementById('ob-goal-weight').value) || null,
@@ -890,11 +905,12 @@
       training_days:       parseFloat(document.getElementById('ob-training').value),
       training_experience: document.getElementById('ob-experience').value || null,
       gym_access:          document.getElementById('ob-gym').value || null,
+      intensity:           document.getElementById('ob-intensity').value,
       workout_minutes:     parseInt(document.getElementById('ob-length').value, 10) || null
     };
     // Height is stored the way the profile stores it, so the draft needs no
     // unit knowledge of its own at claim time.
-    if (isFinite(feet)) answers.height_cm = Math.round(((feet * 12) + inches) * 2.54 * 10) / 10;
+    if (isFinite(feet)) answers.height_cm = ((feet * 12) + inches) * 2.54;
     return answers;
   }
 
@@ -924,6 +940,7 @@
     setVal('ob-experience', a.training_experience);
     setVal('ob-gym', a.gym_access);
     setVal('ob-length', a.workout_minutes);
+    setVal('ob-intensity', a.intensity);
 
     if (a.gender) {
       var radio = document.getElementById(a.gender === 'female' ? 'obFemale' : 'obMale');
@@ -931,7 +948,7 @@
     }
     // Height is stored in cm and entered in ft/in — convert back for display.
     if (a.height_cm) {
-      var totalIn = Math.round(a.height_cm / 2.54);
+      var totalIn = Math.round(a.height_cm / 2.54 * 10)/10;
       setVal('ob-feet', Math.floor(totalIn / 12));
       setVal('ob-inches', totalIn % 12);
     }
@@ -942,7 +959,7 @@
     if (draft.step >= TOTAL_STEPS && OnboardingDraft.isComplete(draft)) {
       calculateAndShow();
     } else if (draft.step > 1) {
-      goStep(draft.step);
+      goStep(Math.min(4,draft.step));
     }
   }
 
@@ -990,6 +1007,7 @@
     // Persist after each accepted transition, so a refresh mid-wizard resumes
     // where the user was rather than at step 1.
     persistDraft(n);
+    SetupProgress.save(currentUser,collectAnswers(),n);
     // The step just COMPLETED is the one being left, not the one arrived at.
     // Steps 1-4 only: reaching step 5 is the reveal, which has its own event.
     if (n > 1 && n <= TOTAL_STEPS) mmFunnel('onboarding_step_completed', String(n - 1));
@@ -1010,7 +1028,7 @@
   function validateStep(n) {
     if (n === 1) {
       var age = parseFloat(document.getElementById('ob-age').value);
-      var ok = age >= 14 && age <= 99;
+      var ok = Number.isInteger(age) && age >= 18 && age <= 99;
       document.getElementById('field-ob-age').classList.toggle('error', !ok);
       return ok;
     }
@@ -1025,31 +1043,6 @@
       return hOk && wOk;
     }
     return true;
-  }
-
-  // ── Calculator logic (mirrors calculator.html, no duplication) ──
-  function calcBMR(weightKg, heightCm, age, gender, bodyfat) {
-    if (bodyfat && bodyfat >= 5 && bodyfat <= 55) {
-      var lean = weightKg * (1 - bodyfat / 100);
-      return 370 + (21.6 * lean);
-    }
-    var base = (10 * weightKg) + (6.25 * heightCm) - (5 * age);
-    return gender === 'male' ? base + 5 : base - 161;
-  }
-
-  function calcTDEE(bmr, stepMult, trainingDays) {
-    var tdee = bmr * stepMult;
-    var trainingAdd = trainingDays * 0.75 * 6 * (bmr / 24);
-    return tdee + (trainingAdd / 7);
-  }
-
-  function calcMacros(targetCals, weightLbs, goal) {
-    var proteinPerLb = goal === 'recomp' ? 1.0 : goal === 'fatloss' ? 0.9 : 0.95;
-    var proteinG = Math.round(weightLbs * proteinPerLb);
-    var fatCals  = Math.round(targetCals * 0.25);
-    var fatG     = Math.round(fatCals / 9);
-    var carbG    = Math.round(Math.max(0, targetCals - (proteinG * 4) - fatCals) / 4);
-    return { proteinG: proteinG, fatG: fatG, carbG: carbG };
   }
 
   function getSplit(trainingDays) {
@@ -1077,7 +1070,7 @@
     var feet      = parseFloat(document.getElementById('ob-feet').value);
     var inchesVal = parseFloat(document.getElementById('ob-inches').value) || 0;
     var weight    = parseFloat(document.getElementById('ob-weight').value);
-    var bodyfat   = parseFloat(document.getElementById('ob-bodyfat').value) || null;
+    var bodyfat   = (document.getElementById('ob-bodyfat').value === '' ? null : Number(document.getElementById('ob-bodyfat').value));
     var stepMult  = parseFloat(document.getElementById('ob-steps').value);
     var training  = parseFloat(document.getElementById('ob-training').value);
     var goal       = document.getElementById('ob-goal').value;
@@ -1092,33 +1085,10 @@
 
     // Users input height as feet/inches; convert to cm for internal storage and BMR calculations.
     var heightCm = ((feet * 12) + inchesVal) * 2.54;
-    var weightKg = weight * 0.453592;
-    var bmr      = calcBMR(weightKg, heightCm, age, gender, bodyfat);
-    var tdee     = Math.round(calcTDEE(bmr, stepMult, training));
-
-    var minCals = gender === 'female' ? 1350 : 1600;
-    var targetCals;
-
-    if (goal === 'fatloss') {
-      targetCals = Math.max(minCals, tdee - 500);
-    } else if (goal === 'recomp') {
-      targetCals = Math.max(minCals, tdee - 200);
-    } else {
-      // muscle gain — always a surplus above maintenance
-      targetCals = tdee + 250;
-    }
-
-    console.log('[Onboarding] Goal:', goal, '| Maintenance:', tdee, '| Target:', targetCals);
-
-    var macros  = calcMacros(targetCals, weight, goal);
+    var duration = workoutMinutes
+    var intensity = document.getElementById('ob-intensity').value
+    var {tdee,targetCals,macros,subLabel} = estimateTargets({age,gender,weight,heightCm,bodyfat,training,duration,intensity,stepMult,goal})
     var split   = getSplit(training);
-    var diff    = Math.abs(tdee - targetCals);
-    var subLabel = targetCals < tdee
-      ? diff + ' calorie deficit from maintenance'
-      : targetCals > tdee
-        ? diff + ' calorie surplus above maintenance'
-        : 'At maintenance';
-
     return {
       subLabel: subLabel,
       macros: macros,
@@ -1139,6 +1109,7 @@
       training_experience:  experience,
       gym_access:           gymAccess,
       workout_minutes:      workoutMinutes,
+      workout_intensity:    intensity,
       timeline:             timeline,
       maintenance_calories: tdee,
       target_calories:      targetCals,
@@ -1156,7 +1127,8 @@
   function calculateAndShow() {
     if (!validateStep(4)) return;
 
-    var computed = computePlan();
+    var computed
+    try { computed = computePlan() } catch(e) { generatedPlan = null; alert(e.message); return }
     var tdee       = computed.tdee;
     var targetCals = computed.targetCals;
     var macros     = computed.macros;
@@ -1247,6 +1219,7 @@
 
     // 4 · and only now is the draft safe to destroy.
     OnboardingDraft.clearDraft();
+    SetupProgress.finish(currentUser);
     return true;
   }
 
@@ -1256,6 +1229,7 @@
   // so an abandoned or failed signup loses nothing.
   function goCreateAccount() {
     persistDraft(5);
+    SetupProgress.clear(null);
     mmFunnel('save_plan_clicked', null);
     window.location.href = 'auth.html';
   }
@@ -1348,6 +1322,7 @@
   async function saveAndContinue() {
     // Anonymous visitors have no profile to save into yet — they go and create
     // an account first. The authenticated path below is unchanged.
+    if (!generatedPlan) return;
     if (anonymousMode) { goCreateAccount(); return; }
 
     var btn = document.getElementById('saveBtn');
@@ -1359,6 +1334,7 @@
     try {
       var res = await upsertProfile(currentUser.id, generatedPlan);
       if (!res.ok) throw (res.error || new Error('Save failed'));
+      SetupProgress.finish(currentUser);
       mmFunnel('onboarding_completed', 'authenticated_wizard');
       mmFunnelClear();
       msg.textContent = 'Saved! Redirecting to your dashboard...';

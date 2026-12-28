@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Free Calorie &amp; Macro Calculator | Muscle Motivation</title>
-  <meta name="description" content="Work out your daily calories and macros for fat loss, maintenance or muscle gain. Free, with no sign-up needed.">
+  <meta name="description" content="Work out your daily calories and macros for fat loss, maintenance or muscle gain. Free with email. No account required.">
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 
   <style>
@@ -447,6 +447,7 @@
     }
   </style>
   <link rel="stylesheet" href="safe-area.css">
+<script src="targets.js"></script>
 </head>
 
 <body>
@@ -480,8 +481,8 @@
 
       <div class="field" id="field-age">
         <label>Age</label>
-        <input type="number" id="age" placeholder="e.g. 32" min="14" max="99" />
-        <div class="error-msg">Please enter a valid age (14–99).</div>
+        <input type="number" id="age" placeholder="e.g. 32" min="18" max="99" />
+        <div class="error-msg">Please enter a valid age (18–99).</div>
       </div>
 
       <div class="field" id="field-height">
@@ -495,13 +496,14 @@
 
       <div class="field" id="field-weight">
         <label>Current Weight (lbs)</label>
+        <p style="color:#aaa;font:14px Barlow,sans-serif;margin:8px 0">Adult estimates only. Do not use during pregnancy or breastfeeding.</p>
         <input type="number" id="weight" placeholder="e.g. 185" min="80" max="600" />
         <div class="error-msg">Please enter a valid weight.</div>
       </div>
 
       <div class="field">
-        <label>Body Fat % <span class="optional-tag">optional — improves accuracy</span></label>
-        <input type="number" id="bodyfat" placeholder="e.g. 22" min="4" max="60" />
+        <label>Body Fat % <span class="optional-tag">optional · leave blank if unsure</span></label>
+        <input type="number" id="bodyfat" placeholder="e.g. 22" min="5" max="55" />
       </div>
     </div>
 
@@ -538,7 +540,7 @@
           <option value="30">30 minutes</option>
           <option value="45" selected>45 minutes</option>
           <option value="60">60 minutes</option>
-          <option value="75">75+ minutes</option>
+          <option value="90">90 minutes</option>
         </select>
       </div>
 
@@ -585,12 +587,12 @@
 
     </div>
 
-    <button class="btn-primary" onclick="generatePlan()">Generate My Plan</button>
+    <button class="btn-primary" onclick="generatePlan()">Generate My Plan</button><p style="color:#aaa;text-align:center">Free with email · No account required</p>
 
   </div><!-- /formSection -->
 
   <!-- ═══════════════════════════ RESULTS SECTION ═══════════════════════ -->
-  <div id="results">
+  <div id="results"><p role="status" id="delivery"></p>
 
     <div class="section-label">Your Numbers</div>
     <div class="card">
@@ -645,6 +647,7 @@
       <div id="rInjuryNote" style="margin-top:12px; font-size:13px; color:var(--muted); display:none;"></div>
     </div>
 
+    <button id="signup" class="btn-primary" onclick="Growth.continuePlan()">Finish setup and save my plan</button>
     <button class="btn-secondary" onclick="startOver()">↩ Start Over</button>
 
   </div><!-- /results -->
@@ -655,74 +658,6 @@
 
 <!-- ═══════════════════════════════ JAVASCRIPT ════════════════════════════ -->
 <script>
-
-  // ─────────────────────────────────────────────────────────────
-  // BMR FORMULAS
-  // ─────────────────────────────────────────────────────────────
-
-  // Katch-McArdle: more accurate when body fat % is known
-  // Uses lean body mass rather than total weight
-  function bmrKatchMcArdle(weightKg, bodyfatPct) {
-    const leanMassKg = weightKg * (1 - bodyfatPct / 100);
-    return 370 + (21.6 * leanMassKg);
-  }
-
-  // Mifflin-St Jeor: best general formula when no body fat data
-  function bmrMifflinStJeor(weightKg, heightCm, age, gender) {
-    const base = (10 * weightKg) + (6.25 * heightCm) - (5 * age);
-    return gender === 'male' ? base + 5 : base - 161;
-  }
-
-  // Auto-selector: use Katch-McArdle if valid body fat provided, else Mifflin
-  function calculateBMR(weightKg, heightCm, age, gender, bodyfat) {
-    if (bodyfat && bodyfat >= 5 && bodyfat <= 55) {
-      return bmrKatchMcArdle(weightKg, bodyfat);
-    }
-    return bmrMifflinStJeor(weightKg, heightCm, age, gender);
-  }
-
-  // ─────────────────────────────────────────────────────────────
-  // TDEE CALCULATION
-  // Combines step-based activity multiplier + training volume
-  // ─────────────────────────────────────────────────────────────
-
-  function calculateTDEE(bmr, stepMultiplier, trainingDays, duration, intensity) {
-    // Base TDEE from step activity
-    let tdee = bmr * stepMultiplier;
-
-    // Training contribution: days × duration × intensity factor
-    // MET-inspired — adds calories burned per training session
-    const intensityFactor = { low: 4, moderate: 6, high: 8 }[intensity];
-    const trainingCaloriesPerWeek = trainingDays * (duration / 60) * intensityFactor * (bmr / 24);
-    const trainingCaloriesPerDay = trainingCaloriesPerWeek / 7;
-
-    return tdee + trainingCaloriesPerDay;
-  }
-
-  // ─────────────────────────────────────────────────────────────
-  // MACRO BREAKDOWN
-  // Protein first, then fats (25% of target cals), carbs = rest
-  // ─────────────────────────────────────────────────────────────
-
-  function calculateMacros(targetCalories, weightLbs, goal) {
-    // Protein targets per goal:
-    // Fat loss:    0.9g/lb — high protein to preserve muscle in a deficit
-    // Recomp:      1.0g/lb — maximum protein to support simultaneous goals
-    // Muscle gain: 0.95g/lb — solid protein without over-allocating calories
-    const proteinPerLb = goal === 'recomp' ? 1.0 : goal === 'fatloss' ? 0.9 : 0.95;
-    const proteinG = Math.round(weightLbs * proteinPerLb);
-    const proteinCals = proteinG * 4;
-
-    // Fats: 25% of target calories
-    const fatCals = Math.round(targetCalories * 0.25);
-    const fatG = Math.round(fatCals / 9);
-
-    // Carbs: remainder
-    const carbCals = Math.max(0, targetCalories - proteinCals - fatCals);
-    const carbG = Math.round(carbCals / 4);
-
-    return { proteinG, fatG, carbG };
-  }
 
   // ─────────────────────────────────────────────────────────────
   // VALIDATION
@@ -759,34 +694,6 @@
   }
 
   // ─────────────────────────────────────────────────────────────
-  // GENERATE EXPLANATION
-  // ─────────────────────────────────────────────────────────────
-
-  function getExplanation(goal, tdee, targetCalories, usedKatch, muscleGainScenario) {
-    const diff   = Math.abs(Math.round(tdee - targetCalories));
-    const method = usedKatch ? 'Katch-McArdle (body fat method)' : 'Mifflin-St Jeor';
-    const dir    = targetCalories < tdee ? `a ${diff} calorie deficit` : `a ${diff} calorie surplus`;
-
-    let goalText;
-    if (goal === 'fatloss') {
-      goalText = `Your goal is fat loss, so we've set ${dir} below your maintenance. This creates steady, sustainable fat loss of roughly 0.5–1 lb per week without sacrificing muscle. High protein protects your lean mass.`;
-    } else if (goal === 'recomp') {
-      goalText = `Your goal is recomposition — losing fat while building muscle simultaneously. We've used a modest deficit with very high protein. Progress will be slower than pure fat loss, but body composition improvements are real and sustainable.`;
-    } else {
-      // Muscle gain — explanation varies by scenario
-      const muscleTexts = {
-        noTraining:  `You selected muscle gain but aren't currently training — a surplus without training stimulus would add fat, not muscle. We've set you at near-maintenance (${diff} calorie deficit) until you build a consistent training habit. Start with 2–3 days per week.`,
-        highBF:      `Your body fat is above the threshold where a caloric surplus is productive for muscle gain. We've set a moderate deficit instead — your body can use stored fat as fuel while building muscle with the right training stimulus. This is body recomposition.`,
-        lowTraining: `With only 1–2 training days per week, the stimulus for muscle growth is limited. We've set a very small surplus (${diff} calories above maintenance) to avoid unnecessary fat gain. Add a third training day to unlock a fuller growth phase.`,
-        surplus:     `You're training consistently and your body fat is in a productive range. We've set a ${diff} calorie surplus above maintenance — enough to fuel muscle growth while minimizing fat gain. Carbohydrates are elevated to power your workouts.`,
-      };
-      goalText = muscleTexts[muscleGainScenario] || muscleTexts.surplus;
-    }
-
-    return `BMR calculated using ${method}. ${goalText}`;
-  }
-
-  // ─────────────────────────────────────────────────────────────
   // GENERATE TIPS
   // ─────────────────────────────────────────────────────────────
 
@@ -802,7 +709,7 @@
     tips.push(`Hit your protein target of ${proteinG}g daily first — it keeps you full, protects muscle, and drives results.`);
 
     if (goal === 'fatloss')
-      tips.push('Track your food for 2 weeks minimum. Most people underestimate calories by 20–30%.');
+      tips.push('Track your food for 2 weeks minimum. ');
 
     if (goal === 'muscle')
       tips.push('Prioritize progressive overload — add a rep or small amount of weight each week.');
@@ -826,7 +733,7 @@
     const feet      = parseFloat(document.getElementById('feet').value);
     const inchesVal = parseFloat(document.getElementById('inches').value) || 0;
     const weight    = parseFloat(document.getElementById('weight').value);
-    const bodyfat   = parseFloat(document.getElementById('bodyfat').value) || null;
+    const bodyfat   = (document.getElementById('bodyfat').value === '' ? null : Number(document.getElementById('bodyfat').value));
     const stepMult  = parseFloat(document.getElementById('steps').value);
     const training  = parseFloat(document.getElementById('training').value);
     const duration  = parseFloat(document.getElementById('duration').value);
@@ -843,63 +750,12 @@
 
     // Unit conversions
     const heightCm = ((feet * 12) + inchesVal) * 2.54;
-    const weightKg = weight * 0.453592;
-
-    // BMR — auto-selects formula
-    const usedKatch = !!(bodyfat && bodyfat >= 5 && bodyfat <= 55);
-    const bmr = calculateBMR(weightKg, heightCm, age, gender, bodyfat);
-
-    // TDEE
-    const tdee = Math.round(calculateTDEE(bmr, stepMult, training, duration, intensity));
-
-    // Calorie target by goal
-    const minCals = gender === 'female' ? 1350 : 1600;
-    let targetCalories;
-    let muscleGainScenario = '';
-
-    if (goal === 'fatloss') {
-      targetCalories = Math.max(minCals, Math.round(tdee * 0.8));
-    } else if (goal === 'recomp') {
-      targetCalories = Math.max(minCals, Math.round(tdee * 0.88));
-    } else {
-      // ── Muscle Gain: smart multi-condition logic ──
-      // Body fat thresholds: males >= 20%, females >= 28% = too high for surplus
-      const isHighBF = bodyfat
-        ? (gender === 'male' ? bodyfat >= 20 : bodyfat >= 28)
-        : false; // no BF entered = benefit of the doubt
-
-      if (training === 0) {
-        // Not training at all — surplus has no stimulus to work with
-        targetCalories = Math.round(tdee * 0.98);
-        muscleGainScenario = 'noTraining';
-      } else if (isHighBF) {
-        // Higher body fat — recomp approach: slight deficit (92% of maintenance)
-        targetCalories = Math.max(minCals, Math.round(tdee * 0.92));
-        muscleGainScenario = 'highBF';
-      } else if (training <= 2) {
-        // Only 1–2 training days — minimal stimulus, use near-maintenance only
-        targetCalories = Math.round(tdee * 1.02);
-        muscleGainScenario = 'lowTraining';
-      } else {
-        // Lean + training 3+ days — full surplus warranted
-        targetCalories = Math.round(tdee * 1.07);
-        muscleGainScenario = 'surplus';
-      }
-    }
-
-    // Macros
-    const { proteinG, fatG, carbG } = calculateMacros(targetCalories, weight, goal);
-
+    const inputs = {gender, age, heightCm, weight, bodyfat, stepMult, training, duration, intensity, goal}
+    let result
+    try { result = estimateTargets(inputs) } catch(e) { alert(e.message); return }
+    const {tdee,targetCals:targetCalories,subLabel:calsSubLabel,macros:{proteinG,carbG,fatG}} = result
     // Training split
     const split = getTrainingSplit(training, equipment);
-
-    // Calorie sub-label
-    const diff = Math.abs(tdee - targetCalories);
-    const calsSubLabel = targetCalories === tdee
-      ? 'At maintenance calories'
-      : targetCalories < tdee
-        ? `${diff} calorie deficit from maintenance`
-        : `${diff} calorie surplus above maintenance`;
 
     // ── Populate results ──
     document.getElementById('rMaintenance').textContent = tdee.toLocaleString() + ' kcal';
@@ -909,7 +765,7 @@
     document.getElementById('rCarbs').textContent       = carbG + 'g';
     document.getElementById('rFats').textContent        = fatG + 'g';
     document.getElementById('rSplit').textContent       = split;
-    document.getElementById('rExplanation').textContent = getExplanation(goal, tdee, targetCalories, usedKatch, muscleGainScenario);
+    document.getElementById('rExplanation').textContent = 'These are starting estimates. ' + (goal === 'muscle' && targetCalories < tdee ? 'The calculator suggests a deficit based on your training or body fat entry. Review this with a dietitian before pursuing muscle gain.' : 'Track your trend over time and review your targets as your routine changes.')
 
     // Tips
     const tipsList = document.getElementById('rTips');
@@ -923,15 +779,15 @@
     // Injury note
     const injuryNote = document.getElementById('rInjuryNote');
     if (injuries) {
-      injuryNote.textContent = `⚠ Note on injuries/limitations: "${injuries}" — your trainer will factor this into your workout programming.`;
+      injuryNote.textContent = `⚠ Note on injuries/limitations: "${injuries}" — these notes do not change this estimate.`;
       injuryNote.style.display = 'block';
     } else {
       injuryNote.style.display = 'none';
     }
 
     // Show results, hide form
-    document.getElementById('formSection').style.display = 'none';
-    document.getElementById('results').style.display = 'block';
+
+    Growth.unlock(inputs,result,equipment);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -951,7 +807,31 @@
 
 <!-- Auth-aware back link: dashboard for logged-in users, home for everyone else -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
+<script src="app-config.js"></script>
 <script src="supabase.js"></script>
+<script src="growth.js"></script>
+<script src="onboarding-draft.js"></script><style>
+#capture{margin:auto;background:#161616;color:#f2f2f2;width:min(92vw,410px);border:1px solid #444;border-radius:18px;padding:24px;font:16px Barlow,sans-serif}
+#capture::backdrop{background:#000c}
+#capture h2{font:32px 'Bebas Neue',sans-serif;margin:0 0 10px}
+#capture input:not([type=checkbox]){width:100%;border:1px solid #555;border-radius:9px;background:#101010;color:white;padding:13px;font:16px Barlow,sans-serif}
+#capture label{display:block;margin:14px 0;text-transform:none;font:15px/1.4 Barlow,sans-serif;color:#ddd}
+#capture input[type=checkbox]{appearance:auto;width:18px;height:18px;vertical-align:middle;margin-right:6px;accent-color:#25d366}
+#capture button,#retryGuide{background:#b1121b;color:white;width:100%;border:none;border-radius:10px;min-height:48px;font:600 16px Barlow,sans-serif}
+#capture button[type=button]{background:transparent}
+#delivery{color:#25d366;text-align:center}
+</style>
+<dialog id="capture" aria-labelledby="contactTitle"><form method="dialog">
+<h2 id="contactTitle">View my free results</h2>
+<p>Enter your email for immediate access and a copy by email. No account required.</p>
+<label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+<label>Phone (optional)<input type="tel" name="phone" autocomplete="tel" maxlength="24"></label>
+<label><input type="checkbox" name="mail">Email me Muscle Motivation tips and offers.</label>
+<label><input type="checkbox" name="sms">I agree to receive promotional texts from Muscle Motivation. Frequency varies. Message and data rates may apply. Reply STOP to opt out.</label>
+<p style="font-size:14px">Both choices are optional. We store your contact details, request, goal if supplied and preferences, and may match your email to a verified account.</p>
+<p role="status"></p><button type="submit">View my free results</button>
+<button type="button" onclick="this.closest('dialog').close()">Back</button></form></dialog>
+
 <script>
   window.addEventListener('load', async function() {
     const session = await getSession();

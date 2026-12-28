@@ -98,8 +98,7 @@ test('profile can edit the new fields, so no one redoes onboarding for them', ()
 test('the new inputs stayed out of the calorie and macro math', () => {
   // They must not appear anywhere near the target calculation — this phase
   // changed no nutrition number for anyone.
-  const calc = ONBOARD_CODE.slice(ONBOARD_CODE.indexOf('function calcBMR'),
-    ONBOARD_CODE.indexOf('generatedPlan = {'));
+  const calc = fs.readFileSync(require('node:path').join(__dirname,'targets.js'),'utf8');
   assert.ok(!/experience|gymAccess|gym_access/.test(calc));
   const rc = PROFILE_CODE.slice(PROFILE_CODE.indexOf('function runRecalc'),
     PROFILE_CODE.indexOf('recalcPlan = {'));

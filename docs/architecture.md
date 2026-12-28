@@ -592,9 +592,7 @@ AFTER `program-catalog.js`. Consumed by `onboarding.html`, `app.html` (Home),
   warnings · missing`. Every recommendation carries **stable reason codes**;
   ranking logic never composes a sentence — one static `REASON_COPY` table maps
   codes to words so every surface explains a decision identically.
-- **It computes NO nutrition math.** BMR/TDEE/macro math lives in
-  `calculator.html` (never modify), `onboarding.html` and `profile.html`'s recalc
-  — and the latter two have already drifted. The engine **reads** the persisted
+- **It computes NO nutrition math.** Growth #231 shares initial estimates via `targets.js` across the calculator, onboarding and Profile. The engine **reads** the persisted
   `target_calories` / `protein_target` / `maintenance_calories` and reports them;
   deficit/surplus restates two stored numbers. Never add a fourth calculator.
 - **Ranking is strictly lexicographic, not weighted:** goal rank → experience
@@ -1013,7 +1011,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 ### Environment boundary — `app-config.js` + `api/_environment.js` (draft PR #218; roadmap 4.5-I, owner rounds 3–4, 2026-12-17)
 
 - **Browser:** the ONE place a page's backend is chosen; loaded before `supabase.js` by all 18 pages that load it
-  (`calculator.html` is never modified). Three explicit states: **production** (the two production hosts; a QA
+  (including the free calculator). Three explicit states: **production** (the two production hosts; a QA
   overlay there is ignored), **qa** (a reviewed `QA_HOSTS` host, empty today, with a valid data-only overlay that
   names that exact host), **disabled** (everything else: no client, nothing sent, a banner). A non-production host
   never falls back to production. `supabase.js` and `analytics-core.js` keep production values only for the two

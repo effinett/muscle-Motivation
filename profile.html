@@ -235,6 +235,7 @@
   <link rel="stylesheet" href="app-shell.css">
   <link rel="stylesheet" href="safe-area.css">
   <script src="mm-errors.js" defer></script>
+<script src="targets.js"></script>
 </head>
 <body>
 
@@ -330,11 +331,12 @@
     <div id="recalcForm">
       <div class="field-group">
         <label class="field-label" for="rc-weight">Current Weight (lbs)</label>
-        <input type="number" id="rc-weight" min="50" max="500" placeholder="e.g. 185">
+        <p style="color:#aaa;font:14px Barlow,sans-serif;margin:8px 0">Adult estimates only. Do not use during pregnancy or breastfeeding.</p>
+        <input type="number" id="rc-weight" min="80" max="600" placeholder="e.g. 185">
       </div>
       <div class="field-group">
         <label class="field-label" for="rc-bodyfat">Body Fat % <span class="field-optional">(optional)</span></label>
-        <input type="number" id="rc-bodyfat" min="4" max="60" placeholder="e.g. 22">
+        <input type="number" id="rc-bodyfat" min="5" max="55" placeholder="e.g. 22">
       </div>
       <div class="field-group">
         <label class="field-label" for="rc-goal">Goal</label>
@@ -363,7 +365,7 @@
           <option value="4">4 days</option>
           <option value="5">5 days</option>
           <option value="6">6 days</option>
-        </select>
+        </select></div><div class="field"><label for="rc-intensity">Workout intensity</label><select id="rc-intensity"><option value="low">Low</option><option selected value="moderate">Moderate</option><option value="high">High</option></select>
       </div>
       <!-- Phase 4.3.7A. Editable here so a user who skipped them at onboarding,
            or whose situation changed, can still get a fitting recommendation
@@ -783,7 +785,8 @@
     document.getElementById('rc-bodyfat').value  = currentProfile.body_fat_pct || '';
     document.getElementById('rc-goal').value     = currentProfile.goal || 'fatloss';
     document.getElementById('rc-steps').value    = currentProfile.activity_level || '1.35';
-    document.getElementById('rc-training').value = currentProfile.training_days || '3';
+    document.getElementById('rc-intensity').value = currentProfile.workout_intensity || 'moderate';
+    document.getElementById('rc-training').value = currentProfile.training_days ?? '3';
     // '' selects "Prefer not to say" for a NULL, which is the honest reading of
     // a field the user has never answered.
     document.getElementById('rc-experience').value = currentProfile.training_experience || '';
@@ -810,17 +813,9 @@
     }
   });
 
-  function rcCalcBMR(weightKg, heightCm, age, gender, bodyfat) {
-    if (bodyfat && bodyfat >= 5 && bodyfat <= 55) {
-      return 370 + (21.6 * weightKg * (1 - bodyfat / 100));
-    }
-    var base = (10 * weightKg) + (6.25 * heightCm) - (5 * age);
-    return gender === 'male' ? base + 5 : base - 161;
-  }
-
   function runRecalc() {
     var weight   = parseFloat(document.getElementById('rc-weight').value);
-    var bodyfat  = parseFloat(document.getElementById('rc-bodyfat').value) || null;
+    var bodyfat  = (document.getElementById('rc-bodyfat').value === '' ? null : Number(document.getElementById('rc-bodyfat').value));
     var goal     = document.getElementById('rc-goal').value;
     var stepMult = parseFloat(document.getElementById('rc-steps').value);
     var training = parseFloat(document.getElementById('rc-training').value);
@@ -828,27 +823,12 @@
     if (!weight) { showToast('Please enter your current weight.'); return; }
 
     var p = currentProfile;
-    var weightKg = weight * 0.453592;
-    var heightCm = p.height_cm || 175;
-    var age      = p.age || 30;
-    var gender   = p.gender || 'male';
-
-    var bmr  = rcCalcBMR(weightKg, heightCm, age, gender, bodyfat);
-    var tdee = Math.round(bmr * stepMult + (training * 0.75 * 6 * (bmr / 24)) / 7);
-    var minCals = gender === 'female' ? 1350 : 1600;
-    var targetCals;
-
-    if (goal === 'fatloss') {
-      targetCals = Math.max(minCals, tdee - 500);
-    } else if (goal === 'recomp') {
-      targetCals = Math.max(minCals, tdee - 200);
-    } else {
-      targetCals = tdee + 250; // muscle gain — always a surplus
-    }
-
-    var proteinG = Math.round(weight * (goal === 'recomp' ? 1.0 : goal === 'fatloss' ? 0.9 : 0.95));
-    var fatG     = Math.round(targetCals * 0.25 / 9);
-    var carbG    = Math.round(Math.max(0, targetCals - (proteinG * 4) - (fatG * 9)) / 4);
+    let result
+    try {
+      result = estimateTargets({weight,bodyfat,goal,stepMult,training,age:p.age,gender:p.gender,heightCm:p.height_cm,
+        duration:p.workout_minutes ?? 60,intensity:document.getElementById('rc-intensity').value})
+    } catch(e) { showToast(e.message); return }
+    const {tdee,targetCals,macros:{proteinG,fatG,carbG}} = result
     var diff     = Math.abs(tdee - targetCals);
     var subLabel = targetCals < tdee
       ? diff + ' cal deficit from maintenance (' + tdee.toLocaleString() + ' kcal)'
@@ -865,6 +845,7 @@
     recalcPlan = {
       weight_lbs: weight, body_fat_pct: bodyfat, goal: goal,
       activity_level: stepMult, training_days: training,
+      workout_intensity: document.getElementById('rc-intensity').value,
       maintenance_calories: tdee, target_calories: targetCals,
       protein_target: proteinG, fat_target: fatG, carb_target: carbG,
       training_split: getSplitLabel(training),

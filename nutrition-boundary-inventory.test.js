@@ -151,7 +151,10 @@ test('no client .rpc call and no applied migration function writes a food table'
   // Reviewed (owner round 4): start_workout (p6_3, pending) writes workouts, workout_exercises
   // and workout_sets only; its SQL is scanned below like an applied migration. Any other RPC
   // must be reviewed for food writes before it is added here.
-  assert.deepStrictEqual(rpcs, ['workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
+  const setupSql = fs.readFileSync(path.join(ROOT,'supabase/pending/growth_231.sql'),'utf8');
+  assert.match(setupSql,/function public.mm_save_setup/i);
+  assert.deepStrictEqual(scanSql(setupSql), []);
+  assert.deepStrictEqual(rpcs, ['setup-progress.js:mm_save_setup','workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
   const p63 = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'phase_439h_p6_3_atomic_workout_start.sql'), 'utf8');
   assert.deepStrictEqual(scanSql(p63), [], 'public.start_workout writes no food table');
   assert.match(p63, /CREATE FUNCTION public\.start_workout\(p jsonb\)/);

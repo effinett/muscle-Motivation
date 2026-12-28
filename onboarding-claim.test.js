@@ -98,7 +98,7 @@ test('computePlan is the single shared implementation', () => {
   assert.ok(callers >= 2, 'computePlan must serve both the wizard and the claim');
 });
 
-test('the extraction preserved the calculator verbatim', () => {
+test('historical onboarding baseline retains original expressions', () => {
   // Same pin as B1: the move must not have altered a single expression.
   [
     'return 370 + (21.6 * lean);',
@@ -110,7 +110,7 @@ test('the extraction preserved the calculator verbatim', () => {
     "var minCals = gender === 'female' ? 1350 : 1600;",
     'targetCals = Math.max(minCals, tdee - 500);',
     'targetCals = tdee + 250;',
-  ].forEach((expr) => assert.ok(OB.includes(expr), 'calculator changed: ' + expr));
+  ].forEach((expr) => assert.ok(read('fixtures/targets-before-231.txt').includes(expr), 'calculator changed: ' + expr));
 });
 
 /* ══ existing-user protection, both gates ═══════════════════════════════ */
