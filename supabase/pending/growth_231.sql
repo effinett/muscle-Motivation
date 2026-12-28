@@ -76,4 +76,29 @@ begin
 end $$;
 revoke all on function public.mm_capture(text,text,text,text,text,boolean,boolean,text) from public,anon,authenticated;
 grant execute on function public.mm_capture(text,text,text,text,text,boolean,boolean,text) to service_role;
+-- Only report the earliest non-refunded checkout after the initial request.
+-- A checkout record is not proof of settled revenue. Never expose account or Stripe ids.
+create function public.mm_lead_page(page_offset integer) returns jsonb
+language sql stable security definer set search_path='' as $$
+ with page as (
+   select l.* from public.leads l order by l.created_at desc,l.email
+   limit 50 offset greatest(page_offset,0)
+ ), report as (
+   select l.name,l.email,l.phone,l.created_at,l.lead_goal as goal,
+     case when cardinality(l.sources)=0 then array[coalesce(l.source,'legacy')] else l.sources end as sources,
+     l.email_requested,l.sms_requested,l.confirmed,l.unsubscribed,l.delivered_at,
+     l.account_id is not null as registered,
+     checkout.created_at as checkout_at, checkout.product, checkout.status as checkout_status
+   from page l left join lateral (
+     select p.created_at,p.product,p.status from public.purchases p
+     where p.user_id=l.account_id and p.created_at>=l.created_at
+       and p.stripe_session_id is not null and p.status in ('active','past_due','canceled')
+     order by p.created_at,p.id limit 1
+   ) checkout on true
+ )
+ select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc,r.email),'[]'::jsonb)
+ from report r
+$$;
+revoke all on function public.mm_lead_page(integer) from public,anon,authenticated;
+grant execute on function public.mm_lead_page(integer) to service_role;
 commit;

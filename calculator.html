@@ -502,7 +502,7 @@
       </div>
 
       <div class="field">
-        <label>Body Fat % <span class="optional-tag">optional · leave blank if unsure</span></label>
+        <label>Body Fat % <span class="optional-tag">optional · use a recent measurement or leave blank</span></label>
         <input type="number" id="bodyfat" placeholder="e.g. 22" min="5" max="55" />
       </div>
     </div>
@@ -703,8 +703,8 @@
     if (stepMultiplier <= 1.35)
       tips.push('Aim to hit 7,000–8,000 steps daily — it\'s one of the highest-impact changes you can make for fat loss.');
 
-    if (trainingDays < 3)
-      tips.push('Try to train at least 3 days per week. Consistency beats intensity early on.');
+    if (trainingDays === 0)
+      tips.push('Start with a manageable resistance training routine. Consistency matters.');
 
     tips.push(`Hit your protein target of ${proteinG}g daily first — it keeps you full, protects muscle, and drives results.`);
 
@@ -765,7 +765,7 @@
     document.getElementById('rCarbs').textContent       = carbG + 'g';
     document.getElementById('rFats').textContent        = fatG + 'g';
     document.getElementById('rSplit').textContent       = split;
-    document.getElementById('rExplanation').textContent = 'These are starting estimates. ' + (goal === 'muscle' && targetCalories < tdee ? 'The calculator suggests a deficit based on your training or body fat entry. Review this with a dietitian before pursuing muscle gain.' : 'Track your trend over time and review your targets as your routine changes.')
+    document.getElementById('rExplanation').textContent = 'These are starting estimates. ' + (goal === 'muscle' && !training ? 'Your plan starts at estimated maintenance. Review your target when resistance training becomes part of your routine.' : 'Track your trend over time and review your targets as your routine changes.')
 
     // Tips
     const tipsList = document.getElementById('rTips');

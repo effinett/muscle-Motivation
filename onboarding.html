@@ -622,7 +622,7 @@
     <div class="section-label">Your Personalized Plan</div>
     <div class="card">
       <div class="step-title">Here's what we built for you</div>
-      <div class="step-desc">These are saved to your account and shown on your dashboard.</div>
+      <div class="step-desc">Save your plan to see these estimates on your dashboard.</div>
 
       <!-- TRAINING leads: it answers "what did you build for me?" before the
            numbers do. Hidden entirely when the catalog is unavailable or no
@@ -738,6 +738,7 @@
 
   let currentUser = null;
   let generatedPlan = null;
+  let restoringSetup = false;
   // Phase 4.3.7B. True when the wizard is running WITHOUT a session. Gates
   // draft persistence and the account-creation copy; it never affects the
   // calculator or the personalization engine, which behave identically in
@@ -796,12 +797,15 @@
       // in it. The funnel id is cleared alongside the draft so their visit
       // leaves no trace in the funnel at all.
       if (state === OnboardingDraft.STATE.DISCARD_EXIT) {
+        SetupProgress.clear(currentUser);
+        SetupProgress.clear(null);
         OnboardingDraft.clearDraft();
         mmFunnelClear();
         window.location.replace(homeAfterAuth());
         return;
       }
       if (state === OnboardingDraft.STATE.COMPLETE_EXIT) {
+        SetupProgress.clear(currentUser);
         window.location.replace(homeAfterAuth());
         return;
       }
@@ -828,10 +832,12 @@
 
       const recovery = !draft && !OnboardingDraft.pendingConfirmation(Date.now())
         ? await SetupProgress.restore(currentUser) : null;
+      restoringSetup = true;
       if (draft) restoreDraft(draft);
       else if (recovery && (currentUser || confirm('Continue the unfinished setup on this device? Cancel to start over.'))) {
         restoreDraft(recovery);
       } else if (recovery) SetupProgress.clear(null);
+      restoringSetup = false;
       const wizard = document.getElementById('onboardingContent');
       wizard.addEventListener('input', () => {
         persistDraft(currentStep());
@@ -916,6 +922,7 @@
 
   function persistDraft(step) {
     if (!anonymousMode) return;
+    if (OnboardingDraft.pendingConfirmation(Date.now())) return;
     OnboardingDraft.saveDraft(collectAnswers(), step, Date.now());
   }
 
@@ -948,7 +955,7 @@
     }
     // Height is stored in cm and entered in ft/in — convert back for display.
     if (a.height_cm) {
-      var totalIn = Math.round(a.height_cm / 2.54 * 10)/10;
+      var totalIn = Math.round(a.height_cm / 2.54 * 100)/100;
       setVal('ob-feet', Math.floor(totalIn / 12));
       setVal('ob-inches', totalIn % 12);
     }
@@ -1006,11 +1013,15 @@
     if (n > 1 && !validateStep(currentStep())) return;
     // Persist after each accepted transition, so a refresh mid-wizard resumes
     // where the user was rather than at step 1.
-    persistDraft(n);
-    SetupProgress.save(currentUser,collectAnswers(),n);
+    if (!restoringSetup) {
+      persistDraft(n);
+      SetupProgress.save(currentUser,collectAnswers(),n);
+    }
     // The step just COMPLETED is the one being left, not the one arrived at.
     // Steps 1-4 only: reaching step 5 is the reveal, which has its own event.
-    if (n > 1 && n <= TOTAL_STEPS) mmFunnel('onboarding_step_completed', String(n - 1));
+    if (!restoringSetup && n > currentStep()) {
+      if (n > 1 && n <= TOTAL_STEPS) mmFunnel('onboarding_step_completed', String(n - 1));
+    }
     document.querySelectorAll('.step').forEach(function(s) { s.classList.remove('active'); });
     document.getElementById('step' + n).classList.add('active');
     var pct = Math.round((n / TOTAL_STEPS) * 100);
@@ -1229,7 +1240,7 @@
   // so an abandoned or failed signup loses nothing.
   function goCreateAccount() {
     persistDraft(5);
-    SetupProgress.clear(null);
+    SetupProgress.save(null,collectAnswers(),5);
     mmFunnel('save_plan_clicked', null);
     window.location.href = 'auth.html';
   }

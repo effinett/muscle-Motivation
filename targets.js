@@ -17,11 +17,14 @@ function estimateTargets({age, gender, weight, heightCm, bodyfat, training, dura
   const factor = {low:4, moderate:6, high:8}[intensity]
   const tdee = Math.round(bmr * stepMult + training * (duration / 60) * factor * (bmr / 24) / 7)
   const floor = gender === 'female' ? 1350 : 1600
-  const high = bodyfat != null && bodyfat >= (gender === 'male' ? 20 : 28)
-  const ratio = goal === 'fatloss' ? .80 : goal === 'recomp' ? .88 :
-    !training ? .98 : high ? .92 : training <= 2 ? 1.02 : 1.07
+  // Conservative draft starting point. A noisy body-fat reading should never
+  // switch the requested muscle-gain goal into an energy deficit.
+  const ratio = goal === 'fatloss' ? .80 : goal === 'recomp' ? .88 : training ? 1.05 : 1
   const targetCals = Math.max(floor, Math.round(tdee * ratio))
-  const proteinG = Math.round(weight * ({fatloss:.9, recomp:1, muscle:.95}[goal]))
+  const byWeight = Math.round(weight * ({fatloss:.9, recomp:1, muscle:.95}[goal]))
+  // Use the upper end of the dietary reference range as a product guard,
+  // not as a prescription or a toxicity threshold.
+  const proteinG = Math.min(byWeight, Math.floor(targetCals * (age===18 ? .30 : .35) / 4))
   const fatG = Math.round(Math.round(targetCals * .25) / 9)
   const remaining = targetCals - proteinG * 4 - fatG * 9
   if (remaining <= 0 || tdee < floor || (ratio < 1 && (targetCals >= tdee || kg / (heightCm / 100)**2 < 18.5)))

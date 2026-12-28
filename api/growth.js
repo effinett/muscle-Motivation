@@ -107,8 +107,8 @@ module.exports = async function handler(req, res) {
       }
       if (user.aal!=='aal2' || !(env.MM_LEAD_ADMINS||'').split(',').includes(user.id)) return fail(403)
       const offset = Number.isSafeInteger(b.offset) && b.offset>=0 ? b.offset : 0
-      const rows = await db('leads?select=name,email,phone,sources,goal:lead_goal,created_at,email_requested,sms_requested,unsubscribed,account_id,delivered_at&order=created_at.desc,email&limit=50&offset='+offset,undefined,'GET')
-      return res.json(rows.map(({account_id,...row})=>({...row,registered:!!account_id})))
+      const rows = await db('rpc/mm_lead_page',{page_offset:offset})
+      return res.json(rows)
     }
     const input = parse(b)
     if (!input) return fail(400)

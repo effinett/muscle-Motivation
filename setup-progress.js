@@ -14,6 +14,7 @@ const SetupProgress = (() => {
         clear(user)
         return null
       }
+      if (!Number.isFinite(data.updatedAt)) return null
       return OnboardingDraft.readDraft(raw, data.updatedAt)
     } catch { return null }
   }
@@ -48,7 +49,10 @@ const SetupProgress = (() => {
       const remote = data?.payload
       if (remote && remote.updatedAt > (draft?.updatedAt || 0) && remote.updatedAt <= Date.now()+60000 &&
           Date.now()-remote.updatedAt < 7*86400000) {
-        return OnboardingDraft.readDraft(JSON.stringify(remote),remote.updatedAt) || draft
+        const restored = OnboardingDraft.readDraft(JSON.stringify(remote),remote.updatedAt)
+        if (!restored) return draft
+        try { localStorage.setItem(key(user),JSON.stringify(restored)) } catch {}
+        return restored
       }
       if (draft) sync(user)
     } catch {}

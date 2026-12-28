@@ -2,13 +2,15 @@
   const panel = document.querySelector('#leads')
   const list = document.querySelector('#contacts')
   const filter = document.querySelector('#leadFilter')
-  let offset = 0, rows = []
+  let offset = 0, rows = [], revision = 0
   function render() {
     list.replaceChildren()
     for (const row of rows) {
-      const label = [row.email,row.phone,row.sources.join(' + '),row.goal,row.registered?'Registered':'Prospect',
-        row.unsubscribed?'Unsubscribed':[row.email_requested?'Email requested':'',row.sms_requested?'SMS requested':''].join(' '),
-        row.delivered_at?'Sent':'Delivery unconfirmed'].filter(Boolean).join(' · ')
+      const conversion = row.checkout_at ?
+        'Checkout '+row.checkout_at.slice(0,10)+' · '+row.product+' ('+row.checkout_status+')' : ''
+      const label = [row.name,row.email,row.phone,row.sources.join(' + '),row.goal,row.registered?'Registered':'Prospect',conversion,
+        row.unsubscribed?'Unsubscribed':[row.confirmed?'Email confirmed':row.email_requested?'Email requested':'',row.sms_requested?'SMS requested':''].join(' '),
+        row.delivered_at?'Accepted by mail provider':'Delivery unconfirmed'].filter(Boolean).join(' · ')
       if (!label.toLowerCase().includes(filter.value.trim().toLowerCase())) continue
       const item = document.createElement('p')
       item.textContent = label
@@ -17,14 +19,16 @@
     if (!list.children.length) list.textContent = 'No matching leads.'
   }
   async function load() {
+    const current = ++revision
     rows = []
     list.replaceChildren()
     if (!panel.open) return
     try {
-      rows = await Growth.request({action:'list',offset},await getSession())
-      if (!panel.open) { rows=[]; return }
+      const page = await Growth.request({action:'list',offset},await getSession())
+      if (current!==revision || !panel.open) return
+      rows = page
       render()
-    } catch { list.textContent = 'Lead access unavailable. Check permissions and two-step verification.' }
+    } catch { if(current!==revision) return; list.textContent = 'Lead access unavailable. Check permissions and two-step verification.' }
     document.querySelector('#prevLeads').disabled = !offset
     document.querySelector('#nextLeads').disabled = rows.length<50
   }
@@ -32,5 +36,5 @@
   filter.oninput = render
   document.querySelector('#prevLeads').onclick = ()=>{offset=Math.max(0,offset-50);load()}
   document.querySelector('#nextLeads').onclick = ()=>{offset+=50;load()}
-  window.addEventListener('pagehide',()=>{ panel.open=false;rows=[];list.replaceChildren() })
+  window.addEventListener('pagehide',()=>{ revision++;panel.open=false;rows=[];list.replaceChildren() })
 })()
