@@ -63,6 +63,7 @@ function fixture() {
       brand: '', group: 'generic', nutrients: { kcal: 155, protein: 12.6, carbs: 1.1, fat: 10.6 } }] : [],
     portions: async () => [{ label: '1 large', gramWeight: 50, amount: 1 }]
   });
+  ctx.realLog = ctx.nuAiLogItems;
   ctx.nuAiLogItems = async (...args) => writes.push(args);
   ctx.photoAnalyzer = async () => ({ items: [egg] });
   return { ctx, nodes, writes, messages };
@@ -86,6 +87,7 @@ test('selection is local, analysis uses USDA, edits require confirmation and dou
   assert.equal(writes.length, 1);
   assert.equal(writes[0][0][0].servings, 1);
   assert.equal(writes[0][2], '2026-12-27');
+  assert.equal(writes[0][3], 'demo');
   assert.equal(ctx.photoReview, null);
 });
 
@@ -152,4 +154,48 @@ test('photo selection remains disabled until an analyzer is configured', () => {
   assert.match(page, /<section id="photoLog" hidden/);
   assert.match(page, /var photoAnalyzer = null;/);
   assert.doesNotMatch(page, /photoAnalyzer\s*=\s*(?!\s*null)\S/);
+});
+
+test('account changes during local decoding discard the preview', async () => {
+  const { ctx,nodes } = fixture();
+  const pending = stage(ctx);
+  ctx.currentUserId = 'other';
+  await pending;
+  assert.equal(ctx.photoDraft,null);
+  assert.equal(nodes.photoPreview.hidden,true);
+});
+
+test('photo choices never persist unconfirmed corrections', async () => {
+  const { ctx } = fixture();
+  let corrections = 0;
+  ctx.nuRecordCorrection = () => corrections++;
+  ctx.nuAiResolveChoice = async () => ({ unmatched:true, parsed:{query:'rice'} });
+  ctx.photoReview = {uid:'demo',date:ctx.currentDate};
+  ctx.aiItems = [{needsChoice:true}];
+  await ctx.aiChoose(0,1);
+  assert.equal(corrections,0);
+  ctx.photoReview = null;
+  ctx.aiItems = [{needsChoice:true}];
+  await ctx.aiChoose(0,1);
+  assert.equal(corrections,1);
+});
+
+test('changing account before a batch or before its write never sends the meal', async () => {
+  for (const switchAt of [1,2]) {
+    const {ctx,messages} = fixture();
+    await stage(ctx); await ctx.reviewPhoto();
+    let reads = 0, writes = 0;
+    ctx.nuAiLogItems = ctx.realLog;
+    ctx.NU_WRITE_BOUNDARY = true;
+    ctx.nuNewUuid = () => '00000000-0000-4000-8000-000000000000';
+    ctx.supabaseClient = {auth:{getSession:async()=>({data:{session:{
+      user:{id: ++reads >= switchAt ? 'other' : 'demo'},access_token:'fixture'
+    }}})}};
+    ctx.fetch = async () => { writes++; throw Error('Unexpected request'); };
+    await ctx.confirmAiAdd();
+    assert.equal(reads,switchAt);
+    assert.equal(writes,0);
+    assert.equal(ctx.photoReview,null);
+    assert.match(messages[0],/Check your log/);
+  }
 });

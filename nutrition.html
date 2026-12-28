@@ -958,6 +958,7 @@
     var iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (iso > nuToday()) return; // no future days
     if (photoDraft) cancelPhoto();
+    if (photoReview) closeAiSheet();
     currentDate = iso;
     renderDateLabel();
     refresh();
@@ -1405,7 +1406,7 @@
   async function stagePhoto(input) {
     var file = input.files[0];
     input.value = '';
-    if (!file || aiBusy || aiSaving || !photoAnalyzer || !currentUserId) return;
+    if (!file || aiBusy || aiSaving || photoReview || !photoAnalyzer || !currentUserId) return;
     cancelPhoto();
     var draft = photoDraft = { controller: new AbortController(), date: currentDate, uid: currentUserId };
     document.getElementById('photoPick').hidden = true;
@@ -1415,6 +1416,7 @@
     try {
       var jpeg = await FoodPhoto.prepare(file);
       if (photoDraft !== draft) return;
+      if (draft.uid !== currentUserId || draft.date !== currentDate) { cancelPhoto(); return; }
       draft.jpeg = jpeg;
       draft.preview = URL.createObjectURL(jpeg);
       var preview = document.getElementById('photoPreview');
@@ -1457,7 +1459,10 @@
     }
   }
 
-  window.addEventListener('pagehide', cancelPhoto);
+  window.addEventListener('pagehide', function () {
+    cancelPhoto();
+    if (photoReview) closeAiSheet();
+  });
 
   async function aiQuickLog(ev) {
     if (ev) ev.preventDefault();
@@ -1637,7 +1642,7 @@
     // Capture an explicit correction BEFORE the chooser item is replaced by the
     // resolved one (nuRecordCorrection ignores confirming the top hit). Guarded
     // so it can never block the actual resolve/log.
-    try { if (typeof nuRecordCorrection === 'function') nuRecordCorrection(it, ci); } catch (e) {}
+    try { if (!photoReview && typeof nuRecordCorrection === 'function') nuRecordCorrection(it, ci); } catch (e) {}
     if (!photoReview) nuAiChoiceTelemetry(it, ci);
     try {
       var resolved = await nuAiResolveChoice(it, ci);
@@ -1754,7 +1759,7 @@
     btn.disabled = true;
     try {
       var meal = document.getElementById('aiSheetMeal').value;
-      var n = await nuAiLogItems(matched.map(function (it) { return Object.assign({}, it); }), meal, currentDate);
+      var n = await nuAiLogItems(matched.map(function (it) { return Object.assign({}, it); }), meal, currentDate, photoReview ? photoReview.uid : undefined);
       closeAiSheet();
       showToast('Added ' + n + (n === 1 ? ' food' : ' foods') + ' to ' + NU_MEAL_LABELS[meal] + '.');
       try { await refresh(); loadRecentChips(); }
