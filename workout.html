@@ -662,6 +662,21 @@
     .detail-body { min-height: 0; }
     /* Classification — label/value pairs, not a table, so a long value wraps
        under its own label instead of stretching the row. */
+    .btn-detail.demo-target { position: relative; }
+    .btn-detail .demo-poster {
+      position: absolute; inset: 0; width: 44px; height: 44px; object-fit: contain;
+      border-radius: 8px; background: var(--surface-1); opacity: 0; pointer-events: none;
+    }
+    .btn-detail.has-demo .demo-poster { opacity: 1; }
+    .btn-detail.has-demo::after {
+      content: ''; position: absolute; bottom: 1px; right: 1px; width: 18px; height: 18px;
+      background: #0a0a0a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath fill='white' d='M6 4L14 9L6 14Z'/%3E%3C/svg%3E") center/contain no-repeat;
+      border-radius: 50%; pointer-events: none;
+    }
+    .exercise-demo {
+      display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 36vh;
+      object-fit: contain; border-radius: 10px; margin-bottom: 16px; background: #000;
+    }
     .detail-class { margin-bottom: 18px; }
     .detail-class-row {
       display: flex; gap: 10px; padding: 7px 0;
@@ -1478,7 +1493,10 @@
         <i data-lucide="x" aria-hidden="true"></i>
       </button>
     </div>
-    <div class="detail-body mm-sheet-scroll" id="exerciseDetailBody"></div>
+    <div class="detail-body mm-sheet-scroll" id="exerciseDetailBody">
+      <div id="exerciseDemo"></div>
+      <div id="exerciseDetailText"></div>
+    </div>
     <!-- 4.3.6I: shown only where the exercise is actually editable (an active
          workout card or the Routine editor). The picker's detail view is
          informational, so it stays hidden there rather than offering an action
@@ -1630,6 +1648,7 @@
      Loads after exercise-log (reuses its identityType, so display identity can
      never drift from logged identity). -->
 <script src="exercise-detail.js"></script>
+<script src="exercise-demos.js" defer></script>
 <!-- Shared exercise-substitution engine (Phase 4.3.6I) — deterministic "what can
      I do instead?" ranking over canonical metadata. Loads after exercise-core
      (reuses its equipment/family vocab) and exercise-log (reuses identityType).
@@ -2871,6 +2890,12 @@
       return;
     }
     el.innerHTML = exercises.map(function(ex, i) { return buildExCard(ex, i); }).join('');
+    if (typeof ExerciseDemos !== 'undefined') {
+      exercises.forEach(function (ex, i) {
+        var host = el.children[i].querySelector('.demo-target');
+        ExerciseDemos.thumbnail(host, detailRefFor(ex));
+      });
+    }
     lucide.createIcons();
   }
 
@@ -2921,7 +2946,7 @@
           '<button class="btn-icon btn-detail" onclick="openSwapForWorkoutExercise(' + exIdx + ')"' +
             ' aria-label="Swap ' + esc(ex.name) + ' for another exercise">' +
             '<i data-lucide="repeat" aria-hidden="true"></i></button>' +
-          '<button class="btn-icon btn-detail" onclick="openDetailForWorkoutExercise(' + exIdx + ')"' +
+          '<button class="btn-icon btn-detail demo-target" onclick="openDetailForWorkoutExercise(' + exIdx + ')"' +
             ' aria-label="View exercise details for ' + esc(ex.name) + '">' +
             '<i data-lucide="info" aria-hidden="true"></i></button>' +
           '<button class="btn-icon" onclick="removeExercise(\'' + ex.id + '\',' + exIdx + ')"' +
@@ -3045,8 +3070,13 @@
     MMSheet.open(document.getElementById('exerciseDetailModal'), {
       variant: 'sheet',
       panel: '.detail-sheet',
-      initialFocus: '.detail-close'
+      initialFocus: '.detail-close',
+      onClose: function () {
+        if (typeof ExerciseDemos !== 'undefined') ExerciseDemos.close(document.getElementById('exerciseDemo'));
+      }
     });
+    document.getElementById('exerciseDetailBody').scrollTop = 0;
+    if (typeof ExerciseDemos !== 'undefined') ExerciseDemos.show(document.getElementById('exerciseDemo'), ref);
 
     // Nothing more to fetch for a custom/legacy reference, or once prose is cached.
     if (!ExerciseDetail.needsCatalogFetch(ref)) return;
@@ -3110,7 +3140,7 @@
 
     // No lucide call: the body is pure text, and the sheet's only icon (Close)
     // lives in static markup already rendered at page load.
-    document.getElementById('exerciseDetailBody').innerHTML = html;
+    document.getElementById('exerciseDetailText').innerHTML = html;
   }
 
   function closeExerciseDetail() {
