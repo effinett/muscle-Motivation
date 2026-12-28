@@ -19,3 +19,17 @@ The two runs overlap, and a week can trigger multiple checks. The gym comparison
 Run `node benchmarks/home-volume-review.js` to reproduce a sensitivity check on copies of the 480 flagged weeks. It omits the optional Legs A hanging knee raise slot, including its fallback, and omits the Push B close-grip push-up slot only for the 64 weeks with the chest flag. The simulation selects the beginner plan when present. Editing only the general plan would miss the beginner version of Legs A.
 
 For 416 weeks only core volume changed, down three direct sets. The remaining 64 weeks also lost three direct chest sets and three indirect triceps sets. All 64 had an adjustable bench. Both versions fit their selected durations and passed equipment checks. The indirect triceps change deserves review before any prescription decision. This comparison uses full volume and no recorded abilities. A proposed rule would need fresh validation across the entire matrix, including the ramp and ability combinations.
+
+## Targeted 90-minute comparison
+
+Run `node benchmarks/home-volume-trial.js` separately from the normal suite. It rebuilds the five- and six-day schedules from stored rows using all 128 equipment combinations, eight ability combinations and three experience/ramp states. Of 6,144 synthetic weeks, 3,840 triggered absolute excess review. Each of those weeks was rebuilt with only the flagged optional work adjusted. The other 2,304 weeks, including the whole beginner ramp sample, were left alone.
+
+| Flagged weeks | Conditional change in the simulation | Weekly direct sets |
+|---|---|---|
+| 1,920 five-day | Keep two sets of the optional Legs A raise or fallback | Core 21 → 20 |
+| 1,408 six-day | Omit that optional slot | Core 24 → 21 |
+| 512 six-day beginner | Also omit the optional Push B close-grip push-up or fallback | Core 24 → 21 and chest 23 → 20 |
+
+The last group lost three indirect triceps sets (24 → 21). No other direct or indirect muscle counts changed. All rebuilt weeks passed the checked constraints. No absolute excess flags remained and no new relative volume, movement coverage or recovery flag categories appeared within a week. Existing flags can persist. The six-day core count of 21 matches the gym reference, which is why the comparative check clears it even above 20.
+
+These are internal review thresholds, not clinical limits or evidence of superior outcomes. Prefer the smaller five-day change to removing all three sets. Before implementation, review the six-day triceps trade-off and how to determine the week's actual volume with single-session overrides. Never apply a blanket cut to every 90-minute session. No prescription, published routine or threshold changed.
