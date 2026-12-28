@@ -73,9 +73,70 @@ test('press: only watches — passive listeners, nothing prevented', () => {
   assert.strictEqual(seen.length, 0);
   win.Element.prototype.animate = () => {};
   assert.strictEqual(init(doc, win), true);
-  assert.deepStrictEqual(seen.map((s) => s[0]), ['pointerdown', 'pointerup', 'pointercancel']);
+  assert.deepStrictEqual(seen.map((s) => s[0]), ['pointerdown', 'pointerup', 'touchend',
+    'pointercancel', 'touchcancel', 'dragstart', 'contextmenu']);
   for (const [type, o] of seen) assert.strictEqual(o.passive, true, `${type} is passive`);
   assert.ok(!/preventDefault\(|stopPropagation\(|stopImmediatePropagation\(/.test(read('mm-press.js')));
+});
+
+// A browser stand-in: controllable timers, and animations that finish on demand.
+function rig() {
+  const on = {}, timers = new Map(); let id = 0;
+  const add = (type, fn) => { (on[type] = on[type] || []).push(fn); };
+  const win = { Element: function () {}, addEventListener: add,
+    setTimeout: (fn, ms) => { timers.set(++id, { fn, ms }); return id; }, clearTimeout: (n) => timers.delete(n) };
+  win.Element.prototype.animate = () => {};
+  init({ addEventListener: add }, win);
+  const button = (classes = []) => {
+    const b = el({ classes, holds: 0, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 100 }) });
+    b.animate = (frames, o) => {
+      if (o.fill !== 'forwards') return {};
+      b.holds++;
+      let done = false;
+      return { finished: Promise.resolve(), cancel: () => { if (!done) { done = true; b.holds--; } } };
+    };
+    return b;
+  };
+  return { button, timers,
+    fire: async (type, target) => {
+      for (const fn of on[type] || []) fn({ target, isPrimary: true, button: 0, clientX: 150, clientY: 50 });
+      await new Promise((r) => setImmediate(r));
+    } };
+}
+
+test('press: every way a touch can end lets the button go', async () => {
+  for (const end of ['pointerup', 'touchend', 'pointercancel', 'touchcancel', 'dragstart', 'contextmenu', 'blur', 'pagehide', 'pageshow']) {
+    const r = rig(), b = r.button();
+    await r.fire('pointerdown', b);
+    assert.strictEqual(b.holds, 1, 'pressed');
+    await r.fire(end);
+    assert.strictEqual(b.holds, 0, `${end} releases it`);
+    assert.strictEqual(r.timers.size, 0, `${end} leaves no timer`);
+  }
+});
+
+test('press: a touch the phone never finishes reporting still lets go', async () => {
+  const r = rig(), b = r.button();
+  await r.fire('pointerdown', b);
+  const [t] = [...r.timers.values()];
+  assert.ok(t.ms <= 1500, 'within about a second');
+  t.fn();
+  await new Promise((done) => setImmediate(done));
+  assert.strictEqual(b.holds, 0);
+});
+
+test('press: pressing again never leaves the earlier press behind', async () => {
+  const r = rig(), b = r.button();
+  for (let i = 0; i < 4; i++) await r.fire('pointerdown', b);     // no end reported for any of them
+  assert.strictEqual(b.holds, 1, 'only the newest');
+  await r.fire('pointerup');
+  assert.strictEqual(b.holds, 0);
+});
+
+test('press: large links keep their touch instead of starting a preview or drag', () => {
+  const rule = read('app-shell.css').match(/([^{}]*)\{[^{}]*-webkit-touch-callout: none;[^{}]*\}/);
+  assert.match(rule[0], /-webkit-user-drag: none/);
+  for (const sel of ['.mm-nav-item', '.mm-hero-cta', '.mm-card-link', '.mm-pill']) assert.ok(rule[1].includes(sel), sel);
 });
 
 test('press: reduced motion never animates and keeps a visible acknowledgement', () => {

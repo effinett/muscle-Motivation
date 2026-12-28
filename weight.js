@@ -395,7 +395,7 @@ function wlModalMarkup() {
     '<div class="modal-box">' +
       '<div class="modal-header">' +
         '<div class="modal-title" id="wlModalTitle">Log Weight</div>' +
-        '<button class="modal-close" onclick="document.getElementById(\'weightModal\').classList.remove(\'open\')">✕</button>' +
+        '<button class="modal-close" onclick="wlCloseModal()">✕</button>' +
       '</div>' +
       '<div class="field-group">' +
         '<label class="field-label">Weight (lbs)</label>' +

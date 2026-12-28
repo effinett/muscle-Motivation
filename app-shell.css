@@ -1086,6 +1086,20 @@ header {
 .mm-segment button[aria-pressed="true"] { color: var(--mm-text); font-weight: 700; }
 .mm-segment button:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
 
+/* ── Large link targets on iPhone ───────────────────────────────────────────
+ * A slow or long touch on a link starts the system's preview or drag, which
+ * takes the touch away from the page. These links look and act as buttons and
+ * cards, so that behaviour is off and the touch stays a tap or a scroll. */
+.mm-nav-item,
+.mm-hero-cta,
+.mm-card-link,
+.mm-pill {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* ── Reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .mm-nav-item,
