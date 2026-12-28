@@ -61,6 +61,7 @@
   /* ── 2 · ACCENT (user-selectable later) ──────────────────────────────── */
   --mm-accent:          var(--mm-brand-red);
   --mm-accent-contrast: var(--mm-white);   /* text/icon ON the accent */
+  --mm-accent-bright:   #EF4650;           /* small marks on dark: icons, never fills */
   --mm-accent-soft:     rgba(177, 18, 27, 0.12);
   --mm-accent-border:   rgba(177, 18, 27, 0.30);
 
@@ -68,6 +69,7 @@
   --mm-success: #25D366;
   --mm-warning: #E0A800;
   --mm-danger:  #DC2626;
+  --mm-success-soft: #1D3D27;   /* quiet fill behind a success-green mark */
 
   /* ── 4 · DATA CATEGORY ────────────────────────────────────────────────
    * Identity of a kind of DATA, not a judgement about it and not a
@@ -88,6 +90,12 @@
    * green whether the trend goes up or down. Not accent-derived, and not
    * --mm-success, so changing either never restyles the chart. */
   --mm-trend: #25D366;
+
+  /* ── Icon shapes used as masks (Lucide geometry). Shape only: the element
+     that uses one supplies the colour. ─────────────────────────────────── */
+  --mm-icon-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h16M13 5l7 7-7 7'/%3E%3C/svg%3E");
+  --mm-icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --mm-icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
 }
 
 /* Keep the soft/border accent derivatives following a changed --mm-accent.
@@ -98,6 +106,12 @@
     --mm-accent-soft:   color-mix(in srgb, var(--mm-accent) 14%, transparent);
     --mm-accent-border: color-mix(in srgb, var(--mm-accent) 30%, transparent);
   }
+}
+
+/* Same hue as the accent, lifted to stay clear at icon size on dark surfaces.
+   Mixing with white would turn the red pink, so lightness is set directly. */
+@supports (color: oklch(from red 0.66 0.21 h)) {
+  :root { --mm-accent-bright: oklch(from var(--mm-accent) 0.66 0.21 h); }
 }
 
 /* ── Legacy bridge ──────────────────────────────────────────────────────────
@@ -336,7 +350,8 @@ header {
 }
 .mm-nav-item.is-active::before { width: 34px; }
 .mm-nav-item.is-active { color: var(--mm-text); }
-.mm-nav-item.is-active .mm-nav-glyph { color: var(--mm-accent); }
+.mm-nav-item.is-active .mm-nav-glyph { color: var(--mm-accent-bright); }
+.mm-nav-item.is-active .mm-nav-label { font-weight: 700; }
 
 .mm-nav-icon {
   display: flex;
@@ -351,11 +366,10 @@ header {
 }
 .mm-nav-label {
   font-family: 'Barlow', sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  line-height: 1;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  line-height: 1.1;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -380,20 +394,20 @@ header {
  * `is-active` bar is then moved optimistically by app-nav.js on click, so the
  * destination indicator is correct before the new page exists. */
 .mm-nav-item:active { background: var(--mm-surface); }
-.mm-nav-item:active .mm-nav-glyph { transform: scale(0.92); }
-.mm-nav-glyph { transition: transform 0.1s ease; }
+.mm-nav-item:active .mm-nav-glyph { transform: scale(0.88); }
+.mm-nav-glyph { transition: transform 0.24s cubic-bezier(0.34, 1.5, 0.64, 1); }
 
 /* Optimistically-activated destination: identical to .is-active, so the visual
    state has moved before a single byte of the destination has been fetched. */
 .mm-nav-item.is-pending::before { width: 34px; }
 .mm-nav-item.is-pending { color: var(--mm-text); }
-.mm-nav-item.is-pending .mm-nav-glyph { color: var(--mm-accent); }
+.mm-nav-item.is-pending .mm-nav-glyph { color: var(--mm-accent-bright); }
 
 /* Narrow phones (320px → 4 × 80px): keep the 64px bar and the full label,
    only tighten the horizontal padding so nothing is ever truncated. */
 @media (max-width: 360px) {
   .mm-nav-item { padding-left: 2px; padding-right: 2px; gap: 4px; }
-  .mm-nav-label { letter-spacing: 0.5px; }
+  .mm-nav-label { letter-spacing: 0; }
 }
 
 /* ── Toast ──────────────────────────────────────────────────────────────────
@@ -548,19 +562,18 @@ header {
 .mm-visually-hidden + .mm-section { margin-top: 0; }
 .mm-section-label {
   font-family: 'Barlow', sans-serif;
-  font-size: 11px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--mm-text-tertiary);
+  line-height: 1.2;
+  color: var(--mm-text);
   margin: 0;
 }
 .mm-section-value {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 20px;
-  letter-spacing: 0.5px;
-  line-height: 1;
-  color: var(--mm-text);
+  font-family: 'Barlow', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--mm-text-secondary);
   white-space: nowrap;
 }
 /* Hairline variant — use when the section needs separating without a card. */
@@ -602,7 +615,7 @@ header {
   max-width: 100%;
   border-radius: inherit;
   background: var(--mm-accent);
-  transition: width 0.3s ease;
+  transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .mm-meter--success .mm-meter-fill { background: var(--mm-success); }
 .mm-meter--warning .mm-meter-fill { background: var(--mm-warning); }
@@ -621,12 +634,15 @@ header {
  * no "scheduled" state: the product stores a weekly training COUNT, never a
  * per-weekday plan, so implying a day was scheduled would be fabricated.
  *
- * State is never colour-only: completed draws a check mark, today draws a
- * ring, neither is an empty dim circle. Each cell carries its own label.
+ * State is never colour-only: completed swaps the date for a drawn check,
+ * today is a solid light circle, every other day is a dim circle with its date.
+ * Each cell carries its own label.
  *
  *   <div class="mm-daystrip">
  *     <div class="mm-day is-done"><span class="mm-day-label">M</span>
  *       <span class="mm-day-dot"></span></div>
+ *     <div class="mm-day"><span class="mm-day-label">T</span>
+ *       <span class="mm-day-dot">15</span></div>
  *     …
  *   </div>
  */
@@ -643,63 +659,62 @@ header {
 }
 .mm-day-label {
   font-family: 'Barlow', sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--mm-text-tertiary);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mm-text-secondary);
   line-height: 1;
 }
 .mm-day-dot {
-  width: 22px;
-  height: 22px;
+  width: 100%;
+  max-width: 38px;            /* shrinks with its column on a 320px phone */
+  aspect-ratio: 1;
   border-radius: 50%;
-  border: 1.5px solid var(--mm-line);
+  background: var(--mm-surface);
+  color: var(--mm-text-secondary);
+  font-family: 'Barlow', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
 }
-/* Completed — filled accent + a drawn check (shape, not just colour). */
-.mm-day.is-done .mm-day-dot {
-  background: var(--mm-accent);
-  border-color: var(--mm-accent);
-}
+/* Completed: quiet green fill + a drawn check (shape, not just colour). */
+.mm-day.is-done .mm-day-dot { background: var(--mm-success-soft); }
 .mm-day.is-done .mm-day-dot::after {
   content: '';
-  width: 4px;
-  height: 8px;
-  margin-top: -2px;
-  border: solid var(--mm-accent-contrast);
+  width: 6px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid var(--mm-success);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-/* Today — a DETACHED outer ring, plus a brighter label. Deliberately drawn
-   outside the dot rather than as a thicker border: when today is also a
-   completed day the dot is filled with the accent, and an accent border would
-   vanish into that fill, losing the "today" meaning entirely. The gap ring
-   survives both states, so completed-and-today reads as check + ring. */
-/* Today, NOT completed — a single accent outline at the normal dot size. No
-   outer ring: on device, an outer ring plus an outlined dot read as two
-   concentric circles and drew more attention than the primary CTA. */
-.mm-day.is-today .mm-day-dot { border-color: var(--mm-accent); }
-.mm-day.is-today .mm-day-label { color: var(--mm-text); }
-
-/* Today AND completed — the ONLY state that uses the outer ring. The fill and
-   check already say "completed", so the ring is doing one job: adding "and it
-   is today". The 2px background-coloured gap keeps it reading as a deliberate
-   second ring rather than a thick border. */
-.mm-day.is-today.is-done .mm-day-dot {
-  box-shadow: 0 0 0 2px var(--mm-bg), 0 0 0 4px var(--mm-accent);
+/* Today, not completed: one solid light circle with the date in it. */
+.mm-day.is-today .mm-day-dot {
+  background: var(--mm-text);
+  color: var(--mm-bg);
 }
-/* Days outside the tracked range read as inactive without implying failure. */
-.mm-day.is-future .mm-day-dot { opacity: 0.45; }
+.mm-day.is-today .mm-day-label { color: var(--mm-text); font-weight: 700; }
+
+/* Today AND completed: the ONLY state that draws a ring. The fill and check say
+   "completed", so the light ring does one job: adding "and it is today". The
+   background-coloured gap keeps it a deliberate ring, not a thick border. */
+.mm-day.is-today.is-done .mm-day-dot {
+  background: var(--mm-success-soft);
+  box-shadow: 0 0 0 2px var(--mm-bg), 0 0 0 4px var(--mm-text);
+}
+/* A check that arrives while the screen is open pops once. The page adds
+   .is-new only to days that BECAME completed, never on an ordinary load. */
+.mm-day.is-new .mm-day-dot { animation: mm-pop 0.42s cubic-bezier(0.34, 1.5, 0.64, 1); }
+@keyframes mm-pop { from { scale: 0.6; } to { scale: 1; } }
 
 /* ── .mm-insight ────────────────────────────────────────────────────────────
  * The Coach Insight surface — the seat the AI Coach will occupy. One label,
  * one concise line, one optional action. It is NOT a chat container.
  *
- * Default treatment is the ACCENT edge. Warning/danger modifiers exist for
+ * Default treatment is the ACCENT icon. Warning/danger modifiers exist for
  * genuinely semantic insights only; routine coaching nudges must not be
  * dressed as errors.
  *
@@ -711,32 +726,31 @@ header {
 .mm-insight {
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 13px 18px;
   background: var(--mm-surface-raised);
   border: 1px solid var(--mm-line);
-  border-left: 2px solid var(--mm-accent);
-  border-radius: 12px;
+  border-radius: 20px;
 }
-.mm-insight--warning { border-left-color: var(--mm-warning); }
-.mm-insight--danger  { border-left-color: var(--mm-danger); }
-.mm-insight--success { border-left-color: var(--mm-success); }
-.mm-insight-icon { color: var(--mm-accent); flex-shrink: 0; margin-top: 1px; line-height: 0; }
+/* The ICON carries the severity. A coloured edge on one side of a fully rounded
+   card reads as a rendering fault, so the border stays neutral. */
+.mm-insight--warning { border-color: color-mix(in srgb, var(--mm-warning) 45%, var(--mm-line)); }
+.mm-insight--danger { border-color: color-mix(in srgb, var(--mm-danger) 45%, var(--mm-line)); }
+.mm-insight--success { border-color: color-mix(in srgb, var(--mm-success) 45%, var(--mm-line)); }
+.mm-insight-icon { color: var(--mm-accent-bright); flex-shrink: 0; margin-top: 1px; line-height: 0; }
 .mm-insight--warning .mm-insight-icon { color: var(--mm-warning); }
 .mm-insight--danger  .mm-insight-icon { color: var(--mm-danger); }
 .mm-insight--success .mm-insight-icon { color: var(--mm-success); }
 .mm-insight-body { min-width: 0; }
 .mm-insight-label {
   font-family: 'Barlow', sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--mm-text-tertiary);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mm-text-secondary);
 }
 .mm-insight-text {
   font-family: 'Barlow', sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--mm-text);
   margin: 2px 0 0;
@@ -753,12 +767,12 @@ header {
      The card's remaining height is the 44px target itself, which stays. */
   margin: 0 0 -12px;
   font-family: 'Barlow', sans-serif;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--mm-accent);
+  color: var(--mm-text);
   text-decoration: none;
 }
-.mm-insight-action::after { content: '›'; font-size: 15px; line-height: 1; }
+.mm-insight-action::after { content: '›'; font-size: 16px; line-height: 1; color: var(--mm-text-tertiary); }
 .mm-insight-action:focus-visible {
   outline: 2px solid var(--mm-accent);
   outline-offset: 2px;
@@ -783,7 +797,7 @@ header {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--mm-surface-raised);
   border: 1px solid var(--mm-line);
 }
@@ -794,8 +808,9 @@ header {
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: radial-gradient(120% 90% at 100% 0%,
-    var(--mm-accent-soft) 0%, transparent 62%);
+  background:
+    radial-gradient(75% 85% at 100% 45%, var(--mm-accent-soft) 0%, transparent 100%),
+    radial-gradient(45% 55% at 100% 45%, var(--mm-accent-soft) 0%, transparent 100%);
 }
 .mm-hero-media {
   position: absolute;
@@ -834,21 +849,22 @@ header {
   /* Vertical padding is tighter than horizontal on purpose: the card is the
      tallest thing on Home, so the space it can give back is vertical. The 20px
      side padding is untouched — narrowing it would change the card's shape. */
-  padding: 16px 20px;
+  padding: 18px 20px;
   max-width: 74%;            /* copy never runs under the image */
 }
 .mm-hero:not(:has(.mm-hero-media)) .mm-hero-body { max-width: 100%; }
 .mm-hero-eyebrow {
   font-family: 'Barlow', sans-serif;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 2px;
+  letter-spacing: 1.4px;
   text-transform: uppercase;
-  color: var(--mm-accent);
+  color: var(--mm-text-secondary);
 }
 .mm-hero-title {
   font-family: 'Bebas Neue', sans-serif;
   font-size: clamp(34px, 9vw, 46px);
+  font-weight: 400;          /* Bebas has one weight; bold would be synthesised */
   line-height: 1.02;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -860,33 +876,55 @@ header {
 }
 .mm-hero-meta {
   font-family: 'Barlow', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
   color: var(--mm-text-secondary);
   margin-top: 4px;
 }
 .mm-hero-cta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;          /* button dimensions are unchanged */
-  /* A 48px filled slab separates itself from the copy by its own weight, so it
-     needed less clear space above it than a text element would. */
-  margin-top: 10px;
-  padding: 12px 26px;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  box-sizing: border-box;
+  margin-top: 18px;
+  padding: 12px 24px;
   border: none;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--mm-accent);
+  /* A light-from-above finish made from the accent itself, so it follows a
+     changed theme. Engines without color-mix() keep the flat fill above. */
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--mm-accent) 94%, var(--mm-white)) 0%, var(--mm-accent) 100%);
   color: var(--mm-accent-contrast);
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 19px;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
+  font-family: 'Barlow', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
   text-decoration: none;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: filter 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.mm-hero-cta:hover { opacity: 0.88; }
+/* The arrow is the shell's, so a label set by script never has to carry it.
+   It leans forward while the button is held. */
+.mm-hero-cta::after {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--mm-icon-arrow) center / contain no-repeat;
+  mask: var(--mm-icon-arrow) center / contain no-repeat;
+  transition: translate 0.3s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.mm-hero-cta:active { filter: brightness(0.92); }
+.mm-hero-cta:active::after { translate: 4px 0; }
+@media (hover: hover) {
+  .mm-hero-cta:hover { filter: brightness(1.08); }
+  .mm-hero-cta:hover:active { filter: brightness(0.92); }
+}
 .mm-hero-cta:focus-visible {
   outline: 2px solid var(--mm-accent-contrast);
   outline-offset: 3px;
@@ -897,6 +935,105 @@ header {
   .mm-hero-media { width: 52%; }
 }
 
+/* ── .mm-card ───────────────────────────────────────────────────────────────
+ * A tappable summary card: a title that opens the full page, one optional quick
+ * action, then the content. The title link stretches over the whole card, so
+ * the card is one large target while the quick action stays a separate control.
+ * Neither link is ever nested in the other.
+ *
+ *   <section class="mm-card" aria-labelledby="t">
+ *     <div class="mm-card-head">
+ *       <h2 class="mm-card-title" id="t"><a class="mm-card-link" href="…">Nutrition</a></h2>
+ *       <a class="mm-pill" href="…">Log food</a>
+ *     </div>
+ *     …content…
+ *   </section>
+ */
+.mm-card {
+  position: relative;
+  padding: 16px 18px 18px;
+  background: var(--mm-surface-raised);
+  border: 1px solid var(--mm-line);
+  border-radius: 20px;
+  transition: border-color 0.2s ease;
+}
+.mm-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mm-card-title {
+  margin: 0;
+  font-family: 'Barlow', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mm-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mm-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mm-card-link::before { content: ''; position: absolute; inset: 0; border-radius: 20px; }
+.mm-card-link::after {
+  content: '';
+  width: 17px;
+  height: 17px;
+  background: var(--mm-text-tertiary);
+  -webkit-mask: var(--mm-icon-chevron) center / contain no-repeat;
+  mask: var(--mm-icon-chevron) center / contain no-repeat;
+}
+/* The ring is drawn by the stretched layer, so it outlines the whole card. */
+.mm-card-link:focus-visible { outline: none; }
+.mm-card-link:focus-visible::before { outline: 2px solid var(--mm-accent); outline-offset: 3px; }
+@media (hover: hover) {
+  .mm-card:has(.mm-card-link:hover) { border-color: var(--mm-line-strong); }
+}
+
+/* ── .mm-pill ───────────────────────────────────────────────────────────────
+ * The quiet "add something" button. 38px to look at, 46px to touch: the ::after
+ * extends the target past the visible shape. */
+.mm-pill {
+  position: relative;
+  z-index: 1;                 /* above the card's stretched link */
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 15px 0 12px;
+  border: none;
+  border-radius: 19px;
+  background: var(--mm-surface-high);
+  color: var(--mm-text);
+  font-family: 'Barlow', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mm-pill::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  -webkit-mask: var(--mm-icon-plus) center / contain no-repeat;
+  mask: var(--mm-icon-plus) center / contain no-repeat;
+}
+.mm-pill::after { content: ''; position: absolute; inset: -4px; }
+.mm-pill:active { background: var(--mm-line-strong); }
+.mm-pill:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .mm-pill:hover { background: var(--mm-line-strong); }
+}
+
 /* ── Reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .mm-nav-item,
@@ -904,9 +1041,17 @@ header {
   .mm-nav-glyph,
   .mm-skip-link,
   .mm-meter-fill,
-  .mm-hero-cta {
+  .mm-hero-cta,
+  .mm-hero-cta::after,
+  .mm-card,
+  .mm-pill {
     transition: none;
   }
+  .mm-day.is-new .mm-day-dot { animation: none; }
+  .mm-hero-cta:active::after { translate: none; }
+  /* mm-press.js stands down here, so a held button dims instead of moving. */
+  button:active, [role="button"]:active, .mm-hero-cta:active, .mm-pill:active,
+  .mm-card-link:active { opacity: 0.75; }
   /* The press feedback itself is KEPT — it is the acknowledgement that a tap
      registered, not decoration — but it stops being an animation. */
   .mm-nav-item:active .mm-nav-glyph { transform: none; }

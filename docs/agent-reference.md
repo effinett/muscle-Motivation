@@ -102,6 +102,7 @@ global and in Node via a guarded `module.exports`, and is covered by its own `<m
 | `personalization-core.js` (4.3.7) | "What did we build for this person?" | Derived, not generated — no AI. Computes **no** nutrition math (reads stored targets). Lexicographic ranking, stable reason codes. Recommendation ≠ access ≠ enrolment; nothing writes. No personalization table. |
 | `analytics-core.js` (4.3.7G) | Onboarding funnel only | No user id, no profile data, by construction. `funnel_events` is write-only from browsers. Adding an event means changing the client allowlist **and** the RLS check. Never awaited; never breaks the product. Not a general analytics platform. |
 | `workout-duration.js` (4.3.9G) | Workout length: estimate and build a session toward 30/45/60/90 min | Essentials are never cut or taken below their minimum sets, and keep full rest; a kept exercise changes only `sets`; added work comes only from the session's `length_plan`; a Train choice applies to one session and never writes `profiles.workout_minutes`; no plan → the session is unchanged. The detailed estimate (reps, both sides, setup) is opt-in per plan (`durationModel: 'detailed'`); without it the estimate is unchanged. |
+| `mm-press.js` (Home 2.0) | Press feedback for every button | Browser UI module with pure exported parts. Watches only: passive listeners, never prevents or delays a tap. The touched point always stays inside the shrunk button. Animates `scale`, never `transform`. Stands down for reduced motion. |
 | `metrics.js`, `snapshot.js`, `weight.js`, `progression.js`, `schedules.js`, `workout-history.js` | Dashboard, weight trend, progressive overload, workout support | `progression.js` spec: `docs/progression-spec.md`; `analyze()` keeps exact parity when metadata is omitted. |
 
 Roadmap authority and deferrals (§§11–12) live in [AGENTS.md](../AGENTS.md#11-roadmap)
@@ -156,18 +157,41 @@ Premium · Athletic · Clean · Masculine · Minimal · Motivating
 ### Typography
 | Font | Usage |
 |---|---|
-| **Bebas Neue** | Hero headlines, section titles, program titles, big numbers, CTAs (20px+) |
-| **Barlow** | Paragraphs, forms, body copy, small labels/eyebrows/section tags (under 14px use Barlow 700 uppercase + letter-spacing, not Bebas Neue) |
+| **Bebas Neue** | Page and hero titles, program titles, big numbers (20px+) |
+| **Barlow** | Everything else: section and card titles, buttons, paragraphs, forms, labels |
+
+**2.0 direction (owner-approved 2026-12-28).** Home follows it now. Progress, Nutrition and Active
+Workout keep their earlier treatment (Bebas section titles, uppercase labels and buttons) until each
+is redesigned, so do not restyle them piecemeal. On a 2.0 page, section titles, labels and buttons
+use sentence case. Uppercase stays for Bebas titles and the single eyebrow in the hero card.
 
 **Do NOT use Orbitron** — it reads sci-fi/gaming and contradicts the brand feel.
 
 ### Buttons
-- **Primary:** Deep red background · white text · bold uppercase · slight hover effect
-- **Secondary:** Transparent/dark surface · white text · gray border
-- **CTA examples:** START NOW · VIEW PROGRAMS · LOG WORKOUT · UPDATE PROGRESS · ASK AI COACH
+- **Primary (2.0):** `.mm-hero-cta`. Deep red, white Barlow 700 in sentence case, full width of its
+  card, 54px tall. One per screen.
+- **Quick add (2.0):** `.mm-pill`. Quiet dark pill with a plus, for logging actions.
+- **Pages not yet on 2.0:** primary is deep red, white, bold uppercase; secondary is a dark surface
+  with a gray border.
+- **CTA examples:** Start workout · View programs · Log weight · Ask Coach
+
+### Color roles
+- Red is for actions, the selected tab and brand emphasis. `--mm-accent` fills buttons;
+  `--mm-accent-bright` is for small icons on dark and never fills.
+- Green is for progress: bars, completed days and trend lines. Amber marks a genuine over-target
+  state and always comes with words.
+
+### Motion
+- `mm-press.js` gives every button on the app pages the same slight press and soft release. New pages
+  link it; they do not add their own press effect. `data-mm-press` opts another element in and
+  `data-mm-no-press` opts one out.
+- Motion explains a change (a bar growing, a check arriving). It never delays logging, saving or a
+  timer, and nothing loops.
+- Under reduced motion nothing moves. A pressed button dims instead.
 
 ### Cards
 - Dark surface · subtle border · 16–24px padding · 12–20px border radius · clear title · one main action
+- 2.0 summary cards use `.mm-card`: the whole card opens the full page, with one optional `.mm-pill`
 
 ### Layout
 - Big bold headings · strong spacing · clean cards · rounded corners · subtle borders · simple icons · clear CTAs
@@ -464,13 +488,14 @@ roadmap 4.5.9).
 
 ### Dashboard Displays
 
-**Current (`Live`, Phase 4.3.4 — the approved default):** Today's Plan · weekly training progress ·
-**Calories + Protein** nutrition snapshot · Coach Insight · progress snapshot (weight + trend) ·
-Home / Train / Nutrition / Progress bottom navigation.
+**Current (owner-approved 2.0 direction, 2026-12-28):** Today and date · today's workout · this week ·
+nutrition (calories eaten, target and remaining, plus **Protein, Carbs and Fat**) with Log food ·
+Coach Insight · body weight (value, change, trend line) with Log weight · initials button to Profile ·
+Home / Train / Nutrition / Progress bottom navigation. Workout length and exercise count are not shown
+because Home does not load them; adding them belongs with the training redesign.
 
 **Not on Home today:** Steps · Water · Sleep · Streak. Habit metrics are deferred to roadmap **5.2**
-and remain secondary to the core "what do I do today?" experience. Carbs and Fat are optional
-customization at roadmap **4.9.3**; Calories + Protein stays the default. Coach access arrives with
+and remain secondary to the core "what do I do today?" experience. Coach access arrives with
 roadmap **4.4** (the `app-nav.js` registry already reserves the destination).
 
 ## 20. Data model

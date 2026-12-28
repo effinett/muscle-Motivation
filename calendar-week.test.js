@@ -222,7 +222,7 @@ test('model: the metric and the day strip come from the same structure', () => {
   assert.strictEqual(w.hasData, true);
   assert.strictEqual(w.completed, 3);
   assert.strictEqual(w.planned, 4);
-  assert.strictEqual(w.label, '3 / 4 workouts');
+  assert.strictEqual(w.label, '3 of 4 workouts');
   assert.strictEqual(w.days.length, 7, 'the strip is available to render');
   // The number the user reads must equal the ticks they can count.
   assert.strictEqual(w.days.filter((d) => d.completed).length, w.completed);

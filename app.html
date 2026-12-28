@@ -56,16 +56,26 @@
     }
 
     /* Header — header / .header-logo live in app-shell.css.
-       The avatar is the ONLY Profile entry point; Profile has no Home content. */
+       The initials button is the ONLY Profile entry point; Profile has no Home
+       content. 40px to look at, 48px to touch (the ::after extends it). */
     .header-profile {
+      position: relative;
       display: inline-flex; align-items: center; justify-content: center;
-      width: 44px; height: 44px; margin-right: -10px;
-      color: var(--mm-text-secondary); text-decoration: none;
+      width: 40px; height: 40px;
+      background: var(--mm-surface-high);
+      border: 1px solid var(--mm-line-strong);
+      color: var(--mm-text); text-decoration: none;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.3px;
       border-radius: 50%;
-      transition: color 0.2s, background 0.2s;
+      transition: background 0.2s;
+      -webkit-tap-highlight-color: transparent;
     }
-    .header-profile:hover { color: var(--mm-text); background: var(--mm-surface); }
+    .header-profile::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+    .header-profile:hover { background: var(--mm-line-strong); }
     .header-profile:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+    /* Home shows the full wordmark on phones; other pages keep the mark alone. */
+    #appContent .header-logo { gap: 8px; }
+    #appContent .header-logo span { display: inline; letter-spacing: 1.2px; font-size: 20px; }
 
     /* Bottom padding = the page's own breathing room + the shared app-shell
        clearance (nav height + home indicator). See app-shell.css. */
@@ -74,320 +84,159 @@
       padding: 24px 16px calc(24px + var(--mm-bottom-clearance, 0px));
     }
 
-    /* ── Open rows ──────────────────────────────────────────────────────
-       A tappable block with NO container: the background is the layout
-       surface. This is what replaces the old bordered cards, so This Week
-       and Nutrition stop competing with the hero for visual weight. */
+    /* ── Page title + date ─────────────────────────────────────────────── */
+    .home-top {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 12px; margin-bottom: 12px;
+    }
+    .home-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 48px; font-weight: 400; line-height: 1; letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .home-date { font-size: 15px; font-weight: 500; color: var(--mm-text-secondary); white-space: nowrap; }
+
+    /* ── This week ─────────────────────────────────────────────────────────
+       The one open row: the background is its surface, so the day strip reads
+       as a rest between the hero and the summary cards. */
     .home-row {
       display: block;
-      padding: 2px 0 4px;
+      padding: 4px 0;
       text-decoration: none;
       color: inherit;
-      border-radius: 10px;
+      border-radius: 12px;
+      transition: opacity 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
     }
+    .home-row:active { opacity: 0.7; }
     .home-row:focus-visible {
       outline: 2px solid var(--mm-accent);
       outline-offset: 4px;
     }
-    @media (hover: hover) {
-      .home-row:hover .mm-meter { background: var(--mm-line); }
-    }
-    .home-row:active { opacity: 0.75; }
 
-    /* Label + value pair sitting above a meter.
-       Spacing is deliberately asymmetric: a label sits CLOSE to the bar it
-       describes (5px) and the two metric groups sit further apart (10px), so
-       the pairing is read by proximity rather than by a divider. Tightened
-       from 7/14 — the section was ~11% taller than it needed to be without
-       either bar gaining legibility. */
-    .home-metric {
+    /* Everything after the week strip is one stack with one gap. */
+    .home-cards { display: grid; gap: 14px; margin-top: 20px; }
+
+    /* ── Nutrition card ────────────────────────────────────────────────── */
+    .home-cal {
       display: flex; align-items: baseline; justify-content: space-between;
-      gap: 12px; margin: 0 0 5px;
+      flex-wrap: wrap; gap: 2px 12px; margin-top: 6px;
     }
-    .home-metric + .mm-meter { margin-bottom: 10px; }
-    /* The day strip is the one block whose contents are ROUND, so the space
-       under it reads larger than the same measurement under a flat element —
-       the section gap after it looked bigger than every other one despite
-       being identical. Trimmed optically so the rhythm matches; Nutrition is
-       still clearly its own section, and no other gap is affected (the
-       nutrition row is followed by its Log food action, not by a section
-       header).
-       Sized on device rather than by arithmetic: at 14px (18px total) training
-       and nutrition began reading as one group, so the correction is smaller
-       than it first looked. 22px puts the total at 26px — clearly two sections
-       again, still short of the uncorrected 30px, and well above the 10px a
-       section label sits above its own content. */
-    .home-row + .mm-section { margin-top: 22px; }
-
-    .home-metric-label {
-      font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
-      text-transform: uppercase; color: var(--mm-text-tertiary);
-    }
-    .home-metric-value {
-      font-size: 14px; font-weight: 600; color: var(--mm-text);
-      white-space: nowrap;
-    }
-    .home-metric-value .sub { color: var(--mm-text-tertiary); font-weight: 600; }
-    /* Calories is the metric checked most often, and at 14px Barlow it read
-       SMALLER than "0 / 3 WORKOUTS" and "213 LB" — inverting its priority.
-       It now borrows the existing section-value scale (Bebas 20px) so it sits
-       level with its siblings, while protein stays deliberately secondary.
-       Nowhere near the old 42px treatment, and still well below the hero. */
-    .home-metric-value.is-lead {
+    .home-cal-value {
       font-family: 'Bebas Neue', sans-serif;
-      font-size: 22px; font-weight: 400; letter-spacing: 0.5px; line-height: 1;
+      font-size: 36px; line-height: 1.05; letter-spacing: 0.3px; color: var(--mm-text);
     }
-    .home-metric-value.is-lead .sub {
-      font-family: 'Barlow', sans-serif; font-size: 13px; font-weight: 600;
+    .home-cal-value .sub {
+      font-family: 'Barlow', sans-serif; font-size: 16px; font-weight: 500;
+      letter-spacing: 0; color: var(--mm-text-secondary);
     }
+    .home-cal-left { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); }
+    /* Over target is the one semantic state here, and the words say it too. */
+    .home-cal-left.is-over { color: var(--mm-warning); font-weight: 600; }
+    .home-macros {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px; margin-top: 12px;
+    }
+    .home-metric-label { font-size: 15px; font-weight: 500; color: var(--mm-text-secondary); }
+    .home-metric-value {
+      font-size: 15px; font-weight: 700; color: var(--mm-text);
+      margin: 2px 0 8px;
+    }
+    .home-metric-value .sub { color: var(--mm-text-secondary); font-weight: 500; white-space: nowrap; }
 
-    /* Quiet inline action — used for "Choose another workout" and "Log weight".
-       Text-weight, never a button slab, but still a real 44px target. */
+    /* ── Body weight card ──────────────────────────────────────────────── */
+    .home-progress {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-top: 6px;
+    }
+    .home-weightstack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .home-weight {
+      font-size: 26px; font-weight: 700; line-height: 1.1;
+      color: var(--mm-text); white-space: nowrap;
+    }
+    .home-weight .unit { font-size: 17px; font-weight: 500; color: var(--mm-text-secondary); }
+    /* Deliberately NOT coloured by direction. Losing weight is not universally
+       good and gaining is not universally bad; it depends on whether the user is
+       cutting, maintaining or bulking, and nothing here knows that. The arrow
+       and words carry direction. (weight.js: "Neutral by design".) */
+    .home-trend {
+      font-size: 14px; font-weight: 600; color: var(--mm-text-secondary);
+    }
+    .home-trend:empty { display: none; }
+    .home-trend .muted { font-weight: 500; }
+    /* The line shares the Progress chart's category colour. It is decoration:
+       the change beside it already says the same thing in words. */
+    .home-spark { flex: 1 1 0; min-width: 72px; max-width: 128px; color: var(--mm-trend); line-height: 0; }
+    .home-spark svg { width: 100%; height: auto; }
+
+    /* Quiet inline action: "Choose a different workout", "Discard". Text weight,
+       never a button slab, but still a real 44px target. */
     .home-action {
       display: inline-flex; align-items: center; gap: 5px;
       min-height: 44px;
       background: none; border: none; padding: 0;
       font-family: 'Barlow', sans-serif;
-      font-size: 13px; font-weight: 600;
+      font-size: 15px; font-weight: 500;
       color: var(--mm-text-secondary);
       text-decoration: none; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
-    .home-action::after { content: '›'; font-size: 16px; line-height: 1; color: var(--mm-text-tertiary); }
+    .home-action::after { content: '›'; font-size: 17px; line-height: 1; color: var(--mm-text-tertiary); }
     .home-action:hover { color: var(--mm-text); }
     .home-action:focus-visible {
       outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: 6px;
     }
+    /* Inside the hero it sits centred under the full-width CTA. `fit-content`
+       keeps the 44px box from becoming an invisible full-width target, and the
+       negative margin absorbs that box's own dead space. */
+    .home-action--hero {
+      display: flex; width: fit-content; margin: 4px auto -12px;
+    }
+    /* No CTA above it (workout complete): line up with the title instead. */
+    .mm-hero-cta[hidden] + .home-action--hero { margin-left: 0; }
 
     /* Hero state dot — the text beside it always says the same thing, so the
        colour is emphasis only, never the sole carrier of meaning. */
     .mm-hero-meta.is-done::before,
     .mm-hero-meta.is-live::before {
       content: ''; display: inline-block;
-      width: 7px; height: 7px; border-radius: 50%;
-      margin-right: 7px; vertical-align: middle;
+      width: 8px; height: 8px; border-radius: 50%;
+      margin-right: 8px; vertical-align: middle;
     }
     .mm-hero-meta.is-done::before { background: var(--mm-success); }
     .mm-hero-meta.is-live::before { background: var(--mm-accent); }
-
-    /* ── Logging actions ────────────────────────────────────────────────
-       A second, deliberately different action language. Home is both a status
-       screen and a launch point, and those are different jobs: a chevron says
-       "go somewhere and look", a plus says "add something". Navigation stays
-       sentence-case + `›` (.home-action); creation is uppercase + `+`.
-
-       Distinguished by CASE and the glyph rather than by size or fill, so it
-       reads as a peer of the navigation actions and never as a second CTA
-       competing with START WORKOUT. Only the `+` carries the accent. */
-    .home-log {
-      display: inline-flex; align-items: center; gap: 6px;
-      min-height: 44px;
-      background: none; border: none; padding: 0;
-      font-family: 'Barlow', sans-serif;
-      font-size: 11px; font-weight: 700;
-      letter-spacing: 1.5px; text-transform: uppercase;
-      color: var(--mm-text);
-      text-decoration: none; cursor: pointer;
-    }
-    .home-log::before {
-      content: '+';
-      font-size: 15px; font-weight: 700; line-height: 1;
-      color: var(--mm-accent);
-    }
-    .home-log:hover { color: var(--mm-text); }
-    .home-log:hover::before { opacity: 0.85; }
-    .home-log:focus-visible {
-      outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: 6px;
-    }
-
-    /* A row of related actions, left-aligned to the content grid and separated
-       by a controlled gap — never pushed to opposite screen edges, which made
-       a pair that belongs together read as two unrelated links. Wraps rather
-       than cramping on a narrow phone. Used by both logging surfaces, so
-       Log food and Log weight start on the same line of the grid. */
-    .home-actions {
-      display: flex; align-items: center; flex-wrap: wrap;
-      gap: 4px 18px;
-    }
-    /* The 44px boxes carry ~15px of their own dead space, which is most of the
-       separation; this is the remainder needed to keep Coach Insight on the
-       same section rhythm as every other transition. */
-    .home-actions + .mm-insight { margin-top: 12px; }
-
-    /* The alternate-workout path, inside the hero beneath the primary CTA.
-       Standing alone under the card it read as a second, competing action; here
-       it is plainly subordinate to START WORKOUT — same quiet text weight, one
-       level down. `display: flex` puts it on its own line after the inline-flex
-       CTA, and `fit-content` stops the 44px box from spanning the whole card
-       and becoming an invisible full-width target. The negative bottom margin
-       absorbs the box's own dead space so the card keeps its optical padding;
-       the tap target itself is untouched.
-
-       It is deliberately quieter than the other .home-action instances (Quick
-       log, Log weight). Those sit alone on the background where they are the
-       only thing to act on; this one sits directly under a filled primary CTA,
-       and at the shared 13px treatment it read as that button's peer.
-
-       The demotion is SIZE, not contrast. Dropping it to --mm-text-tertiary as
-       well took it to 4.8:1 on the card, which measured fine but read as
-       disabled on device — a secondary action has to look reachable. It keeps
-       the standard --mm-text-secondary (8.9:1) and stays subordinate through
-       type alone: 12px Barlow against a 19px Bebas slab on the theme accent.
-       The 44px target, position, spacing and chevron are untouched.
-
-       Scoped to a VISIBLE CTA on purpose. In the completed state ("Train
-       again") the CTA is hidden and this is the card's only action, so it keeps
-       the full-size treatment instead of being shrunk for a competition that
-       is not happening. `:not([hidden])` is required — the hidden CTA is still
-       an adjacent sibling in the DOM, so the bare `+` selector would match. */
-    .home-action--hero {
-      display: flex; width: fit-content; margin: 0 0 -18px;
-    }
-    .mm-hero-cta:not([hidden]) + .home-action--hero {
-      font-size: 12px; color: var(--mm-text-secondary);
-    }
-    .mm-hero-cta:not([hidden]) + .home-action--hero::after { font-size: 14px; }
 
     /* Phase 4.3.7 — the personalized recommendation line inside the hero.
        A quiet footnote under the actions, separated by a hairline so it reads
        as context rather than a third competing CTA. It wraps freely: at 320px
        a program name plus its reason will not fit on one line, and clipping an
-       explanation is worse than letting it run to two. The `.home-action--hero`
-       negative bottom margin above has to be cleared when this line follows it,
-       or the rule would pull the divider up over the button. */
+       explanation is worse than letting it run to two. */
     .mm-hero-rec {
-      margin: 0;
-      padding-top: 12px;
+      margin: 18px 0 0;
+      padding-top: 8px;
       border-top: 1px solid var(--mm-line-subtle);
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.5;
       color: var(--mm-text-secondary);
     }
-    .home-action--hero:not([hidden]) + .mm-hero-rec { margin-top: 22px; }
     .mm-hero-rec-label { margin-right: 4px; }
     .mm-hero-rec-link {
       color: var(--mm-text);
       font-weight: 600;
-      text-decoration: none;
-      border-bottom: 1px solid var(--mm-accent);
-      /* A 13px inline link is far below a 44px touch target. Measured in
-         production at 32.5px with padding alone, so the height is asserted
-         directly rather than approximated: inline-flex gives the anchor a real
-         box, min-height sets the target, and align-items keeps the text
-         optically centred in it. Verified at 320/390/430px content widths. */
+      text-decoration: underline;
+      text-decoration-color: var(--mm-accent);
+      text-underline-offset: 4px;
+      /* A 14px inline link is far below a 44px touch target, so the height is
+         asserted directly: inline-flex gives the anchor a real box, min-height
+         sets the target, and align-items keeps the text centred in it. */
       display: inline-flex;
       align-items: center;
       min-height: 44px;
     }
-    .mm-hero-rec-link:hover { color: var(--mm-accent); }
-
-    /* Weight is a compact snapshot, still open on the background — never a
-       card. Two columns: the reading on the left, the sparkline balancing the
-       right, with the logging action beneath. Centred against each other so a
-       one-line stack (no change yet) still sits level with the line.
-
-       If the two ever cannot share a line — a very large text size, a longer
-       change string — the SPARKLINE wraps below rather than the reading being
-       squeezed: it is the supporting element, so it is the one that gives way.
-       Nothing overflows and no text collides. */
-    /* Top-aligned, not centred. Centring the whole left column against the
-       chart made its three lines read as one three-line stack; aligning the
-       METRIC to the top of the chart lets the action fall away below it, which
-       is the hierarchy the section actually has. */
-    .home-progress {
-      display: flex; align-items: flex-start; flex-wrap: wrap;
-      gap: 8px 14px; margin-top: 2px;
-    }
-    /* The reading column: weight, its change, and the action on it. All three
-       sit beside the chart, which is why Log weight lives here rather than in
-       its own row — it still begins on the same content-grid line as Log food,
-       so the two quick-log actions stay a matched pair. The column is sized by
-       its content so the chart takes whatever is left. */
-    .home-weightstack {
-      display: flex; flex-direction: column; align-items: flex-start;
-      gap: 3px; flex: 0 0 auto;
-    }
-    /* The weight and its change are the METRIC; Log weight is an ACTION on it,
-       not a third line of data. It gets deliberate clear space so the group
-       above it reads as one thing and the action reads as its own. The bottom
-       margin still absorbs the 44px box's trailing dead space, so the target is
-       untouched and the column does not grow past the chart. */
-    .home-weightstack .home-log { margin: 6px 0 -10px; }
-    .home-weight {
-      font-family: 'Bebas Neue', sans-serif;
-      font-size: 24px; letter-spacing: 0.5px; line-height: 1;
-      color: var(--mm-text); white-space: nowrap;
-    }
-    /* Deliberately NOT coloured by direction. Losing weight is not universally
-       good and gaining is not universally bad — it depends on whether the user
-       is cutting, maintaining or bulking, and nothing here knows that. Green/
-       amber would be a judgement the data cannot support, so the change stays
-       neutral and the arrow carries the direction. (weight.js says the same of
-       wlDeltaHTML: "Neutral by design".)
-
-       It sits directly under the weight, inside the same stack: the two are one
-       status statement — "this is your weight, this is how it moved" — and it
-       is the accessible, explicit account of direction that the sparkline is
-       never allowed to replace. */
-    .home-trend {
-      font-size: 13px; font-weight: 600; color: var(--mm-text-secondary);
-      white-space: nowrap;
-    }
-    /* No trend yet — collapse entirely so nothing marks where one would go. */
-    .home-trend:empty { display: none; }
-    .home-trend .muted { color: var(--mm-text-tertiary); font-weight: 600; }
-
-    /* Mini weight-trend widget — a small preview of the full Trend chart, and
-       the control that opens it.
-
-       On its own the line read as a stray mark floating in empty space. The
-       container is what fixes that, and it is deliberately the SAME object as
-       the Progress page's .chart-card at a smaller size: same raised surface,
-       same hairline border, same radius family. Seeing it here and then seeing
-       the full chart there should feel like one thing, zoomed.
-
-       It carries no axes, ticks, dates, grid, legend or heading — those belong
-       to the full chart. The line is the only content, with enough padding that
-       it never touches the edges. Colour is the theme token via currentColor,
-       so a future user accent flows through.
-
-       Sized to BALANCE the reading, never to compete with it: it takes the
-       space left over on the right, is capped so it cannot grow on a wide
-       screen, and 211 LB remains the largest thing in the section. */
-    .home-trendcard {
-      display: block;
-      /* Takes the width the reading column leaves, so the two together fill the
-         row without either being pinned to a magic number. Basis 0, not auto:
-         the SVG's own intrinsic width would otherwise claim the whole row and
-         push itself onto a second line. */
-      flex: 1 1 0;
-      /* Capped a little tighter than the row would allow. On a large phone the
-         chart was taking enough width to out-weigh 211 LB; pulling the ceiling
-         in gives the reading room to lead without touching the chart's height,
-         labels or geometry. Narrow phones are already below this cap, so they
-         keep every pixel they have — label legibility comes first there. */
-      min-width: 150px; max-width: 262px;
-      margin-left: auto;
-      padding: 2px 4px;
-      background: var(--mm-surface-raised);
-      border: 1px solid var(--mm-line);
-      border-radius: 10px;
-      color: var(--mm-trend);
-      text-decoration: none;
-      transition: border-color 0.2s;
-    }
-    @media (hover: hover) {
-      .home-trendcard:hover { border-color: var(--mm-line-strong); }
-    }
-    .home-trendcard:active { opacity: 0.8; }
-    .home-trendcard:focus-visible {
-      outline: 2px solid var(--mm-accent); outline-offset: 3px;
-    }
-    /* wlChartSVG sizes itself to the container width and keeps its own aspect,
-       so the card's height follows the chart rather than being declared twice. */
-    .home-trendcard svg { display: block; }
+    .mm-hero-rec-link:hover { text-decoration-color: currentColor; }
 
     /* Quiet empty states — never a card, never a paragraph. */
-    .home-empty { font-size: 13px; color: var(--mm-text-tertiary); padding: 2px 0 6px; }
+    .home-empty { font-size: 14px; color: var(--mm-text-secondary); padding: 8px 0 0; }
 
     /* ── Log / Edit Weight modal ────────────────────────────────────────
        Markup comes from weight.js (wlModalMarkup) and uses these shared class
@@ -401,7 +250,7 @@
     .modal-overlay.open { display: flex; }
     .modal-box {
       background: var(--mm-surface-raised); border: 1px solid var(--mm-line);
-      border-radius: 14px; padding: 22px 18px;
+      border-radius: 20px; padding: 22px 18px;
       width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto;
     }
     .modal-header {
@@ -425,17 +274,17 @@
     .field-group input {
       width: 100%; min-height: 44px; padding: 10px 12px;
       background: var(--mm-surface); border: 1px solid var(--mm-line);
-      border-radius: 8px; color: var(--mm-text);
+      border-radius: 12px; color: var(--mm-text);
       font-family: 'Barlow', sans-serif; font-size: 16px; appearance: none;
     }
     .field-group input:focus-visible {
       outline: 2px solid var(--mm-accent); outline-offset: 1px; border-color: var(--mm-accent);
     }
     .btn-calc {
-      width: 100%; min-height: 48px; margin-top: 8px; padding: 12px;
-      background: var(--mm-accent); border: none; border-radius: 8px;
+      width: 100%; min-height: 52px; margin-top: 8px; padding: 12px;
+      background: var(--mm-accent); border: none; border-radius: 14px;
       color: var(--mm-accent-contrast);
-      font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 2px;
+      font-family: 'Barlow', sans-serif; font-size: 17px; font-weight: 700;
       cursor: pointer;
     }
     .btn-calc:focus-visible { outline: 2px solid var(--mm-accent-contrast); outline-offset: 2px; }
@@ -446,8 +295,13 @@
       .home-row, .header-profile { transition: none; }
     }
 
+    @media (max-width: 340px) {
+      .home-macros { gap: 10px; }
+      .home-metric-label, .home-metric-value { font-size: 14px; }
+    }
+
     @media (max-width: 480px) {
-      .container { padding: 20px 12px calc(24px + var(--mm-bottom-clearance, 0px)); }
+      .container { padding: 20px 16px calc(24px + var(--mm-bottom-clearance, 0px)); }
     }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -466,6 +320,7 @@
   <script src="pwa-install-ui.js" defer></script>
   <script src="pwa-install-register.js" defer></script>
   <script src="app-nav.js" defer></script>
+  <script src="mm-press.js" defer></script>
   <script src="mm-dirty.js" defer></script>
   <script src="mm-sheet.js" defer></script>
   <link rel="stylesheet" href="mm-sheet.css">
@@ -491,8 +346,9 @@
       <img src="logow.png" alt="Muscle Motivation">
       <span>Muscle Motivation</span>
     </a>
-    <a class="header-profile" href="profile.html" aria-label="Profile and settings">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+    <a class="header-profile" href="profile.html" aria-label="Profile and settings" data-mm-press>
+      <span id="profileInitials" aria-hidden="true" hidden></span>
+      <svg id="profileIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
         <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>
       </svg>
@@ -500,28 +356,29 @@
   </header>
 
   <main class="container" id="mmMain" tabindex="-1">
-    <h1 class="mm-visually-hidden">Dashboard</h1>
+    <div class="home-top">
+      <h1 class="home-title">Today</h1>
+      <time class="home-date" id="homeDate"></time>
+    </div>
 
-    <!-- ── A · TODAY'S PLAN ─────────────────────────────────────────────
-         The one dominant surface, and the first thing under the header. It
-         carries no section label: "Today's Plan" already states the context,
-         so a "TRAIN" heading above it was a second, redundant title. Keeps a
-         container because it carries the screen's primary action. Renders the
-         no-image fallback; hero photography remains deferred.
+    <!-- ── A · TODAY'S WORKOUT ──────────────────────────────────────────
+         The one dominant surface and the screen's primary action. The line
+         under the title states only what Home really knows (the program name or
+         session state). Length and exercise count are not loaded here, so they
+         are not shown.
 
-         The alternate path lives INSIDE the card, under the CTA — outside it
+         The alternate path lives INSIDE the card, under the CTA: outside it
          read as a competing action floating between two sections. -->
     <section class="mm-hero" aria-labelledby="todayTitle">
       <div class="mm-hero-body">
-        <div class="mm-hero-eyebrow">Today's Plan</div>
+        <div class="mm-hero-eyebrow">Today's workout</div>
         <h2 class="mm-hero-title" id="todayTitle">&nbsp;</h2>
         <div class="mm-hero-meta" id="todayMeta" hidden></div>
         <a class="mm-hero-cta" id="todayCta" href="workout.html" hidden></a>
         <button class="home-action home-action--hero" id="todayAlt" hidden></button>
         <!-- Phase 4.3.7. One personalized line, rendered ONLY when no program
-             is active (the 'open' and 'choose' states) — a user who already has
-             a programmed session sees Home exactly as before. It is a
-             suggestion with a link, never an enrolment. -->
+             is active (the 'open' and 'choose' states). It is a suggestion with
+             a link, never an enrolment. -->
         <p class="mm-hero-rec" id="todayRec" hidden>
           <span class="mm-hero-rec-label" id="todayRecLabel"></span>
           <a class="mm-hero-rec-link" id="todayRecLink" href="#"></a>
@@ -531,12 +388,9 @@
 
     <!-- ── B · THIS WEEK ────────────────────────────────────────────────
          No container. The count and the day strip both read training.week, so
-         they can never disagree — which is exactly why the horizontal meter
-         that used to sit beneath the strip was removed: it was a third drawing
-         of the same one number. The strip already shows how many days are
-         ticked AND which ones, so it strictly dominates a bar. -->
+         they can never disagree. -->
     <div class="mm-section">
-      <h2 class="mm-section-label">This Week</h2>
+      <h2 class="mm-section-label">This week</h2>
       <span class="mm-section-value" id="weekValue">—</span>
     </div>
     <a class="home-row" href="workout-history.html">
@@ -544,75 +398,55 @@
       <span class="mm-visually-hidden">View workout history</span>
     </a>
 
-    <!-- ── C · NUTRITION ────────────────────────────────────────────────
-         No container, deliberately quieter than the hero. -->
-    <div class="mm-section">
-      <h2 class="mm-section-label">Nutrition</h2>
-    </div>
-    <a class="home-row" href="nutrition.html" id="nutRow">
-      <div id="nutBody"></div>
-      <span class="mm-visually-hidden">Open nutrition</span>
-    </a>
-    <!-- Status first, then the action on it: the reading order is calories and
-         protein → log something → what Coach makes of it. Below the metrics
-         rather than beside the heading, on the same content-grid line as
-         Log weight, so the two logging actions read as one pattern.
+    <div class="home-cards">
 
-         It must sit OUTSIDE #nutRow: that whole block is already an anchor to
-         nutrition.html, and an anchor cannot contain another one.
+      <!-- ── C · NUTRITION ──────────────────────────────────────────────
+           The card opens Nutrition. Log food keeps its own link: the #quicklog
+           hash makes nutrition.html focus the real Quick Log field, so this is
+           a shortcut into the existing flow, not a second one. -->
+      <section class="mm-card" aria-labelledby="nutTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="nutTitle"><a class="mm-card-link" href="nutrition.html">Nutrition</a></h2>
+          <a class="mm-pill" href="nutrition.html#quicklog">Log food</a>
+        </div>
+        <div id="nutBody"></div>
+      </section>
 
-         The href is unchanged, so nutrition.html's focusQuickLogFromHash()
-         still brings the real Quick Log input into view and focuses it — this
-         stays a shortcut, never plain navigation to the top of Nutrition. -->
-    <div class="home-actions">
-      <a class="home-log" href="nutrition.html#quicklog">Log food</a>
-    </div>
+      <!-- ── D · COACH INSIGHT ──────────────────────────────────────────
+           The seat the AI Coach will occupy. Deterministic evidence only, and
+           hidden entirely when nothing is evidence-backed. -->
+      <section class="mm-insight" id="insightRow" hidden>
+        <span class="mm-insight-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" focusable="false">
+            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/>
+          </svg>
+        </span>
+        <div class="mm-insight-body">
+          <div class="mm-insight-label">Coach Insight</div>
+          <p class="mm-insight-text" id="insightText"></p>
+          <a class="mm-insight-action" id="insightAction" hidden></a>
+        </div>
+      </section>
 
-    <!-- ── D · COACH INSIGHT ────────────────────────────────────────────
-         The seat the AI Coach will occupy. Deterministic evidence only, and
-         hidden entirely when nothing is evidence-backed. -->
-    <section class="mm-insight" id="insightRow" hidden>
-      <span class="mm-insight-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" focusable="false">
-          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/>
-        </svg>
-      </span>
-      <div class="mm-insight-body">
-        <div class="mm-insight-label">Coach Insight</div>
-        <p class="mm-insight-text" id="insightText"></p>
-        <a class="mm-insight-action" id="insightAction" hidden></a>
-      </div>
-    </section>
+      <!-- ── E · BODY WEIGHT ────────────────────────────────────────────
+           Named for exactly what it is; "Progress" stays the tab that owns the
+           full history. The card opens the full trend chart there, and Log
+           weight opens the shared weight modal from weight.js. -->
+      <section class="mm-card" aria-labelledby="weightTitle">
+        <div class="mm-card-head">
+          <h2 class="mm-card-title" id="weightTitle"><a class="mm-card-link" href="weight-history.html#chartWrap">Body weight</a></h2>
+          <button class="mm-pill" id="logWeightBtn" onclick="wlOpenModal()">Log weight</button>
+        </div>
+        <div class="home-progress">
+          <div class="home-weightstack">
+            <span class="home-weight" id="progValue">—</span>
+            <span class="home-trend" id="progTrend"></span>
+          </div>
+          <div class="home-spark" id="progSpark" hidden></div>
+        </div>
+      </section>
 
-    <!-- ── E · WEIGHT ───────────────────────────────────────────────────
-         No container — a compact snapshot on the background, never a card.
-         Labelled WEIGHT rather than Progress because that is exactly what it
-         is: a quick weight status. "Progress" is the persistent bottom-nav
-         destination for the full history, so the two no longer share a name.
-         Nothing about that tab, its label or its route changes.
-
-         Weight and its change anchor the left; the mini trend widget balances
-         the right. The DRAWING stays hidden from assistive technology — the
-         change directly beside it already states the same thing in words — but
-         the widget itself is a labelled link, so what is announced is the
-         destination rather than a wall of coordinates.
-
-         Three distinct interactions live in this area, deliberately: Log
-         weight records a value, the trend widget opens the full chart, and the
-         Progress tab opens the destination generally. `View progress ›` stays
-         removed — the widget now carries that route, and the tab always did. -->
-    <div class="mm-section">
-      <h2 class="mm-section-label">Weight</h2>
-    </div>
-    <div class="home-progress">
-      <div class="home-weightstack">
-        <span class="home-weight" id="progValue">—</span>
-        <span class="home-trend" id="progTrend"></span>
-        <button class="home-log" id="logWeightBtn" onclick="wlOpenModal()">Log weight</button>
-      </div>
-      <a class="home-trendcard" id="progSpark" href="weight-history.html#chartWrap"
-         aria-label="View weight trend in Progress" hidden></a>
     </div>
 
   </main>
@@ -665,17 +499,39 @@
   }
 
   // Meters are driven by ONE custom property (the .mm-meter contract).
+  // Each render rebuilds the markup, so the fill starts from the value last shown
+  // and grows to the new one: 0 on first load, the old total after logging.
+  var meterShown = {};
   function setMeter(id, pct, modifier) {
     var el = document.getElementById(id);
     if (!el) return;
     var p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    var from = meterShown[id] || 0;
+    meterShown[id] = p;
     el.className = 'mm-meter' + (modifier ? ' mm-meter--' + modifier : '');
-    el.style.setProperty('--mm-meter-pct', p + '%');
     el.setAttribute('aria-valuenow', String(p));
     // Zero reads as an empty track. Only a genuine non-zero value draws a fill,
     // which the shell then floors to one bar-height so it stays visible.
     if (p === 0) el.setAttribute('data-empty', 'true');
     else el.removeAttribute('data-empty');
+    el.style.setProperty('--mm-meter-pct', from + '%');
+    void el.offsetWidth;                       // commit the starting width
+    el.style.setProperty('--mm-meter-pct', p + '%');
+  }
+
+  // Date and initials. The server sends neither the member's local day nor a
+  // display name, so both are set here.
+  function renderHeader(now) {
+    var date = document.getElementById('homeDate');
+    date.textContent = now.toLocaleDateString('en-US',
+      { weekday: 'short', month: 'short', day: 'numeric' });
+    date.setAttribute('datetime', wlToday());
+
+    var mono = DashboardModel.initials(currentProfile && currentProfile.full_name);
+    var el = document.getElementById('profileInitials');
+    el.textContent = mono || '';
+    el.hidden = !mono;
+    document.getElementById('profileIcon').style.display = mono ? 'none' : '';
   }
 
   window.addEventListener('load', function () {
@@ -701,6 +557,7 @@
         document.getElementById('appContent').style.display = 'block';
         lucide.createIcons();
 
+        renderHeader(new Date());
         await renderDashboard(user.id);
 
         if (new URLSearchParams(window.location.search).get('purchase') === 'success') {
@@ -877,6 +734,14 @@
 
   // ── B · THIS WEEK ────────────────────────────────────────────────────
   // Day cells carry only honest state: completed, today, or neither.
+  var weekShown = null;    // completed dates already on screen
+
+  // '2026-12-06' → '6'. The date is already the member's calendar day.
+  function dayOfMonth(iso) {
+    var n = parseInt(String(iso || '').slice(8, 10), 10);
+    return isFinite(n) ? String(n) : '';
+  }
+
   function renderWeek(w) {
     document.getElementById('weekValue').textContent = w.hasData ? w.label : '—';
 
@@ -884,16 +749,20 @@
     strip.innerHTML = (w.days || []).map(function (d) {
       var cls = 'mm-day' +
         (d.completed ? ' is-done' : '') +
-        (d.isToday ? ' is-today' : '') +
-        (!d.completed && !d.isToday && d.isFuture ? ' is-future' : '');
+        (d.isToday ? ' is-today' : '');
       // Both meanings are announced when a day is today AND completed.
       var state = (d.isToday ? 'today, ' : '') + (d.completed ? 'completed' : 'not completed');
+      // A day that became completed while Home was open. First paint is quiet.
+      if (d.completed && weekShown && !weekShown[d.date]) cls += ' is-new';
       return '<div class="' + cls + '" role="listitem">' +
         '<span class="mm-day-label" aria-hidden="true">' + esc(d.label) + '</span>' +
-        '<span class="mm-day-dot"></span>' +
+        '<span class="mm-day-dot" aria-hidden="true">' +
+          (d.completed ? '' : dayOfMonth(d.date)) + '</span>' +
         '<span class="mm-visually-hidden">' + esc(d.weekday) + ': ' + state + '</span>' +
       '</div>';
     }).join('');
+    weekShown = {};
+    (w.days || []).forEach(function (d) { if (d.completed) weekShown[d.date] = true; });
     // No meter here by design. w.pct / w.complete stay in the shared model for
     // other consumers, but Home draws the week ONCE: the count states the
     // number, the strip states which days. A bar restated the count a third
@@ -901,8 +770,21 @@
   }
 
   // ── C · NUTRITION ────────────────────────────────────────────────────
-  // Two compact metrics + two thin meters. Ordinary progress uses the ACCENT;
-  // amber appears only when genuinely over target.
+  // Calories eaten against the target, what is left, then three macros. Every
+  // bar is progress, so every bar is green; amber text marks calories over.
+  function renderMacro(id, name, m) {
+    var html = '<div>' +
+      '<div class="home-metric-label">' + name + '</div>' +
+      '<div class="home-metric-value">' + m.consumed.toLocaleString() +
+        ' <span class="sub">' + (m.target ? '/ ' + m.target.toLocaleString() + ' g' : 'g') + '</span></div>';
+    // No target, no bar: there would be nothing honest to measure against.
+    if (m.target) {
+      html += '<div class="mm-meter" id="' + id + '" role="progressbar" aria-valuemin="0"' +
+        ' aria-valuemax="100" aria-label="' + name + '"><div class="mm-meter-fill"></div></div>';
+    }
+    return html + '</div>';
+  }
+
   function renderNutrition(n) {
     var body = document.getElementById('nutBody');
 
@@ -912,68 +794,32 @@
       body.innerHTML = '<div class="home-empty">Not available</div>';
       return;
     }
-    // Phase 4.3.5A — an unlogged day renders the SAME structure at zero rather
-    // than collapsing to a message. The user sees Calories, Protein, their
-    // targets and two empty tracks, so they know where progress will appear
-    // before logging anything. Nothing is fabricated: every number below comes
-    // from the shared model, and a zero meter renders as an empty track.
-
-    // Category colouring, matching the nutrition page: green identifies
-    // CALORIES, the accent identifies macro progress. Amber still overrides
-    // when genuinely over target — that is semantic, not categorical.
-    var calValue, calPct, calMod = 'calories';
+    // Phase 4.3.5A — an unlogged day renders the SAME structure at zero, so the
+    // member sees their targets and empty tracks before logging anything. Every
+    // number comes from the shared model.
+    var html = '<div class="home-cal"><span class="home-cal-value">' + n.consumed.toLocaleString();
     if (n.hasTargets) {
-      calValue = n.left.toLocaleString() + ' <span class="sub">kcal ' + (n.over ? 'over' : 'left') + '</span>';
-
-      calPct = n.pct;
-      if (n.over) calMod = 'warning';
+      html += ' <span class="sub">/ ' + n.target.toLocaleString() + ' kcal</span></span>' +
+        '<span class="home-cal-left' + (n.over ? ' is-over' : '') + '">' +
+          n.left.toLocaleString() + (n.over ? ' kcal over' : ' kcal left') + '</span>';
     } else {
-      calValue = n.consumed.toLocaleString() + ' <span class="sub">kcal today</span>';
-      calPct = 0;
+      html += ' <span class="sub">kcal today</span></span>';
     }
+    html += '</div>';
 
-    var html =
-      '<div class="home-metric">' +
-        '<span class="home-metric-label">Calories</span>' +
-        '<span class="home-metric-value is-lead">' + calValue + '</span>' +
-      '</div>' +
-      '<div class="mm-meter" id="nutCalMeter"' + (n.hasTargets ? '' : ' data-empty="true"') +
-        ' role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Calories">' +
-        '<div class="mm-meter-fill"></div></div>';
-
-    if (n.protein.target) {
-      html +=
-        '<div class="home-metric">' +
-          '<span class="home-metric-label">Protein</span>' +
-          '<span class="home-metric-value">' + n.protein.consumed +
-            ' <span class="sub">/ ' + n.protein.target + ' g</span></span>' +
-        '</div>' +
-        '<div class="mm-meter" id="nutProMeter" role="progressbar" aria-valuemin="0"' +
-          ' aria-valuemax="100" aria-label="Protein">' +
-          '<div class="mm-meter-fill"></div></div>';
-    } else {
-      // No protein target set. Protein still ALWAYS appears (4.3.5A) — the
-      // consumed total alone, with no meter, because a bar without a target
-      // would have nothing honest to measure against.
-      html +=
-        '<div class="home-metric">' +
-          '<span class="home-metric-label">Protein</span>' +
-          '<span class="home-metric-value">' + n.protein.consumed + ' <span class="sub">g</span></span>' +
-        '</div>';
-    }
+    var macros = [
+      ['nutProMeter', 'Protein', n.protein],
+      ['nutCarbMeter', 'Carbs', n.carbs],
+      ['nutFatMeter', 'Fat', n.fat],
+    ];
+    html += '<div class="home-macros">' + macros.map(function (m) {
+      return renderMacro(m[0], m[1], m[2]);
+    }).join('') + '</div>';
 
     body.innerHTML = html;
-    setMeter('nutCalMeter', calPct, calMod);
-    if (n.protein.target) {
-      // Hitting a protein target IS a genuine achievement, so success colour
-      // is earned here — unlike ordinary partial progress.
-      // Protein stays on the ACCENT at every value. Turning it green on
-      // completion would give green two meanings on one screen — "this is
-      // calories" and "this is finished" — which is exactly the category
-      // ambiguity this treatment exists to remove. Hitting the target is
-      // already conveyed by the numbers reading 217 / 217 g and a full bar.
-      setMeter('nutProMeter', n.protein.pct, null);
-    }
+    macros.forEach(function (m) {
+      if (m[2].target) setMeter(m[0], m[2].pct, 'success');
+    });
   }
 
   // ── D · COACH INSIGHT ────────────────────────────────────────────────
@@ -1018,7 +864,7 @@
       return;
     }
     valueEl.hidden = false;
-    valueEl.textContent = p.current + ' ' + p.unit;
+    valueEl.innerHTML = esc(p.current.toFixed(1)) + ' <span class="unit">' + esc(p.unit) + '</span>';
 
     if (p.change30 == null) {
       // One weigh-in is not a trend — say nothing rather than invent one.
@@ -1038,94 +884,17 @@
       ' <span class="muted">this month</span>';
   }
 
-  // Geometry comes from weight.js (the same module that owns the full Progress
-  // chart) over the exact rows behind the change value; this page adds no
-  // window, no maths and no interpolation of its own. The widget is hidden
-  // entirely when there is nothing real to draw, so the link never leads
-  // somewhere with no chart at the other end.
-  // COMPACT MODE of the Progress page's chart — the same wlChartSVG, the same
-  // rows, the same scaling. Only the box, padding, label size and marker size
-  // differ, so tapping through to the full chart shows the same shape larger.
-  // Labels are deliberately bigger than a proportional shrink would give: at
-  // this size an 11px label would render around 8px and be unreadable.
-  // The chart is authored at the size it will actually occupy, measured from
-  // the card, rather than at a fixed box scaled to fit. An SVG sized with
-  // width:100% scales its TEXT too, so a fixed viewBox would render these
-  // labels near 12px on a 430pt phone but around 7px on a 320pt one —
-  // unreadable exactly where legibility matters most. Drawing 1:1 keeps the
-  // labels at their stated size, and the line and markers at the same visual
-  // weight as the full chart, on every device.
-  //
-  // Height is held constant so the card is a consistent shape; only the width
-  // follows the row. `pad` clears the two label rows the renderer stacks at the
-  // bottom, so the low-weight value never lands on the dates.
-  var HOME_TREND = {
-    height: 124, pad: 34, minWidth: 150,
-    labelSize: 13, dotRadius: 3.4, strokeWidth: 2.5,
-    gradId: 'homeTrendGrad', decorative: true,
+  // Geometry comes from weight.js, the module that owns the full Progress chart,
+  // over the exact rows behind the change value. This page adds no window, no
+  // maths and no interpolation of its own, and draws nothing without real data.
+  var HOME_SPARK = {
+    sparkline: true, width: 128, height: 44, pad: 6, dotRadius: 4.5, strokeWidth: 2.5,
   };
-  var homeTrendSeries = null;
 
   function renderSparkline(series) {
     var el = document.getElementById('progSpark');
-    homeTrendSeries = series || null;
-    if (!homeTrendSeries || typeof wlChartSVG !== 'function') {
-      el.hidden = true; el.innerHTML = '';
-      return;
-    }
-    // Unhide before measuring — a hidden element has no width to read.
-    el.hidden = false;
-    drawTrend(el, false);
-  }
-
-  function trendInnerWidth(el) {
-    var style = window.getComputedStyle(el);
-    return el.clientWidth - parseFloat(style.paddingLeft || 0)
-      - parseFloat(style.paddingRight || 0);
-  }
-
-  function drawTrend(el, isRetry) {
-    var width = Math.max(HOME_TREND.minWidth,
-      Math.round(trendInnerWidth(el)) || HOME_TREND.minWidth);
-
-    var svg = wlChartSVG(homeTrendSeries, {
-      width: width, height: HOME_TREND.height, pad: HOME_TREND.pad,
-      labelSize: HOME_TREND.labelSize, dotRadius: HOME_TREND.dotRadius,
-      strokeWidth: HOME_TREND.strokeWidth,
-      gradId: HOME_TREND.gradId, decorative: true,
-    });
-    if (!svg) { el.hidden = true; el.innerHTML = ''; return; }
-    el.innerHTML = svg;
-
-    // The row's final width is only settled once the browser has laid the card
-    // out, and authoring at a stale width would leave the drawing scaled —
-    // which shrinks the labels and changes the card's height. Re-author ONCE at
-    // the settled width; the retry flag stops any chance of a loop.
-    if (!isRetry) {
-      requestAnimationFrame(function () {
-        if (Math.abs(Math.round(trendInnerWidth(el)) - width) > 1) drawTrend(el, true);
-      });
-    }
-  }
-
-  // Rotation changes the row width, and with it the size the chart should have
-  // been authored at. Re-rendering from the SAME series redraws the identical
-  // data at the new size; it re-fetches nothing.
-  window.addEventListener('resize', function () {
-    clearTimeout(window.__mmTrendResize);
-    window.__mmTrendResize = setTimeout(function () {
-      if (homeTrendSeries) renderSparkline(homeTrendSeries);
-    }, 150);
-  });
-
-  // Barlow arrives after first paint, and the reading column is sized by its
-  // text — so the row is still shifting when the chart is first authored. Left
-  // alone the drawing ends up scaled to a width it no longer has, which shrinks
-  // the labels and the card with them. Redraw once the real metrics are known.
-  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-    document.fonts.ready.then(function () {
-      if (homeTrendSeries) renderSparkline(homeTrendSeries);
-    });
+    el.innerHTML = series && typeof wlChartSVG === 'function' ? wlChartSVG(series, HOME_SPARK) : '';
+    el.hidden = !el.innerHTML;
   }
 
   // ── Weight modal hook ────────────────────────────────────────────────

@@ -184,12 +184,14 @@ test('Train suggests only when nothing is already recommended', () => {
   assert.ok(/renderRecommended\(slug, key, sess && sess\.session_name\)/.test(TRAIN_CODE));
 });
 
-test('Home stays minimal: no carbs or fat added to its nutrition snapshot', () => {
-  // Calories + Protein remains the default. The engine exposes carbs/fat for
-  // the onboarding reveal; Home must not have started rendering them.
-  const nut = HOME_CODE.slice(HOME_CODE.indexOf('function renderNutrition'),
+test('Home nutrition shows calories and three macros, and nothing beyond them', () => {
+  // Owner decision 2026-12-28: Home shows carbs and fat beside protein. That is
+  // the whole set; it must not grow into a second Nutrition page.
+  const nut = HOME_CODE.slice(HOME_CODE.indexOf('function renderMacro'),
     HOME_CODE.indexOf('function renderInsight'));
-  assert.ok(!/carb|\bfat\b/i.test(nut), 'Home nutrition snapshot gained a macro');
+  const macros = [...nut.matchAll(/\['nut\w+Meter', '(\w+)', n\.\w+\]/g)].map((m) => m[1]);
+  assert.deepStrictEqual(macros, ['Protein', 'Carbs', 'Fat']);
+  assert.ok(!/fiber|sugar|sodium|water/i.test(nut), 'no further metric was added');
 });
 
 test('the recommendation never gates on ownership', () => {

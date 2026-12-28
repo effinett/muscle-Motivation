@@ -53,6 +53,12 @@ test('tokens: the accent is replaceable from one place', () => {
     'accent border derives from --mm-accent');
 });
 
+test('tokens: the bright accent follows the accent and is clear at icon size', () => {
+  assert.match(SHELL_CODE, /--mm-accent-bright:\s*oklch\(from var\(--mm-accent\)/, 'a changed theme carries through');
+  const ratio = contrast(token('--mm-accent-bright'), token('--mm-bg'));
+  assert.ok(ratio >= 4.5, `fallback is ${ratio.toFixed(2)}:1`);
+});
+
 test('tokens: semantic colours never alias the user accent', () => {
   for (const name of ['--mm-success', '--mm-warning', '--mm-danger']) {
     const v = token(name);
@@ -195,6 +201,6 @@ test('tokens: V1 did not regress the shell contracts', () => {
   assert.match(SHELL, /--mm-bottom-clearance:\s*calc\(var\(--mm-nav-base-height\)/, 'clearance token');
   assert.match(SHELL, /:root\.mm-has-nav\s*\{[^}]*--mm-nav-base-height:\s*64px/, 'nav height');
   // The nav's accent states now come from the theme layer, not a fixed red.
-  assert.match(SHELL, /\.mm-nav-item\.is-active \.mm-nav-glyph\s*\{\s*color:\s*var\(--mm-accent\)/,
-    'active nav consumes the accent token');
+  assert.match(SHELL, /\.mm-nav-item\.is-active \.mm-nav-glyph\s*\{\s*color:\s*var\(--mm-accent-bright\)/,
+    'active nav consumes the accent layer');
 });

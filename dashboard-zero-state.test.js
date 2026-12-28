@@ -45,6 +45,7 @@ function makeElement(id) {
       getPropertyValue(k) { return this._props[k]; },
     },
     attrs: {},
+    offsetWidth: 0,
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
     removeAttribute(k) { delete this.attrs[k]; },
@@ -67,7 +68,8 @@ function render(model) {
   };
   vm.createContext(sandbox);
   vm.runInContext(
-    extractFn(HOME, 'setMeter') + '\n' + extractFn(HOME, 'renderNutrition') +
+    'var meterShown = {};\n' + extractFn(HOME, 'setMeter') + '\n' +
+    extractFn(HOME, 'renderMacro') + '\n' + extractFn(HOME, 'renderNutrition') +
     '\nrenderNutrition(__model);',
     Object.assign(sandbox, { __model: model })
   );
@@ -79,18 +81,24 @@ const ZERO_WITH_TARGETS = {
   hasData: true, logged: false, hasTargets: true,
   consumed: 0, target: 2400, left: 2400, over: false, pct: 0,
   protein: { consumed: 0, target: 180, pct: 0, behind: true },
+  carbs: { consumed: 0, target: 250, pct: 0 },
+  fat: { consumed: 0, target: 70, pct: 0 },
   href: 'nutrition.html',
 };
 const ZERO_NO_TARGETS = {
   hasData: true, logged: false, hasTargets: false,
   consumed: 0, target: null,
   protein: { consumed: 0, target: null, pct: 0, behind: false },
+  carbs: { consumed: 0, target: null, pct: 0 },
+  fat: { consumed: 0, target: null, pct: 0 },
   href: 'nutrition.html',
 };
 const LOGGED = {
   hasData: true, logged: true, hasTargets: true,
   consumed: 1200, target: 2400, left: 1200, over: false, pct: 50,
   protein: { consumed: 90, target: 180, pct: 50, behind: true },
+  carbs: { consumed: 125, target: 250, pct: 50 },
+  fat: { consumed: 14, target: 70, pct: 20 },
   href: 'nutrition.html',
 };
 
@@ -98,23 +106,24 @@ const LOGGED = {
 
 test('zero state: the nutrition module keeps its normal structure', () => {
   const { html } = render(ZERO_WITH_TARGETS);
-  assert.match(html, />Calories</, 'Calories is present');
-  assert.match(html, />Protein</, 'Protein is present');
+  assert.match(html, /home-cal-value/, 'Calories is present');
+  for (const name of ['Protein', 'Carbs', 'Fat']) assert.ok(html.includes('>' + name + '<'), name);
   assert.ok(!/Nothing logged/i.test(html), 'no message-only replacement');
   assert.ok(!/home-empty/.test(html), 'the module does not degrade to an empty state');
 });
 
-test('zero state: both progress tracks are rendered', () => {
+test('zero state: every macro track is rendered', () => {
   const { html } = render(ZERO_WITH_TARGETS);
-  const meters = html.match(/class="mm-meter[^"]*" id="nut(Cal|Pro)Meter"/g) || [];
-  assert.strictEqual(meters.length, 2, 'a calorie track and a protein track');
-  assert.match(html, /role="progressbar"[^>]*aria-label="Calories"/);
-  assert.match(html, /role="progressbar"[^>]*aria-label="Protein"/);
+  const meters = html.match(/class="mm-meter[^"]*" id="nut(Pro|Carb|Fat)Meter"/g) || [];
+  assert.strictEqual(meters.length, 3, 'one track per macro');
+  for (const name of ['Protein', 'Carbs', 'Fat']) {
+    assert.match(html, new RegExp('role="progressbar"[^>]*aria-label="' + name + '"'));
+  }
 });
 
 test('zero state: the tracks are EMPTY, not floored to a visible sliver', () => {
   const { el } = render(ZERO_WITH_TARGETS);
-  for (const id of ['nutCalMeter', 'nutProMeter']) {
+  for (const id of ['nutProMeter', 'nutCarbMeter', 'nutFatMeter']) {
     assert.strictEqual(el(id).style.getPropertyValue('--mm-meter-pct'), '0%', id + ' is 0%');
     assert.strictEqual(el(id).getAttribute('aria-valuenow'), '0', id + ' announces 0');
     assert.strictEqual(el(id).getAttribute('data-empty'), 'true',
@@ -126,7 +135,8 @@ test('zero state: the tracks are EMPTY, not floored to a visible sliver', () => 
 
 test('zero state: the user can see the whole calorie target remaining', () => {
   const { html } = render(ZERO_WITH_TARGETS);
-  assert.match(html, /2,400 <span class="sub">kcal left<\/span>/,
+  assert.match(html, /home-cal-value">0 <span class="sub">\/ 2,400 kcal<\/span>/, 'eaten against target');
+  assert.match(html, />2,400 kcal left</,
     'the full target reads as remaining, not as an unexplained 0');
   assert.ok(!/over/.test(html), 'zero is never "over target"');
 });
@@ -143,20 +153,19 @@ test('zero state: no intake is invented', () => {
   // Visible text only — attribute values such as aria-valuemax are not content.
   const text = html.replace(/<[^>]*>/g, ' ');
   const numbers = (text.match(/\d[\d,]*/g) || []).filter((n) => n !== '0');
-  assert.deepStrictEqual(numbers.sort(), ['180', '2,400'],
+  assert.deepStrictEqual(numbers.sort(), ['180', '2,400', '2,400', '250', '70'],
     'only the targets appear alongside zero — no estimated or carried-over intake');
 });
 
-test('zero state without targets: Calories and Protein still both appear', () => {
-  const { html, el } = render(ZERO_NO_TARGETS);
-  assert.match(html, />Calories</);
-  assert.match(html, />Protein</);
+test('zero state without targets: calories and all three macros still appear', () => {
+  const { html } = render(ZERO_NO_TARGETS);
+  for (const name of ['Protein', 'Carbs', 'Fat']) assert.ok(html.includes('>' + name + '<'), name);
   assert.match(html, /0 <span class="sub">kcal today<\/span>/,
     'without a target we state what was consumed, never a meaningless "left"');
   assert.match(html, /0 <span class="sub">g<\/span>/, 'protein total, no invented target');
-  assert.strictEqual(el('nutCalMeter').getAttribute('data-empty'), 'true');
-  assert.ok(!/nutProMeter/.test(html),
-    'no protein bar without a target — a bar needs something honest to measure against');
+  assert.ok(!/ left<| over</.test(html), 'nothing to be left of or over');
+  assert.ok(!/mm-meter/.test(html),
+    'no bar without a target — a bar needs something honest to measure against');
 });
 
 /* ── 4 · A genuinely unknown snapshot is still distinct from zero ───────── */
@@ -169,12 +178,31 @@ test('no snapshot at all is NOT rendered as zero', () => {
 
 /* ── 5 · The logged path is unchanged (parity) ──────────────────────────── */
 
-test('logged days render exactly as before', () => {
+test('logged days show eaten, target, remaining and real bars', () => {
   const { html, el } = render(LOGGED);
-  assert.match(html, /1,200 <span class="sub">kcal left<\/span>/);
+  assert.match(html, /home-cal-value">1,200 <span class="sub">\/ 2,400 kcal<\/span>/);
+  assert.match(html, />1,200 kcal left</);
   assert.match(html, /90 <span class="sub">\/ 180 g<\/span>/);
-  assert.strictEqual(el('nutCalMeter').style.getPropertyValue('--mm-meter-pct'), '50%');
   assert.strictEqual(el('nutProMeter').style.getPropertyValue('--mm-meter-pct'), '50%');
-  assert.strictEqual(el('nutCalMeter').getAttribute('data-empty'), null, 'a real value draws a fill');
-  assert.match(el('nutCalMeter').className, /mm-meter--calories/, 'category colouring preserved');
+  assert.strictEqual(el('nutFatMeter').style.getPropertyValue('--mm-meter-pct'), '20%');
+  assert.strictEqual(el('nutProMeter').getAttribute('data-empty'), null, 'a real value draws a fill');
+  assert.match(el('nutProMeter').className, /mm-meter--success/, 'progress is green');
+});
+
+test('over the calorie target is said in words, not only in amber', () => {
+  const { html } = render({ ...LOGGED, consumed: 2820, left: 420, over: true, pct: 100 });
+  assert.match(html, /class="home-cal-left is-over">420 kcal over</);
+  assert.ok(!/ left</.test(html));
+});
+
+test('a re-render grows each bar from the value last shown', () => {
+  // The markup is rebuilt after logging, so without this a bar would jump.
+  const seen = [];
+  const el = makeElement('m');
+  el.style.setProperty = (k, v) => seen.push(v);
+  const box = vm.createContext({ document: { getElementById: () => el } });
+  vm.runInContext('var meterShown = {};\n' + extractFn(HOME, 'setMeter') +
+    "\nsetMeter('m', 40, 'success'); setMeter('m', 65, 'success');", box);
+  assert.deepStrictEqual(seen, ['0%', '40%', '40%', '65%']);
+  assert.strictEqual(el.getAttribute('aria-valuenow'), '65', 'the announced value is never the start');
 });
