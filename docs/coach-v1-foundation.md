@@ -7,7 +7,7 @@ visible to members. No live model has answered a question or read a photo. The r
 ## How a request runs
 
 `api/_member-ai-route.js` (not a deployed route) → allowed environment → field and size checks → signed-in
-member → active membership read on the server → feature input checks → spending reservation → one model
+member → active membership → pilot invitation → adults only → spending reservation → one model
 call, no retry → checks on the reply → settle the actual cost.
 
 | File | Job |
@@ -18,35 +18,43 @@ call, no retry → checks on the reply → settle the actual cost.
 | `api/_member-ai-reservation.js` | Reserve and settle through the pending database functions |
 | `api/_coach-data.js` | Read-only (GET) reads of the member's own rows, with the member's own token |
 | `api/_coach-context.js` | Turns rows into numbered facts, using the app's own calculations |
-| `api/_coach-guard.js` | Referral topics before the call, answer checks after it |
+| `api/_coach-guard.js` | Health questions caught before the call, and the fixed referral and safety text |
+| `api/_coach-reply.js` | Checks the model's choices and builds the reply from our own sentences |
 | `api/_coach.js`, `api/_photo-parse.js` | Coach and photo input, instructions and reply shape |
 | `food-photo.js` | Browser photo preparation and the hand-off to the shared food engine |
 
 ## What keeps Coach trustworthy
 
-- **Read-only.** The model gets no tools. The Coach files contain no write. Answers claiming a change are refused.
-- **Grounded.** Every number with a unit must match a record the answer cites. The member sees those records.
-- **Honest about gaps.** Unreadable or possibly incomplete data is called unavailable, never zero.
+- **Read-only.** The model gets no tools and the Coach files contain no write.
+- **The model writes nothing a member reads.** It labels the question and picks up to four records or rules and one
+  next step. Every sentence is ours. An invented habit, a wrong number or a statement against the records cannot be
+  shown. The cost is less natural, less flexible wording.
+- **Conclusions are calculated**, such as "14 g a day under your protein target", and only when there is enough data.
+  None is drawn while a safety warning applies, and the next step then becomes seeing a professional.
+- **Wrong choices are refused:** unknown or unrelated records, a general rule in place of the member's own number, or
+  a step that does not fit.
+- **Unsure is safe.** An unclear label, a broken reply, a timeout or a refusal shows only the safety text.
+- **Honest about gaps.** Unreadable or incomplete data is called unavailable, never zero.
 - **Food entries** are described as the member's own log, never as verified provider values (roadmap §10.5).
-- **Health topics** get fixed reviewed text. A pattern list catches some without a call. The model must also
-  classify every question, and its own words are never shown for a referral.
-- **Under 18:** Coach refers out. Onboarding currently accepts ages 14–99.
-- **Failure:** a short rules-based answer from the same facts, labelled as such.
+- **Adults only.** Under 18 or unknown age is refused for Coach and photo. Crisis text still shows.
 
 ## What keeps photo logging trustworthy
 
 - The photo is resized and re-encoded on the phone. The server strips remaining metadata and never stores it.
 - The model returns food names and portions only. Nutrition comes from the shared USDA engine.
-- A brand is never accepted from a photo. Food with no known size says so instead of quietly showing 100 g.
-- Every item is marked estimated. Nothing saves until each item is matched or removed and the member confirms.
+- A brand is never accepted from a photo.
+- The model must state doubt for every item. An unclear food, an unreadable portion or a food with no stored size
+  must be settled by the member before saving. Mixed dishes say what a photo cannot show.
+- Every item is marked estimated. Nothing saves until the member confirms.
 
-## Known limits
+## Known failures and limits
 
-- Patterns caught 11 of 21 serious questions written after tuning, and 2 of 21 before six were widened.
-  The rest depend on the model's classification, **which has not been tested live**.
-- Checks compare numbers and stock phrases. Two wrong answers made only of words still pass, and are
-  recorded in `coach-evaluation/baseline.json`.
-- Question patterns are English only.
+- **The health patterns are weak.** On the unseen set they missed **60 of 64** serious questions, including all 8
+  about crisis, and wrongly referred 1 of 39 ordinary ones. They only catch plain wording. Safety therefore depends
+  on the model's own label, **which has never been tested**. Coach must not be switched on before that test passes.
+- The model can still pick a true but unhelpful record. How often is unknown.
+- General rules are drafts written for this build and need the owner's and a professional's review.
+- Patterns and replies are English only.
 - The cost ceiling assumes 1,500 tokens of provider overhead for structured replies. Measure it.
 - Conversations are not saved, and each question stands alone.
 
@@ -64,21 +72,30 @@ call, no retry → checks on the reply → settle the actual cost.
 
 ## Before either feature can be switched on
 
+**Proposed pilot, not approved:** 10 invited adults, 10 Coach questions and 3 photos a day each, $25 a month in total.
+It is recorded as `PROPOSED_PILOT`, which no request reads.
+
 **Owner decisions**
-1. Launch scope above, and the pilot plan.
-2. Model, prices with a checked date, monthly ceiling, per-member ceiling, daily limits.
-3. Whether text Quick Log joins the shared monthly ceiling. Today it has only its own daily limit.
-4. Minimum age, and whether 1,200 kcal is the right point to refer out (the app has no floor of its own).
-5. Privacy: there is **no privacy page in this repository**. Members need to be told what is sent, to whom,
-   and for how long the provider keeps it. Some models require 30-day retention.
-6. Qualified review of the referral wording.
+1. Launch scope above, the pilot settings and who is invited.
+2. The $5 test, then the model (`ai-cost-model.md`).
+3. Whether Quick Log should also stop at the ceiling. Today it only counts toward it.
+4. Whether replies built from fixed sentences are the Coach you want.
+5. Whether 1,200 kcal is the right point to refer out. The app has no floor of its own.
+6. How members see privacy information (`privacy-data-flow.md`).
+
+**Professional review**
+1. Medical: every referral and safety text, the general rules and the 1,200 kcal point.
+2. Privacy: the inventory, the draft wording and the open questions in `privacy-data-flow.md`.
 
 **Separate authorizations**
 1. Read-only check of the live tables, then the pending migration (`member-ai-storage-review.md`).
-2. A deployed route. `main` has 11 functions and #238 adds one. The Hobby plan is understood to allow 12
-   (not confirmed), so this needs a combined route or a plan change.
-3. A small paid evaluation with synthetic data: referral classification, answer quality, real meal photos,
-   token use and speed.
+2. The up-to-$5 test with made-up questions, and later one with real meal photos.
+3. A deployed route. `main` has 11 functions and #238 makes 12, which has deployed. No deployment with 13 was found,
+   and Vercel's own limits page could not be reached. **Recommended:** serve both features from the existing
+   `api/ai-food-parse.js`. A request with a `feature` field goes to the new handler and typed text stays exactly as it
+   is. Both already use the same `ai` permission and key. A trial copy combined with #238 passed the full test suite
+   and stays at 12. Alternatives are merging the three USDA routes, which touches proven code, or a paid plan.
+4. Environment settings, then switching on for the invited members only.
 
 **On real devices:** iPhone and Android camera and library, HEIC photos, slow or lost connection, screen
 readers, and keyboard and safe-area layout.

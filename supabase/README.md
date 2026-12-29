@@ -31,7 +31,8 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
 - `pending/member_ai_budget_and_history.sql` (+ `_recovery.sql`) — **draft, not applied**. Spending limits and
-  reservations for photo and Coach, plus an unused conversation table. Checked on disposable PostgreSQL by
+  reservations for photo and Coach, a ten-place invitation table and an unused conversation table. Counts typed
+  Quick Log toward the monthly ceiling. Checked on disposable PostgreSQL by
   `benchmarks/test-member-ai-storage.sh`. `docs/member-ai-storage-review.md`.
 - `pending/measurement_logs_shoulders_recovery.sql` — the recovery for `20261229000851` (below). Removes the
   shoulders column only while nobody has saved a shoulder measurement; refuses otherwise. Deploy an app version that

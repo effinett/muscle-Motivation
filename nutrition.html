@@ -741,6 +741,7 @@
     #aiSheet.is-photo .ai-mini-stepper { gap: 2px; }
     #aiSheet.is-photo .ai-manual-btn { min-height: 44px; font-size: 14px; color: var(--mm-accent-bright); white-space: nowrap; }
     #aiSheet.is-photo .ai-item-warn { font-size: 14px; }
+    #aiSheet.is-photo .ai-choice { min-height: 44px; justify-content: center; }
     #aiSheet.is-photo .ai-est-badge, #aiSheet.is-photo .field-label { font-size: 12px; }
     #aiSheet.is-photo .ai-unmatched-label { white-space: normal; }
     #aiSheet.is-photo .ai-sheet-src { font-size: 14px; font-style: normal; }
@@ -1634,9 +1635,9 @@
           : '') +
         (it.photo && it.photo.mixed ? '<div class="ai-item-warn">Mixed dishes can hide oil, sauce or fillings. Add anything the photo cannot show.</div>' : '') +
         (it.settle && it.settle.length
-          ? (it.settle.indexOf('food') !== -1 ? '<div class="ai-item-warn">The photo is not clear. Is this “' + nuEsc(it.parsed.query) + '”?</div>' : '') +
+          ? (it.settle.indexOf('food') !== -1 ? '<div class="ai-item-warn">We are not sure about this one. Is it “' + nuEsc(it.parsed.query) + '”?</div>' : '') +
             '<button type="button" class="ai-choice" onclick="aiPhotoSettle(' + i + ')"><span class="ai-choice-name">' +
-            (it.settle.indexOf('food') !== -1 ? 'Yes, food and size are right' : 'This size is right') + '</span></button>'
+            (it.settle.indexOf('food') !== -1 ? 'Yes, food and amount are right' : 'Use this amount') + '</span></button>'
           : '') +
         '<div class="ai-item-bottom">' +
           '<div class="ai-item-meta">' +

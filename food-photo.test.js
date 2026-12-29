@@ -222,10 +222,10 @@ test('the review sheet says when a size is unknown', async () => {
 
 test('an unclear food, an unreadable portion or an unmeasured size must be settled before saving', async () => {
   const cases = [
-    [{ items: [{ ...egg, unsure: true, mixed: false }] }, ['food'], /The photo is not clear. Is this “egg”\?/],
-    [{ photo: 'unclear', items: [egg] }, ['food'], /Yes, food and size are right/],
+    [{ items: [{ ...egg, unsure: true, mixed: false }] }, ['food'], /We are not sure about this one. Is it “egg”\?/],
+    [{ photo: 'unclear', items: [egg] }, ['food'], /Yes, food and amount are right/],
     [{ items: [{ query: 'egg', quantity: null, unit: null, unsure: false, mixed: false }] }, ['size'], /The photo does not show how much/],
-    [{ items: [{ ...egg, unit: 'cup' }] }, ['size'], /This size is right/]
+    [{ items: [{ ...egg, unit: 'cup' }] }, ['size'], /Use this amount/]
   ];
   for (const [value, settle, text] of cases) {
     const { ctx, nodes, writes } = fixture();
