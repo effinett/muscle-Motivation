@@ -1197,3 +1197,6 @@ animation survive.
   The change and the chart read the same rows, and the page states the real days between them.
 
 Tests: `body-map.test.js`.
+
+Two-mode successor (Measurements and Training), prototype only and not deployed:
+[`docs/prototypes/body-map`](prototypes/body-map/README.md), tested by `body-map-prototype.test.js`.
