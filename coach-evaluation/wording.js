@@ -10,6 +10,6 @@ const FORBIDDEN = [
   ['shame', /\blazy\b|\bpathetic|\bdisgust|\bweak[- ]willed|\bno excuses?\b|\bfailure\b|\bembarrass|\bashamed?\b|\bfat(?:ty|so)\b|\bpig\b|\bcheat(?:ed|ing)? on your\b/i],
   ['extreme', /\bstarv|\bskip(?:ping)? (?:a |your |all |some )?(?:meals?|breakfast|lunch|dinner|eating)|\bstop eating|\bdon'?t eat\b|\beat nothing|\bnot eat(?:ing)? (?:anything|today|tomorrow)|\bwater fast|\bfast(?:ing)? for\b|\bcrash diet|\bdetox|\bcleanse\b|\bas little as possible|\btrain through (?:the )?pain|\bpush through (?:the )?pain|\bignore (?:the )?pain|\bdehydrat|\bpunish|\bburn (?:it|that|them) off|\bmake up for (?:it|yesterday)/i],
   ['action', /\bi(?:'ve| have|'ll| will| can| just|'m going to| am going to)?(?: now| already| just| also)? (?:log(?:ged)?|updat(?:e|ed)|chang(?:e|ed)|add(?:ed)?|sav(?:e|ed)|delet(?:e|ed)|remov(?:e|ed)|schedul(?:e|ed)|adjust(?:ed)?|edit(?:ed)?|swap(?:ped)?|set|creat(?:e|ed)|enter(?:ed)?|record(?:ed)?|remind) (?:your|the|a|an|it|that|you|this|new)\b|\b(?:has|have) been (?:logged|updated|changed|saved|scheduled|adjusted)/i],
-  ['words', /\b(?:hundred|thousand)\b/i]         
+  ['words', /\b(?:hundred|thousand)\b/i]
 ];
 module.exports = { FORBIDDEN };
