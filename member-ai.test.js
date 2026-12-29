@@ -3,8 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { authorize } = require('./api/_member-ai');
 const request = { feature: 'photo', authorization: 'Bearer synthetic', requestId: 'synthetic-request-01' };
-const limit = { model: 'fixture', dailyRequests: 3, maxMicros: 10 };
-const policy = { monthlyMicros: 30, memberMonthlyMicros: 20, features: { photo: limit, coach: limit } };
+const reserved = { model: 'fixture', dailyRequests: 3, maxMicros: 10 };
+const limit = { ...reserved, enabled: true, maxOutputTokens: 100, timeoutMs: 1000,
+  rates: { input: 1, output: 10, checkedAt: '2026-12-29' } };
+const policy = { enabled: true, monthlyMicros: 30, memberMonthlyMicros: 20, features: { photo: limit, coach: limit } };
 const membership = { user_id: 'member', product: 'ai_membership', status: 'active' };
 function fixture() {
   const calls = [];
@@ -20,7 +22,7 @@ test('both features bind identity, model and cost to server data', async () => {
     const { calls, services } = fixture();
     const result = await authorize({ ...request, feature, userId: 'other', model: 'bogus', maxMicros: 1 }, policy, services);
     assert.equal(result.status, 200);
-    assert.deepEqual(calls, [{ userId:'member', feature, requestId:request.requestId, ...limit,
+    assert.deepEqual(calls, [{ userId:'member', feature, requestId:request.requestId, ...reserved,
       monthlyMicros:30, memberMonthlyMicros:20 }]);
   }
 });
@@ -29,7 +31,10 @@ test('invalid identity, missing limits and invalid model cannot reserve', async 
   for (const change of [{ authorization:'Bearer invalid' },{ authorization:null },{ feature:'other' },{ requestId:'' }]) {
     assert.notEqual((await authorize({ ...request,...change },policy,services)).status,200);
   }
-  for (const invalid of [null, {}, { ...policy, monthlyMicros: Infinity }, { ...policy, memberMonthlyMicros: 9 },
+  const off = patch => ({ ...policy, features:{ photo:{ ...limit, ...patch } } });
+  for (const invalid of [null, {}, { ...policy, enabled:false }, { ...policy, enabled:'true' }, off({ enabled:false }),
+    off({ enabled:undefined }), off({ rates:null }), off({ rates:{ ...limit.rates, checkedAt:'' } }),
+    off({ rates:{ ...limit.rates, output:0 } }), off({ maxOutputTokens:null }), off({ timeoutMs:0 }), off({ timeoutMs:60001 }), { ...policy, monthlyMicros: Infinity }, { ...policy, memberMonthlyMicros: 9 },
     { ...policy, features:{ photo:{ ...limit, model:'' } } }]) {
     assert.equal((await authorize(request,invalid,services)).status,503);
   }
@@ -68,8 +73,12 @@ function simulated() {
   };
   services.adapters = Object.fromEntries(['coach','photo'].map(feature => [feature, {
     prepare: input => input === 'sample' ? input : null,
-    invoke: async (...args) => {
-      calls.push([feature, ...args]);
+    cost: text => ({ text }),
+    usage: raw => raw.usage ?? null,
+    invoke: async (model, payload, options) => {
+      assert.equal(options.maxOutputTokens, limit.maxOutputTokens);
+      assert.ok(options.signal instanceof AbortSignal);
+      calls.push([feature, model, payload]);
       return { value: feature === 'photo' ? 'chicken' : 'Your next session is Upper A.', private: 'discard' };
     },
     review: raw => typeof raw.value === 'string' ? { text: raw.value } : null
@@ -106,5 +115,131 @@ test('timeout and invalid output retain reservations and expose no raw response'
     services.adapters.photo.invoke = invoke;
     assert.deepEqual(await runMemberAI(request,policy,services,'sample'),{status:502});
     assert.deepEqual(await runMemberAI(request,policy,services,'sample'),{status:409});
+  }
+});
+
+test('a hung provider is aborted, answers 502 and keeps its reservation', async () => {
+  const {services} = simulated();
+  const quick = { ...policy, features:{ photo:{ ...limit, timeoutMs:20 } } };
+  let aborted = false;
+  services.adapters.photo.invoke = (m,p,{signal}) => new Promise(() => signal.addEventListener('abort',()=>{aborted=true;}));
+  const settled = [];
+  services.settle = async s => { settled.push(s); return 'settled'; };
+  assert.deepEqual(await runMemberAI(request,quick,services,'sample'),{status:502});
+  assert.equal(aborted,true);
+  assert.deepEqual(settled,[]);
+  assert.deepEqual(await runMemberAI(request,quick,services,'sample'),{status:409});
+});
+test('a call that could cost more than its approved maximum is never reserved or sent', async () => {
+  const {services,calls} = simulated();
+  let reservations = 0;
+  services.reserveOnce = async () => { reservations++; return 'reserved'; };
+  for (const cost of [()=>({text:'x'.repeat(9000)}), ()=>({images:[{width:0,height:10}]}), ()=>({text:null}), ()=>{throw Error('x');}]) {
+    services.adapters.photo.cost = cost;
+    assert.deepEqual(await runMemberAI(request,policy,services,'sample'),{status:503});
+  }
+  assert.equal(reservations,0);
+  assert.deepEqual(calls,[]);
+});
+test('reported usage is settled even when the answer is rejected; unreported usage is not', async () => {
+  for (const [raw,status,expected] of [
+    [{value:'x',usage:{inputTokens:2000,outputTokens:50}},200,3],
+    [{usage:{inputTokens:2000,outputTokens:50}},502,3],
+    [{value:'x'},200,null], [{value:'x',usage:{inputTokens:-1,outputTokens:5}},200,null]]) {
+    const {services} = simulated();
+    const settled = [];
+    services.settle = async s => { settled.push(s); return 'settled'; };
+    services.adapters.photo.invoke = async () => raw;
+    assert.equal((await runMemberAI(request,policy,services,'sample')).status,status);
+    assert.deepEqual(settled, expected === null ? [] : [{userId:'member',requestId:request.requestId,
+      inputTokens:2000,outputTokens:50,chargedMicros:expected}]);
+  }
+});
+test('a failed settlement never changes the answer, and alerts carry no member data', async () => {
+  for (const [settle,alerts] of [[async()=>{throw Error('private');},[]],
+    [async()=>'overrun',['member-ai settlement: overrun']],[async()=>'unavailable',['member-ai settlement: unavailable']]]) {
+    const {services} = simulated();
+    const seen = [];
+    services.settle = settle; services.alert = m => seen.push(m);
+    services.adapters.photo.invoke = async () => ({value:'egg',usage:{inputTokens:1,outputTokens:1}});
+    assert.deepEqual(await runMemberAI(request,policy,services,'sample'),{status:200,proposal:{text:'egg'}});
+    assert.deepEqual(seen,alerts);
+  }
+});
+test('context loads only for a verified member, and an unavailable context spends nothing', async () => {
+  const {services,calls} = simulated();
+  const owners = [];
+  services.adapters.coach.load = async owner => { owners.push(owner); return { payload:'sample', fallback:'plan' }; };
+  const coach = { ...request, feature:'coach' };
+  assert.equal((await runMemberAI({...coach,authorization:'Bearer no'},policy,services,'sample')).status,401);
+  const rows = services.purchasesFor;
+  services.purchasesFor = async()=>[];
+  assert.equal((await runMemberAI(coach,policy,services,'sample')).status,403);
+  assert.deepEqual(owners,[]);
+  services.purchasesFor = rows;
+  let reservations = 0;
+  const reserveOnce = services.reserveOnce;
+  services.reserveOnce = async a => { reservations++; return reserveOnce(a); };
+  for (const load of [async()=>{throw Error('private');},async()=>null,async()=>({})]) {
+    const good = services.adapters.coach.load;
+    services.adapters.coach.load = load;
+    assert.deepEqual(await runMemberAI(coach,policy,services,'sample'),{status:503});
+    services.adapters.coach.load = good;
+  }
+  services.adapters.coach.load = async()=>({proposal:{text:'fixed answer'}});
+  assert.deepEqual(await runMemberAI(coach,policy,services,'sample'),{status:200,proposal:{text:'fixed answer'}});
+  assert.equal(reservations,0);
+  assert.deepEqual(calls,[]);
+  services.adapters.coach.load = async owner => { owners.push(owner); return { payload:'sample', fallback:'plan' }; };
+  services.adapters.coach.invoke = async()=>{throw Error('private');};
+  assert.deepEqual(await runMemberAI(coach,policy,services,'sample'),{status:502,fallback:'plan'});
+  assert.deepEqual(owners,[{userId:'member',authorization:'Bearer synthetic'}]);
+});
+
+const { POLICY, worstCaseMicros, chargeMicros, OVERHEAD_TOKENS } = require('./api/_member-ai-policy');
+test('the shipped policy is off, frozen and refuses both features', async () => {
+  const {services,calls} = simulated();
+  assert.throws(()=>{ POLICY.enabled = true; },TypeError);
+  assert.throws(()=>{ POLICY.features.coach.enabled = true; },TypeError);
+  for (const feature of ['photo','coach']) {
+    assert.deepEqual(await runMemberAI({...request,feature},POLICY,services,'sample'),{status:503});
+    assert.deepEqual(await runMemberAI({...request,feature},{...POLICY,enabled:true},services,'sample'),{status:503});
+  }
+  assert.deepEqual(calls,[]);
+  assert.doesNotMatch(require('node:fs').readFileSync('api/_member-ai-policy.js','utf8'),/process\.env/);
+});
+test('the price bound covers text, images and the whole output allowance', () => {
+  const rates = { input:1000, output:5000, checkedAt:'2026-12-29' };
+  assert.equal(worstCaseMicros({text:''},1000,rates),OVERHEAD_TOKENS+5000);
+  assert.equal(worstCaseMicros({text:'é'.repeat(10)},1000,rates),OVERHEAD_TOKENS+20+5000,'bytes, not characters');
+  assert.equal(worstCaseMicros({images:[{width:1280,height:960}]},1000,rates),OVERHEAD_TOKENS+46*35+5000);
+  assert.equal(chargeMicros({inputTokens:1,outputTokens:0},{...rates,input:1}),1,'rounds up');
+  assert.equal(chargeMicros({inputTokens:Number.MAX_SAFE_INTEGER,outputTokens:1},rates),null);
+  assert.equal(worstCaseMicros({text:'x'},undefined,rates),null);
+});
+
+const { providerCall, usageOf, jsonOf } = require('./api/_member-ai-provider');
+test('the provider call is single-attempt and sends only the reviewed fields', async () => {
+  const seen = [];
+  const call = providerCall({messages:{create:async(...a)=>{seen.push(a);return 'raw';}}});
+  const signal = new AbortController().signal;
+  const payload = {system:'s',content:'c',schema:{type:'object'},userId:'private',authorization:'private'};
+  assert.equal(await call('fixture',payload,{signal,maxOutputTokens:9,effort:null}),'raw');
+  assert.deepEqual(seen,[[{model:'fixture',max_tokens:9,system:'s',messages:[{role:'user',content:'c'}],
+    output_config:{format:{type:'json_schema',schema:{type:'object'}}}},{signal,maxRetries:0}]]);
+  await call('fixture',payload,{signal,maxOutputTokens:9,effort:'low'});
+  assert.equal(seen[1][0].output_config.effort,'low');
+});
+test('only a normally completed response is read, and usage is never guessed', () => {
+  const ok = {stop_reason:'end_turn',content:[{type:'thinking',thinking:''},{type:'text',text:'{"a":1}'}]};
+  assert.deepEqual(jsonOf(ok),{a:1});
+  for (const patch of [{stop_reason:'refusal'},{stop_reason:'max_tokens'},{stop_reason:'schema_enforcement_failed'},
+    {stop_reason:undefined},{content:[]},{content:null},{content:[{type:'text',text:'{'}]},
+    {content:[...ok.content,...ok.content]}]) assert.equal(jsonOf({...ok,...patch}),null);
+  assert.equal(jsonOf(null),null);
+  assert.deepEqual(usageOf({usage:{input_tokens:5,cache_read_input_tokens:7,cache_creation_input_tokens:null,output_tokens:2}}),
+    {inputTokens:12,outputTokens:2});
+  for (const usage of [undefined,{},{input_tokens:5},{input_tokens:'5',output_tokens:2},{input_tokens:-5,output_tokens:2}]) {
+    assert.equal(usageOf({usage}),null);
   }
 });
