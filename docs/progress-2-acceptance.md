@@ -7,7 +7,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
 (Chrome) and WebKit 26.6 (Safari's engine, the Linux build). The owner checked the list at the bottom on a real iPhone.
 
-**Result: 82 pass, 4 outstanding, 0 fail.**
+**Result: 84 pass, 4 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -27,11 +27,13 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | No control covers the avatar | Pass | Browser, 828 page states |
 | Migration for nine measurements, sides, custom muscles | Pass | `supabase/pending/progress_measurements_and_custom_muscles.sql`, not applied |
 | Backward compatibility, recovery, history, authorization verified separately | Pass | `verify-progress-migration-full.sh`, 23 checks. Also fails on three deliberately broken migrations |
-| Same database checks on PostgreSQL 17, which production runs | Pass | 145, 23 and 22 checks on 17.12 |
+| Same database checks on PostgreSQL 17, which production runs | Pass | 178, 23 and 22 checks on 17.12 |
 | A day that changed on another device is not deleted unseen | Pass | Review finding 1. The database compares under a row lock. Two real sessions, unit tests, browser |
+| Deleting one measurement never removes a newer number | Pass | Second review finding. The number shown travels with the delete. Two real sessions on the old and the new schema, unit tests, browser in inches and centimeters, one side and both |
+| Saving or correcting never overwrites a newer number or note | Pass | Found while checking every other write. Same tests |
 | A delete that fails removes nothing, not even in part | Pass | Review finding 2. Unit tests, browser |
 | Recovery never removes a value saved a moment ago | Pass | Review finding 3. Two real sessions at all four isolation levels |
-| An older app version cannot delete measurements it does not show | Pass | A guard in the same migration. 25 delete checks on a real PostgreSQL, unit tests |
+| An older app version cannot delete measurements it does not show | Pass | A guard in the same migration. 46 delete checks on a real PostgreSQL, unit tests |
 | Release order and rollback | Pass | [Release plan](progress-2-release-plan.md) |
 | Six accepted muscle corrections verified independently | Pass | Five hold and are the isolated change after Release 4 (`supabase/pending/catalog_secondary_muscles.sql`, 22 checks, not applied). Hammer Curl does not hold and was taken out |
 | The other 33, one by one, with reason and effect | Pass | [Audit](exercise-muscle-audit.md) |

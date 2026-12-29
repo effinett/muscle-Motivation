@@ -32,7 +32,7 @@ BEGIN
   END IF;
   DROP TRIGGER IF EXISTS measurement_logs_keep_unseen ON public.measurement_logs;
   DROP FUNCTION IF EXISTS public.keep_unseen_measurements();
-  DROP FUNCTION IF EXISTS public.delete_measurement_log(uuid, jsonb, text);
+  DROP FUNCTION IF EXISTS public.delete_measurement_log(uuid, jsonb);
   ALTER TABLE public.measurement_logs
     DROP CONSTRAINT measurement_logs_has_value_check,
     DROP COLUMN forearm_in, DROP COLUMN calf_in,

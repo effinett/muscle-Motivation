@@ -389,14 +389,14 @@ function client(tables, o = {}) {
   const calls = [];
   const NEW = { measurement_logs: M.ADDED_COLUMNS, user_exercises: ['muscle_kind', 'primary_muscle', 'secondary_muscles'] };
   const from = (t) => {
-    const f = []; let op = 'select', body, cols = '', range, sort = [], counted = false;
+    const f = []; let op = 'select', body, soft, cols = '', range, sort = [], counted = false;
     const q = {
       select(c, x) { cols = c; counted = !!(x && x.count); return q; },
       eq(k, v) { f.push((r) => r[k] === v); return q; }, is(k, v) { f.push((r) => (r[k] ?? null) === v); return q; },
       gte(k, v) { f.push((r) => r[k] >= v); return q; }, lte(k, v) { f.push((r) => r[k] <= v); return q; },
       order(k, x) { sort.push([k, x && x.ascending === false ? -1 : 1]); return q; }, range(a, b) { range = [a, b]; return q; },
       update(b) { op = 'update'; body = b; return q; }, delete() { op = 'delete'; return q; },
-      upsert(b, x) { op = 'upsert'; body = b; assert.strictEqual(x.onConflict, 'user_id,logged_on'); return q; },
+      upsert(b, x) { op = 'upsert'; body = b; soft = x.ignoreDuplicates; assert.strictEqual(x.onConflict, 'user_id,logged_on'); return q; },
       then(a, b) { return Promise.resolve().then(run).then(a, b); },
     };
     function run() {
@@ -406,14 +406,19 @@ function client(tables, o = {}) {
       const miss = o.old && (NEW[t] || []).find((c) => used.includes(c));
       if (miss) return { data: null, error: { code: op === 'select' ? '42703' : 'PGRST204', message: miss } };
       let hit = tables[t].filter((r) => f.every((x) => x(r)));
-      if (op === 'update') hit.forEach((r) => Object.assign(r, body));
+      if (op === 'update') {
+        if (t === 'measurement_logs' && hit.some((r) => !M.hasValue({ ...r, ...body }))) {
+          return { data: null, error: { code: '23514', message: `violates check constraint "measurement_logs_${o.old ? 'any_site' : 'has_value'}_check"` } };
+        }
+        hit.forEach((r) => Object.assign(r, body));
+      }
       if (op === 'delete') {
         const keep = !o.old ? hit.filter((r) => M.ADDED_COLUMNS.some((c) => r[c] != null)) : [];
         keep.forEach((r) => { M.BASE_COLUMNS.forEach((c) => { r[c] = null; }); r.note = null; });
         hit = hit.filter((r) => !keep.includes(r));
         tables[t] = tables[t].filter((r) => !hit.includes(r));
       }
-      if (op === 'upsert') { let r = tables[t].find((x) => x.user_id === body.user_id && x.logged_on === body.logged_on); if (r) Object.assign(r, body); else tables[t].push(r = { id: 'n' + tables[t].length, ...body }); hit = [r]; }
+      if (op === 'upsert') { let r = tables[t].find((x) => x.user_id === body.user_id && x.logged_on === body.logged_on); if (r && soft) return { data: [], error: null }; if (r) Object.assign(r, body); else tables[t].push(r = { id: 'n' + tables[t].length, ...body }); hit = [r]; }
       if (op !== 'select') return { data: hit.map((r) => ({ id: r.id })), error: null };
       hit = [...hit].sort((x, y) => sort.reduce((s, [k, d]) => s || (x[k] < y[k] ? -d : x[k] > y[k] ? d : 0), 0));
       const count = hit.length;
@@ -429,8 +434,7 @@ function client(tables, o = {}) {
     if (o.old || o.unlisted) return { data: null, error: { code: 'PGRST202', message: fn } };
     const r = tables.measurement_logs.find((x) => x.id === a.p_id);
     if (!r) return { data: 'missing', error: null };
-    const same = a.p_only ? M.COLUMNS.every((c) => c === a.p_only || r[c] == null)
-      : M.COLUMNS.concat('note').every((c) => (r[c] ?? null) === (a.p_seen[c] ?? null));
+    const same = M.COLUMNS.concat('note').every((c) => (r[c] ?? null) === (a.p_seen[c] ?? null));
     if (same) tables.measurement_logs = tables.measurement_logs.filter((x) => x !== r);
     return { data: same ? 'deleted' : 'changed', error: null };
   };
@@ -505,6 +509,82 @@ test('store: deleting one measurement removes the day only when nothing is left'
 const day = () => ({ measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, calf_in: 15, note: 'am' }, { logged_on: '2026-12-02', waist_in: 34 }]) });
 const ops = (c) => c.calls.map((x) => x.op);
 const shown = (t, i = 0) => ({ ...t.measurement_logs[i] });
+
+// What another device can do between the question and the answer, on either database and in either unit.
+const CM = M.read('86.4', 'cm').inches;
+const DBS = [false, true];
+const alone = (row, old) => ({ measurement_logs: me([{ logged_on: '2026-12-01', ...row }]), old });
+async function refusedUntouched(t, old, act, what) {
+  const now = JSON.stringify(t.measurement_logs);
+  await assert.rejects(act(Store.create(client(t, { old }), 'u')), (e) => e.changed === true && /nothing was (deleted|saved)/.test(e.says), `${what}, old ${old}`);
+  assert.strictEqual(JSON.stringify(t.measurement_logs), now, `${what}, old ${old}: untouched`);
+}
+
+test('store: one measurement that was corrected elsewhere is not deleted, alone or among others', async () => {
+  for (const old of DBS) for (const column of old ? ['waist_in'] : ['waist_in', 'calf_in', 'arm_left_in', 'arm_right_in']) for (const others of [{}, { neck_in: 15, note: 'am' }]) for (const was of [34, CM]) {
+    const t = alone({ [column]: was, ...others }, old), seen = shown(t), what = `${column} with ${Object.keys(others)}`;
+    t.measurement_logs[0][column] = was - 0.05;                                            // the smallest correction a person can make
+    await refusedUntouched(t, old, (s) => s.clearColumn(seen, column), what);
+    await Store.create(client(t, { old }), 'u').clearColumn(shown(t), column);             // seen and confirmed again
+    const r = t.measurement_logs[0];
+    assert.deepStrictEqual(others.neck_in ? [r[column], r.neck_in, r.note] : r, others.neck_in ? [null, 15, 'am'] : undefined, what);
+  }
+});
+
+test('store: deleting one measurement keeps what another device added', async () => {
+  for (const old of DBS) {
+    let t = alone({ waist_in: 34 }, old), seen = shown(t);
+    Object.assign(t.measurement_logs[0], { neck_in: 15, note: 'theirs' });
+    await Store.create(client(t, { old }), 'u').clearColumn(seen, 'waist_in');
+    assert.deepStrictEqual((({ waist_in, neck_in, note }) => [waist_in, neck_in, note])(t.measurement_logs[0]), [null, 15, 'theirs']);
+    t = alone({ waist_in: 34, neck_in: 15 }, old); seen = shown(t);
+    t.measurement_logs[0].neck_in = null;                                                  // now it is the only one: the day would go
+    await refusedUntouched(t, old, (s) => s.clearColumn(seen, 'waist_in'), 'the others were removed');
+    t = alone({ waist_in: 34, note: null }, old); seen = shown(t);
+    t.measurement_logs[0].note = 'theirs';                                                 // the day would take that note with it
+    await refusedUntouched(t, old, (s) => s.clearColumn(seen, 'waist_in'), 'a note was written');
+    t.measurement_logs[0].waist_in = null; t.measurement_logs[0].neck_in = 15;
+    await Store.create(client(t, { old }), 'u').clearColumn(seen, 'waist_in');             // already cleared there: done
+    assert.strictEqual(t.measurement_logs[0].neck_in, 15);
+  }
+});
+
+test('store: an edit never overwrites a number or note that changed since the form opened', async () => {
+  for (const old of DBS) {
+    for (const [what, patch, note, change] of [['corrects the waist', { waist_in: 35 }, undefined, { waist_in: 33 }], ['empties the waist', { waist_in: null }, undefined, { waist_in: 33 }],
+      ['writes a note', {}, 'mine', { note: 'theirs' }], ['adds a neck', { neck_in: 15 }, undefined, { neck_in: 16 }], ['corrects a number removed there', { waist_in: 35 }, undefined, { waist_in: null }]]) {
+      const t = alone({ waist_in: 34, hips_in: 40, note: null }, old), seen = shown(t);
+      Object.assign(t.measurement_logs[0], change);
+      await refusedUntouched(t, old, (s) => s.saveLog('2026-12-01', patch, note, seen), what);
+      await Store.create(client(t, { old }), 'u').saveLog('2026-12-01', patch, note, shown(t));
+      const r = t.measurement_logs[0];
+      Object.keys(patch).forEach((c) => assert.strictEqual(r[c], patch[c], what));
+      assert.deepStrictEqual([r.hips_in, r.note], [40, note || r.note], what);
+    }
+    // A day this page took for empty.
+    const t = alone({ waist_in: 33 }, old);
+    await refusedUntouched(t, old, (s) => s.saveLog('2026-12-01', { waist_in: 35 }, undefined, null), 'an entry made meanwhile');
+    // Another part of the day changed: both stay.
+    const both = alone({ waist_in: 34 }, old), seen = shown(both);
+    both.measurement_logs[0].neck_in = 15;
+    await Store.create(client(both, { old }), 'u').saveLog('2026-12-01', { waist_in: 35 }, undefined, seen);
+    assert.deepStrictEqual([both.measurement_logs[0].waist_in, both.measurement_logs[0].neck_in], [35, 15]);
+    // The first try arrived and only its answer was lost: trying again is fine.
+    await Store.create(client(both, { old }), 'u').saveLog('2026-12-01', { waist_in: 35 }, undefined, seen);
+    await Store.create(client(both, { old }), 'u').saveLog('2026-12-01', { waist_in: 35 }, undefined, null);
+    // Emptied here, and everything else emptied there.
+    const last = alone({ waist_in: 34, neck_in: 15 }, old), had = shown(last);
+    last.measurement_logs[0].neck_in = null;
+    await refusedUntouched(last, old, (s) => s.saveLog('2026-12-01', { waist_in: null }, undefined, had), 'nothing would be left');
+  }
+});
+
+test('store: the comparison travels with the write, so nothing fits in between', async () => {
+  const sent = [], c = client(day()), from = c.from;
+  c.from = (t) => { const q = from(t); for (const k of ['update', 'delete', 'eq', 'is', 'gte', 'lte']) { const f = q[k]; q[k] = (...a) => { sent.push([k, ...a.map((x) => typeof x === 'object' && x ? Object.keys(x) : x)]); return f(...a); }; } return q; };
+  await Store.create(c, 'u').clearColumn(day().measurement_logs[0], 'waist_in');
+  assert.deepStrictEqual(sent, [['update', ['waist_in', 'updated_at']], ['eq', 'id', 'r0'], ['eq', 'user_id', 'u'], ['gte', 'waist_in', 34 - 1e-6], ['lte', 'waist_in', 34 + 1e-6]]);
+});
 
 test('store: a full delete goes through the database function, and plainly only without the newer columns', async () => {
   let t = day(), c = client(t);

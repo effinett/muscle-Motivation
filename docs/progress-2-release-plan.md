@@ -97,7 +97,9 @@ if one of the five was relabelled since. Nothing a person logged is touched eith
 
 ## What was proven, and what was not
 
-- On disposable PostgreSQL 16 and 17.12: the change on its own (145 checks), against the whole recorded schema (23 checks), and
+- On disposable PostgreSQL 16 and 17.12: the change on its own (178 checks), against the whole recorded schema (23 checks), and
   the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
+- **Known, not part of this change:** body weight (`weight.js`, live today) still saves and deletes a weigh-in without comparing it
+  first, so a correction made on another device at that moment can be lost.
 - **Not proven:** production's own rows have not been read for this plan. Step 2 covers them.

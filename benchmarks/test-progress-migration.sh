@@ -40,6 +40,8 @@ refuse() {
   if echo "$out" | grep -q ERROR && echo "$out" | grep -qF "$3" && [ "$before" = "$after" ]; then pass "$1 refused, nothing changed"
   else fail "$1: expected an ERROR containing '$3' and no change; got: $out"; fi
 }
+me() { echo "select set_config('request.jwt.claims','{\"sub\":\"$A\"}',false); set role authenticated;"; }
+holds() { for _ in $(seq 100); do [ "$($P -c "select count(*) from pg_stat_activity where state='active' and query like '%pg_sleep%' and pid<>pg_backend_pid()")" -ge 1 ] && return 0; sleep .05; done; return 1; }
 A=11111111-1111-4111-8111-111111111111; B=22222222-2222-4222-8222-222222222222
 
 {
@@ -67,6 +69,29 @@ SQL
 } > "$WORK/base.sql"
 $P -f "$WORK/base.sql" >/dev/null || { echo "FAIL  base schema"; exit 1; }
 O0=$($P -c "$OLD"); S0=$($P -c "$STATE")
+
+# Saving, correcting and clearing send the number the person was shown as a filter on the write. Two real sessions: the
+# other device's change is not committed yet when this one arrives. Run on the schema of today and on the new one.
+W1=44444444-4444-4444-8444-444444444444
+race() { # label, column, columns and values of the entry, the other device's change, what this one sets, still what was shown?, the entry afterwards
+  local got w; $P -c "delete from public.measurement_logs where id='$W1'; insert into public.measurement_logs (id,user_id,logged_on,$3) values ('$W1','$A','2026-08-04',$4)" >/dev/null
+  $P -c "$(me)" -c "begin; update public.measurement_logs set $5 where id='$W1'; select pg_sleep(.4); commit" >/dev/null 2>&1 & w=$!
+  holds; got=$($P -c "$(me)" -c "with w as ($6 where id='$W1' and user_id='$A' and $7 returning 1) select count(*) from w" 2>&1 | tail -1); wait $w
+  expect "$RACE $1" "$got, $($P -c "select concat_ws(',',coalesce($2::text,'-'),coalesce(neck_in::text,'-'),coalesce(note,'-')) from public.measurement_logs where id='$W1'")" "$8"
+}
+races() { # column
+  local c=$1 u="update public.measurement_logs set" same="$1 >= 33.999999 and $1 <= 34.000001"
+  race "$c: clearing it after it was corrected does nothing" $c "$c,neck_in,note" "34,15,'am'" "$c=33" "$u $c=null" "$same" "0, 33,15,am"
+  race "$c: the only number, corrected: not deleted" $c $c 34 "$c=33" "delete from public.measurement_logs" "$same and neck_in is null and note is null" "0, 33,-,-"
+  race "$c: correcting it after it was corrected does nothing" $c "$c,neck_in" 34,15 "$c=33" "$u $c=35" "$same" "0, 33,15,-"
+  race "$c: a number that was added is not overwritten" $c neck_in 15 "$c=33" "$u $c=35" "$c is null" "0, 33,15,-"
+  race "$c: something else changed: cleared, and that stays" $c "$c,neck_in" 34,15 "neck_in=16,note='pm'" "$u $c=null" "$same" "1, -,16,pm"
+  race "$c: without the comparison the correction is lost" $c "$c,neck_in" 34,15 "$c=33" "$u $c=null" true "1, -,15,-"
+  expect "$RACE $c: another account clears nothing" "$(as $B "with w as ($u neck_in=null where id='$W1' returning 1) select count(*) from w")" 0
+  $P -c "delete from public.measurement_logs where id='$W1'" >/dev/null
+}
+RACE=W1; races waist_in
+expect "W1 an entry made meanwhile is not replaced" "$(as $A "with w as (insert into public.measurement_logs (user_id,logged_on,waist_in) values ('$A','2026-06-05',33) on conflict (user_id,logged_on) do nothing returning 1) select (select count(*) from w)||','||waist_in from public.measurement_logs where logged_on='2026-06-05'")" "0,35"
 
 echo "== files"; sha256sum "$MIG" "$REC" | sed "s|$REPO/||"
 $P -c "alter table public.measurement_logs add column calf_in numeric" >/dev/null
@@ -122,14 +147,12 @@ for c in forearm_in arm_left_in arm_right_in forearm_left_in forearm_right_in th
 done
 expect "D4 new app, the whole day: deleted" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC$(saw "'waist_in',34,'calf_in',15.1")); $LEFT")" gone
 expect "D4 and it says so" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC$(saw "'waist_in',34,'calf_in',15.1"))")" deleted
-expect "D5 new app, the last value of a day: deleted" "$(as $A "$(seed calf_in 15.1); $RPC,p_only=>'calf_in'); $LEFT")" gone
-expect "D5 but not if another phone added one meanwhile" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,p_only=>'calf_in'); $LEFT")" "34,-,15.1,-,-"
-expect "D5 and it says no" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,p_only=>'calf_in')")" changed
-expect "D6 the permission covers one delete, not the next one" "$(as $A "$(seed calf_in 15.1); $RPC,p_only=>'waist_in'); $DEL; $LEFT")" "-,-,15.1,-,-"
-expect "D7 another account cannot delete it with the function" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC,p_only=>'calf_in'); reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
+expect "D5 the last value of a day, corrected meanwhile: kept" "$(as $A "$(seed calf_in 15.2); $RPC$(saw "'calf_in',15.1")); $LEFT")" "-,-,15.2,-,-"
+expect "D6 the permission covers one delete, not the next one" "$(as $A "$(seed calf_in 15.1); $RPC$(saw "'waist_in',34")); $DEL; $LEFT")" "-,-,15.1,-,-"
+expect "D7 another account cannot delete it with the function" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC$(saw "'calf_in',15.1")); reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
 expect "D7 nor with a plain delete" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $DEL; reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
 expect "D7 and is told only that it is not there" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC$(saw "'calf_in',15.1")); rollback" | tail -1)" missing
-expect "D8 who may call the function" "$($P -c "select string_agg(r, ',') from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.delete_measurement_log(uuid,jsonb,text)','execute')")" authenticated
+expect "D8 who may call the function" "$($P -c "select string_agg(r, ',') from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.delete_measurement_log(uuid,jsonb)','execute')")" authenticated
 expect "D8 nobody calls the trigger function directly" "$($P -c "select count(*) from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.keep_unseen_measurements()','execute')")" 0
 expect "D8 both run with the caller's own rights" "$($P -c "select count(*) from pg_proc where proname in ('keep_unseen_measurements','delete_measurement_log') and not prosecdef and array_to_string(proconfig,',')='search_path=\"\"'")" 2
 expect "D9 the server can still delete any entry" "$($P -c "begin; $(seed calf_in 15.1); set local role service_role; $DEL; $LEFT; rollback" | tail -1)" gone
@@ -152,13 +175,10 @@ CASES
 expect "D10 the same day, unchanged: deleted" "$(as $A "$(seed waist_in,note "34,'am'"); $RPC$(saw "$SHOWN"))")" deleted
 expect "D10 a day that is already gone" "$(as $A "$RPC$(saw "$SHOWN"))")" missing
 expect "D10 more digits than a browser keeps still match" "$(as $A "$(seed calf_in "38.1/2.54::numeric(30,20)+0.12345678901234567890"); select public.delete_measurement_log('$I',jsonb_build_object('calf_in',(select calf_in::float8 from public.measurement_logs where id='$I')))")" deleted
-as $A "$(seed waist_in 34); $RPC)" | grep -q "needs either" && pass "D10 a call that names neither is refused" || fail "D10 neither"
-as $A "$(seed waist_in 34); $RPC$(saw "'waist_in',34"),'waist_in')" | grep -q "needs either" && pass "D10 a call that names both is refused" || fail "D10 both"
+expect "D10 a call that shows nothing deletes nothing" "$(as $A "$(seed waist_in 34); $RPC,null)")" changed
 
 # Two real sessions. The first one runs up to its own wait, the second acts, then the first goes on.
 chmod 755 "$WORK"
-me() { echo "select set_config('request.jwt.claims','{\"sub\":\"$A\"}',false); set role authenticated;"; }
-holds() { for _ in $(seq 100); do [ "$($P -c "select count(*) from pg_stat_activity where state='active' and query like '%pg_sleep%' and pid<>pg_backend_pid()")" -ge 1 ] && return 0; sleep .05; done; return 1; }
 fresh() { $P -c "delete from public.measurement_logs where id='$I'; $(seed "$1" "$2")" >/dev/null; }
 fresh waist_in 34
 $P -c "$(me)" -c "begin; update public.measurement_logs set calf_in=15.1 where id='$I'; select pg_sleep(1.2); commit" >/dev/null 2>&1 & W=$!
@@ -172,6 +192,9 @@ $P -c "$(me)" -c "begin; update public.measurement_logs set calf_in=15.1 where i
 holds; $P -c "$(me)" -c "$DEL" >/dev/null; wait $W
 expect "D11 the old app's delete at the same moment keeps the calf" "$($P -c "$LEFT")" "-,-,15.1,-,-"
 $P -c "delete from public.measurement_logs where id='$I'" >/dev/null
+
+RACE=W2
+for c in waist_in calf_in arm_left_in thigh_right_in; do races $c; done
 
 echo "== custom exercises"
 E=$($P -c "select id from public.user_exercises where name='Landmine Twist'")

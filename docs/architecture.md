@@ -1209,6 +1209,10 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
   page asks again with the fresh numbers. `BodyStore` asks the database at that moment which columns it has. With the newer
   ones it calls `delete_measurement_log`, which locks and compares the row, and never falls back to a plain delete: that would
   remove only what an older app version could show. Without them, one plain delete carries the same comparison as filters.
+- **Every other write** carries what the person was shown as a filter on the same statement: saving and correcting compare the
+  columns and the note they replace, deleting one measurement compares that measurement. No match means nothing is written, and the
+  page loads the entry again and asks. A new day never replaces an entry another device made meanwhile. Columns that are not named
+  are never touched. A new write to `measurement_logs` must do the same.
 - **Labels are read at display time.** Reclassifying an exercise changes past totals and never edits the log.
 - **Custom muscles** are read by this page only. Search, Programs and swap suggestions ignore them.
 - **Incomplete reads** are errors, never smaller totals.

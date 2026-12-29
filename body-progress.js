@@ -425,9 +425,11 @@
     }
     // Run a save once; a failed one keeps the sheet and everything typed in it.
     // `again` takes over when the entry is no longer what the form showed.
+    // A second tap meant for the first question must not answer the next one.
+    function hold(button, ms) { button.disabled = true; setTimeout(function () { button.disabled = false; }, ms); }
     async function saving(button, work, done, failed, again) {
       if (button.disabled) return;
-      var mine = sheetNo, text;
+      var mine = sheetNo, text, asked = false;
       function shown() { return mine === sheetNo && sheet.classList.contains('open'); }
       button.disabled = true;
       try {
@@ -436,9 +438,10 @@
         toast(typeof done === 'function' ? done() : done);
       } catch (e) {
         console.error('save:', e);
+        if (e && e.changed) await loadLogs();              // so the next question shows the numbers as they are
         text = e && e.says || failed || 'Couldn’t save. Check your connection and try again.';
-        if (!shown()) toast(text); else if (e && e.changed && again) again(text); else sheetError(text);
-      } finally { button.disabled = false; }
+        if (!shown()) toast(text); else if (e && e.changed && again) { asked = true; again(text); } else sheetError(text);
+      } finally { hold(button, asked ? 800 : 0); }
     }
 
     /* Log or edit. o.region: only that region; otherwise every one. o.row: the
@@ -521,40 +524,44 @@
             if (wrote.length && wrote.indexOf(sideOf(regions[0])) < 0) s.side[o.region] = wrote[0];
           }
           await loadLogs();
-        }, 'Measurements saved.');
+        }, 'Measurements saved.', null, function (says) {
+          // What was typed stays. The rest, and an emptied field, show the entry as it is now.
+          row = rowOn(date.value);
+          fill(false);
+          var now = fields.filter(function (f) { return $(f.id).value !== f.shown; }).map(function (f) { return f.name + ' ' + (f.shown ? f.shown + ' ' + M.unit(u).key : 'empty'); });
+          if (note.value !== note.shown) now.push('the note ' + (note.shown ? '“' + note.shown + '”' : 'empty'));
+          sheetError(says + (now.length ? ' It now has ' + now.join(', ') + '. Save again to replace that.' : ' The form now shows what is there. Check it, then save again.'));
+        });
       };
     }
 
-    function confirm(title, text, label, work, done, again) {
+    // notice: why it is being asked again. The numbers are then the fresh ones.
+    function confirm(title, text, label, work, done, again, notice) {
       openSheet(title, '<p class="bp-muted">' + esc(text) + '</p><p class="bp-err" role="alert"></p><div class="bp-acts"><button type="button" class="bp-btn" data-close>Keep it</button>' +
         '<button type="button" class="bp-btn is-main" id="bpYes">' + label + '</button></div>', '.bp-acts [data-close]');
       $('bpYes').onclick = function () {
-        saving($('bpYes'), async function () {
-          try { await work(); } catch (e) { if (e && e.changed) await loadLogs(); throw e; }
-          await loadLogs();
-        }, done, 'Couldn’t delete. Check your connection and try again.', again);
+        saving($('bpYes'), async function () { await work(); await loadLogs(); }, done, 'Couldn’t delete. Check your connection and try again.', again);
       };
+      if (!notice) return;
+      sheetError(notice, sheet.querySelector('.bp-acts [data-close]'));
+      hold($('bpYes'), 800);
     }
 
-    function askClear(row) {
-      var c = cat(), side = sideOf(c), column = M.columnFor(c, side), left = Object.assign({}, row);
+    // side stays the one that was asked about, also when the fresh numbers would open on the other.
+    function askClear(row, side, notice) {
+      var c = cat(), column, left = Object.assign({}, row);
+      side = side || sideOf(c); column = M.columnFor(c, side);
+      if (!row || row[column] == null) return notice && sheetError(notice);
       left[column] = null;
       confirm('Delete entry?', c.label + sideName(side) + ', ' + len(M.show(+row[column], s.unit)) + ', ' + on(row.logged_on) + '. ' +
-        (M.hasValue(left) ? 'Your other measurements from that day stay.' : 'It is the only measurement from that day.') + ' This cannot be undone.',
-      'Delete', function () { return store.clearColumn(row, column); }, 'Entry deleted.');
+        (M.hasValue(left) ? 'Your other measurements from that day stay.' : 'It is the only measurement from that day' + (row.note ? ', so the note goes too: ' + row.note : '') + '.') + ' This cannot be undone.',
+      'Delete', function () { return store.clearColumn(row, column); }, 'Entry deleted.', function (text) { askClear(rowById(row.id), side, text); }, notice);
     }
-    // notice: why it is being asked again. The numbers are then the fresh ones.
     function askDelete(id, notice) {
       var row = rowById(id);
       if (!row) return notice && sheetError(notice);
       confirm('Delete this day?', on(row.logged_on) + ': ' + describe(row, s.unit) + '.' + (row.note ? ' Note: ' + row.note + '.' : '') + ' This cannot be undone.', 'Delete all',
-        function () { return store.deleteLog(row); }, 'Measurement entry deleted.', function (text) { askDelete(id, text); });
-      if (!notice) return;
-      sheetError(notice, sheet.querySelector('.bp-acts [data-close]'));
-      // A second tap meant for the first question must not answer this one.
-      var yes = $('bpYes');
-      yes.disabled = true;
-      setTimeout(function () { yes.disabled = false; }, 800);
+        function () { return store.deleteLog(row); }, 'Measurement entry deleted.', function (text) { askDelete(id, text); }, notice);
     }
 
     // What an exercise someone added trains. Applies to its whole history.
