@@ -166,6 +166,25 @@ function bfModalMarkup() {
   '</div>';
 }
 
+/* ── measurements: the Coach snapshot's read ──────────────────────────── */
+// Home and the Coach only (snapshot.js). The Progress page reads through body-store.js.
+async function msFetchLogs(userId, limit) {
+  try {
+    var q = supabaseClient
+      .from('measurement_logs')
+      .select('id, logged_on, waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in, note')
+      .eq('user_id', userId)
+      .order('logged_on', { ascending: false });
+    if (limit) q = q.limit(limit);
+    var res = await q;
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error('msFetchLogs error:', e);
+    return [];
+  }
+}
+
 /* ── measurements: per-site series + stats ─────────────────────────────── */
 // Rows that have this site filled — chartable directly via wlChartSVG(yField).
 function msSiteSeries(logs, siteKey) {

@@ -201,7 +201,7 @@
         '<div><dt>Direct sets</dt><dd>' + num(a.direct) + '<small>' + (a.direct ? 'warm-ups left out' : inRange()) + '</small></dd></div>' +
         '<div><dt>Assisting sets</dt><dd>' + num(a.assisting) + '<small>from other lifts, kept apart</small></dd></div>' +
         '<div class="bp-wide"><dt>Volume</dt><dd>' + (a.volume ? num(a.volume) + ' lb' : '—') + '<small>' +
-        (a.setsWithoutLoad ? 'weight × reps. ' + plural(a.setsWithoutLoad, 'direct set') + ' without a weight left out' : 'weight × reps of direct sets') + '</small></dd></div></dl>';
+        (a.setsWithoutLoad ? 'weight × reps. ' + plural(a.setsWithoutLoad, 'direct set') + ' left out: bodyweight, assisted or no weight' : 'weight × reps of direct sets') + '</small></dd></div></dl>';
       var lifts = ever.exercises, lift = lifts.filter(function (e) { return e.key === s.lift[c.key]; })[0] ||
         lifts.filter(function (e) { return T.strengthKind(log.history.metas[e.key]); })[0] || lifts[0];
       h += '<div class="bp-graph"><div class="bp-tools">' + segment('bpMetric', 'Graph', [['sets', 'Weekly sets'], ['volume', 'Volume'], ['strength', 'Strength']], s.metric) +
@@ -261,8 +261,9 @@
         return;
       }
       var pts = T.weekly(log.history, c.key, s.metric, days(), today()), vol = s.metric === 'volume';
-      if (!pts.length) return quiet(el, 'No direct ' + one(c) + ' sets in the last ' + rangeWords() + '.');
-      if (vol && !pts.some(function (p) { return p.value; })) { el.innerHTML = '<div class="bp-empty">These sets were logged without a weight, so there is no volume to add up.</div>'; return; }
+      if (!pts.length) return quiet(el, stats(c.key, days()).direct ? 'This graph shows whole weeks, and these sets are from before the first one in this range.'
+        : 'No direct ' + one(c) + ' sets in the last ' + rangeWords() + '.');
+      if (vol && !pts.some(function (p) { return p.value; })) { el.innerHTML = '<div class="bp-empty">These sets are bodyweight, assisted or have no weight, so there is no weight × reps to add up.</div>'; return; }
       C.draw(el, { points: pts, zero: true, weekly: true, label: c.label + ', weekly ' + (vol ? 'volume in pounds' : 'direct sets'),
         format: function (v) { return vol ? num(v) + ' lb' : plural(v, 'direct set'); },
         tick: function (v) { return vol && v >= 1000 ? +(v / 1000).toFixed(1) + 'K' : String(v); } });
@@ -382,7 +383,11 @@
     }
 
     /* ── sheets ──────────────────────────────────────────────────────── */
+    // One sheet element, many forms: `sheetNo` says which one is on screen, so a
+    // slow save never closes or writes in a form opened after it.
+    var sheetNo = 0;
     function openSheet(title, body, focus) {
+      sheetNo++;
       sheet.querySelector('.modal-box').innerHTML = '<div class="modal-header"><h2 class="modal-title" id="bpSheetTitle">' + esc(title) + '</h2>' +
         '<button type="button" class="modal-close" data-close aria-label="Close">' + icon('close', 20) + '</button></div>' + body;
       var from = document.activeElement, back = from && panel.contains(from) ? focusPath(from) : null;
@@ -399,12 +404,20 @@
       if (at) at.focus();
     }
     // Run a save once; a failed one keeps the sheet and everything typed in it.
-    async function saving(button, work, failed) {
-      if (button.disabled) return false;
+    async function saving(button, work, done, failed) {
+      if (button.disabled) return;
+      var mine = sheetNo, text;
+      function shown() { return mine === sheetNo && sheet.classList.contains('open'); }
       button.disabled = true;
-      try { await work(); return true; }
-      catch (e) { console.error('save:', e); sheetError(failed || 'Couldn’t save. Check your connection and try again.'); return false; }
-      finally { button.disabled = false; }
+      try {
+        await work();
+        if (shown()) closeSheet();
+        toast(typeof done === 'function' ? done() : done);
+      } catch (e) {
+        console.error('save:', e);
+        text = e && e.says || failed || 'Couldn’t save. Check your connection and try again.';
+        if (shown()) sheetError(text); else toast(text);
+      } finally { button.disabled = false; }
     }
 
     /* Log or edit. o.region: only that region; otherwise every one. o.row: the
@@ -438,13 +451,12 @@
       var form = sheet.querySelector('form'), date = $('msDate'), note = $('msNote');
       date.value = row && o.row ? o.row.logged_on : today();
 
+      // Show the entry in `row`. Something typed moves to the new day with it; a
+      // field that was only emptied does not, or it would erase that day's value.
       function fill(all) {
-        fields.forEach(function (f) {
-          var el = $(f.id);
-          if (!all && el.value !== f.shown) return;                // typed already: leave it
-          el.value = f.shown = text(f.column);
-        });
-        if (all || note.value === note.shown) note.value = note.shown = (row && row.note) || '';
+        function put(el, was, now) { if (all || el.value === was || !el.value.trim()) el.value = now; return now; }
+        fields.forEach(function (f) { f.shown = put($(f.id), f.shown, text(f.column)); });
+        note.shown = put(note, note.shown, (row && row.note) || '');
       }
       fill(true);
       date.onchange = function () { row = rowOn(date.value); fill(false); };
@@ -488,7 +500,7 @@
             if (wrote.length && wrote.indexOf(sideOf(regions[0])) < 0) s.side[o.region] = wrote[0];
           }
           await loadLogs();
-        }).then(function (ok) { if (ok) { closeSheet(); toast('Measurements saved.'); } });
+        }, 'Measurements saved.');
       };
     }
 
@@ -496,8 +508,7 @@
       openSheet(title, '<p class="bp-muted">' + esc(text) + '</p><p class="bp-err" role="alert"></p><div class="bp-acts"><button type="button" class="bp-btn" data-close>Keep it</button>' +
         '<button type="button" class="bp-btn is-main" id="bpYes">' + label + '</button></div>', '.bp-acts [data-close]');
       $('bpYes').onclick = function () {
-        saving($('bpYes'), async function () { await work(); await loadLogs(); }, 'Couldn’t delete. Check your connection and try again.')
-          .then(function (ok) { if (ok) { closeSheet(); toast(done); } });
+        saving($('bpYes'), async function () { await work(); await loadLogs(); }, done, 'Couldn’t delete. Check your connection and try again.');
       };
     }
 
@@ -527,7 +538,8 @@
           await store.saveMuscles(row.id, v);
           Object.assign(row, v);
           log.history = T.prepare(log.data); cache = {};
-        }).then(function (ok) { if (ok) { closeSheet(); render(true); toast('Saved. ' + G.describe(row) + '.'); } });
+          render(true);
+        }, function () { return 'Saved. ' + G.describe(row) + '.'; });
       };
     }
 

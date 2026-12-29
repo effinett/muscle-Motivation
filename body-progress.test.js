@@ -442,6 +442,7 @@ test('store: saving one measurement leaves the rest of that day alone', async ()
   assert.ok(!('note' in c.calls.at(-1).body), 'an untouched note is not written');
   await s.saveLog('2026-12-02', { waist_in: 33.9, neck_in: null }, '', null);
   assert.deepStrictEqual([t.measurement_logs.length, 'neck_in' in t.measurement_logs[1]], [2, false]);
+  await assert.rejects(s.saveLog('2026-12-09', {}, 'note only', { id: 'gone' }), (e) => /deleted on another device/.test(e.says));
   // The entry was deleted on another device: what was typed is still saved.
   await s.saveLog('2026-12-03', { waist_in: 33 }, undefined, { id: 'gone' });
   assert.strictEqual(t.measurement_logs[2].waist_in, 33);

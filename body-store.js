@@ -65,7 +65,11 @@
         if (res.data && res.data.length) return;                  // else: deleted elsewhere, so save it as new
       }
       Object.keys(patch).forEach(function (c) { if (patch[c] == null) delete body[c]; });
-      if (!Object.keys(patch).some(function (c) { return patch[c] != null; })) return;
+      if (!Object.keys(patch).some(function (c) { return patch[c] != null; })) {
+        var gone = new Error('entry not found');
+        gone.says = 'This entry was deleted on another device, so there is nothing left to change.';
+        throw gone;
+      }
       res = await client.from('measurement_logs').upsert(Object.assign({ user_id: userId, logged_on: date }, body), { onConflict: 'user_id,logged_on' }).select('id');
       if (res.error) throw res.error;
     }
