@@ -38,7 +38,8 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   existing custom exercises stay unclassified. No row, policy or grant changes. FRESH, REPLAY and abort on a partial state. Recovery
   refuses once any new column holds a value. **Deploy order:** the app reads either schema, and the app that is live today keeps
   working after it, so apply it first and deploy second. Proven on disposable PostgreSQL 16 by
-  `benchmarks/test-progress-migration.sh` (84 checks; rerun on 17 before approval). Owner approval for this file on its own.
+  `benchmarks/test-progress-migration.sh` (84 checks) and, against the whole schema, `benchmarks/verify-progress-migration-full.sh`
+  (20 checks); rerun on 17 before approval. Release and rollback: `docs/progress-2-release-plan.md`. Owner approval for this file on its own.
 - `pending/catalog_secondary_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). Adds a helper muscle to six
   exercises (sets A1 to A3 of `docs/exercise-muscle-audit.md`) and changes nothing else. **Needs catalog release 4 first**: it checks
   release 4's end state and the same 187-row fingerprint, and refuses otherwise. Afterwards release 4's own recovery refuses.

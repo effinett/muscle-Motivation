@@ -33,6 +33,8 @@ scope and protected commitments. Use §4 for current gates and §13 for sequenci
 | [food-resolution-core-design.md](food-resolution-core-design.md) | Shared food resolution (Phase 4.2.1) | `food-core.js` and siblings |
 | [exercise-intelligence-architecture.md](exercise-intelligence-architecture.md) | Exercise taxonomy + resolution design | `exercise-core.js` |
 | [exercise-intelligence-foundation.md](exercise-intelligence-foundation.md) | Shipped exercise-core reference (Phase 4.2.1E/F) | `exercise-core.js`, workout picker |
+| [exercise-muscle-audit.md](exercise-muscle-audit.md) | Muscle labels: audit and unapplied proposals | `muscle-groups.js`, exercise catalog |
+| [progress-2-release-plan.md](progress-2-release-plan.md) | Progress 2.0 release order and rollback | `supabase/pending/` |
 | [progression-spec.md](progression-spec.md) | Progressive-overload rules | `progression.js` |
 
 ## Historical SQL (reference only — never re-run)
