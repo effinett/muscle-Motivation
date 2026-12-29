@@ -3,7 +3,8 @@
  * change. Nothing here is applied. It reads the offline snapshot, never a
  * database. Reasons and decisions: docs/exercise-muscle-audit.md.
  *
- *   node benchmarks/catalog-muscle-audit.js
+ *   node benchmarks/catalog-muscle-audit.js          the sets, together
+ *   node benchmarks/catalog-muscle-audit.js --each   the 32 undecided rows, one at a time (the table in the doc)
  *
  * Every proposal only adds helpers. No main muscle changes, so no direct set moves.
  * A: the catalog already labels a sibling this way, so the row is an omission.
@@ -83,9 +84,116 @@ function swapEffect(rows) {
   return { changed: order, membersChanged: members, firstChanged: first };
 }
 
-module.exports = { PROPOSALS, byName, applied, coverage, programEffect, swapEffect };
+/* ── one row at a time ─────────────────────────────────────────────────────
+ * The six rows of sets A1 to A3 have their own pending SQL
+ * (supabase/pending/catalog_secondary_muscles.sql). The other 32
+ * each get a recommendation: `yes`, `review` (sound, but it raises a volume the
+ * Program reviews compare against) or `leave`. */
+const SIX = PROPOSALS.filter((p) => ['A1', 'A2', 'A3'].includes(p.set)).flatMap((p) => Object.keys(p.add));
+const EACH = {
+  'Romanian Deadlift': ['review', 'The spinal erectors hold the trunk against a heavy bar for the whole set. Stiff-Leg Deadlift and Good Morning already say so.'],
+  'Dumbbell Romanian Deadlift': ['review', 'The same hinge and the same hold, with less weight. It should match the barbell version.'],
+  'Incline Bench Press': ['review', 'The clearest case of the twelve: on an incline the arm rises in front of the body, which is the front shoulder’s own job.'],
+  'Incline Dumbbell Press': ['review', 'As the incline barbell press, with a longer range at the bottom.'],
+  'Bench Press': ['review', 'The front shoulder brings the arm across and forward together with the chest.'],
+  'Dumbbell Press': ['review', 'As the bench press, with a longer range at the bottom.'],
+  'Smith Machine Bench Press': ['review', 'The same press on a fixed path. It needs less balance, not less front shoulder.'],
+  'Push-Up': ['review', 'The same press against the floor, with the arm at the same angle to the body.'],
+  'Knee Push-Up': ['review', 'The same movement as Push-Up with less body weight. The two should agree.'],
+  'Band Chest Press': ['review', 'The same press. The band is hardest at the end, where the front shoulder still works.'],
+  'Dumbbell Floor Press': ['review', 'The floor removes the deepest part, so the triceps lead more, but the front shoulder still presses. The weakest of the ones to add.'],
+  'Decline Bench Press': ['leave', 'Pressing toward the hips takes the front shoulder out more than any other press here. Chest and triceps describe it.'],
+  'Incline Push-Up': ['review', 'Raised hands take load off, but it is still Push-Up’s press. Labelled apart from it, Knee Push-Up would first suggest the harder Push-Up.'],
+  'Wall Push-Up': ['leave', 'Too light for a set to mean shoulder work. A label would only inflate the count for beginners.'],
+  'Trap Bar Deadlift': ['yes', 'Standing inside the bar allows a more upright trunk and more knee bend, so the quads share the lift. Sumo Deadlift already lists them.'],
+  'Barbell Row': ['review', 'Bent over with the elbows out, the rear shoulder pulls the upper arm back together with the back.'],
+  'Pendlay Row': ['review', 'As the barbell row, from the floor each time, usually with the elbows wider.'],
+  'Smith Machine Row': ['review', 'As the barbell row on a fixed path.'],
+  'T-Bar Row': ['review', 'The same pull. A narrow handle keeps the elbows in and lowers the rear shoulder’s share.'],
+  'Dumbbell Bent-Over Row': ['review', 'Two dumbbells leave the elbows free to travel out, which brings the rear shoulder in.'],
+  'Chest-Supported Row': ['review', 'The pad takes the legs and lower back out, so the upper back and rear shoulder do the work.'],
+  'Chest-Supported Dumbbell Row': ['review', 'As the machine version, with free elbows.'],
+  'Machine Row': ['review', 'The same pull with support. The handle decides how much rear shoulder.'],
+  'Inverted Row': ['review', 'Pulling the chest to a bar with the elbows out works the rear shoulder with the upper back.'],
+  'Band Row': ['review', 'The band is hardest at the end of the pull, where the rear shoulder contributes most.'],
+  'Seated Cable Row': ['leave', 'Usually done with a close handle and the elbows at the sides: a lat and mid-back pull.'],
+  'Dumbbell Row': ['leave', 'One arm, elbow close to the side: a lat pull first. The rear shoulder’s part is small.'],
+  'Single-Arm Cable Row': ['leave', 'As the one-arm dumbbell row.'],
+  'Hanging Leg Raise': ['yes', 'Lifting straight legs is hip flexion. The abs take over only when the pelvis curls up.'],
+  'Hanging Knee Raise': ['yes', 'Bent knees shorten the lever, but the hip flexors still lift the legs.'],
+  'Lying Leg Raise': ['yes', 'The hip flexors lift the legs while the abs keep the back down.'],
+  'Sit-Up': ['yes', 'After the first curl, the hip flexors bring the trunk the rest of the way up.'],
+};
 
-if (require.main === module) {
+/* The effect of one row alone, on the catalog as Release 4 leaves it. Three
+ * Programs have their weekly sets in the repository: Muscle Gain gym (20 weeks),
+ * Fat Loss Blueprint and Glute Builder (5 weeks each, full sessions). */
+function weeksOf() {
+  const cells = JSON.parse(require('fs').readFileSync(require('./muscle-gain-baseline.js').FILE, 'utf8')).cells;
+  const gb = require('./glute-builder-duration-fixtures.js'), fl = require('./fat-loss-blueprint-duration-fixtures.js').SESSIONS;
+  const FL = { 2: ['full_a', 'full_b'], 3: ['full_a', 'full_b', 'full_c'], 4: ['upper_a', 'lower_a', 'upper_b', 'lower_b'], 5: ['push_a', 'pull_a', 'legs_a', 'upper_b', 'lower_b'], 6: ['push_a', 'pull_a', 'legs_a', 'push_b', 'pull_b', 'legs_b'] };
+  const of = (sched, sessions) => Object.values(sched).map((keys) => keys.map((k) => ({ key: k, exercises: sessions[k] })));
+  return { 'Muscle Gain': Object.values(cells).map((c) => c.sessions), 'Fat Loss': of(FL, fl), 'Glute Builder': of(gb.SCHEDULE, gb.SESSIONS) };
+}
+const LATER = PROPOSALS.flatMap((p) => Object.entries(p.add).map(([name, add]) => ({ set: p.set, name, add }))).filter((r) => !SIX.includes(r.name));
+const adds = (names) => Object.fromEntries(PROPOSALS.flatMap((p) => Object.entries(p.add)).filter(([n]) => names.includes(n)));
+let base = null;
+function start() {
+  const rows = EXERCISE_CATALOG.concat(require('./home-catalog-additions-4.js').ROWS);
+  return { rows, meta: metaOf(rows), weeks: weeksOf(), swaps: rows.map((e) => swapsFor(rows, e)) };
+}
+function swapsFor(cat, e) {
+  const r = ES.findSubstitutions({ exerciseId: e.id, name: e.name }, cat);
+  return [r.best, r.other].map((x) => (x || []).map((c) => c.name));
+}
+// What changes if exactly these rows gain their proposed helpers. Volume is by muscle group.
+function effectOf(names) {
+  base = base || start();
+  const add = adds(names), rows = base.rows.map((e) => (add[e.name] ? { ...e, secondary_muscles: [...(e.secondary_muscles || []), ...add[e.name]] } : e)), after = metaOf(rows);
+  const out = { volume: {}, reordered: [], first: [], offered: [] };
+  Object.entries(base.weeks).forEach(([prog, list]) => PV.GROUPS.forEach((g) => {
+    const d = list.map((w) => PV.evaluateWeek(w, after).muscles[g].effective - PV.evaluateWeek(w, base.meta).muscles[g].effective).filter((x) => x > 0);
+    if (d.length) (out.volume[g] = out.volume[g] || {})[prog] = { weeks: d.length, of: list.length, min: Math.min(...d), max: Math.max(...d) };
+  }));
+  base.rows.forEach((e, i) => {
+    const a = base.swaps[i], b = swapsFor(rows, e);
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    out.reordered.push(e.name);
+    if (a[0][0] !== b[0][0]) out.first.push(`${e.name}: ${a[0][0]} → ${b[0][0]}`);
+    const A = a.flat(), B = b.flat(), gone = A.filter((n) => !B.includes(n)), came = B.filter((n) => !A.includes(n));
+    if (gone.length || came.length) out.offered.push(`${e.name}: ${gone.join(', ') || 'nothing'} → ${came.join(', ') || 'nothing'}`);
+  });
+  return out;
+}
+function eachRow() {
+  const used = require('./program-exercises-2026-12-06.json');
+  return LATER.map(({ set, name, add }) => ({ set, name, add, advice: EACH[name][0], why: EACH[name][1],
+    programs: Object.keys(used).filter((k) => Array.isArray(used[k]) && used[k].includes(byName.get(name).id)), ...effectOf([name]) }));
+}
+const SAY = { yes: 'Add', review: 'Add, with the Program review', leave: 'Leave as is' };
+const range = (v) => (v.min === v.max ? '+' + v.min : `+${v.min} to +${v.max}`);
+function sayVolume(volume) {
+  return Object.entries(volume).map(([g, by]) => g + ': ' + Object.entries(by).map(([p, v]) => `${p} ${range(v)} (${v.weeks} of ${v.of} weeks)`).join(', ')).join('; ') || 'No change';
+}
+function saySwaps(r) {
+  return r.reordered.length ? 'New order for ' + r.reordered.join(', ') + (r.first.length ? '. New first suggestion, ' + r.first.join('; ') : '') + (r.offered.length ? '. Different exercise offered, ' + r.offered.join('; ') : '') : 'No change';
+}
+function eachTable() {
+  return ['| Exercise | Would add | Recommendation | Why | Programs using it | Review volume a week | Swap suggestions |', '|---|---|---|---|---|---|---|']
+    .concat(eachRow().map((r) => '| ' + [r.name, r.add.join(', '), '**' + SAY[r.advice] + '**', r.why, r.programs.length || 'None', sayVolume(r.volume), saySwaps(r)].join(' | ') + ' |')).join('\n');
+}
+// The combinations someone could actually release.
+function groupsTable() {
+  const by = (a) => LATER.filter((r) => EACH[r.name][0] === a).map((r) => r.name);
+  return ['| Release | Rows | Review volume a week | Swap suggestions |', '|---|---|---|---|'].concat([['The six (pending SQL)', SIX], ['The six and every “Add”', SIX.concat(by('yes'))],
+    ['Those and every “with the Program review”', SIX.concat(by('yes'), by('review'))], ['All 38', SIX.concat(LATER.map((r) => r.name))]]
+    .map(([label, names]) => { const r = effectOf(names); return `| ${label} | ${names.length} | ${sayVolume(r.volume)} | ${saySwaps(r)} |`; })).join('\n');
+}
+
+module.exports = { PROPOSALS, SIX, EACH, byName, applied, coverage, programEffect, swapEffect, effectOf, LATER, eachRow, eachTable, groupsTable };
+
+if (require.main === module && process.argv.includes('--each')) console.log(eachTable() + '\n\n' + groupsTable());
+else if (require.main === module) {
   const cells = JSON.parse(require('fs').readFileSync(require('./muscle-gain-baseline.js').FILE, 'utf8')).cells;
   const c = coverage(EXERCISE_CATALOG);
   console.log(EXERCISE_CATALOG.length + ' exercises');

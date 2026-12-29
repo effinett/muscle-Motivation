@@ -42,3 +42,33 @@ test('forearms and neck have no direct exercise, and nothing is relabelled to fi
   }
   assert.deepStrictEqual(A.coverage(EXERCISE_CATALOG).outside, { Legs: 2, 'Full Body': 5, Adductors: 2, 'Hip Flexors': 1, Diaphragm: 1 });
 });
+
+/* ── the six, and the other 32 one by one ────────────────────────────── */
+const read = (p) => fs.readFileSync(require('node:path').join(__dirname, p), 'utf8');
+
+test('the pending SQL holds exactly the six recommended rows and waits for Release 4', () => {
+  const sql = read('supabase/pending/catalog_secondary_muscles.sql'), rec = read('supabase/pending/catalog_secondary_muscles_recovery.sql');
+  const add = Object.assign({}, ...A.PROPOSALS.filter((p) => ['A1', 'A2', 'A3'].includes(p.set)).map((p) => p.add));
+  assert.deepStrictEqual(Object.keys(add), A.SIX);
+  assert.strictEqual(A.SIX.length, 6);
+  const list = (a) => `'{${a.join(',')}}'::text[]`;
+  const want = A.SIX.map((n) => { const e = A.byName.get(n); return `('${e.id}'::uuid,'${n}','${e.primary_muscle}',${list(e.secondary_muscles)},${list([...e.secondary_muscles, ...add[n]])})`; });
+  for (const f of [sql, rec]) {
+    assert.deepStrictEqual([...f.matchAll(/^ {4}(\('.*?\)),?$/gm)].map((m) => m[1]), want);
+    const code = f.replace(/--.*/g, '').replace('ON COMMIT DROP', '');
+    assert.ok(!/\b(INSERT|DELETE|DROP|ALTER|TRUNCATE|GRANT)\b/.test(code), 'only updates');
+    assert.strictEqual((code.match(/\bUPDATE public\./g) || []).length, 1);
+  }
+  // The state it asks for is the one Release 4 documents.
+  const r4 = read('supabase/pending/phase_439h_home_catalog_additions_4.sql');
+  const value = (k) => r4.match(new RegExp(k + "\\s+CONSTANT text := '(\\w+)'"))[1];
+  assert.ok(sql.includes(value('k_md5_after')) && sql.includes(value('k_fp_before')) && rec.includes(value('k_md5_after')));
+});
+
+test('every one of the other 32 has its own recommendation, reason and measured effect in the audit', () => {
+  assert.strictEqual(A.LATER.length, 32);
+  assert.deepStrictEqual(A.LATER.map((r) => r.name).sort(), Object.keys(A.EACH).sort());
+  const doc = read('docs/exercise-muscle-audit.md');
+  assert.ok(doc.includes(A.eachTable()), 'run node benchmarks/catalog-muscle-audit.js --each');
+  assert.ok(doc.includes(A.groupsTable()));
+});
