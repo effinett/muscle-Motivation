@@ -1,0 +1,86 @@
+// Static checks only. The isolated PostgreSQL review is a separate gate.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const sql = require('node:fs').readFileSync('supabase/pending/member_ai_budget_and_history.sql', 'utf8')
+  .replace(/--.*/g, '').replace(/\s+/g,' ').toLowerCase();
+
+test('private AI tables have RLS and no browser grants', () => {
+  for (const table of ['member_ai_month','member_ai_reservations','member_coach_turns']) {
+    assert.ok(sql.includes('alter table public.' + table + ' enable row level security'));
+    assert.ok(sql.split(';').some(stmt => stmt.includes('revoke all on ') &&
+      stmt.includes('public.' + table) && stmt.includes('from public, anon, authenticated, service_role')));
+  }
+  assert.doesNotMatch(sql, /grant [^;]* to (public|authenticated|anon)/);
+  assert.match(sql, /security invoker set search_path = ''/);
+  assert.match(sql, /revoke all on function [^;]+ from public, anon, authenticated/);
+});
+
+test('history binds both owner and feature to the original coach reservation', () => {
+  assert.match(sql, /check \(feature = 'coach'\)/);
+  assert.ok(sql.includes('foreign key (user_id, request_id, feature) references public.member_ai_reservations(user_id, request_id, feature)'));
+  assert.ok(sql.includes('on public.member_coach_turns(user_id, conversation_id, created_at, request_id)'));
+});
+
+test('reservation locks shared month before counting and recording, including replays', () => {
+  let cursor = -1;
+  for (const step of ['for update;', "return 'duplicate'", 'sum(reserved_micros)', 'daily >= p_daily_requests',
+    'personal + p_max_micros > p_member_monthly_micros', 'used > p_monthly_micros - p_max_micros',
+    "return 'exhausted'", 'update public.member_ai_month', 'insert into public.member_ai_reservations',
+    'insert into public.ai_usage', "return 'reserved'"]) {
+    const next = sql.indexOf(step);
+    assert.ok(next > cursor, step);
+    cursor = next;
+  }
+});
+
+const { reservationService } = require('./api/_member-ai-reservation');
+const fixture = { userId:'00000000-0000-4000-8000-000000000001', requestId:'sample-request-0001',
+  feature:'photo', model:'fixture', maxMicros:7, dailyRequests:5, memberMonthlyMicros:50, monthlyMicros:500 };
+
+test('dispatches only the eight SQL parameters for both features', async () => {
+  const signature = sql.split('create function public.reserve_member_ai(')[1].split(') returns')[0];
+  const names = signature.split(',').map(s=>s.trim().split(' ')[0]);
+  for (const feature of ['photo','coach']) {
+    const calls = [];
+    const reserve = reservationService({rpc:async (...args)=>{
+      calls.push(args);
+      return {data:'reserved',error:null};
+    }});
+    assert.equal(await reserve({...fixture,feature,token:'private',image:'private',prompt:'private'}),'reserved');
+    assert.equal(calls.length,1);
+    const [name,params] = calls[0];
+    assert.equal(name,'reserve_member_ai');
+    assert.deepEqual(Object.keys(params),names);
+    assert.deepEqual(params,{p_user_id:fixture.userId,p_request_id:fixture.requestId,p_feature:feature,
+      p_model:'fixture',p_max_micros:7,p_daily_requests:5,p_member_monthly_micros:50,p_monthly_micros:500});
+  }
+});
+
+test('refuses missing identity, invalid limits and unsupported feature before RPC', async () => {
+  let calls = 0;
+  const reserve=reservationService({rpc:async()=>{calls++;}});
+  for (const patch of [{userId:'other'},{requestId:'x'},{feature:'text'},{model:' '},{model:'x'.repeat(129)},
+    {maxMicros:51},{monthlyMicros:6},{memberMonthlyMicros:NaN},{maxMicros:1.5},{dailyRequests:2147483648},
+    {monthlyMicros:Number.MAX_SAFE_INTEGER+1},{dailyRequests:0}]) {
+    assert.equal(await reserve({...fixture,...patch}),'unavailable');
+  }
+  assert.equal(calls,0);
+  assert.equal(await reservationService(null)(fixture),'unavailable');
+});
+
+test('never retries ambiguous outcomes or treats malformed success as approval', async () => {
+  for (const result of [null,{}, {data:'reserved'}, {data:'reserved',error:{message:'private'}},
+    {data:['reserved'],error:null},{data:'ok',error:null},new Error('private')]) {
+    let calls=0;
+    const reserve=reservationService({rpc:async()=>{
+      calls++;
+      if (result instanceof Error) throw result;
+      return result;
+    }});
+    assert.equal(await reserve(fixture),'unavailable');
+    assert.equal(calls,1);
+  }
+  for (const data of ['exhausted','duplicate']) {
+    assert.equal(await reservationService({rpc:async()=>({data,error:null})})(fixture),data);
+  }
+});
