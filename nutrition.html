@@ -730,6 +730,20 @@
       .modal-overlay { padding: 8px; }
       .modal-box { padding: 18px 13px; }
     }
+    #photoLog .log-action:focus-visible, #aiSheet.is-photo button:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+    /* Photo reviews need more correcting than typed ones: bigger targets and text.
+       Typed Quick Log shares this sheet and keeps its own look. */
+    #aiSheet.is-photo .ai-item { align-items: stretch; }
+    #aiSheet.is-photo .ai-item-top { align-items: center; }
+    #aiSheet.is-photo .ai-item-x, #aiSheet.is-photo .modal-close, #aiSheet.is-photo .ai-mini-step { min-width: 44px; min-height: 44px; }
+    #aiSheet.is-photo .ai-item-x { margin: -6px -8px -6px 0; }
+    #aiSheet.is-photo .ai-mini-stepper { gap: 2px; }
+    #aiSheet.is-photo .ai-manual-btn { min-height: 44px; font-size: 14px; color: var(--mm-accent-bright); white-space: nowrap; }
+    #aiSheet.is-photo .ai-item-warn { font-size: 14px; }
+    #aiSheet.is-photo .ai-est-badge, #aiSheet.is-photo .field-label { font-size: 12px; }
+    #aiSheet.is-photo .ai-unmatched-label { white-space: normal; }
+    #aiSheet.is-photo .ai-sheet-src { font-size: 14px; font-style: normal; }
+    #aiSheet.is-photo .sm-list { max-height: 44vh; max-height: 44svh; }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#121011">
@@ -1504,6 +1518,7 @@
 
   function renderAiSheet() {
     var list = document.getElementById('aiSheetItems');
+    document.getElementById('aiSheet').classList.toggle('is-photo', !!photoReview);
     list.innerHTML = aiItems.map(function (it, i) {
       if (it.unmatched) {
         return '<div class="sm-item ai-item ai-unmatched">' +

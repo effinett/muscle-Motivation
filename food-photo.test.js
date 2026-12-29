@@ -48,7 +48,7 @@ function fixture() {
   const ctx = vm.createContext({
     AbortController, URL: { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} },
     currentUserId: 'demo', currentDate: '2026-12-27', suggestMeal: () => 'lunch',
-    document: { getElementById(id) { return nodes[id] ||= { removeAttribute() {} }; }, addEventListener() {} },
+    document: { getElementById(id) { return nodes[id] ||= { removeAttribute() {}, classList: { toggle() {} } }; }, addEventListener() {} },
     addEventListener() {}, showToast: msg => messages.push(msg), refresh: async () => {}, loadRecentChips() {},
     NU_MEAL_LABELS: { lunch: 'Lunch' }, FoodPhoto: { ...photo, prepare: async () => 'jpeg' },
     MMSheet: { open(el, options) { el.options = options; }, close(el) { el.options?.onClose(); } }

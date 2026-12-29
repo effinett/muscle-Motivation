@@ -10,6 +10,7 @@ supabase/
 docs/
 benchmarks/
 nutrition-evaluation/
+coach-evaluation/
 scripts/
 reports/
 .github/
