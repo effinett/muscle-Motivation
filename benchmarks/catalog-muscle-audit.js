@@ -4,7 +4,8 @@
  * database. Reasons and decisions: docs/exercise-muscle-audit.md.
  *
  *   node benchmarks/catalog-muscle-audit.js          the sets, together
- *   node benchmarks/catalog-muscle-audit.js --each   the 32 undecided rows, one at a time (the table in the doc)
+ *   node benchmarks/catalog-muscle-audit.js --each   the 33 undecided rows, one at a time, and every table in the doc
+ *   node benchmarks/catalog-muscle-audit.js --adaptive      the adaptive home plan reviewed with the new labels
  *
  * Every proposal only adds helpers. No main muscle changes, so no direct set moves.
  * A: the catalog already labels a sibling this way, so the row is an omission.
@@ -18,7 +19,7 @@ const ES = require('../exercise-substitution.js');
 const PROPOSALS = [
   { set: 'A1', tier: 'A', why: 'Same movement as Glute Bridge and the other hip thrusts, which list hamstrings.',
     add: { 'Hip Thrust': ['Hamstrings'], 'Single-Leg Hip Thrust': ['Hamstrings', 'Core'] } },
-  { set: 'A2', tier: 'A', why: 'A neutral grip loads the forearm flexor that Reverse Curl already lists.',
+  { set: 'A2', tier: 'A', why: 'The brachioradialis helps, but in the one study that measured it, a neutral grip did not load it more than a normal curl. See EACH.',
     add: { 'Hammer Curl': ['Forearms'] } },
   { set: 'A3', tier: 'A', why: 'Assisted Dip and Close-Grip Push-Up already list shoulders for the same press.',
     add: { Dips: ['Shoulders'], 'Bench Dip': ['Shoulders'], 'Close-Grip Bench Press': ['Shoulders'] } },
@@ -85,12 +86,13 @@ function swapEffect(rows) {
 }
 
 /* ── one row at a time ─────────────────────────────────────────────────────
- * The six rows of sets A1 to A3 have their own pending SQL
- * (supabase/pending/catalog_secondary_muscles.sql). The other 32
+ * The five verified rows of sets A1 and A3 have their own pending SQL
+ * (supabase/pending/catalog_secondary_muscles.sql). The other 33
  * each get a recommendation: `yes`, `review` (sound, but it raises a volume the
  * Program reviews compare against) or `leave`. */
-const SIX = PROPOSALS.filter((p) => ['A1', 'A2', 'A3'].includes(p.set)).flatMap((p) => Object.keys(p.add));
+const READY = PROPOSALS.filter((p) => ['A1', 'A3'].includes(p.set)).flatMap((p) => Object.keys(p.add));
 const EACH = {
+  'Hammer Curl': ['leave', 'Every curl uses this forearm muscle. Measured side by side, a neutral grip did not load it more than a normal curl, so the label would single out one curl without a reason.'],
   'Romanian Deadlift': ['review', 'The spinal erectors hold the trunk against a heavy bar for the whole set. Stiff-Leg Deadlift and Good Morning already say so.'],
   'Dumbbell Romanian Deadlift': ['review', 'The same hinge and the same hold, with less weight. It should match the barbell version.'],
   'Incline Bench Press': ['review', 'The clearest case of the twelve: on an incline the arm rises in front of the body, which is the front shoulder’s own job.'],
@@ -125,17 +127,10 @@ const EACH = {
   'Sit-Up': ['yes', 'After the first curl, the hip flexors bring the trunk the rest of the way up.'],
 };
 
-/* The effect of one row alone, on the catalog as Release 4 leaves it. Three
- * Programs have their weekly sets in the repository: Muscle Gain gym (20 weeks),
- * Fat Loss Blueprint and Glute Builder (5 weeks each, full sessions). */
-function weeksOf() {
-  const cells = JSON.parse(require('fs').readFileSync(require('./muscle-gain-baseline.js').FILE, 'utf8')).cells;
-  const gb = require('./glute-builder-duration-fixtures.js'), fl = require('./fat-loss-blueprint-duration-fixtures.js').SESSIONS;
-  const FL = { 2: ['full_a', 'full_b'], 3: ['full_a', 'full_b', 'full_c'], 4: ['upper_a', 'lower_a', 'upper_b', 'lower_b'], 5: ['push_a', 'pull_a', 'legs_a', 'upper_b', 'lower_b'], 6: ['push_a', 'pull_a', 'legs_a', 'push_b', 'pull_b', 'legs_b'] };
-  const of = (sched, sessions) => Object.values(sched).map((keys) => keys.map((k) => ({ key: k, exercises: sessions[k] })));
-  return { 'Muscle Gain': Object.values(cells).map((c) => c.sessions), 'Fat Loss': of(FL, fl), 'Glute Builder': of(gb.SCHEDULE, gb.SESSIONS) };
-}
-const LATER = PROPOSALS.flatMap((p) => Object.entries(p.add).map(([name, add]) => ({ set: p.set, name, add }))).filter((r) => !SIX.includes(r.name));
+/* The effect of one row alone, on the catalog as Release 4 leaves it, over every
+ * different week of the nine Programs that have sessions (program-weeks.js). */
+const weeksOf = () => Object.fromEntries(Object.entries(require('./program-weeks.js').load().weeks).map(([p, list]) => [p, list.map((w) => w.sessions)]));
+const LATER = PROPOSALS.flatMap((p) => Object.entries(p.add).map(([name, add]) => ({ set: p.set, name, add }))).filter((r) => !READY.includes(r.name));
 const adds = (names) => Object.fromEntries(PROPOSALS.flatMap((p) => Object.entries(p.add)).filter(([n]) => names.includes(n)));
 let base = null;
 function start() {
@@ -173,7 +168,7 @@ function eachRow() {
 const SAY = { yes: 'Add', review: 'Add, with the Program review', leave: 'Leave as is' };
 const range = (v) => (v.min === v.max ? '+' + v.min : `+${v.min} to +${v.max}`);
 function sayVolume(volume) {
-  return Object.entries(volume).map(([g, by]) => g + ': ' + Object.entries(by).map(([p, v]) => `${p} ${range(v)} (${v.weeks} of ${v.of} weeks)`).join(', ')).join('; ') || 'No change';
+  return Object.entries(volume).map(([g, by]) => { const v = Object.values(by); return `${g} ${range({ min: Math.min(...v.map((x) => x.min)), max: Math.max(...v.map((x) => x.max)) })}: ${Object.keys(by).join(', ')}`; }).join('; ') || 'No change';
 }
 function saySwaps(r) {
   return r.reordered.length ? 'New order for ' + r.reordered.join(', ') + (r.first.length ? '. New first suggestion, ' + r.first.join('; ') : '') + (r.offered.length ? '. Different exercise offered, ' + r.offered.join('; ') : '') : 'No change';
@@ -185,14 +180,70 @@ function eachTable() {
 // The combinations someone could actually release.
 function groupsTable() {
   const by = (a) => LATER.filter((r) => EACH[r.name][0] === a).map((r) => r.name);
-  return ['| Release | Rows | Review volume a week | Swap suggestions |', '|---|---|---|---|'].concat([['The six (pending SQL)', SIX], ['The six and every “Add”', SIX.concat(by('yes'))],
-    ['Those and every “with the Program review”', SIX.concat(by('yes'), by('review'))], ['All 38', SIX.concat(LATER.map((r) => r.name))]]
+  return ['| Release | Rows | Review volume a week | Swap suggestions |', '|---|---|---|---|'].concat([['The five (pending SQL)', READY], ['The five and every “Add”', READY.concat(by('yes'))],
+    ['Those and every “with the Program review”', READY.concat(by('yes'), by('review'))], ['All 38', READY.concat(LATER.map((r) => r.name))]]
     .map(([label, names]) => { const r = effectOf(names); return `| ${label} | ${names.length} | ${sayVolume(r.volume)} | ${saySwaps(r)} |`; })).join('\n');
 }
 
-module.exports = { PROPOSALS, SIX, EACH, byName, applied, coverage, programEffect, swapEffect, effectOf, LATER, eachRow, eachTable, groupsTable };
+/* What the five do in every Program's week: half-weighted review volume, and the
+ * plain assisting sets a person sees on the Progress page (Forearms included). */
+function readyTable() {
+  effectOf([]);
+  const add = adds(READY), after = Object.fromEntries(base.rows.map((e) => [e.id, G.fromCatalog(add[e.name] ? { ...e, secondary_muscles: [...(e.secondary_muscles || []), ...add[e.name]] } : e)]));
+  const before = Object.fromEntries(base.rows.map((e) => [e.id, G.fromCatalog(e)])), eff = effectOf(READY).volume;
+  const sets = (week, meta, key) => week.reduce((n, d) => n + d.exercises.reduce((m, e) => m + (meta[e.exercise_id] && G.role(meta[e.exercise_id], key) === 'assisting' ? e.sets : 0), 0), 0);
+  return ['| Program | Different weeks | Review volume a week | Assisting sets a week on Progress |', '|---|---|---|---|'].concat(Object.entries(base.weeks).map(([p, list]) => {
+    const vol = Object.entries(eff).filter(([, by]) => by[p]).map(([g, by]) => `${g} ${range(by[p])} (${by[p].weeks} of ${list.length} weeks)`);
+    const seen = G.GROUPS.map((g) => { const d = list.map((w) => sets(w, after, g.key) - sets(w, before, g.key)).filter(Boolean); return d.length ? `${g.label} ${range({ min: Math.min(...d), max: Math.max(...d) })}` : null; }).filter(Boolean);
+    return `| ${p} | ${list.length} | ${vol.join('; ') || 'No change'} | ${seen.join('; ') || 'No change'} |`;
+  })).join('\n');
+}
 
-if (require.main === module && process.argv.includes('--each')) console.log(eachTable() + '\n\n' + groupsTable());
+/* The adaptive home plan (Muscle Gain, 5,120 weeks) reviewed with and without
+ * these labels. Labels must never change a prescription or a hard check. */
+function adaptiveReview(names) {
+  const add = adds(names), M = require.resolve('./muscle-gain-home-matrix.js');
+  const go = (change) => {
+    const was = EXERCISE_CATALOG.map((e) => e.secondary_muscles);
+    try {
+      if (change) EXERCISE_CATALOG.forEach((e) => { if (add[e.name]) e.secondary_muscles = [...(e.secondary_muscles || []), ...add[e.name]]; });
+      delete require.cache[M];
+      const r = require('./muscle-gain-home-matrix.js').run({ keep: true });
+      const kinds = {};
+      r.triggers.forEach((t) => t.triggers.forEach((x) => { const k = [x.kind, x.group || x.pattern].join(' '); kinds[k] = (kinds[k] || 0) + 1; }));
+      return { runs: r.runs, passed: r.passed, flagged: r.triggers.length, kinds, plan: JSON.stringify([...r.sessions].map(([k, v]) => [k, v.exercises])) };
+    } finally { EXERCISE_CATALOG.forEach((e, i) => { e.secondary_muscles = was[i]; }); delete require.cache[M]; }
+  };
+  const a = go(false), b = go(true), moved = {};
+  new Set([...Object.keys(a.kinds), ...Object.keys(b.kinds)]).forEach((k) => { if (a.kinds[k] !== b.kinds[k]) moved[k] = [a.kinds[k] || 0, b.kinds[k] || 0]; });
+  return { runs: a.runs, passed: [a.passed, b.passed], flagged: [a.flagged, b.flagged], samePlan: a.plan === b.plan, moved };
+}
+
+/* Direct and half-weighted sets of every muscle group in every Program's weeks. */
+function programCoverage() {
+  effectOf([]);
+  const groups = PV.GROUPS.concat('Forearms', 'Neck'), key = { Forearms: 'forearms', Neck: 'neck' };
+  const meta = Object.fromEntries(base.rows.map((e) => [e.id, G.fromCatalog(e)]));
+  return Object.fromEntries(Object.entries(base.weeks).map(([p, list]) => {
+    const evals = list.map((w) => PV.evaluateWeek(w, base.meta).muscles);
+    return [p, Object.fromEntries(groups.map((g) => {
+      const per = list.map((w, i) => { if (evals[i][g]) return [evals[i][g].direct, evals[i][g].effective];
+        let d = 0, n = 0; w.forEach((s) => s.exercises.forEach((e) => { const r = G.role(meta[e.exercise_id], key[g]); if (r === 'direct') d += e.sets; else if (r) n += e.sets; })); return [d, d + n / 2]; });
+      const col = (i) => [Math.min(...per.map((x) => x[i])), Math.max(...per.map((x) => x[i]))];
+      return [g, { direct: col(0), total: col(1), none: per.filter((x) => !x[0]).length, of: per.length }];
+    }))];
+  }));
+}
+function coverageTable() {
+  const c = programCoverage(), names = Object.keys(Object.values(c)[0]), say = ([a, b]) => (a === b ? '' + a : a + '–' + b);
+  return ['| Program | ' + names.join(' | ') + ' |', '|---|' + names.map(() => '---').join('|') + '|']
+    .concat(Object.entries(c).map(([p, by]) => `| ${p} | ` + names.map((g) => (by[g].none ? `**${say(by[g].direct)}**` : say(by[g].direct)) + (by[g].total[1] ? ` (${say(by[g].total)})` : '')).join(' | ') + ' |')).join('\n');
+}
+
+module.exports = { PROPOSALS, READY, EACH, byName, applied, coverage, programEffect, swapEffect, effectOf, LATER, eachRow, eachTable, groupsTable, readyTable, adaptiveReview, programCoverage, coverageTable };
+
+if (require.main === module && process.argv.includes('--each')) console.log([eachTable(), groupsTable(), readyTable(), coverageTable()].join('\n\n'));
+else if (require.main === module && process.argv.includes('--adaptive')) console.log(JSON.stringify({ five: adaptiveReview(READY), all38: adaptiveReview(READY.concat(LATER.map((r) => r.name))) }, null, 1));
 else if (require.main === module) {
   const cells = JSON.parse(require('fs').readFileSync(require('./muscle-gain-baseline.js').FILE, 'utf8')).cells;
   const c = coverage(EXERCISE_CATALOG);

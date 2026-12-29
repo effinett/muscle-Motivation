@@ -61,23 +61,23 @@ Two things to know while two versions are around. A phone still on the old app s
 measurements as an entry without numbers. It can also delete a whole day, including a calf or a left arm it does
 not show, but it cannot overwrite or empty them. Both end once the phone has loaded the new version.
 
-## Track B: six helper muscles
+## Track B: five helper muscles
 
 Database change: `supabase/pending/catalog_secondary_muscles.sql`. It refuses to run until catalog Release 4 is live.
 
 1. Release 4 is approved and applied on its own plan (*Owner*).
 2. `bash benchmarks/test-catalog-secondary-muscles.sh` passes.
-3. Apply `catalog_secondary_muscles` (*Owner*). Expected notice: `corrected the helper muscles of 6 exercises`. If it says
+3. Apply `catalog_secondary_muscles` (*Owner*). Expected notice: `corrected the helper muscles of 5 exercises`. If it says
    an exercise changed since the reviewed read, stop, read the catalog again and review the difference.
 4. In one pull request, refresh `benchmarks/exercise-fixtures.js` and the Program review baselines.
 
-**Rollback:** `catalog_secondary_muscles_recovery.sql` puts the six lists back, also after later catalog releases. It refuses
-if one of the six was relabelled since. Nothing a person logged is touched either way. Release 4's own recovery no longer works after step 3.
+**Rollback:** `catalog_secondary_muscles_recovery.sql` puts the five lists back, also after later catalog releases. It refuses
+if one of the five was relabelled since. Nothing a person logged is touched either way. Release 4's own recovery no longer works after step 3.
 
 ## What was proven, and what was not
 
 - On disposable PostgreSQL 16: the change on its own (84 checks), against the whole recorded schema (20 checks), and
-  the six labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
+  the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
 - **Not proven:** production runs PostgreSQL 17, and its rows have not been read for this plan. Step 2 covers the rows.
   Repeat the three scripts on 17 before approval if a local copy is available.

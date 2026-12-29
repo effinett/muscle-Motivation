@@ -51,16 +51,16 @@ REST="select md5(string_agg((to_jsonb(e) - 'secondary_muscles' - 'updated_at')::
 refuse "C2 the unmodified file on a catalog that was never reviewed" "$MIG" "changed since the reviewed read"
 $P -c "update public.exercises set tips='x' where name='Bench Press'" >/dev/null; refuse "C2 another exercise edited since" "$WORK/mig.sql" "changed since the reviewed read"
 $P -c "alter table public.exercises disable trigger exercises_set_updated_at; update public.exercises set tips='Tips', updated_at='2026-06-01' where name='Bench Press'; update public.exercises set secondary_muscles='{Chest,Shoulders}' where name='Dips'; alter table public.exercises enable trigger exercises_set_updated_at" >/dev/null
-refuse "C2 one of the six already changed by hand" "$WORK/mig.sql" "5 of the 6 rows"
+refuse "C2 one of the five already changed by hand" "$WORK/mig.sql" "4 of the 5 rows"
 $P -c "alter table public.exercises disable trigger exercises_set_updated_at; update public.exercises set secondary_muscles='{Chest}', updated_at='2026-06-01' where name='Dips'; alter table public.exercises enable trigger exercises_set_updated_at" >/dev/null
 expect "C2 back to the state after Release 4" "$($P -c "$FP")" "$F1"
 $P -c "create function boom() returns trigger language plpgsql as \$\$begin if new.name='Dips' then raise exception 'synthetic failure'; end if; return new; end\$\$; create trigger boom before update on public.exercises for each row execute function boom()" >/dev/null
 refuse "C3 a failure half way" "$WORK/mig.sql" "synthetic failure"
 $P -c "drop trigger boom on public.exercises; drop function boom()" >/dev/null
 
-says "C4 applies after Release 4" "$WORK/mig.sql" "corrected the helper muscles of 6"
-expect "C4 the six rows" "$($P -c "select string_agg(name||'='||array_to_string(secondary_muscles,'+'), ', ' order by name) from public.exercises where updated_at > '2026-06-02' and name not like '%Front Raise' and name not like '%Upright Row'")" \
-  "Bench Dip=Chest+Shoulders, Close-Grip Bench Press=Chest+Shoulders, Dips=Chest+Shoulders, Hammer Curl=Brachialis+Forearms, Hip Thrust=Hamstrings, Single-Leg Hip Thrust=Hamstrings+Core"
+says "C4 applies after Release 4" "$WORK/mig.sql" "corrected the helper muscles of 5"
+expect "C4 the five rows" "$($P -c "select string_agg(name||'='||array_to_string(secondary_muscles,'+'), ', ' order by name) from public.exercises where updated_at > '2026-06-02' and name not like '%Front Raise' and name not like '%Upright Row'")" \
+  "Bench Dip=Chest+Shoulders, Close-Grip Bench Press=Chest+Shoulders, Dips=Chest+Shoulders, Hip Thrust=Hamstrings, Single-Leg Hip Thrust=Hamstrings+Core"
 expect "C4 nothing but those helper lists differs in 193 rows" "$($P -c "$REST")" "$R1"
 F2=$($P -c "$FP"); says "C4 a second run writes nothing" "$WORK/mig.sql" "already applied"; expect "C4 byte for byte" "$($P -c "$FP")" "$F2"
 refuse "C5 Release 4 afterwards (documented: roll forward)" "$WORK/r4.sql" "original exercise row changed"
@@ -70,10 +70,10 @@ expect "C6 signed out: reads nothing, as before" "$(as anon "select count(*) fro
 for r in anon authenticated; do
   expect "C6 $r still cannot change it" "$(as $r "with u as (update public.exercises set secondary_muscles='{}' returning 1) select count(*) from u")" 0
 done
-$P -c "update public.exercises set secondary_muscles='{Chest}' where name='Dips'" >/dev/null; refuse "C7 recovery after one of the six was edited" "$REC" "5 of the 6 rows"
+$P -c "update public.exercises set secondary_muscles='{Chest}' where name='Dips'" >/dev/null; refuse "C7 recovery after one of the five was edited" "$REC" "4 of the 5 rows"
 $P -c "update public.exercises set secondary_muscles='{Chest,Shoulders}' where name='Dips'" >/dev/null
 $P -c "insert into public.exercises (id,name,category,equipment,primary_muscle) values ('00000000-0000-4000-8000-000000000001','Wrist Curl','Isolation','Dumbbell','Forearms')" >/dev/null
-says "C7 recovery restores, even after a later release added an exercise" "$REC" "restored the helper muscles of 6"
+says "C7 recovery restores, even after a later release added an exercise" "$REC" "restored the helper muscles of 5"
 $P -c "delete from public.exercises where name='Wrist Curl'" >/dev/null
 expect "C7 every label as before" "$($P -c "$LABELS")" "$L1"; expect "C7 every other value as before" "$($P -c "$REST")" "$R1"
 says "C7 recovery twice is harmless" "$REC" "already at the original labels"
