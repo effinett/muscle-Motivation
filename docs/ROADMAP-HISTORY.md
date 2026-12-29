@@ -2223,6 +2223,14 @@ and no bypass actors, and classic branch protection is absent. The `verify` requ
 stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
 No ruleset was changed.
 
+## 2026-12-27 — Photo food logging moves into paid launch scope
+
+Effi approved bringing 5.4.8 forward alongside read-only Coach and exercise demos. Include
+photo input, editable portion estimates and explicit confirmation in pre-activation testing.
+The remaining Nutrition 2.0 work keeps its existing order. Food certification, membership
+boundaries and the separate public trial conditions remain in force. This decision records
+sequencing only. Implementation, certification and activation are still open.
+
 ## 2026-12-28 — Home nutrition default changed (owner decision)
 
 The owner approved the 2.0 Home design and this roadmap update. Home now defaults to Calories, Protein,
