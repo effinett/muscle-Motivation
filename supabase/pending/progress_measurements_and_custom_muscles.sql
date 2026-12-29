@@ -8,7 +8,8 @@
 --   delete guard      an app version from before this change shows only the seven old sites, so its Delete
 --                     would also remove a calf the person was never shown. A trigger keeps such an entry:
 --                     the seven old values and the note go, the new ones stay. The new app shows everything
---                     and deletes through delete_measurement_log. Account deletion and the service role are
+--                     and deletes through delete_measurement_log, which names what the person was shown and
+--                     deletes nothing if the entry changed since. Account deletion and the service role are
 --                     not affected. Both functions run with the caller's own rights, so row security decides.
 -- No row, policy, grant or existing column changes. The app that is live today keeps working after it.
 -- Apply BEFORE deploying code that writes these columns; that code reads either schema.
@@ -35,7 +36,7 @@ BEGIN
            AND (conname = 'measurement_logs_has_value_check' OR conname = ANY (SELECT 'measurement_logs_' || s || '_check' FROM unnest(v_sites) s)))
        OR (conrelid = 'public.user_exercises'::regclass AND conname = 'user_exercises_muscles_check'));
   SELECT count(*) INTO v_guard FROM (VALUES
-      (to_regprocedure('public.keep_unseen_measurements()')::oid), (to_regprocedure('public.delete_measurement_log(uuid,text)')::oid),
+      (to_regprocedure('public.keep_unseen_measurements()')::oid), (to_regprocedure('public.delete_measurement_log(uuid,jsonb,text)')::oid),
       ((SELECT oid FROM pg_trigger WHERE tgrelid = 'public.measurement_logs'::regclass AND tgname = 'measurement_logs_keep_unseen' AND tgenabled = 'O'))) g(x) WHERE x IS NOT NULL;
 
   IF v_have = 13 AND v_checks = 12 AND v_guard = 3 THEN
@@ -78,22 +79,33 @@ BEGIN
   CREATE TRIGGER measurement_logs_keep_unseen BEFORE DELETE ON public.measurement_logs
     FOR EACH ROW EXECUTE FUNCTION public.keep_unseen_measurements();
 
-  -- p_only: delete only if that site is the last value left, so a value another device just added survives.
-  -- Returns whether the entry was deleted.
+  -- Exactly one of the two: p_seen, the entry as the person was shown it (every site and the note): delete the day
+  -- only if it still says that. p_only, one site: delete only if that is the last value left. The row is locked
+  -- before it is compared, so nothing can change in between. A site the caller does not name counts as not shown.
+  -- Numbers are compared as a browser reads them. Returns 'deleted', 'changed' (nothing was touched) or 'missing'.
   EXECUTE $fn$
-    CREATE FUNCTION public.delete_measurement_log(p_id uuid, p_only text DEFAULT NULL) RETURNS boolean
+    CREATE FUNCTION public.delete_measurement_log(p_id uuid, p_seen jsonb DEFAULT NULL, p_only text DEFAULT NULL) RETURNS text
     LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $body$
-    DECLARE v_n int;
+    DECLARE v_row public.measurement_logs%ROWTYPE; v_changed boolean;
     BEGIN
+      IF (p_seen IS NULL) = (p_only IS NULL) THEN
+        RAISE EXCEPTION 'delete_measurement_log needs either p_seen or p_only' USING ERRCODE = '22023';
+      END IF;
+      SELECT * INTO v_row FROM public.measurement_logs m WHERE m.id = p_id AND m.user_id = (SELECT auth.uid()) FOR UPDATE;
+      IF NOT FOUND THEN RETURN 'missing'; END IF;
+      SELECT COALESCE(bool_or(CASE WHEN p_only IS NOT NULL THEN v.key <> p_only AND v.value IS NOT NULL
+                                   ELSE v.value::float8 IS DISTINCT FROM (p_seen ->> v.key)::float8 END), false)
+             OR (p_only IS NULL AND v_row.note IS DISTINCT FROM p_seen ->> 'note')
+        INTO v_changed
+        FROM jsonb_each_text(to_jsonb(v_row)) v WHERE right(v.key, 3) = '_in';
+      IF v_changed THEN RETURN 'changed'; END IF;
       PERFORM set_config('app.delete_measurement_log', p_id::text, true);
-      DELETE FROM public.measurement_logs m WHERE m.id = p_id AND m.user_id = (SELECT auth.uid())
-         AND (p_only IS NULL OR NOT EXISTS (SELECT 1 FROM jsonb_each_text(to_jsonb(m)) v WHERE right(v.key, 3) = '_in' AND v.key <> p_only AND v.value IS NOT NULL));
-      GET DIAGNOSTICS v_n = ROW_COUNT;
+      DELETE FROM public.measurement_logs m WHERE m.id = p_id;
       PERFORM set_config('app.delete_measurement_log', '', true);
-      RETURN v_n = 1;
+      RETURN 'deleted';
     END $body$ $fn$;
-  REVOKE ALL ON FUNCTION public.keep_unseen_measurements(), public.delete_measurement_log(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
-  GRANT EXECUTE ON FUNCTION public.delete_measurement_log(uuid, text) TO authenticated;
+  REVOKE ALL ON FUNCTION public.keep_unseen_measurements(), public.delete_measurement_log(uuid, jsonb, text) FROM PUBLIC, anon, authenticated, service_role;
+  GRANT EXECUTE ON FUNCTION public.delete_measurement_log(uuid, jsonb, text) TO authenticated;
 
   -- muscle_kind NULL = not chosen yet. 'muscle' needs one primary. 'full_body' has none and may list what it
   -- works. 'mobility', 'cardio' and 'other' list nothing, so they are never counted for a muscle.

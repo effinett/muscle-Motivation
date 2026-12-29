@@ -1,9 +1,14 @@
 -- progress_measurements_and_custom_muscles_recovery  (never run automatically; owner approval only)
 -- Removes the thirteen columns and the delete guard, only while nobody has used one. Once a single value exists, roll forward.
 -- The app reads either schema, so no other deployment has to come first. One DO statement.
+-- Runs at READ COMMITTED only: a REPEATABLE READ or SERIALIZABLE transaction counts from an old snapshot, even
+-- under the table lock, and would miss a value saved a moment ago.
 DO $rec$
 DECLARE v_logs int; v_ex int; v_have int;
 BEGIN
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'progress_measurements_and_custom_muscles recovery refused: run it at READ COMMITTED, not %. Nothing changed.', upper(current_setting('transaction_isolation'));
+  END IF;
   PERFORM set_config('lock_timeout', '5s', true);
   SELECT count(*) INTO v_have FROM information_schema.columns
    WHERE table_schema = 'public'
@@ -27,7 +32,7 @@ BEGIN
   END IF;
   DROP TRIGGER IF EXISTS measurement_logs_keep_unseen ON public.measurement_logs;
   DROP FUNCTION IF EXISTS public.keep_unseen_measurements();
-  DROP FUNCTION IF EXISTS public.delete_measurement_log(uuid, text);
+  DROP FUNCTION IF EXISTS public.delete_measurement_log(uuid, jsonb, text);
   ALTER TABLE public.measurement_logs
     DROP CONSTRAINT measurement_logs_has_value_check,
     DROP COLUMN forearm_in, DROP COLUMN calf_in,

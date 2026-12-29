@@ -112,6 +112,7 @@ echo "== deleting, old app and new"
 seed() { echo "insert into public.measurement_logs (id,user_id,logged_on,$1) values ('$I','$A','2026-08-03',$2)"; }
 I=33333333-3333-4333-8333-333333333333; LEFT="select coalesce((select concat_ws(',',coalesce(waist_in::text,'-'),coalesce(arm_in::text,'-'),coalesce(calf_in::text,'-'),coalesce(thigh_left_in::text,'-'),coalesce(note,'-')) from public.measurement_logs where id='$I'),'gone')"
 DEL="delete from public.measurement_logs where id='$I'"; RPC="select public.delete_measurement_log('$I'"
+saw() { echo ",jsonb_build_object($1)"; }     # what the person was shown
 expect "D1 old app, a day with only what it shows: deleted" "$(as $A "$(seed waist_in,note "34,'am'"); $DEL; $LEFT")" gone
 expect "D2 old app, a day that also has a calf and a left thigh: those stay" "$(as $A "$(seed waist_in,arm_in,note,calf_in,thigh_left_in "34,15,'am',15.1,23"); $DEL; $LEFT")" "-,-,15.1,23,-"
 expect "D3 old app, a day it shows without numbers: kept" "$(as $A "$(seed calf_in 15.1); $DEL; $LEFT")" "-,-,15.1,-,-"
@@ -119,19 +120,58 @@ expect "D3 and pressing delete again is harmless" "$(as $A "$(seed calf_in 15.1)
 for c in forearm_in arm_left_in arm_right_in forearm_left_in forearm_right_in thigh_right_in calf_left_in calf_right_in; do
   expect "D3 $c survives the old app too" "$(as $A "$(seed waist_in,$c "34,12.5"); $DEL; select $c from public.measurement_logs where id='$I'")" 12.5
 done
-expect "D4 new app, the whole day: deleted" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC); $LEFT")" gone
-expect "D4 and it says so" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC)")" t
-expect "D5 new app, the last value of a day: deleted" "$(as $A "$(seed calf_in 15.1); $RPC,'calf_in'); $LEFT")" gone
-expect "D5 but not if another phone added one meanwhile" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,'calf_in'); $LEFT")" "34,-,15.1,-,-"
-expect "D5 and it says no" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,'calf_in')")" f
-expect "D6 the permission covers one delete, not the next one" "$(as $A "$(seed calf_in 15.1); $RPC,'waist_in'); $DEL; $LEFT")" "-,-,15.1,-,-"
-expect "D7 another account cannot delete it with the function" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC); reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
+expect "D4 new app, the whole day: deleted" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC$(saw "'waist_in',34,'calf_in',15.1")); $LEFT")" gone
+expect "D4 and it says so" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC$(saw "'waist_in',34,'calf_in',15.1"))")" deleted
+expect "D5 new app, the last value of a day: deleted" "$(as $A "$(seed calf_in 15.1); $RPC,p_only=>'calf_in'); $LEFT")" gone
+expect "D5 but not if another phone added one meanwhile" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,p_only=>'calf_in'); $LEFT")" "34,-,15.1,-,-"
+expect "D5 and it says no" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,p_only=>'calf_in')")" changed
+expect "D6 the permission covers one delete, not the next one" "$(as $A "$(seed calf_in 15.1); $RPC,p_only=>'waist_in'); $DEL; $LEFT")" "-,-,15.1,-,-"
+expect "D7 another account cannot delete it with the function" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC,p_only=>'calf_in'); reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
 expect "D7 nor with a plain delete" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $DEL; reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
-expect "D8 who may call the function" "$($P -c "select string_agg(r, ',') from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.delete_measurement_log(uuid,text)','execute')")" authenticated
+expect "D7 and is told only that it is not there" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC$(saw "'calf_in',15.1")); rollback" | tail -1)" missing
+expect "D8 who may call the function" "$($P -c "select string_agg(r, ',') from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.delete_measurement_log(uuid,jsonb,text)','execute')")" authenticated
 expect "D8 nobody calls the trigger function directly" "$($P -c "select count(*) from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.keep_unseen_measurements()','execute')")" 0
 expect "D8 both run with the caller's own rights" "$($P -c "select count(*) from pg_proc where proname in ('keep_unseen_measurements','delete_measurement_log') and not prosecdef and array_to_string(proconfig,',')='search_path=\"\"'")" 2
 expect "D9 the server can still delete any entry" "$($P -c "begin; $(seed calf_in 15.1); set local role service_role; $DEL; $LEFT; rollback" | tail -1)" gone
 expect "D9 deleting an account still removes its entries" "$($P -c "begin; $(seed calf_in 15.1); delete from auth.users where id='$A'; select count(*) from public.measurement_logs where user_id='$A'; rollback" | tail -1)" 0
+
+echo "== deleting a day that changed since it was shown"
+SHOWN="'waist_in',34,'note','am'"; KEEP="select md5(row_to_json(m)::text) from public.measurement_logs m where id='$I'"
+while IFS='|' read -r label change; do
+  expect "D10 $label: says so" "$(as $A "$(seed waist_in,note "34,'am'"); update public.measurement_logs set $change where id='$I'; $RPC$(saw "$SHOWN"))")" changed
+  expect "D10 $label: untouched" "$(as $A "$(seed waist_in,note "34,'am'"); update public.measurement_logs set $change where id='$I'; create temp table k on commit drop as $KEEP; $RPC$(saw "$SHOWN")); select count(*) from k where md5=($KEEP)")" 1
+done <<'CASES'
+a calf was added|calf_in=15.1
+a left arm was added|arm_left_in=14
+an old site was added|neck_in=15
+the waist was changed|waist_in=33.9
+the waist was replaced|waist_in=null,hips_in=38
+the note was changed|note='pm'
+the note was removed|note=null
+CASES
+expect "D10 the same day, unchanged: deleted" "$(as $A "$(seed waist_in,note "34,'am'"); $RPC$(saw "$SHOWN"))")" deleted
+expect "D10 a day that is already gone" "$(as $A "$RPC$(saw "$SHOWN"))")" missing
+expect "D10 more digits than a browser keeps still match" "$(as $A "$(seed calf_in "38.1/2.54::numeric(30,20)+0.12345678901234567890"); select public.delete_measurement_log('$I',jsonb_build_object('calf_in',(select calf_in::float8 from public.measurement_logs where id='$I')))")" deleted
+as $A "$(seed waist_in 34); $RPC)" | grep -q "needs either" && pass "D10 a call that names neither is refused" || fail "D10 neither"
+as $A "$(seed waist_in 34); $RPC$(saw "'waist_in',34"),'waist_in')" | grep -q "needs either" && pass "D10 a call that names both is refused" || fail "D10 both"
+
+# Two real sessions. The first one runs up to its own wait, the second acts, then the first goes on.
+chmod 755 "$WORK"
+me() { echo "select set_config('request.jwt.claims','{\"sub\":\"$A\"}',false); set role authenticated;"; }
+holds() { for _ in $(seq 100); do [ "$($P -c "select count(*) from pg_stat_activity where state='active' and query like '%pg_sleep%' and pid<>pg_backend_pid()")" -ge 1 ] && return 0; sleep .05; done; return 1; }
+fresh() { $P -c "delete from public.measurement_logs where id='$I'; $(seed "$1" "$2")" >/dev/null; }
+fresh waist_in 34
+$P -c "$(me)" -c "begin; update public.measurement_logs set calf_in=15.1 where id='$I'; select pg_sleep(1.2); commit" >/dev/null 2>&1 & W=$!
+holds; expect "D11 a calf saved while the delete is on its way: not deleted" "$($P -c "$(me)" -c "$RPC$(saw "'waist_in',34"))" | tail -1)" changed; wait $W
+expect "D11 and both numbers are there" "$($P -c "$LEFT")" "34,-,15.1,-,-"
+fresh waist_in 34
+$P -c "$(me)" -c "begin; $RPC$(saw "'waist_in',34")); select pg_sleep(1.2); commit" >/dev/null 2>&1 & W=$!
+holds; expect "D11 a change that comes just after the delete finds nothing" "$($P -c "$(me)" -c "with u as (update public.measurement_logs set calf_in=15.1 where id='$I' returning 1) select count(*) from u" | tail -1)" 0; wait $W
+fresh waist_in 34
+$P -c "$(me)" -c "begin; update public.measurement_logs set calf_in=15.1 where id='$I'; select pg_sleep(1.2); commit" >/dev/null 2>&1 & W=$!
+holds; $P -c "$(me)" -c "$DEL" >/dev/null; wait $W
+expect "D11 the old app's delete at the same moment keeps the calf" "$($P -c "$LEFT")" "-,-,15.1,-,-"
+$P -c "delete from public.measurement_logs where id='$I'" >/dev/null
 
 echo "== custom exercises"
 E=$($P -c "select id from public.user_exercises where name='Landmine Twist'")
@@ -167,6 +207,25 @@ refuse "S7 recovery while a new value exists" "$REC" "1 measurement entries"
 $P -c "delete from public.measurement_logs where logged_on='2026-08-02'; update public.user_exercises set muscle_kind='cardio' where id='$E'" >/dev/null
 refuse "S7 recovery while an exercise is classified" "$REC" "1 custom exercises"
 $P -c "update public.user_exercises set muscle_kind=null where id='$E'" >/dev/null
+# A value another session saved after this one took its snapshot, at every isolation level.
+snapshot() { # level, statement of the other session → the recovery's answer
+  { echo "begin isolation level $1; select count(*) from public.measurement_logs;"; echo "\\! $BIN/psql -h $WORK -p $PORT -U postgres -d postgres -Atqc \"$2\""; cat "$REC"; echo "commit;"; } > "$WORK/s.sql"
+  $P -f "$WORK/s.sql" 2>&1 | grep -E "NOTICE|ERROR" | head -1
+}
+for L in "read uncommitted" "read committed" "repeatable read" "serializable"; do
+  for case in "measurement|insert into public.measurement_logs (user_id,logged_on,waist_in,calf_in) values ('$A','2026-08-04',34,15.1)|calf_in=15.1|measurement_logs" "exercise|update public.user_exercises set muscle_kind='cardio' where id='$E'|muscle_kind='cardio'|user_exercises"; do
+    IFS='|' read -r what sql where t <<< "$case"
+    out=$(snapshot "$L" "$sql"); left=$($P -c "select count(*) from public.$t where $where" 2>&1 | tail -1)
+    echo "$out" | grep -q "refused" && [ "$left" = 1 ] && pass "S7 $L: a $what saved a moment ago is never removed" || fail "S7 $L, $what: $out; left: $left"
+    [ "$left" = 1 ] || run "$MIG" >/dev/null
+    $P -c "delete from public.measurement_logs where logged_on='2026-08-04'; update public.user_exercises set muscle_kind=null where id='$E'" >/dev/null
+  done
+done
+for L in "repeatable read" "serializable"; do { echo "begin isolation level $L;"; cat "$REC"; echo "commit;"; } > "$WORK/iso.sql"; refuse "S7 $L, with nothing at stake" "$WORK/iso.sql" "READ COMMITTED"; done
+$P -c "begin; insert into public.measurement_logs (user_id,logged_on,waist_in,calf_in) values ('$A','2026-08-04',34,15.1); select pg_sleep(1.2); commit" >/dev/null 2>&1 & W=$!
+holds; out=$(run "$REC"); wait $W
+echo "$out" | grep -q "refused: 1 measurement" && pass "S7 a save still in progress: recovery waits for it, then refuses" || fail "S7 in progress: $out"
+$P -c "delete from public.measurement_logs where logged_on='2026-08-04'" >/dev/null
 out=$(run "$REC"); echo "$out" | grep -q "removed" && ! echo "$out" | grep -q ERROR && pass "S7 recovery removes it" || fail "S7: $out"
 expect "S7 exactly the starting state again" "$($P -c "$STATE")" "$S0"
 out=$(run "$REC"); echo "$out" | grep -q "already absent" && pass "S7 recovery twice is harmless" || fail "S7 twice: $out"

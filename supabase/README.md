@@ -37,10 +37,10 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   into a side. `user_exercises` gets `muscle_kind`, `primary_muscle` and `secondary_muscles` (check `user_exercises_muscles_check`);
   existing custom exercises stay unclassified. A delete guard (trigger `measurement_logs_keep_unseen`, function
   `delete_measurement_log`, both with the caller's own rights) keeps new values when an older app version deletes a day it cannot
-  fully show. No row, policy or existing grant changes. FRESH, REPLAY and abort on a partial state. Recovery
-  refuses once any new column holds a value. **Deploy order:** the app reads either schema, and the app that is live today keeps
+  fully show. The function deletes a day only if it still holds what the person was shown. No row, policy or existing grant changes. FRESH, REPLAY and abort on a partial state. Recovery
+  refuses once any new column holds a value, and outside READ COMMITTED. **Deploy order:** the app reads either schema, and the app that is live today keeps
   working after it, so apply it first and deploy second. Proven on disposable PostgreSQL 16 and 17 by
-  `benchmarks/test-progress-migration.sh` (110 checks) and, against the whole schema, `benchmarks/verify-progress-migration-full.sh`
+  `benchmarks/test-progress-migration.sh` (145 checks) and, against the whole schema, `benchmarks/verify-progress-migration-full.sh`
   (23 checks). Release and rollback: `docs/progress-2-release-plan.md`. Owner approval for this file on its own.
 - `pending/catalog_secondary_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). Adds a helper muscle to five
   exercises (sets A1 and A3 of `docs/exercise-muscle-audit.md`) and changes nothing else. **Needs catalog release 4 first**: it checks

@@ -45,7 +45,9 @@ row, policy or existing grant, and gives up after five seconds rather than hold 
 5. **Merge the app** (*Owner*). Merging deploys. Then on an iPhone: log a left and a right arm, switch to centimeters,
    choose a muscle for a custom exercise, and check the old measurements still show under "No side".
 6. **Record it** in a follow-up pull request: move the file into `supabase/migrations/` under the version the database
-   gave it, update `supabase/schema/current-schema.sql` and `supabase/README.md`.
+   gave it, update `supabase/schema/current-schema.sql` and `supabase/README.md`, and raise the count of applied migrations in
+   the four tests that record it (`node --test` names them; they fail until then on purpose). Tests that read this
+   file's SQL find it in either place. The two scripts of step 1 test the move from the old schema, so run them before this.
 
 Steps 3 and 5 may also happen the other way round or days apart. The app checks which database it has on each load.
 
@@ -54,7 +56,7 @@ Steps 3 and 5 may also happen the other way round or days apart. The app checks 
 | Situation | Do this | Effect on data |
 |---|---|---|
 | The app misbehaves | Revert the merge (*Owner*). Leave the database | None. New values stay stored and return with the app |
-| The database change is unwanted and **nobody used it** | Run `..._recovery.sql` (*Owner*) | None. The database is exactly as before |
+| The database change is unwanted and **nobody used it** | Run `..._recovery.sql` (*Owner*), in an ordinary READ COMMITTED transaction. It refuses any other | None. The database is exactly as before |
 | The database change is unwanted and someone used it | Do **not** remove it. Recovery refuses. Fix forward | None. Removing it would delete what people logged |
 
 ### While two app versions are around
@@ -64,7 +66,9 @@ remove a calf or a left arm it never showed, without a warning.
 
 **The guard.** The database now decides. On a delete that comes straight from a signed-in person, an entry that holds a
 newer measurement is kept: the seven old values and the note go, the newer ones stay. The new app shows everything, so
-its Delete asks for the whole day through one small function, `delete_measurement_log`. Deleting an account, and the
+its Delete asks for the whole day through one small function, `delete_measurement_log`. The function gets the entry as the
+person was shown it, locks the row and compares. If another device changed anything, it deletes nothing and the app asks
+again with the new numbers. If the function cannot be reached, nothing is deleted. Deleting an account, and the
 server, work as before. Both functions run with the person's own rights, so nobody can reach another account's entry.
 
 | The old app does this | What happens |
@@ -93,7 +97,7 @@ if one of the five was relabelled since. Nothing a person logged is touched eith
 
 ## What was proven, and what was not
 
-- On disposable PostgreSQL 16 and 17.12: the change on its own (110 checks), against the whole recorded schema (23 checks), and
+- On disposable PostgreSQL 16 and 17.12: the change on its own (145 checks), against the whole recorded schema (23 checks), and
   the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
 - **Not proven:** production's own rows have not been read for this plan. Step 2 covers them.

@@ -1205,8 +1205,10 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
   90 days. The graph has its own range. It draws finished weeks only, a week without a set as zero, and gives
   the week in progress as "This week so far", never as a point.
 - **Rear chest** is the tape and its callout, "Chest circumference". No back muscle lights up for it.
-- **Deleting a day** goes through `delete_measurement_log` once the newer columns exist. A plain delete then removes only
-  what an app version from before them could show, and keeps the rest: `BodyStore` must never use one for that.
+- **Deleting a day** sends the entry as the person was shown it. If it says anything else by now, nothing is deleted and the
+  page asks again with the fresh numbers. `BodyStore` asks the database at that moment which columns it has. With the newer
+  ones it calls `delete_measurement_log`, which locks and compares the row, and never falls back to a plain delete: that would
+  remove only what an older app version could show. Without them, one plain delete carries the same comparison as filters.
 - **Labels are read at display time.** Reclassifying an exercise changes past totals and never edits the log.
 - **Custom muscles** are read by this page only. Search, Programs and swap suggestions ignore them.
 - **Incomplete reads** are errors, never smaller totals.

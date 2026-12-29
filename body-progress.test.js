@@ -15,6 +15,7 @@ const Demo = require('./docs/prototypes/body-map/demo-data.js');
 const BodyMap = require('./body-map.js');
 const PV = require('./program-variants.js');
 const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+const { migrationFile, migrationSql } = require('./benchmarks/migration-file.js');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const PAGE = read('weight-history.html');
@@ -167,7 +168,7 @@ test('what a form saves always satisfies the table check', () => {
   assert.deepStrictEqual(c({ muscle_kind: 'full_body', secondary_muscles: ['Quads'] }), { muscle_kind: 'full_body', primary_muscle: null, secondary_muscles: ['Quads'] });
   assert.deepStrictEqual(c(null), { muscle_kind: null, primary_muscle: null, secondary_muscles: [] });
   // The same words and kinds as the pending migration.
-  const sql = read('supabase/pending/progress_measurements_and_custom_muscles.sql');
+  const sql = migrationSql('progress_measurements_and_custom_muscles');
   assert.deepStrictEqual(sql.match(/ARRAY\[('Chest'[^\]]+)\]/)[1].replace(/'/g, '').split(',').sort(), G.GROUPS.map((g) => g.word).sort());
   for (const k of G.KINDS) assert.ok(sql.includes(`'${k.key}'`), k.key);
   assert.strictEqual(G.describe({ muscle_kind: 'muscle', primary_muscle: 'Quads', secondary_muscles: ['Glutes', 'Core'] }), 'Quadriceps, also works Core and Glutes');
@@ -331,7 +332,7 @@ test('regions and columns are one list, and the seven old columns stay first', (
   assert.strictEqual(M.COLUMNS.length, 17);
   const schema = read('supabase/schema/current-schema.sql').match(/CREATE TABLE public\."measurement_logs" \(([\s\S]*?)\);/)[1];
   assert.deepStrictEqual([...schema.matchAll(/"(\w+_in)"/g)].map((m) => m[1]).sort(), [...M.BASE_COLUMNS].sort());
-  const sql = read('supabase/pending/progress_measurements_and_custom_muscles.sql');
+  const sql = migrationSql('progress_measurements_and_custom_muscles');
   for (const c of M.ADDED_COLUMNS) assert.ok(sql.includes(`'${c}'`), c);
 });
 
@@ -390,6 +391,7 @@ function client(tables, o = {}) {
     const q = {
       select(c, x) { cols = c; counted = !!(x && x.count); return q; },
       eq(k, v) { f.push((r) => r[k] === v); return q; }, is(k, v) { f.push((r) => (r[k] ?? null) === v); return q; },
+      gte(k, v) { f.push((r) => r[k] >= v); return q; }, lte(k, v) { f.push((r) => r[k] <= v); return q; },
       order(k, x) { sort.push([k, x && x.ascending === false ? -1 : 1]); return q; }, range(a, b) { range = [a, b]; return q; },
       update(b) { op = 'update'; body = b; return q; }, delete() { op = 'delete'; return q; },
       upsert(b, x) { op = 'upsert'; body = b; assert.strictEqual(x.onConflict, 'user_id,logged_on'); return q; },
@@ -404,7 +406,7 @@ function client(tables, o = {}) {
       let hit = tables[t].filter((r) => f.every((x) => x(r)));
       if (op === 'update') hit.forEach((r) => Object.assign(r, body));
       if (op === 'delete') {
-        const keep = o.guard ? hit.filter((r) => M.ADDED_COLUMNS.some((c) => r[c] != null)) : [];
+        const keep = !o.old ? hit.filter((r) => M.ADDED_COLUMNS.some((c) => r[c] != null)) : [];
         keep.forEach((r) => { M.BASE_COLUMNS.forEach((c) => { r[c] = null; }); r.note = null; });
         hit = hit.filter((r) => !keep.includes(r));
         tables[t] = tables[t].filter((r) => !hit.includes(r));
@@ -422,11 +424,13 @@ function client(tables, o = {}) {
   const rpc = async (fn, a) => {
     calls.push({ op: 'rpc', fn, a });
     if (o.error) return { data: null, error: o.error };
-    if (o.old) return { data: null, error: { code: 'PGRST202', message: fn } };
+    if (o.old || o.unlisted) return { data: null, error: { code: 'PGRST202', message: fn } };
     const r = tables.measurement_logs.find((x) => x.id === a.p_id);
-    const gone = !!r && (!a.p_only || M.COLUMNS.every((c) => c === a.p_only || r[c] == null));
-    if (gone) tables.measurement_logs = tables.measurement_logs.filter((x) => x !== r);
-    return { data: gone, error: null };
+    if (!r) return { data: 'missing', error: null };
+    const same = a.p_only ? M.COLUMNS.every((c) => c === a.p_only || r[c] == null)
+      : M.COLUMNS.concat('note').every((c) => (r[c] ?? null) === (a.p_seen[c] ?? null));
+    if (same) tables.measurement_logs = tables.measurement_logs.filter((x) => x !== r);
+    return { data: same ? 'deleted' : 'changed', error: null };
   };
   return { from, rpc, calls };
 }
@@ -487,32 +491,77 @@ test('store: saving one measurement leaves the rest of that day alone', async ()
 test('store: deleting one measurement removes the day only when nothing is left', async () => {
   const t = { measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, arm_in: 15 }, { logged_on: '2026-12-02', waist_in: 34 }, { logged_on: '2026-12-03', waist_in: 34 }]) };
   const s = Store.create(client(t), 'u'), seen = t.measurement_logs.map((r) => ({ ...r }));
-  await s.clearColumn(seen[0], 'waist_in', true);
+  await s.clearColumn(seen[0], 'waist_in');
   assert.deepStrictEqual([t.measurement_logs.length, t.measurement_logs[0].waist_in, t.measurement_logs[0].arm_in], [3, null, 15]);
-  await s.clearColumn(seen[1], 'waist_in', true);
+  await s.clearColumn(seen[1], 'waist_in');
   assert.deepStrictEqual(t.measurement_logs.map((r) => r.id), ['r0', 'r2']);
   t.measurement_logs[1].calf_in = 15;                                                     // added elsewhere since this page loaded
-  await s.clearColumn(seen[2], 'waist_in', true);
+  await s.clearColumn(seen[2], 'waist_in');
   assert.deepStrictEqual([t.measurement_logs[1].waist_in, t.measurement_logs[1].calf_in], [null, 15]);
 });
 
-test('store: a full delete goes through the database function, and plainly while that does not exist', async () => {
-  const log = () => ({ measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, calf_in: 15 }, { logged_on: '2026-12-02', waist_in: 34 }]) });
-  let t = log(), c = client(t);
-  await Store.create(c, 'u').deleteLog('r0', true);
-  assert.deepStrictEqual([t.measurement_logs.map((r) => r.id), c.calls.map((x) => x.op)], [['r1'], ['rpc']], 'never a plain delete, which the database would only half do');
-  t = log(); c = client(t, { old: true });
-  await Store.create(c, 'u').deleteLog('r0', false);
-  assert.deepStrictEqual([t.measurement_logs.length, c.calls.map((x) => x.op)], [1, ['delete']]);
-  await Store.create(c, 'u').deleteLog('r0', false);                                     // already gone: nothing to complain about
-  // The change was taken back after this page loaded.
-  await Store.create(c, 'u').clearColumn({ id: 'r1', waist_in: 34 }, 'waist_in', true);
-  assert.deepStrictEqual([t.measurement_logs.length, c.calls.slice(1).map((x) => x.op)], [0, ['delete', 'select', 'rpc', 'delete']]);
-  // The database changed while this page was open: say that something was kept, never "deleted".
-  t = log(); t.measurement_logs[0].note = 'am';
-  await assert.rejects(Store.create(client(t, { old: true, guard: true }), 'u').deleteLog('r0', false), (e) => /were kept. Reload/.test(e.says));
-  assert.deepStrictEqual((({ waist_in, calf_in, note }) => [waist_in, calf_in, note])(t.measurement_logs[0]), [null, 15, null]);
-  await assert.rejects(Store.create(client(log(), { error: { message: 'offline' } }), 'u').deleteLog('r0', true));
+const day = () => ({ measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, calf_in: 15, note: 'am' }, { logged_on: '2026-12-02', waist_in: 34 }]) });
+const ops = (c) => c.calls.map((x) => x.op);
+const shown = (t, i = 0) => ({ ...t.measurement_logs[i] });
+
+test('store: a full delete goes through the database function, and plainly only without the newer columns', async () => {
+  let t = day(), c = client(t);
+  await Store.create(c, 'u').deleteLog(shown(t));
+  assert.deepStrictEqual([t.measurement_logs.map((r) => r.id), ops(c)], [['r1'], ['select', 'rpc']], 'never a plain delete, which the database would only half do');
+  assert.deepStrictEqual(c.calls[1].a, { p_id: 'r0', p_seen: { note: 'am', waist_in: 34, calf_in: 15 } });
+  t = day(); c = client(t, { old: true });
+  delete t.measurement_logs[0].calf_in;
+  const row = shown(t);
+  await Store.create(c, 'u').deleteLog(row);
+  assert.deepStrictEqual([t.measurement_logs.length, ops(c)], [1, ['select', 'delete']]);
+  await Store.create(c, 'u').deleteLog(row);                                             // already gone: nothing to complain about
+  await Store.create(c, 'u').clearColumn({ id: 'r1', waist_in: 34 }, 'waist_in');
+  assert.strictEqual(t.measurement_logs.length, 0);
+  await assert.rejects(Store.create(client(day(), { error: { message: 'offline' } }), 'u').deleteLog(row));
+});
+
+test('store: a day that changed since it was shown is not deleted, on either database', async () => {
+  const changes = [['another device added a calf', { calf_right_in: 15.2 }], ['changed the waist', { waist_in: 33 }], ['removed the waist', { waist_in: null, neck_in: 15 }],
+    ['added a neck', { neck_in: 15 }], ['wrote a note', { note: 'pm' }], ['removed the note', { note: null }]];
+  for (const old of [false, true]) for (const [what, change] of changes) {
+    if (old && 'calf_right_in' in change) continue;
+    const t = day(); if (old) delete t.measurement_logs[0].calf_in;
+    const seen = shown(t); Object.assign(t.measurement_logs[0], change);
+    const now = JSON.stringify(t);
+    await assert.rejects(Store.create(client(t, { old }), 'u').deleteLog(seen), (e) => e.changed === true && /nothing was deleted/.test(e.says), `${what}, old ${old}`);
+    assert.strictEqual(JSON.stringify(t), now, `${what}, old ${old}: untouched`);
+    await Store.create(client(t, { old }), 'u').deleteLog(shown(t));
+    assert.strictEqual(t.measurement_logs.length, 1, `${what}, old ${old}: after seeing it, it goes`);
+  }
+  // Opened before the database change: the page never showed the calf, so it may not delete it.
+  const t = day(), { calf_in, ...seen } = shown(t);
+  await assert.rejects(Store.create(client(t), 'u').deleteLog(seen), (e) => e.changed);
+  assert.deepStrictEqual(shown(t), { ...seen, calf_in });
+});
+
+test('store: when the function cannot be reached nothing is deleted, not even in part', async () => {
+  for (const act of [(s, r) => s.deleteLog(r), (s, r) => s.clearColumn({ id: r.id, waist_in: 34 }, 'waist_in')]) {
+    const t = day(), c = client(t, { unlisted: true }), now = JSON.stringify(t);
+    await assert.rejects(act(Store.create(c, 'u'), shown(t)), (e) => /Nothing was changed/.test(e.says) && !e.changed);
+    assert.deepStrictEqual([JSON.stringify(t), ops(c)], [now, ['select', 'rpc']]);
+  }
+});
+
+test('a migration file is found waiting or applied, and a missing or doubled one is an error', () => {
+  const os = require('node:os'), name = 'progress_measurements_and_custom_muscles', root = fs.mkdtempSync(path.join(os.tmpdir(), 'mig-'));
+  try {
+    for (const d of ['pending', 'migrations']) fs.mkdirSync(path.join(root, d));
+    assert.throws(() => migrationFile(name, root), /found 0/);
+    fs.writeFileSync(path.join(root, 'pending', name + '_recovery.sql'), '');
+    fs.writeFileSync(path.join(root, 'migrations', `20270101000000_other_${name}.sql`), '');
+    assert.throws(() => migrationFile(name, root), /found 0/);
+    fs.writeFileSync(path.join(root, 'pending', name + '.sql'), 'x');
+    assert.strictEqual(path.basename(path.dirname(migrationFile(name, root))), 'pending');
+    fs.renameSync(path.join(root, 'pending', name + '.sql'), path.join(root, 'migrations', `20270101000000_${name}.sql`));
+    assert.strictEqual(migrationSql(name, root), 'x');
+    fs.writeFileSync(path.join(root, 'pending', name + '.sql'), 'x');
+    assert.throws(() => migrationFile(name, root), /found 2/);
+  } finally { fs.rmSync(root, { recursive: true }); }
 });
 
 /* ── page wiring ─────────────────────────────────────────────────────── */

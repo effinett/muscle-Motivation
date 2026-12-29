@@ -424,7 +424,8 @@
       if (at) at.focus();
     }
     // Run a save once; a failed one keeps the sheet and everything typed in it.
-    async function saving(button, work, done, failed) {
+    // `again` takes over when the entry is no longer what the form showed.
+    async function saving(button, work, done, failed, again) {
       if (button.disabled) return;
       var mine = sheetNo, text;
       function shown() { return mine === sheetNo && sheet.classList.contains('open'); }
@@ -436,7 +437,7 @@
       } catch (e) {
         console.error('save:', e);
         text = e && e.says || failed || 'Couldn’t save. Check your connection and try again.';
-        if (shown()) sheetError(text); else toast(text);
+        if (!shown()) toast(text); else if (e && e.changed && again) again(text); else sheetError(text);
       } finally { button.disabled = false; }
     }
 
@@ -524,11 +525,14 @@
       };
     }
 
-    function confirm(title, text, label, work, done) {
+    function confirm(title, text, label, work, done, again) {
       openSheet(title, '<p class="bp-muted">' + esc(text) + '</p><p class="bp-err" role="alert"></p><div class="bp-acts"><button type="button" class="bp-btn" data-close>Keep it</button>' +
         '<button type="button" class="bp-btn is-main" id="bpYes">' + label + '</button></div>', '.bp-acts [data-close]');
       $('bpYes').onclick = function () {
-        saving($('bpYes'), async function () { await work(); await loadLogs(); }, done, 'Couldn’t delete. Check your connection and try again.');
+        saving($('bpYes'), async function () {
+          try { await work(); } catch (e) { if (e && e.changed) await loadLogs(); throw e; }
+          await loadLogs();
+        }, done, 'Couldn’t delete. Check your connection and try again.', again);
       };
     }
 
@@ -537,11 +541,20 @@
       left[column] = null;
       confirm('Delete entry?', c.label + sideName(side) + ', ' + len(M.show(+row[column], s.unit)) + ', ' + on(row.logged_on) + '. ' +
         (M.hasValue(left) ? 'Your other measurements from that day stay.' : 'It is the only measurement from that day.') + ' This cannot be undone.',
-      'Delete', function () { return store.clearColumn(row, column, tape.extended); }, 'Entry deleted.');
+      'Delete', function () { return store.clearColumn(row, column); }, 'Entry deleted.');
     }
-    function askDelete(id) {
+    // notice: why it is being asked again. The numbers are then the fresh ones.
+    function askDelete(id, notice) {
       var row = rowById(id);
-      if (row) confirm('Delete this day?', on(row.logged_on) + ': ' + describe(row, s.unit) + '. This cannot be undone.', 'Delete all', function () { return store.deleteLog(row.id, tape.extended); }, 'Measurement entry deleted.');
+      if (!row) return notice && sheetError(notice);
+      confirm('Delete this day?', on(row.logged_on) + ': ' + describe(row, s.unit) + '.' + (row.note ? ' Note: ' + row.note + '.' : '') + ' This cannot be undone.', 'Delete all',
+        function () { return store.deleteLog(row); }, 'Measurement entry deleted.', function (text) { askDelete(id, text); });
+      if (!notice) return;
+      sheetError(notice, sheet.querySelector('.bp-acts [data-close]'));
+      // A second tap meant for the first question must not answer this one.
+      var yes = $('bpYes');
+      yes.disabled = true;
+      setTimeout(function () { yes.disabled = false; }, 800);
     }
 
     // What an exercise someone added trains. Applies to its whole history.

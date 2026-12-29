@@ -580,7 +580,7 @@
   var bodyProgress = BodyProgress.mount({
     store: {
       loadLogs: function () { return store.loadLogs(); }, saveLog: function (d, p, n, r) { return store.saveLog(d, p, n, r); },
-      clearColumn: function (r, c, e) { return store.clearColumn(r, c, e); }, deleteLog: function (id, e) { return store.deleteLog(id, e); },
+      clearColumn: function (r, c) { return store.clearColumn(r, c); }, deleteLog: function (r) { return store.deleteLog(r); },
       loadTraining: function () { return store.loadTraining(); }, saveMuscles: function (id, f) { return store.saveMuscles(id, f); },
     },
     today: wlToday, toast: showToast, workoutsHref: 'workout-history.html',

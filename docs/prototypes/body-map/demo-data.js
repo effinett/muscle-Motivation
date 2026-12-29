@@ -139,7 +139,7 @@
         l[column] = null;
         if (!Object.keys(l).some(function (k) { return /_in$/.test(k) && l[k] != null; })) d.logs.splice(d.logs.indexOf(l), 1);
       },
-      deleteLog: async function (id) { d.logs.splice(d.logs.indexOf(find(id)), 1); },
+      deleteLog: async function (row) { d.logs.splice(d.logs.indexOf(find(row.id)), 1); },
       loadTraining: async function () { return { workouts: d.workouts, catalog: d.catalog, customs: copy(d.customs), canClassify: true }; },
       saveMuscles: async function (id, fields) { Object.assign(d.customs.filter(function (c) { return c.id === id; })[0], fields); },
     };

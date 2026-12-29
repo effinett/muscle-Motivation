@@ -74,43 +74,59 @@
       if (res.error) throw res.error;
     }
 
-    /* Delete a whole entry, or with `only` just when that is its last value.
-     * Once the newer columns exist the database keeps them from a plain delete,
-     * because an older app version would remove values it never showed. This app
-     * shows all of them, so it asks for the real thing. Says whether it went. */
-    async function removeLog(id, only, extended) {
+    function refused(says, changed) { var e = new Error(says); e.says = says; e.changed = !!changed; return e; }
+
+    // Asked at the moment of deleting, not when the page loaded: the database may have changed since.
+    async function hasNewColumns(id) {
+      var res = await client.from('measurement_logs').select(M.ADDED_COLUMNS.join(', ')).eq('id', id).eq('user_id', userId);
+      if (res.error && !missingColumn(res.error)) throw res.error;
+      return !res.error;
+    }
+
+    /* Delete an entry if it still is what `row` says, or with `only` just when
+     * that is its last value. Answers 'deleted', 'changed' (nothing was touched)
+     * or 'missing'. With the newer columns this is one database function. A plain
+     * delete would then remove only part of the day, so it is never the way out:
+     * it is sent only to a database that does not have those columns. */
+    async function removeLog(row, only) {
       var res;
-      if (extended) {
-        res = await client.rpc('delete_measurement_log', { p_id: id, p_only: only || null });
-        if (!res.error) return res.data === true;
-        if (res.error.code !== 'PGRST202') throw res.error;         // taken back, or not listed yet
+      if (await hasNewColumns(row.id)) {
+        var seen = { note: row.note == null ? null : row.note };
+        M.COLUMNS.forEach(function (c) { if (c in row) seen[c] = row[c]; });
+        res = await client.rpc('delete_measurement_log', only ? { p_id: row.id, p_only: only } : { p_id: row.id, p_seen: seen });
+        if (res.error && res.error.code === 'PGRST202') throw refused('Deleting isn’t available right now. Nothing was changed. Try again in a minute.');
+        if (res.error) throw res.error;
+        return res.data;
       }
-      res = client.from('measurement_logs').delete().eq('id', id).eq('user_id', userId);
-      if (only) M.BASE_COLUMNS.forEach(function (c) { if (c !== only) res = res.is(c, null); });
+      res = client.from('measurement_logs').delete().eq('id', row.id).eq('user_id', userId);
+      M.BASE_COLUMNS.forEach(function (c) {
+        if (only ? c === only : row[c] != null) { if (!only) res = res.gte(c, row[c] - 1e-6).lte(c, +row[c] + 1e-6); }
+        else res = res.is(c, null);
+      });
+      if (!only) res = row.note == null ? res.is('note', null) : res.eq('note', row.note);
       res = await res.select('id');
       if (res.error) throw res.error;
-      return (res.data || []).length > 0;
+      if ((res.data || []).length) return 'deleted';
+      res = await client.from('measurement_logs').select('id').eq('id', row.id).eq('user_id', userId);
+      if (res.error) throw res.error;
+      return (res.data || []).length ? 'changed' : 'missing';
     }
 
     // One measurement out of a day's entry. The entry goes only when nothing is
     // left in it, and the database check has the last word on that.
-    async function clearColumn(row, column, extended) {
+    async function clearColumn(row, column) {
       var after = Object.assign({}, row), res;
       after[column] = null;
-      // Not deleted: another device added a value meanwhile. Keep that, clear only ours.
-      if (!M.hasValue(after) && await removeLog(row.id, column, extended)) return;
+      // 'changed': another device added a value meanwhile. Keep that, clear only ours.
+      if (!M.hasValue(after) && await removeLog(row, column) !== 'changed') return;
       res = await client.from('measurement_logs').update({ [column]: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', userId);
       if (res.error) throw res.error;
     }
 
-    async function deleteLog(id, extended) {
-      if (await removeLog(id, null, extended)) return;
-      var res = await client.from('measurement_logs').select('id').eq('id', id).eq('user_id', userId);
-      if (res.error) throw res.error;
-      if (!(res.data || []).length) return;                          // another device deleted it first
-      var kept = new Error('entry kept');
-      kept.says = 'This day also has newer measurements this page did not show, so they were kept. Reload the page to see them.';
-      throw kept;
+    // row: the entry as the person was shown it. Already gone is fine; different is not.
+    async function deleteLog(row) {
+      var is = await removeLog(row);
+      if (is !== 'deleted' && is !== 'missing') throw refused('This day changed since you opened it, so nothing was deleted. Check it, then confirm again.', true);
     }
 
     function customs(extra) {
