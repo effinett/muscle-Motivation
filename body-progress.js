@@ -477,8 +477,9 @@
 
       // Show the entry in `row`. Something typed moves to the new day with it; a
       // field that was only emptied does not, or it would erase that day's value.
-      function fill(all) {
-        function put(el, was, now) { if (all || el.value === was || !el.value.trim()) el.value = now; return now; }
+      // sameDay: only the numbers behind the form changed, so an emptied field stays empty.
+      function fill(all, sameDay) {
+        function put(el, was, now) { if (all || el.value === was || (!sameDay && !el.value.trim())) el.value = now; return now; }
         fields.forEach(function (f) { f.shown = put($(f.id), f.shown, text(f.column)); });
         note.shown = put(note, note.shown, (row && row.note) || '');
       }
@@ -525,12 +526,12 @@
           }
           await loadLogs();
         }, 'Measurements saved.', null, function (says) {
-          // What was typed stays. The rest, and an emptied field, show the entry as it is now.
+          // What was typed or emptied stays. The rest shows the entry as it is now.
           row = rowOn(date.value);
-          fill(false);
+          fill(false, date.value === day);
           var now = fields.filter(function (f) { return $(f.id).value !== f.shown; }).map(function (f) { return f.name + ' ' + (f.shown ? f.shown + ' ' + M.unit(u).key : 'empty'); });
           if (note.value !== note.shown) now.push('the note ' + (note.shown ? '“' + note.shown + '”' : 'empty'));
-          sheetError(says + (now.length ? ' It now has ' + now.join(', ') + '. Save again to replace that.' : ' The form now shows what is there. Check it, then save again.'));
+          sheetError(says + (now.length ? ' It now has ' + now.join(', ') + '. Save again to use what is in this form instead.' : ' The form now shows what is there. Check it, then save again.'));
         });
       };
     }
