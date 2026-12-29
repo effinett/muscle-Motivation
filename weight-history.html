@@ -253,13 +253,14 @@
             <button type="button" data-value="in" aria-pressed="true" aria-label="Inches">in</button>
             <button type="button" data-value="cm" aria-pressed="false" aria-label="Centimeters">cm</button>
           </div>
-          <p id="bpCaption" hidden></p>
+          <label class="bp-period" id="bpPeriod" hidden>Direct sets<b aria-hidden="true"></b><select aria-label="Period for the numbers on the figure"></select></label>
           <div class="mm-segment" id="bpView" role="group" aria-label="Side of the body" style="--mm-seg-n:2">
             <button type="button" data-value="front" aria-pressed="true">Front</button>
             <button type="button" data-value="back" aria-pressed="false">Back</button>
           </div>
         </div>
         <div id="bpStage"></div>
+        <div class="bp-foot"><p id="bpCaption"></p><button type="button" class="bp-turn" id="bpTurn" hidden></button></div>
       </section>
       <section class="mm-card bp-panel" id="bpPanel" aria-label="Region details"></section>
       <p class="mm-visually-hidden" id="bpStatus" role="status"></p>

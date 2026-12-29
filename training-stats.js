@@ -27,6 +27,11 @@
   var normalize = (node ? require('./exercise-log.js') : global.ExerciseLog).normalizeName;
   var dayNumber = (node ? require('./body-measures.js') : global.BodyMeasures).dayNumber;
 
+  /* A period is 'week' (this calendar week so far, from Sunday), a number of days
+   * ending today, or 0 for everything. fromDay gives its first day. */
+  function weekStart(day) { return day - ((day + 4) % 7); }        // 1970-01-01 was a Thursday
+  function fromDay(period, end) { return period === 'week' ? weekStart(end) : period ? end - period + 1 : -Infinity; }
+
   function workingSets(sets) {
     return (sets || []).filter(function (s) { return s.completed === true && !s.is_warmup && +s.reps > 0; });
   }
@@ -106,7 +111,7 @@
   function hasLoad(meta, s) { return (meta.custom || meta.tracking === 'weight_reps') && !meta.assisted && +s.weight_lbs > 0; }
 
   function analyze(history, group, days, today) {
-    var all = history.sessions, end = dayNumber(today), from = days ? end - days : -Infinity;
+    var all = history.sessions, end = dayNumber(today), from = fromDay(days, end);
     var out = {
       group: group, direct: 0, assisting: 0, volume: 0, setsWithoutLoad: 0, days: 0, perWeek: null, lastTrained: null,
       exercises: [], assistingExercises: [], recent: [],
@@ -149,7 +154,7 @@
   /* Exercises whose sets reach no group because nothing says what they train.
    * customId set: the person can choose. Not set: the log has only a name. */
   function unmapped(history, days, today) {
-    var end = dayNumber(today), from = days ? end - days : -Infinity, out = {};
+    var end = dayNumber(today), from = fromDay(days, end), out = {};
     history.sessions.forEach(function (w) {
       if (w.day > end || w.day < from) return;
       w.items.forEach(function (it) {
@@ -169,36 +174,35 @@
     }, 0);
   }
 
-  /* Weekly totals, Monday to Sunday. Whole weeks only, except the current one,
-   * which is marked. A week with no sets inside the logged period is a real
-   * zero. Weeks before the first workout are left out. */
+  /* Weekly totals, Sunday to Saturday like Home's week.
+   *   weeks    finished weeks only. A week without a set is a real zero, from the
+   *            week of the first workout on. A week the range cuts in two is out.
+   *   current  the week in progress, always apart: it is not a result yet. */
   function weekly(history, group, metric, days, today) {
-    var end = dayNumber(today), all = history.sessions.filter(function (w) { return w.day <= end; });
-    if (!all.length) return [];
-    var monday = function (d) { return d - ((d + 3) % 7); };      // 1970-01-01 was a Thursday
-    var first = monday(all[0].day);
-    if (days) { var f = end - days, m = monday(f); first = Math.max(first, m < f ? m + 7 : m); }
-    var points = [], at = {}, any = false;
-    for (var d = first; d <= end; d += 7) points.push(at[d] = { day: d, value: 0, partial: d + 6 > end });
+    var end = dayNumber(today), now = weekStart(end), out = { weeks: [], current: { day: now, value: 0 } };
+    var all = history.sessions.filter(function (w) { return w.day <= end; });
+    if (!all.length) return out;
+    var first = weekStart(all[0].day), from = fromDay(days, end), at = {};
+    if (days) first = Math.max(first, weekStart(from + 6));
+    for (var d = first; d < now; d += 7) out.weeks.push(at[d] = { day: d, value: 0 });
+    at[now] = out.current;
     all.forEach(function (w) {
-      var p = at[monday(w.day)];
-      if (!p) return;
+      var p = at[weekStart(w.day)];
       w.items.forEach(function (it) {
         if (!it.meta || roleOf(it.meta, group) !== 'direct') return;
-        any = true;
-        it.sets.forEach(function (s) { p.value += metric === 'volume' ? (hasLoad(it.meta, s) ? s.weight_lbs * s.reps : 0) : 1; });
+        if (p) it.sets.forEach(function (s) { p.value += metric === 'volume' ? (hasLoad(it.meta, s) ? s.weight_lbs * s.reps : 0) : 1; });
       });
     });
-    return any ? points : [];
+    return out;
   }
 
   // One exercise, one point per day it was done. Never mixes exercises.
   function strength(history, key, days, today) {
     var kind = strengthKind(history.metas[key]);
     if (!kind) return { kind: null, points: [] };
-    var end = dayNumber(today), points = [];
+    var end = dayNumber(today), from = fromDay(days, end), points = [];
     history.sessions.forEach(function (w) {
-      if (w.day > end || (days && w.day < end - days)) return;
+      if (w.day > end || w.day < from) return;
       var v = best(kind, w.items.reduce(function (list, it) { return it.key === key ? list.concat(it.sets) : list; }, []));
       if (v == null) return;
       var last = points[points.length - 1];
@@ -232,7 +236,7 @@
     return top;
   }
 
-  var api = { prepare: prepare, workingSets: workingSets, strengthKind: strengthKind, analyze: analyze, unmapped: unmapped,
+  var api = { prepare: prepare, workingSets: workingSets, strengthKind: strengthKind, analyze: analyze, unmapped: unmapped, weekStart: weekStart,
     setsOf: setsOf, weekly: weekly, strength: strength, record: record };
   if (node) module.exports = api;
   else global.TrainingStats = api;

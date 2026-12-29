@@ -28,13 +28,14 @@
           <button type="button" data-value="in" aria-label="Inches">in</button>
           <button type="button" data-value="cm" aria-label="Centimeters">cm</button>
         </div>
-        <p id="bpCaption" hidden></p>
+        <label class="bp-period" id="bpPeriod" hidden>Direct sets<b aria-hidden="true"></b><select aria-label="Period for the numbers on the figure"></select></label>
         <div class="mm-segment" id="bpView" role="group" aria-label="Side of the body" style="--mm-seg-n:2">
           <button type="button" data-value="front">Front</button>
           <button type="button" data-value="back">Back</button>
         </div>
       </div>
       <div id="bpStage"></div>
+      <div class="bp-foot"><p id="bpCaption"></p><button type="button" class="bp-turn" id="bpTurn" hidden></button></div>
     </section>
     <section class="mm-card bp-panel" id="bpPanel" aria-label="Region details"></section>
     <p class="mm-visually-hidden" id="bpStatus" role="status"></p>
@@ -49,6 +50,10 @@
       <div class="mm-segment" id="palette" role="group" aria-label="Colors" style="--mm-seg-n:2">
         <button type="button" data-value="app" aria-pressed="true">App colors</button>
         <button type="button" data-value="design2" aria-pressed="false">Design 2.0 colors</button>
+      </div>
+      <div class="mm-segment" id="callout" role="group" aria-label="Selected label" style="--mm-seg-n:2">
+        <button type="button" data-value="tint" aria-pressed="true">Tinted label</button>
+        <button type="button" data-value="solid" aria-pressed="false">Solid red label</button>
       </div>
     </div>
   </main>

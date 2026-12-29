@@ -1200,7 +1200,11 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
   columns and the page hides what it cannot save, so the code may ship before the migration.
 - **Training counts:** direct and assisting sets are separate, and a set counts once per group. An exercise is
   found by id; a row from before ids only by an identical name. Anything else is listed as not counted.
-  Mobility and cardio are left out, as in `ProgramVariants.evaluateWeek`. The current week is shown as unfinished.
+  Mobility and cardio are left out, as in `ProgramVariants.evaluateWeek`.
+- **Periods:** the figure and the facts cover this week (Sunday to Saturday, as on Home), or the last 7, 30 or
+  90 days. The graph has its own range. It draws finished weeks only, a week without a set as zero, and gives
+  the week in progress as "This week so far", never as a point.
+- **Rear chest** is the tape and its callout, "Chest circumference". No back muscle lights up for it.
 - **Labels are read at display time.** Reclassifying an exercise changes past totals and never edits the log.
 - **Custom muscles** are read by this page only. Search, Programs and swap suggestions ignore them.
 - **Incomplete reads** are errors, never smaller totals.

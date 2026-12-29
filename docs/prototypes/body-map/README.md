@@ -8,6 +8,9 @@ deployed. How the parts fit: [architecture](../../architecture.md).
 **App colors** are the app's current tokens and what ships. **Design 2.0 colors** is the preferred palette,
 kept here for the later app-wide change. It is one block of token values in `prototype.css`.
 
+**Tinted label** is what the app uses for the selected region; **Solid red label** is the alternative it was
+compared with.
+
 ## Anatomical mapping
 
 Names are `data-muscle` values in `body-map.js`. "Slice" lights only the part between two heights.
@@ -18,7 +21,7 @@ Names are `data-muscle` values in `body-map.js`. "Slice" lights only the part be
 |---|---|---|---|---|
 | Neck | neck | neck | `neck_in` | no |
 | Shoulders | front-shoulder, side-shoulder | rear-shoulder, side-shoulder | `shoulders_in` | no |
-| Chest | upper-chest, chest | slice at chest height of lower-traps, rotator-cuff, lats | `chest_in` | no |
+| Chest | upper-chest, chest | tape only, labelled "Chest circumference"; nothing lights up | `chest_in` | no |
 | Upper arms | biceps, triceps | triceps-long, triceps-outer | `arm_in` | pending columns |
 | Forearms | forearm-outer, forearm-inner | same | `forearm_in`, pending | pending columns |
 | Waist | abs-1 to abs-4, obliques | obliques, slice of lower-back | `waist_in` | no |

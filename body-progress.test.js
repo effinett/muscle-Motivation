@@ -35,7 +35,7 @@ test('nine measurements and twelve training groups, each naming only drawn muscl
   for (const mode of ['measurements', 'training']) for (const c of R.list(mode)) {
     for (const view of ['front', 'back']) {
       for (const n of names(mode, c.key, view)) assert.ok(R.MUSCLES[view].includes(n), `${mode} ${c.key} ${view} ${n}`);
-      if (c.at[view]) assert.ok(names(mode, c.key, view).length, `${c.key} has a callout with nothing to light on the ${view}`);
+      if (c.at[view]) assert.ok(names(mode, c.key, view).length || c.tape, `${c.key} has a callout with nothing to show on the ${view}`);
     }
     assert.ok(c.at[c.home], `${c.key} has no callout on its home view`);
   }
@@ -65,8 +65,12 @@ test('measurement regions and what each leaves out', () => {
   assert.deepStrictEqual(m('hips', 'back'), ['glutes', 'upper-glutes']);
   assert.deepStrictEqual(m('thigh', 'back'), ['inner-hamstring', 'outer-hamstring']);
   assert.ok(m('thigh', 'front').includes('adductors'));
-  // The rear chest is a level slice, never the whole back.
-  for (const x of R.musclesOf('measurements', 'chest', 'back')) assert.deepStrictEqual(x.clip, [164, 198]);
+  // Behind, the chest is a tape around the body: nothing on the back lights up.
+  const chest = R.get('measurements', 'chest');
+  assert.deepStrictEqual(m('chest', 'back'), []);
+  assert.ok(chest.tape && chest.at.back && chest.column === 'chest_in');
+  assert.deepStrictEqual([R.labelIn(chest, 'front'), R.labelIn(chest, 'back')], ['Chest', 'Chest circumference']);
+  for (const c of [...R.MEASUREMENTS, ...R.TRAINING]) if (c !== chest) assert.strictEqual(R.labelIn(c, 'back'), c.label);
   // No tape measurement for single muscles.
   for (const bad of ['back', 'lats', 'traps', 'biceps', 'triceps', 'quads', 'hamstrings', 'abs', 'obliques']) assert.strictEqual(R.get('measurements', bad), null);
 });
@@ -113,6 +117,11 @@ test('callouts keep their order and a minimum gap', () => {
   const out = R.layout([{ key: 'a', y: 100 }, { key: 'b', y: 110 }, { key: 'c', y: 115 }, { key: 'd', y: 390 }], 60, 34, 400);
   assert.ok(out.b - out.a >= 60 && out.c - out.b >= 60 && out.d - out.c >= 60);
   assert.ok(out.a >= 34 && out.d <= 400);
+  // One that needs more room gets it on both sides.
+  const tall = R.layout([{ key: 'a', y: 100 }, { key: 'b', y: 110, h: 80 }, { key: 'c', y: 115 }], 60, 34, 400);
+  assert.ok(tall.b - tall.a >= 70 && tall.c - tall.b >= 70);
+  const low = R.layout([{ key: 'a', y: 380 }, { key: 'b', y: 390, h: 80 }], 60, 34, 400);
+  assert.ok(low.b <= 390 && low.b - low.a >= 70);
 });
 
 test('menus list every region once, and training names match muscle-groups.js', () => {
@@ -258,18 +267,30 @@ test('two sessions on one day are one training day; short history has no weekly 
 test('a workout dated ahead of today is not counted yet', () => {
   const h = prep([wk('2026-12-20', ['push', set(50, 10)])]);
   assert.deepStrictEqual([T.analyze(h, 'triceps', 0, TODAY).direct, T.analyze(h, 'triceps', 0, TODAY).lastTrained], [0, null]);
-  assert.deepStrictEqual(T.weekly(h, 'triceps', 'sets', 0, TODAY), []);
+  assert.deepStrictEqual(T.weekly(h, 'triceps', 'sets', 0, TODAY).weeks, []);
 });
 
-test('weekly points: whole weeks, real zeros, current week marked, none before the first workout', () => {
+test('a period starts on the day it says: this week from Sunday, and seven days are seven', () => {
+  // TODAY is Wednesday Dec 16. The week began on Sunday Dec 13, like Home's.
+  const h = prep(['2026-12-16', '2026-12-13', '2026-12-12', '2026-12-10', '2026-12-09', '2026-11-17', '2026-11-16', '2026-09-18', '2026-09-17'].map((d) => wk(d, ['push', set(50, 10)])));
+  assert.deepStrictEqual(['week', 7, 30, 90, 0].map((p) => T.analyze(h, 'triceps', p, TODAY).direct), [2, 4, 6, 8, 9]);
+  assert.strictEqual(T.analyze(h, 'triceps', 'week', '2026-12-12').direct, 3, 'Saturday still belongs to the week before');
+  assert.strictEqual(T.analyze(h, 'triceps', 'week', '2026-12-20').direct, 0, 'a new week starts at zero');
+  assert.match(read('snapshot.js'), /function snWeekStart[\s\S]{0,160}d\.setDate\(d\.getDate\(\) - d\.getDay\(\)\)/, 'Home still counts from Sunday');
+});
+
+test('weekly points: finished weeks, real zeros, the week in progress apart, none before the first workout', () => {
   const h = prep([wk('2026-11-24', ['push', set(50, 10)]), wk('2026-12-08', ['push', set(50, 10), set(50, 10)])]);
-  const p = T.weekly(h, 'triceps', 'sets', 0, TODAY);
-  assert.deepStrictEqual(p.map((x) => x.value), [1, 0, 2, 0]);
-  assert.deepStrictEqual(p.map((x) => x.partial), [false, false, false, true]);
-  assert.strictEqual(new Date(p[0].day * 864e5).getUTCDay(), 1);
-  assert.deepStrictEqual(T.weekly(h, 'chest', 'sets', 0, TODAY), []);
-  assert.strictEqual(new Date(T.weekly(h, 'triceps', 'sets', 14, TODAY)[0].day * 864e5).toISOString().slice(0, 10), '2026-12-07');
-  assert.strictEqual(T.weekly(h, 'triceps', 'sets', 0, '2026-12-13').at(-1).partial, false, 'on Sunday the week is whole');
+  const p = T.weekly(h, 'triceps', 'sets', 0, TODAY), iso = (x) => new Date(x.day * 864e5).toISOString().slice(0, 10);
+  assert.deepStrictEqual(p.weeks.map((x) => [iso(x), x.value]), [['2026-11-22', 1], ['2026-11-29', 0], ['2026-12-06', 2]], 'a week without a set is a zero');
+  assert.deepStrictEqual([iso(p.current), p.current.value], ['2026-12-13', 0], 'and the unfinished week is not on the line');
+  assert.deepStrictEqual(T.weekly(h, 'chest', 'sets', 0, TODAY).weeks.map((x) => x.value), [0, 0, 0]);
+  assert.deepStrictEqual(T.weekly(h, 'triceps', 'sets', 14, TODAY).weeks.map(iso), ['2026-12-06'], 'only weeks the range holds whole');
+  // Saturday is still in progress; on Sunday the week has become a result.
+  const sat = T.weekly(h, 'triceps', 'sets', 0, '2026-12-12'), sun = T.weekly(h, 'triceps', 'sets', 0, '2026-12-13');
+  assert.deepStrictEqual([sat.weeks.length, sat.current.value, sun.weeks.length, sun.current.value], [2, 2, 3, 0]);
+  const fresh = T.weekly(prep([wk('2026-12-14', ['push', set(50, 10)])]), 'triceps', 'volume', 0, TODAY);
+  assert.deepStrictEqual([fresh.weeks, fresh.current.value], [[], 500], 'a first week has no line yet');
 });
 
 test('strength is one exercise at a time, by what its numbers mean', () => {
@@ -474,7 +495,19 @@ test('progress: loads the modules in order and keeps every way to log, edit and 
     assert.match(PAGE, new RegExp(`function ${fn}\\(btn\\)`));
     assert.ok(PAGE.includes(`'${fn}'`), `${fn} is wired to a row`);
   }
-  for (const id of ['bpMode', 'bpView', 'bpUnits', 'bpCaption', 'bpStage', 'bpPanel', 'bpStatus', 'bpSheet']) for (const src of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.ok(src.includes(`id="${id}"`), id);
+  for (const id of ['bpMode', 'bpView', 'bpUnits', 'bpPeriod', 'bpCaption', 'bpTurn', 'bpStage', 'bpPanel', 'bpStatus', 'bpSheet']) for (const src of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.ok(src.includes(`id="${id}"`), id);
+});
+
+test('progress: the figure opens on this week, apart from the graph, with nothing laid over it', () => {
+  const js = read('body-progress.js');
+  assert.match(js, /period: 'week'/);
+  assert.match(js, /PERIODS = \[\['week', [^\]]+\], \[7, [^\]]+\], \[30, [^\]]+\], \[90, /);
+  // A week in progress is never a point, so there is no dashed line to it.
+  assert.ok(!/partial|is-open/.test(read('body-chart.js') + js + read('body-progress.css')));
+  assert.match(js, /This week so far/);
+  // The way back to the other view sits under the stage, not inside it.
+  for (const html of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.match(html, /<div id="bpStage"><\/div>\s*<div class="bp-foot">[^]*?id="bpTurn"/);
+  assert.ok(!/bp-turn/.test(read('body-avatar.js')));
 });
 
 test('progress: a long log can always be opened in full', () => {

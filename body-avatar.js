@@ -1,8 +1,9 @@
 /* ──────────────────────────────────────────────────────────────────────────
  * Body avatar: the figure on the Progress page and its callouts.
  *
- *   var a = BodyAvatar.mount(el, { onSelect: function (key) {}, onView: function (view) {} });
- *   a.set({ mode, view, selected, side, values: { key: { big, small, spoken } } });
+ *   var a = BodyAvatar.mount(el, { onSelect: function (key) {} });
+ *   a.set({ mode, view, selected, side, values: { key: { big, small, side, spoken } } });
+ *     side     left, right, single, or null where sides are not in use
  *
  * One drawing (BodyMap.figureSVG) serves both modes. A highlight is a red copy
  * of the category's own muscle paths laid over the silver, so the segments and
@@ -14,7 +15,7 @@
   var R = global.BodyRegions, Map = global.BodyMap;
   var S = { width: 358, height: 432, cx: 179, top: 4, scale: 0.585 };
   // Callout lane, measured from the centre line: turn, bend, end.
-  var LANE = { turn: 78, bend: 88, end: 95 }, GAP = 60;
+  var LANE = { turn: 78, bend: 88, end: 95 }, GAP = 60, TALL = 78;
   var NS = 'http://www.w3.org/2000/svg';
 
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -23,11 +24,14 @@
   // Which of the person's own sides a half is. Facing us, their left is on our right.
   function sideOf(view, mirrored) { return (view === 'front') === !mirrored ? 'left' : 'right'; }
 
+  // A callout too wide for its lane takes two lines.
+  function isLong(c, view) { return R.labelIn(c, view).length > 14; }
+
   function layoutFor(mode, view) {
     var out = {};
     [-1, 1].forEach(function (side) {
       var items = R.labelled(mode, view).filter(function (c) { return c.side[view] === side; })
-        .map(function (c) { return { key: c.key, y: px(c.at[view]).y }; });
+        .map(function (c) { return { key: c.key, y: px(c.at[view]).y, h: isLong(c, view) ? TALL : GAP }; });
       var y = R.layout(items, GAP, 34, S.height - 32);
       Object.keys(y).forEach(function (k) { out[k] = { side: side, y: y[k] }; });
     });
@@ -41,10 +45,11 @@
     // The near half of the loop only: the rest is behind the body. Lifted by
     // half its sag, so the visible line is centred on the measured height.
     var d = 'M' + (-rx) + ' 0A' + rx + ' ' + ry + ' 0 0 0 ' + rx + ' 0';
+    function line(part, dy) { return '<path class="bp-tape-' + part + '" d="' + d + '"' + (dy ? ' transform="translate(0 ' + dy + ')"' : '') + '/>'; }
     function loop(mirrored) {
       return '<g data-side="' + (cat.sides ? sideOf(view, mirrored) : '') + '"' + (mirrored ? ' transform="scale(-1 1)"' : '') + '>' +
         '<g transform="translate(' + t[0] + ' ' + r1(t[1] - ry / 2) + ') rotate(' + t[3] + ')">' +
-        '<path class="bp-tape-edge" d="' + d + '"/><path class="bp-tape-body" d="' + d + '"/><path class="bp-tape-tick" d="' + d + '"/></g></g>';
+        line('edge') + line('body') + line('tick', -1.7) + line('mark', -1.1) + '</g></g>';
     }
     return loop(false) + (cat.sides ? loop(true) : '');
   }
@@ -55,10 +60,12 @@
       Map.DEFS + '<ellipse class="bp-floor" cx="' + S.cx + '" cy="' + r1(S.top + 711 * S.scale) + '" rx="66" ry="5"/>' +
       '<g class="bp-body" transform="translate(' + S.cx + ' ' + S.top + ') scale(' + S.scale + ')">' +
       ['front', 'back'].map(function (v) { return Map.figureSVG(v); }).join('') + '</g>' +
-      '<g class="bp-lines"></g></svg><div class="bp-labels"></div>' +
-      '<button type="button" class="bp-turn" hidden></button>';
+      '<g class="bp-sides-mark">' + [-1, 1].map(function (d) { return '<text x="' + (S.cx + d * 60) + '" y="' + (S.height - 8) + '"></text>'; }).join('') + '</g>' +
+      '<g class="bp-lines"></g></svg><div class="bp-labels"></div>';
     var svg = el.querySelector('svg'), defs = svg.querySelector('defs');
-    var labels = el.querySelector('.bp-labels'), lines = el.querySelector('.bp-lines'), turn = el.querySelector('.bp-turn');
+    // The tape darkens where it turns behind the body.
+    defs.insertAdjacentHTML('beforeend', '<linearGradient id="bpTape"><stop class="bp-tape-far" offset="0"/><stop class="bp-tape-near" offset=".22"/><stop class="bp-tape-near" offset=".78"/><stop class="bp-tape-far" offset="1"/></linearGradient>');
+    var labels = el.querySelector('.bp-labels'), lines = el.querySelector('.bp-lines'), marks = el.querySelectorAll('.bp-sides-mark text');
     var views = { front: svg.querySelector('[data-view="front"]'), back: svg.querySelector('[data-view="back"]') };
     var built = {}, state = {}, laid = '';
 
@@ -131,18 +138,19 @@
       if (laid !== id) {
         laid = id;
         labels.innerHTML = R.labelled(state.mode, state.view).map(function (c) {
-          return '<button type="button" class="bp-label ' + (at[c.key].side < 0 ? 'is-left' : 'is-right') + '" data-key="' + c.key +
+          return '<button type="button" class="bp-label ' + (at[c.key].side < 0 ? 'is-left' : 'is-right') + (isLong(c, state.view) ? ' is-long' : '') + '" data-key="' + c.key +
             '" style="top:' + r1(at[c.key].y / S.height * 100) + '%"><span></span><b></b></button>';
         }).join('');
       }
       R.labelled(state.mode, state.view).forEach(function (c) {
         var b = labels.querySelector('[data-key="' + c.key + '"]'), v = (state.values || {})[c.key] || {};
         b.setAttribute('aria-pressed', String(c.key === state.selected));
-        b.setAttribute('aria-label', c.label + ', ' + (v.spoken || 'no data'));
-        b.firstChild.textContent = c.label;
+        b.setAttribute('aria-label', R.labelIn(c, state.view) + ', ' + (v.spoken || 'no data'));
+        b.firstChild.textContent = isLong(c, state.view) ? R.labelIn(c, state.view).replace(' ', '\n') : c.label;
         b.lastChild.innerHTML = '';
         b.lastChild.append(v.big || '—');
         if (v.small) { var i = document.createElement('i'); i.textContent = ' ' + v.small; b.lastChild.append(i); }
+        if (v.side) { var m = document.createElement('em'); m.textContent = v.side; b.lastChild.append(m); }
         b.classList.toggle('is-empty', !v.big);
       });
     }
@@ -166,7 +174,6 @@
     }
 
     el.addEventListener('click', function (e) {
-      if (e.target.closest('.bp-turn')) return opts.onView(R.get(state.mode, state.selected).home);
       var b = e.target.closest('.bp-label');
       var key = b ? b.getAttribute('data-key') : e.target.closest('svg') ? pick(e.clientX, e.clientY) : null;
       if (key) opts.onSelect(key);
@@ -191,9 +198,12 @@
         }
         drawLabels(drawLines());
         reachLabels();
-        var away = cat && !cat.at[state.view];
-        turn.hidden = !away;
-        if (away) turn.textContent = 'See ' + cat.label.toLowerCase() + (cat.home === 'back' ? ' from behind' : ' from the front');
+        // Left and right are the person's own, so say which is which while it matters.
+        Array.prototype.forEach.call(marks, function (t, i) {
+          var side = sideOf(state.view, i === 0);
+          t.textContent = cat && cat.sides && state.side ? side[0].toUpperCase() : '';
+          t.setAttribute('class', state.side === 'single' || state.side === side ? 'is-on' : '');
+        });
       },
     };
   }

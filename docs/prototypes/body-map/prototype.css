@@ -15,6 +15,9 @@
 [data-palette="design2"] .bm-on-mid { stop-color: #BC1620; }
 [data-palette="design2"] .bm-on-lo { stop-color: #860D14; }
 
+/* The other callout style, for comparison: solid red. The app uses the tint. */
+[data-callout="solid"] .bp-label[aria-pressed="true"] { background: var(--mm-accent); box-shadow: none; }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--mm-bg); color: var(--mm-text); font: 16px/1.45 'Barlow', system-ui, sans-serif; overflow-x: clip; }
 .bp { max-width: 680px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }

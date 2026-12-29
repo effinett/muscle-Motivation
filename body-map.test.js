@@ -34,7 +34,8 @@ test('map: shoulders lights the deltoids and nothing else', () => {
 });
 
 test('map: gradient ids are unique and every reference resolves', () => {
-  const html = B.DEFS + B.figureSVG('front') + B.figureSVG('back');
+  // The tape's own gradient is added by body-avatar.js.
+  const html = B.DEFS + B.figureSVG('front') + B.figureSVG('back') + read('body-avatar.js').match(/<linearGradient id="bpTape">/)[0];
   const ids = [...html.matchAll(/ id="(\w+)"/g)].map((m) => m[1]);
   assert.strictEqual(new Set(ids).size, ids.length);
   for (const m of (html + read('body-map.css')).matchAll(/url\(#(\w+)\)/g)) assert.ok(ids.includes(m[1]), m[1]);

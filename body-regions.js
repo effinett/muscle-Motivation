@@ -33,6 +33,8 @@
   /* Category fields
    *   muscles  what lights up, per view. A name, or [name, top, bottom] to
    *            light only the slice between two heights (figure units).
+   *   touch    what answers a tap, per view, where that is not what lights up
+   *   labels   the callout's words on one view, where they are not `label`
    *   at       where the callout touches the body, per view; absent = no
    *            callout on that view. `side` -1 left, 1 right.
    *   one      the word before "sets" or "entry", where it is not the label
@@ -63,7 +65,11 @@
       at: { front: [11, 108], back: [13, 104] }, tape: [0, 109, 25, 0],
       how: 'Look straight ahead. Go round just below the Adam’s apple, tape level.' },
     { key: 'chest', label: 'Chest', column: 'chest_in', home: 'front', side: { front: 1, back: 1 },
-      muscles: { front: ['upper-chest', 'chest'], back: [['lower-traps', 164, 198], ['rotator-cuff', 164, 198], ['lats', 164, 198]] },
+      // Behind, the tape crosses back muscles that are not the chest: they answer a
+      // tap at that height, but never light up.
+      labels: { back: 'Chest circumference' },
+      muscles: { front: ['upper-chest', 'chest'], back: [] },
+      touch: { back: [['lower-traps', 164, 198], ['rotator-cuff', 164, 198], ['lats', 164, 198]] },
       at: { front: [40, 178], back: [40, 181] }, tape: [0, 181, 75, 0],
       how: 'Go under your arms and round the fullest part of your chest, level across your back. Arms down, breathe out.' },
     { key: 'forearm', label: 'Forearms', one: 'forearm', column: 'forearm_in', sides: true, home: 'front', side: { front: 1, back: 1 },
@@ -141,12 +147,14 @@
     var c = get(mode, key);
     return c ? c.muscles[view].map(slice) : [];
   }
+  function touchOf(mode, c, view) { return c.touch && c.touch[view] ? c.touch[view].map(slice) : musclesOf(mode, c.key, view); }
+  function labelIn(c, view) { return c.labels && c.labels[view] || c.label; }
   function labelled(mode, view) { return list(mode).filter(function (c) { return !!c.at[view]; }); }
 
   /* The category under a tap. y only matters where a muscle is lit in part. */
   function categoryAt(mode, view, muscle, y) {
     var hit = list(mode).filter(function (c) {
-      return musclesOf(mode, c.key, view).some(function (m) {
+      return touchOf(mode, c, view).some(function (m) {
         return m.name === muscle && (!m.clip || y == null || (y >= m.clip[0] && y <= m.clip[1]));
       });
     });
@@ -159,33 +167,33 @@
     return (key && EQUIVALENT[fromMode][key]) || lastInOther || null;
   }
 
-  /* Callout heights: as near their anchors as a minimum gap allows. Anchors
-   * and callouts keep the same order, so connectors never cross. */
+  /* Callout heights: as near their anchors as each one's room (h, or `gap`)
+   * allows. Anchors and callouts keep the same order, so connectors never cross. */
   function layout(items, gap, top, bottom) {
     var sorted = items.slice().sort(function (a, b) { return a.y - b.y; });
+    function room(it) { return it.h || gap; }
     var blocks = [];
     sorted.forEach(function (it) {
-      blocks.push({ items: [it], want: it.y });
+      blocks.push({ items: [it], size: room(it), want: it.y });
       while (blocks.length > 1) {
-        var b = blocks[blocks.length - 1], a = blocks[blocks.length - 2];
-        if (b.want - a.want >= gap * (a.items.length + b.items.length) / 2) break;
-        var n = a.items.length + b.items.length;
-        blocks.splice(-2, 2, { items: a.items.concat(b.items), want: (a.want * a.items.length + b.want * b.items.length) / n });
+        var b = blocks[blocks.length - 1], a = blocks[blocks.length - 2], n = a.items.length + b.items.length;
+        if (b.want - a.want >= (a.size + b.size) / 2) break;
+        blocks.splice(-2, 2, { items: a.items.concat(b.items), size: a.size + b.size, want: (a.want * a.items.length + b.want * b.items.length) / n });
       }
     });
-    var out = {}, prev = top - gap;
+    var out = {}, edge = top - gap / 2;                          // the bottom of the callout above
     blocks.forEach(function (b) {
-      var y = b.want - gap * (b.items.length - 1) / 2;
-      b.items.forEach(function (it, i) { prev = Math.max(y + i * gap, prev + gap, top); out[it.key] = prev; });
+      var y = b.want - b.size / 2;
+      b.items.forEach(function (it) { edge = Math.max(y, edge); out[it.key] = edge + room(it) / 2; y += room(it); edge += room(it); });
     });
-    var limit = bottom;
-    sorted.slice().reverse().forEach(function (it) { out[it.key] = Math.min(out[it.key], limit); limit = out[it.key] - gap; });
+    edge = bottom + gap / 2;
+    sorted.slice().reverse().forEach(function (it) { out[it.key] = Math.min(out[it.key], edge - room(it) / 2); edge = out[it.key] - room(it) / 2; });
     return out;
   }
 
   var api = {
     MUSCLES: MUSCLES, MEASUREMENTS: MEASUREMENTS, TRAINING: TRAINING, EQUIVALENT: EQUIVALENT,
-    list: list, ordered: ordered, get: get, musclesOf: musclesOf, labelled: labelled, categoryAt: categoryAt, carry: carry, layout: layout,
+    list: list, ordered: ordered, get: get, musclesOf: musclesOf, labelIn: labelIn, labelled: labelled, categoryAt: categoryAt, carry: carry, layout: layout,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BodyRegions = api;

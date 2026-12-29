@@ -40,11 +40,18 @@
 .bp-hl { fill: url(#bmOn); opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
 .bp-hl.is-on { opacity: 1; }
 .bp-hl [data-side] { transition: opacity .2s ease-out; }
-.bp-hl .is-off { opacity: 0; }
+/* One side chosen: the other stays faintly part of the region, without a tape. */
+.bp-hl .is-off { opacity: .3; }
+.bp-tape .is-off { opacity: 0; }
 .bp-tape path { fill: none; }
-.bp-tape-edge { stroke: var(--mm-bg); stroke-opacity: .62; stroke-width: 9.5; }
-.bp-tape-body { stroke: var(--mm-text); stroke-width: 6.5; }
-.bp-tape-tick { stroke: var(--mm-line-strong); stroke-width: 6.5; stroke-dasharray: .9 5.1; }
+.bp-tape-edge { stroke: var(--mm-bg); stroke-opacity: .5; stroke-width: 7.6; }
+.bp-tape-body { stroke: url(#bpTape); stroke-width: 5.8; }
+.bp-tape-near { stop-color: var(--mm-text); }
+.bp-tape-far { stop-color: var(--mm-text-tertiary); }
+.bp-tape-tick { stroke: var(--mm-line-strong); stroke-width: 2.4; stroke-dasharray: .7 2.3; }
+.bp-tape-mark { stroke: var(--mm-line-strong); stroke-width: 3.6; stroke-dasharray: .9 14.1; }
+.bp-sides-mark text { fill: var(--mm-text-tertiary); font: 600 13px 'Barlow', sans-serif; text-anchor: middle; }
+.bp-sides-mark .is-on { fill: var(--mm-text); }
 
 .bp-lines { pointer-events: none; }
 .bp-line polyline { fill: none; stroke: var(--mm-text-tertiary); stroke-width: .9; stroke-linejoin: round; }
@@ -52,32 +59,41 @@
 .bp-line.is-on polyline { stroke: var(--mm-text); stroke-width: 1.2; }
 .bp-line.is-on circle { stroke: var(--mm-accent); stroke-width: 2; }
 
-.bp-label, .bp-turn { color: var(--mm-text); font-family: 'Barlow', sans-serif; }
 .bp-label {
+  color: var(--mm-text); font-family: 'Barlow', sans-serif;
   position: absolute; transform: translateY(-50%); min-width: 48px; min-height: 46px; padding: 4px 8px; border: 0; border-radius: 11px; background: none;
-  display: flex; flex-direction: column; justify-content: center; text-align: left; line-height: 1.15; cursor: pointer; white-space: nowrap;
-  transition: background-color .18s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; line-height: 1.15; cursor: pointer; white-space: nowrap;
+  transition: background-color .18s ease-out, box-shadow .18s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .bp-label.is-left { left: 0; }
-.bp-label.is-right { right: 0; text-align: right; }
-.bp-label span { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); }
+.bp-label.is-right { right: 0; align-items: flex-end; text-align: right; }
+.bp-label span { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); white-space: pre; }
 .bp-label b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bp-label i { font-style: normal; font-size: 13px; font-weight: 500; color: var(--mm-text-secondary); }
+.bp-label.is-long span { font-size: 13px; line-height: 1.1; }
+/* Which side a figure is for. */
+.bp-label em { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 5px; background: var(--mm-line-strong); color: var(--mm-text); font: 700 12px/1 'Barlow', sans-serif; vertical-align: 2px; }
 .bp-label.is-empty b { color: var(--mm-text-tertiary); }
+/* Selected: a red tint with a fine red edge. Solid red first, for browsers without color-mix. */
 .bp-label[aria-pressed="true"] { background: var(--mm-accent); }
 .bp-label[aria-pressed="true"] :is(span, b, i) { color: var(--mm-accent-contrast); }
-.bp-turn {
-  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); min-height: 44px; padding: 0 16px; border: 1px solid var(--mm-line-strong);
-  border-radius: 22px; background: var(--mm-surface-raised); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .bp-label[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mm-accent) 30%, var(--mm-surface-raised));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mm-accent-bright) 78%, var(--mm-surface-raised));
+  }
 }
-.bp-turn[hidden] { display: none; }
-.bp-label:focus-visible, .bp-turn:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
+.bp-label:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
 
 @keyframes bm-fade { from { opacity: 0.35; } }
 @media (max-width: 350px) {
   .bp-label { padding-inline: 5px; }
   .bp-label span { font-size: 13px; }
-  .bp-label b { font-size: 17px; }
+  .bp-label b { font-size: 16px; }
+  .bp-label i { font-size: 12px; }
+  .bp-label em { width: 16px; height: 16px; margin-left: 2px; }
+  .bp-label.is-long { padding-inline: 4px; }
+  .bp-label.is-long span { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bm-view { animation: none; }

@@ -23,5 +23,6 @@
   }
   wire('demo', function (d) { store = BodyDemo.store(d, today); page.state.side = {}; page.state.lift = {}; page.refresh(); });
   wire('palette', function (p) { document.documentElement.dataset.palette = p; });
+  wire('callout', function (c) { document.documentElement.dataset.callout = c; });
   window.bodyMapPreview = page;
 })();

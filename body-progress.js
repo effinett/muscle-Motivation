@@ -10,13 +10,15 @@
  * body-regions.js and muscle-groups.js, and data from the `store`
  * (body-store.js in the app, invented data in the preview).
  *
- * Page elements: #bpMode #bpView #bpUnits #bpCaption #bpStage #bpPanel
- * #bpStatus and the #bpSheet overlay with a .modal-box inside.
+ * Page elements: #bpMode #bpView #bpUnits #bpPeriod #bpStage #bpCaption #bpTurn
+ * #bpPanel #bpStatus and the #bpSheet overlay with a .modal-box inside.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (global) {
   'use strict';
   var R = global.BodyRegions, M = global.BodyMeasures, T = global.TrainingStats, G = global.MuscleGroups, C = global.BodyChart;
   var RANGES = [[30, '30D', '30 days'], [90, '90D', '90 days'], [365, '1Y', '12 months'], [0, 'All', 'all time']];
+  // What the figure and the facts cover in Training mode. The graph has its own range.
+  var PERIODS = [['week', 'This week', 'this week so far'], [7, 'Last 7 days', 'in the last 7 days'], [30, 'Last 30 days', 'in the last 30 days'], [90, 'Last 90 days', 'in the last 90 days']];
   var $ = function (id) { return document.getElementById(id); };
 
   function keep(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private window: not remembered */ } }
@@ -28,6 +30,7 @@
     down: 'm6 9 6 6 6-6', next: 'm9 18 6-6-6-6',
     edit: 'M21.2 6.8a1 1 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6L7 20.7a2 2 0 0 0 .8-.5ZM15 5l4 4',
     trash: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6',
+    turn: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5',
     close: 'M18 6 6 18M6 6l12 12',
   };
   function icon(n, size) {
@@ -52,7 +55,7 @@
     var store = opts.store, toast = opts.toast, panel = $('bpPanel'), sheet = $('bpSheet');
     var s = {
       mode: kept('mm-progress-mode') === 'training' ? 'training' : 'measurements', unit: kept('mm-length-unit') === 'cm' ? 'cm' : 'in', view: 'front',
-      range: { measurements: 90, training: 90 }, selected: { measurements: 'waist', training: null }, side: {}, metric: 'sets', lift: {}, open: {},
+      range: { measurements: 90, training: 90 }, period: 'week', selected: { measurements: 'waist', training: null }, side: {}, metric: 'sets', lift: {}, open: {},
     };
     // state: loading, ready or error
     var tape = { state: 'loading', rows: [], extended: true };
@@ -73,7 +76,12 @@
     function cat() { return key() && R.get(s.mode, key()); }
     function days() { return s.range[s.mode]; }
     function rangeWords() { return RANGES.filter(function (r) { return r[0] === days(); })[0][2]; }
-    function inRange() { return days() ? 'in the last ' + rangeWords() : 'so far'; }
+    function period() { return PERIODS.filter(function (p) { return p[0] === s.period; })[0]; }
+    function periodDates() {
+      var end = M.dayNumber(today());
+      return C.dateText(s.period === 'week' ? T.weekStart(end) : end - s.period + 1) + ' to today';
+    }
+    function title(c) { return R.labelIn(c, s.view); }
     function sideOf(c) { return !c.sides || !tape.extended ? 'single' : s.side[c.key] || M.defaultSide(tape.rows, c); }
     // Forearms, calves and sides need columns this database may not have yet.
     function canLog(c) { return tape.extended || M.BASE_COLUMNS.indexOf(c.column) >= 0; }
@@ -100,7 +108,7 @@
       return '<details data-id="' + id + '"' + (s.open[id] ? ' open' : '') + '><summary>' + title + icon('down') + '</summary>' + body + '</details>';
     }
     function head(action) {
-      return '<div class="bp-head"><h2 class="bp-title"><span aria-hidden="true">' + (cat() ? esc(cat().label) : 'All regions') + icon('down', 22) + '</span>' +
+      return '<div class="bp-head"><h2 class="bp-title' + (cat() && title(cat()).length > 14 ? ' is-long' : '') + '"><span aria-hidden="true">' + (cat() ? esc(title(cat())) : 'All regions') + icon('down', 22) + '</span>' +
         '<select id="bpRegion" aria-label="Choose a region"><option value="">All regions</option>' +
         R.ordered(s.mode).map(function (c) { return '<option value="' + c.key + '"' + (c.key === key() ? ' selected' : '') + '>' + c.label + '</option>'; }).join('') +
         '</select></h2>' + action + '</div>';
@@ -112,14 +120,14 @@
       R.list(s.mode).forEach(function (c) {
         if (s.mode === 'training') {
           if (log.state !== 'ready') { out[c.key] = { spoken: log.state === 'error' ? 'not loaded' : 'loading' }; return; }
-          var a = stats(c.key, days());
-          out[c.key] = { big: String(a.direct), small: a.direct === 1 ? 'set' : 'sets', spoken: plural(a.direct, 'direct set') + ' ' + inRange() };
+          var a = stats(c.key, s.period);
+          out[c.key] = { big: String(a.direct), small: a.direct === 1 ? 'set' : 'sets', spoken: plural(a.direct, 'direct set') + ' ' + period()[2] };
           return;
         }
         if (tape.state !== 'ready') { out[c.key] = { spoken: tape.state === 'error' ? 'not loaded' : 'loading' }; return; }
         var side = sideOf(c), sum = M.summary(M.series(tape.rows, M.columnFor(c, side), s.unit));
         out[c.key] = sum.count ? {
-          big: sum.current.toFixed(1), small: s.unit + (side === 'single' ? '' : ' ' + side[0].toUpperCase()),
+          big: sum.current.toFixed(1), small: s.unit, side: side === 'single' ? '' : side[0].toUpperCase(),
           spoken: sum.current.toFixed(1) + ' ' + M.unit(s.unit).name + (side === 'single' ? '' : ', ' + side + ' side'),
         } : { spoken: 'not measured yet' };
       });
@@ -131,10 +139,10 @@
       var v = values(), none = s.mode === 'training' ? !log.history.sessions.length : !tape.rows.length;
       return head('') + '<p class="bp-muted">' + (none
         ? (s.mode === 'training' ? 'Finish a workout and the sets for each muscle group show here.' : 'Log your first measurement and it shows here.')
-        : 'Tap the figure or choose a region.') + '</p><ul class="bp-rows bp-rows--all">' +
+        : s.mode === 'training' ? 'Direct sets ' + period()[2] + '. Tap the figure or choose a region.' : 'Tap the figure or choose a region.') + '</p><ul class="bp-rows bp-rows--all">' +
         R.ordered(s.mode).map(function (c) {
           return '<li><button type="button" class="bp-row" data-go="' + c.key + '"><span>' + c.label + '</span><span class="num bp-muted">' +
-            (v[c.key].big ? esc(v[c.key].big + ' ' + v[c.key].small) : '—') + '</span>' + icon('next') + '</button></li>';
+            (v[c.key].big ? esc(v[c.key].big + ' ' + v[c.key].small + (v[c.key].side ? ', ' + sideOf(c) : '')) : '—') + '</span>' + icon('next') + '</button></li>';
         }).join('') + '</ul>' + (s.mode === 'training' ? uncounted() : '');
     }
 
@@ -188,20 +196,20 @@
 
     function trainingPanel() {
       var c = cat(), h = head(opts.workoutsHref ? '<a class="mm-pill is-plain" href="' + opts.workoutsHref + '">Workouts</a>' : '');
-      var a = stats(c.key, days()), ever = stats(c.key, 0), name = lower(c);
+      var a = stats(c.key, s.period), ever = stats(c.key, 0), name = lower(c);
       if (!ever.direct) {
         h += '<div class="bp-empty"><strong>No direct ' + one(c) + ' sets yet</strong>' + (ever.assisting
           ? plural(ever.assisting, 'set') + ' of other lifts also ' + (ever.assisting === 1 ? 'works' : 'work') + ' your ' + name + '. They are listed below and never counted as ' + one(c) + ' sets.'
           : log.history.sessions.length ? 'Nothing you have logged is a direct ' + one(c) + ' exercise.' : 'Finish a workout with a direct ' + one(c) + ' exercise and it shows here.') + '</div>';
-        return { html: h + '<div class="bp-more">' + helpers(ever) + counting() + '</div>' + uncounted() };
+        return { html: h + '<div class="bp-more">' + helpers(ever, 'so far') + counting() + '</div>' + uncounted() };
       }
-      h += '<dl class="bp-facts">' +
-        '<div><dt>Last trained</dt><dd>' + ago(ever.lastTrained) + '<small>' + on(ever.lastTrained) + '</small></dd></div>' +
-        '<div><dt>Training days</dt><dd>' + a.days + '<small>' + (a.perWeek ? 'about ' + a.perWeek + ' a week' : days() ? inRange() : 'all time') + '</small></dd></div>' +
-        '<div><dt>Direct sets</dt><dd>' + num(a.direct) + '<small>' + (a.direct ? 'warm-ups left out' : inRange()) + '</small></dd></div>' +
-        '<div><dt>Assisting sets</dt><dd>' + num(a.assisting) + '<small>from other lifts, kept apart</small></dd></div>' +
-        '<div class="bp-wide"><dt>Volume</dt><dd>' + (a.volume ? num(a.volume) + ' lb' : '—') + '<small>' +
-        (a.setsWithoutLoad ? 'weight × reps. ' + plural(a.setsWithoutLoad, 'direct set') + ' left out: bodyweight, assisted or no weight' : 'weight × reps of direct sets') + '</small></dd></div></dl>';
+      h += '<p class="bp-muted">Last trained ' + ago(ever.lastTrained).toLowerCase() + ', ' + on(ever.lastTrained) + '</p>' +
+        '<h3 class="bp-when">' + period()[1] + '<small>' + periodDates() + '</small></h3><dl class="bp-facts">' +
+        '<div><dt>Direct sets</dt><dd>' + num(a.direct) + '</dd></div>' +
+        '<div><dt>Assisting sets</dt><dd>' + num(a.assisting) + '<small>from other lifts</small></dd></div>' +
+        '<div><dt>Training days</dt><dd>' + a.days + (a.perWeek ? '<small>about ' + a.perWeek + ' a week</small>' : '') + '</dd></div>' +
+        '<div><dt>Volume</dt><dd>' + (a.volume ? num(a.volume) + ' lb' : '—') + '<small>' +
+        (a.setsWithoutLoad ? plural(a.setsWithoutLoad, 'set') + ' without a weight not included' : 'weight × reps') + '</small></dd></div></dl>';
       var lifts = ever.exercises, lift = lifts.filter(function (e) { return e.key === s.lift[c.key]; })[0] ||
         lifts.filter(function (e) { return T.strengthKind(log.history.metas[e.key]); })[0] || lifts[0];
       h += '<div class="bp-graph"><div class="bp-tools">' + segment('bpMetric', 'Graph', [['sets', 'Weekly sets'], ['volume', 'Volume'], ['strength', 'Strength']], s.metric) +
@@ -213,18 +221,18 @@
         var r = T.record(log.history, e.key, today());
         return '<li><span>' + esc(e.name) + '<small>' + (r ? on(r.date) : T.strengthKind(log.history.metas[e.key]) ? 'No weight logged' : 'No clear unit to rank') + '</small></span><strong class="num">' + (r ? r.text : '—') + '</strong></li>';
       }).join('') + '</ul>') +
-        (a.exercises.length ? more('exercises', 'Direct exercises (' + a.exercises.length + ')', '<ul class="bp-rows">' + a.exercises.map(function (e) {
+        (a.exercises.length ? more('exercises', 'Direct exercises ' + period()[1].toLowerCase() + ' (' + a.exercises.length + ')', '<ul class="bp-rows">' + a.exercises.map(function (e) {
           return '<li><button type="button" class="bp-row" data-lift="' + esc(e.key) + '"><span>' + esc(e.name) + '<small>Last on ' + on(e.last) + '</small></span><span class="num">' + plural(e.sets, 'set') + '</span>' + icon('next') + '</button></li>';
-        }).join('') + '</ul>') +
-        more('recent', 'Recent workouts', '<ul class="bp-rows">' + a.recent.slice(0, 5).map(function (w) {
+        }).join('') + '</ul>') : '') +
+        more('recent', 'Recent workouts', '<ul class="bp-rows">' + ever.recent.slice(0, 5).map(function (w) {
           return '<li><span>' + esc(w.name) + '<small>' + on(w.date) + '</small></span><span class="num">' + plural(w.sets, 'set') + '</span></li>';
-        }).join('') + '</ul>') : '') + helpers(a) + counting() + '</div>' + uncounted();
+        }).join('') + '</ul>') + helpers(a, period()[1].toLowerCase()) + counting() + '</div>' + uncounted();
       return { html: h, chart: function (el) { trainingChart(el, c, lift); } };
     }
 
-    function helpers(a) {
+    function helpers(a, when) {
       if (!a.assisting) return '';
-      return more('assist', 'Lifts that assist (' + plural(a.assisting, 'set') + ')', '<ul class="bp-rows">' + a.assistingExercises.map(function (e) {
+      return more('assist', 'Assisting lifts ' + when + ' (' + plural(a.assisting, 'set') + ')', '<ul class="bp-rows">' + a.assistingExercises.map(function (e) {
         return '<li><span>' + esc(e.name) + '</span><span class="num">' + plural(e.sets, 'set') + '</span></li>';
       }).join('') + '</ul>');
     }
@@ -236,11 +244,11 @@
 
     // Sets that reach no group because nothing says what the exercise trains.
     function uncounted() {
-      var list = T.unmapped(log.history, days(), today());
+      var list = T.unmapped(log.history, 0, today());
       if (!list.length) return '';
       var sets = list.reduce(function (n, e) { return n + e.sets; }, 0);
       return '<div class="bp-more bp-more--last">' + more('uncounted', 'Not counted yet (' + plural(sets, 'set') + ')',
-        '<p>These exercises have no muscle on record, so their sets are in no total above.</p><ul class="bp-rows">' + list.map(function (e) {
+        '<p>These exercises have no muscle on record, so their sets are in no total and no graph.</p><ul class="bp-rows">' + list.map(function (e) {
           return '<li><span>' + esc(e.name) + '<small>' + plural(e.sets, 'set') + ', last on ' + on(e.last) + '</small></span>' +
             (e.customId && log.canClassify ? '<button type="button" class="bp-btn is-small" data-classify="' + esc(e.customId) + '" aria-label="Choose muscles for ' + esc(e.name) + '">Choose</button>'
               : '<span class="bp-muted">' + (e.customId ? '' : 'Name only') + '</span>') + '</li>';
@@ -260,28 +268,34 @@
         el.insertAdjacentHTML('beforeend', '<p class="bp-note">' + st.kind.label + ', from your best set each day.' + (st.kind.kind === 'e1rm' ? ' An estimate, not a tested max.' : st.kind.kind === 'assist' ? ' A lower line means less help.' : '') + '</p>');
         return;
       }
-      var pts = T.weekly(log.history, c.key, s.metric, days(), today()), vol = s.metric === 'volume';
-      if (!pts.length) return quiet(el, stats(c.key, days()).direct ? 'This graph shows whole weeks, and these sets are from before the first one in this range.'
-        : 'No direct ' + one(c) + ' sets in the last ' + rangeWords() + '.');
-      if (vol && !pts.some(function (p) { return p.value; })) { el.innerHTML = '<div class="bp-empty">These sets are bodyweight, assisted or have no weight, so there is no weight × reps to add up.</div>'; return; }
-      C.draw(el, { points: pts, zero: true, weekly: true, label: c.label + ', weekly ' + (vol ? 'volume in pounds' : 'direct sets'),
-        format: function (v) { return vol ? num(v) + ' lb' : plural(v, 'direct set'); },
+      var w = T.weekly(log.history, c.key, s.metric, days(), today()), vol = s.metric === 'volume';
+      if (vol && !stats(c.key, 0).volume) { el.innerHTML = '<div class="bp-empty">These sets are bodyweight, assisted or have no weight, so there is no weight × reps to add up.</div>'; return; }
+      function amount(v) { return vol ? num(v) + ' lb' : plural(v, 'direct set'); }
+      // Finished weeks only. The week in progress is a figure of its own below.
+      if (!w.weeks.length) el.innerHTML = '<div class="bp-empty">The graph shows finished weeks. Your first one appears after Saturday.</div>';
+      else C.draw(el, { points: w.weeks, zero: true, weekly: true, label: c.label + ', weekly ' + (vol ? 'volume in pounds' : 'direct sets'),
+        format: amount,
         tick: function (v) { return vol && v >= 1000 ? +(v / 1000).toFixed(1) + 'K' : String(v); } });
+      el.insertAdjacentHTML('beforeend', '<p class="bp-sofar">This week so far<b>' + amount(w.current.value) + '</b></p>');
     }
 
     /* ── render ──────────────────────────────────────────────────────── */
     var avatar = global.BodyAvatar.mount($('bpStage'), {
       onSelect: function (k) { select(k); },
-      onView: function (v) { s.view = v; render(true); },
     });
 
     // still: the panel's subject did not change, so it does not fade again.
     function render(still) {
       var c = cat(), training = s.mode === 'training', part = training ? log : tape;
       mark($('bpMode'), s.mode); mark($('bpView'), s.view); mark($('bpUnits'), s.unit);
-      $('bpUnits').hidden = training; $('bpCaption').hidden = !training;
-      $('bpCaption').textContent = 'Direct sets, ' + (days() ? 'last ' : '') + rangeWords();
-      avatar.set({ mode: s.mode, view: s.view, selected: key(), side: c && c.sides && !training ? s.side[c.key] : null, values: values() });
+      $('bpUnits').hidden = training; $('bpPeriod').hidden = !training;
+      $('bpPeriod').querySelector('b').innerHTML = period()[1] + icon('down', 16);
+      $('bpPeriod').querySelector('select').value = s.period;
+      var away = c && !c.at[s.view], turn = $('bpTurn');
+      turn.hidden = !away; $('bpCaption').hidden = !!away;
+      $('bpCaption').textContent = training ? 'Finished working sets, ' + periodDates() : 'Your latest entry for each region';
+      if (away) turn.innerHTML = icon('turn', 16) + 'Show ' + lower(c) + (c.home === 'back' ? ' from behind' : ' from the front');
+      avatar.set({ mode: s.mode, view: s.view, selected: key(), side: c && c.sides && !training && tape.extended ? sideOf(c) : null, values: values() });
       var active = document.activeElement, focus = active && panel.contains(active) ? focusPath(active) : null;
       var p = part.state !== 'ready' ? { html: head('') + waiting(part, training ? 'your workouts' : 'your measurements') }
         : !c ? { html: overview() } : training ? trainingPanel() : measurePanel();
@@ -299,7 +313,7 @@
 
     function announce() {
       var c = cat(), v = c && values()[c.key];
-      $('bpStatus').textContent = c ? c.label + ', ' + v.spoken : 'All regions';
+      $('bpStatus').textContent = c ? title(c) + ', ' + v.spoken : 'All regions';
     }
 
     function select(k, turnTo) {
@@ -322,6 +336,10 @@
       announce();
       if (opts.onMode) opts.onMode(m);
     });
+    var periodMenu = $('bpPeriod').querySelector('select');
+    periodMenu.innerHTML = PERIODS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('');
+    periodMenu.addEventListener('change', function () { s.period = periodMenu.value === 'week' ? 'week' : +periodMenu.value; render(true); announce(); });
+    $('bpTurn').addEventListener('click', function () { s.view = cat().home; render(true); $('bpView').querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); });
     pickSegment('bpView', function (v) { s.view = v; render(true); });
     pickSegment('bpUnits', function (u) { s.unit = u; keep('mm-length-unit', u); render(true); tellLogs(); });
     pickSegment('bpRange', function (r) { s.range[s.mode] = +r; render(true); });
