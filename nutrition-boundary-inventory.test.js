@@ -138,12 +138,16 @@ test('every dynamic table or REST path is proven not to reach a food table', () 
   }
 });
 
-test('the only REST access to a food table is the boundary route\'s scoped read, and it is a GET', () => {
+test('the only REST access to a food table is two owner-scoped reads, and both are GETs', () => {
   const rest = all.flatMap(({ file, src }) => scanSource(src).filter((x) => x.kind === 'rest').map((s) => ({ file, src, s })));
-  assert.deepStrictEqual(rest.map((r) => r.file), ['api/nutrition-write.js']);
-  const read = fnBody(rest[0].src, 'readOwnedLog');
-  assert.ok(insideFn(rest[0].src, 'readOwnedLog', rest[0].s.line), 'REST food access is inside readOwnedLog');
-  assert.doesNotMatch(read.text, /method\s*:/, 'readOwnedLog uses the default GET');
+  // The Coach read (undeployed) uses the member's own token. Its whole file has no other method.
+  const reads = { 'api/_coach-data.js': 'readFoodTotals', 'api/nutrition-write.js': 'readOwnedLog' };
+  assert.deepStrictEqual(rest.map((r) => r.file).sort(), Object.keys(reads));
+  for (const r of rest) {
+    assert.ok(insideFn(r.src, reads[r.file], r.s.line), 'REST food access is inside ' + reads[r.file]);
+    assert.doesNotMatch(fnBody(r.src, reads[r.file]).text, /method\s*:/, reads[r.file] + ' uses the default GET');
+  }
+  assert.doesNotMatch(rest.find((r) => r.file === 'api/_coach-data.js').src, /method\s*:/);
 });
 
 test('no client .rpc call and no applied migration function writes a food table', () => {

@@ -199,3 +199,20 @@ test('changing account before a batch or before its write never sends the meal',
     assert.match(messages[0],/Check your log/);
   }
 });
+
+test('a brand or an unmeasured size is never accepted from a photo', async () => {
+  const run = async row => (await photo.review(null, async () => ({ items: [egg] }), async () => [row], new AbortController().signal))[0];
+  const parsed = { query: 'protein bar', unit: null };
+  assert.deepEqual(await run({ parsed, food: { brand: 'Some Brand' } }), { parsed, unmatched: true });
+  assert.equal((await run({ parsed, food: { brand: '' }, serving_description: '100 g' })).sizeUnknown, true);
+  assert.equal((await run({ parsed, food: { brand: '' }, serving_description: '1 large (50 g)' })).sizeUnknown, undefined);
+  for (const row of [{ parsed, unmatched: true }, { parsed, needsChoice: true, choices: [] }]) assert.equal(await run(row), row);
+});
+test('the review sheet says when a size is unknown', async () => {
+  const { ctx, nodes } = fixture();
+  ctx.nu_resolver = ctx.nuCreateResolver({ portions: async () => [], search: async () => [{ fdcId: 1, description: 'Bananas, raw', brand: '',
+    group: 'generic', nutrients: { kcal: 89, protein: 1.1, carbs: 23, fat: 0.3 } }] });
+  ctx.photoAnalyzer = async () => ({ items: [{ query: 'banana', quantity: 1, unit: null }] });
+  await stage(ctx); await ctx.reviewPhoto();
+  assert.match(nodes.aiSheetItems.innerHTML, /No standard size found for “banana”\. Counted as 100 g each/);
+});

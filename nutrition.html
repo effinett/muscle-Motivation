@@ -1609,6 +1609,9 @@
           ? '<div class="ai-item-warn">⚠ “' + nuEsc(it.parsed.text || (it.parsed.quantity + ' ' + it.parsed.unit)) +
             '” didn’t match a ' + nuEsc(it.parsed.unit) + ' size — logged as ' +
             nuEsc(it.serving_description || '1 serving') + '. Adjust below if needed.</div>'
+          : it.sizeUnknown
+          ? '<div class="ai-item-warn">No standard size found for “' + nuEsc(it.parsed.query) +
+            '”. Counted as 100 g each. Adjust below.</div>'
           : '') +
         '<div class="ai-item-bottom">' +
           '<div class="ai-item-meta">' +

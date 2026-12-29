@@ -53,10 +53,50 @@
     const rows = await resolveMeal(items, items.map(x => x.text).join(', '), null);
     if (signal.aborted) return null;
     if (!Array.isArray(rows) || rows.length !== items.length) throw new Error('Incomplete review');
-    return rows;
+    return rows.map(checked);
   }
 
-  const api = { requests, prepare, review };
+  // Two guesses a photo must not turn into a quiet match. The shared engine is
+  // unchanged: typed text can carry a brand or a size that a picture cannot.
+  function checked(row) {
+    if (!row || !row.food) return row;
+    // No brand was read, so a branded product is an identity guess. The member
+    // searches for it or removes it.
+    if (row.food.brand) return { parsed: row.parsed, unmatched: true };
+    // "1 banana" with no known size would show 100 g as if it were measured.
+    if (row.parsed && !row.parsed.unit && !row.matchedUnit && row.serving_description === '100 g') {
+      return Object.assign({}, row, { sizeUnknown: true });
+    }
+    return row;
+  }
+
+  // Transport for the page's `photoAnalyzer`. Creating it grants nothing: the
+  // server decides membership, limits and whether the feature is on. The page
+  // leaves it disconnected until launch is approved.
+  //
+  // session() resolves to { userId, accessToken } for the signed-in member. The
+  // account is fixed when the analyzer is created, so a photo can never be sent
+  // under an account that signed in later. One tap is one request, never repeated.
+  function createAnalyzer({ endpoint, userId, session, send, newId }) {
+    return async function analyze(jpeg, signal) {
+      const s = await session();
+      if (!userId || !s || s.userId !== userId || !s.accessToken) throw new Error('Signed out');
+      const bytes = new Uint8Array(await jpeg.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      if (signal.aborted) return null;
+      const res = await send(endpoint, {
+        method: 'POST', signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.accessToken },
+        body: JSON.stringify({ feature: 'photo', requestId: newId(), image: btoa(binary) })
+      });
+      if (!res.ok) throw new Error('Photo analysis ' + res.status);
+      const body = await res.json();
+      return body && body.proposal;
+    };
+  }
+
+  const api = { requests, prepare, review, createAnalyzer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FoodPhoto = api;
 })(typeof window !== 'undefined' ? window : globalThis);

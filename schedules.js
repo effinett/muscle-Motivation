@@ -261,3 +261,8 @@ function sessionLabel(key) {
  *
  * This file keeps what it has always owned: program × training_days → session
  * keys, and session labels. */
+
+/* Node: guarded export of the pure helpers, for the server-side Coach context. */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { SESSION_LABELS: SESSION_LABELS, getScheduleForDays: getScheduleForDays };
+}
