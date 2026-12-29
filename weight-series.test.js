@@ -330,7 +330,7 @@ test('wiring: the series rides the snapshot Home already fetches', () => {
     'snapshot.js never queries weight itself — it reuses wlFetchLogs');
   assert.strictEqual((src.match(/wlFetchLogs\(/g) || []).length, 1,
     'exactly one weight fetch, unchanged');
-  assert.match(src, /weight\.recent = wlRecentSeries\(inputs\.weightLogs \|\| \[\], 30\)/,
+  assert.match(src, /weight\.recent = wlRecentSeries\(inputs\.weightLogs \|\| \[\], 30, today\)/,
     'derived from the rows already in hand');
 
   // And Home itself added no query of its own.

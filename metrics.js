@@ -81,7 +81,7 @@ async function bfSyncProfileBodyFat(userId) {
 }
 
 /* ── body fat: stats (same shape wlStats returns, for the snapshot layer) ── */
-function bfStats(logs, profileBf) {
+function bfStats(logs, profileBf, todayIso) {
   var desc = (logs || []).slice().sort(function (a, b) {
     return a.logged_on < b.logged_on ? 1 : a.logged_on > b.logged_on ? -1 : 0;
   });
@@ -89,7 +89,7 @@ function bfStats(logs, profileBf) {
     return { count: 0, current: profileBf != null ? +profileBf : null, currentFromProfile: true, change30: null };
   }
   var current = +desc[0].body_fat_pct;
-  var today = wlParseDate(wlToday());
+  var today = wlParseDate(todayIso || wlToday());
   var thirtyAgo = new Date(today); thirtyAgo.setDate(thirtyAgo.getDate() - 30);
   var win30 = desc.filter(function (l) { return wlParseDate(l.logged_on) >= thirtyAgo; });
   var change30 = win30.length >= 2 ? current - (+win30[win30.length - 1].body_fat_pct) : null;
@@ -231,10 +231,10 @@ function msSiteSeries(logs, siteKey) {
 // read it, so they always describe the same entries. `change` runs from the
 // first entry in the window to the last and `spanDays` is the real time between
 // them, which is what the page says instead of the window's nominal length.
-function msWindow(logs, siteKey, days) {
+function msWindow(logs, siteKey, days, today) {
   var cutoff = null;
   if (days) {
-    cutoff = wlParseDate(wlToday());
+    cutoff = wlParseDate(today || wlToday());
     cutoff.setDate(cutoff.getDate() - days);
   }
   var rows = msSiteSeries(logs, siteKey).filter(function (l) {
@@ -251,7 +251,7 @@ function msWindow(logs, siteKey, days) {
   };
 }
 
-function msStats(logs, siteKey) {
+function msStats(logs, siteKey, today) {
   var desc = msSiteSeries(logs, siteKey).slice().sort(function (a, b) {
     return a.logged_on < b.logged_on ? 1 : a.logged_on > b.logged_on ? -1 : 0;
   });
@@ -259,7 +259,7 @@ function msStats(logs, siteKey) {
   return {
     count: desc.length,
     current: +desc[0][siteKey],
-    change30: msWindow(desc, siteKey, 30).change,
+    change30: msWindow(desc, siteKey, 30, today).change,
   };
 }
 

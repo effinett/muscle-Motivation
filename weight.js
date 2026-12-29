@@ -120,8 +120,11 @@ async function wlSyncProfileWeight(userId) {
 // It only ever returns rows that exist. body_weight_logs is unique on
 // (user_id, logged_on) — enforced by the wlUpsert conflict target — so there is
 // at most one weigh-in per day and no same-day resolution to invent here.
-function wlRecentSeries(logs, days) {
-  var cutoff = wlParseDate(wlToday());
+//
+// `today` (optional YYYY-MM-DD) is the member's local date. A page omits it; a
+// server must pass it, because its own clock is not in the member's time zone.
+function wlRecentSeries(logs, days, today) {
+  var cutoff = wlParseDate(today || wlToday());
   cutoff.setDate(cutoff.getDate() - (days || 30));
   return (logs || [])
     .filter(function (l) {
@@ -137,7 +140,7 @@ function wlRecentSeries(logs, days) {
 }
 
 // logs: array as returned by wlFetchLogs (any order). profileWeight: fallback.
-function wlStats(logs, profileWeight) {
+function wlStats(logs, profileWeight, todayIso) {
   var desc = (logs || []).slice().sort(function (a, b) {
     return a.logged_on < b.logged_on ? 1 : a.logged_on > b.logged_on ? -1 : 0;
   });
@@ -147,7 +150,7 @@ function wlStats(logs, profileWeight) {
   }
 
   var current = +desc[0].weight_lbs;
-  var today = wlParseDate(wlToday());
+  var today = wlParseDate(todayIso || wlToday());
 
   var sevenAgo = new Date(today); sevenAgo.setDate(sevenAgo.getDate() - 6);
   var win7 = desc.filter(function (l) { return wlParseDate(l.logged_on) >= sevenAgo; });
@@ -157,7 +160,7 @@ function wlStats(logs, profileWeight) {
 
   // Same rows, same window, same order as every consumer of wlRecentSeries —
   // ascending, so the oldest in-window weigh-in is the first element.
-  var win30 = wlRecentSeries(desc, 30);
+  var win30 = wlRecentSeries(desc, 30, todayIso);
   var change30 = win30.length >= 2 ? current - win30[0].weight_lbs : null;
 
   return { count: desc.length, current: current, currentFromProfile: false, avg7: avg7, change30: change30 };

@@ -33,8 +33,9 @@ function dashIso(d) {
 }
 // Consecutive-day streak; counts from today, or yesterday if today isn't logged
 // yet (so a not-yet-trained today doesn't reset the streak).
-function dashDayStreak(dateSet) {
-  var cursor = new Date(); cursor.setHours(0, 0, 0, 0);
+// `todayIso` (optional) is the member's local date; omitted, this device's date.
+function dashDayStreak(dateSet, todayIso) {
+  var cursor = todayIso ? wlParseDate(todayIso) : new Date(); cursor.setHours(0, 0, 0, 0);
   if (!dateSet.has(dashIso(cursor))) {
     cursor.setDate(cursor.getDate() - 1);
     if (!dateSet.has(dashIso(cursor))) return 0;
@@ -43,8 +44,8 @@ function dashDayStreak(dateSet) {
   while (dateSet.has(dashIso(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1); }
   return streak;
 }
-function dashThisWeekCount(dates) {
-  var now = new Date(); now.setHours(0, 0, 0, 0);
+function dashThisWeekCount(dates, todayIso) {
+  var now = todayIso ? wlParseDate(todayIso) : new Date(); now.setHours(0, 0, 0, 0);
   var weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 6); // last 7 days incl today
   return dates.filter(function (ds) {
     var p = String(ds).split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]);
@@ -181,7 +182,7 @@ function snComputeSnapshot(inputs) {
   var p = inputs.profile || {};
   var today = inputs.today || wlToday();
 
-  var weight = wlStats(inputs.weightLogs || [], p.weight_lbs);
+  var weight = wlStats(inputs.weightLogs || [], p.weight_lbs, today);
   var goalW = p.goal_weight_lbs != null ? +p.goal_weight_lbs : null;
   weight.goal = goalW;
   weight.toGoal = (goalW != null && weight.current != null)
@@ -191,7 +192,7 @@ function snComputeSnapshot(inputs) {
   // them costs nothing: no extra query, no extra round trip. Surfaces that
   // VISUALISE the change read these instead of re-deriving a window of their
   // own, which is what keeps a chart and its number describing one same set.
-  weight.recent = wlRecentSeries(inputs.weightLogs || [], 30);
+  weight.recent = wlRecentSeries(inputs.weightLogs || [], 30, today);
 
   var workouts = inputs.workouts || [];
   var dates = [];
@@ -202,7 +203,7 @@ function snComputeSnapshot(inputs) {
   var last = workouts[0] || null;
 
   var week = snWeekNutrition(inputs.foodRows, today);
-  var thisWeekCount = dashThisWeekCount(dates);
+  var thisWeekCount = dashThisWeekCount(dates, today);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -218,15 +219,15 @@ function snComputeSnapshot(inputs) {
       training_days:   p.training_days   != null ? +p.training_days   : null,
     },
     weight: weight,                                   // + goal / toGoal above
-    bodyFat: bfStats(inputs.bfLogs || [], p.body_fat_pct),
-    waist:   msStats(inputs.msLogs || [], 'waist_in'),
+    bodyFat: bfStats(inputs.bfLogs || [], p.body_fat_pct, today),
+    waist:   msStats(inputs.msLogs || [], 'waist_in', today),
     nutrition: {
       today: week.today,
       week: { daysLogged: week.daysLogged, avgCalories: week.avgCalories, avgProtein: week.avgProtein },
     },
     training: {
       trainedToday: seen[today] === true,
-      streak: dashDayStreak(new Set(dates)),
+      streak: dashDayStreak(new Set(dates), today),
       // Rolling 7-day figures — PRESERVED for existing consumers.
       thisWeekCount: thisWeekCount,
       weekAdherence: snWeekAdherence(thisWeekCount, p.training_days),
