@@ -15,9 +15,6 @@
 [data-palette="design2"] .bm-on-mid { stop-color: #BC1620; }
 [data-palette="design2"] .bm-on-lo { stop-color: #860D14; }
 
-/* The other callout style, for comparison: solid red. The app uses the tint. */
-[data-callout="solid"] .bp-label[aria-pressed="true"] { background: var(--mm-accent); box-shadow: none; }
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--mm-bg); color: var(--mm-text); font: 16px/1.45 'Barlow', system-ui, sans-serif; overflow-x: clip; }
 .bp { max-width: 680px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
@@ -38,5 +35,15 @@ h1 { font: 400 48px/1 'Bebas Neue', sans-serif; letter-spacing: .5px; }
 .pv strong { color: var(--mm-text); }
 .pv-toast { position: fixed; left: 50%; bottom: 24px; z-index: 300; transform: translate(-50%, 12px); width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 14px; background: var(--mm-text); color: var(--mm-bg); font-weight: 600; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
 .pv-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.pv-check { padding: 18px 16px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.pv-check h2 { font: 400 28px/1 'Bebas Neue', sans-serif; letter-spacing: .5px; }
+.pv-check p { font-size: 15px; color: var(--mm-text-secondary); }
+.pv-check ol { list-style: none; display: grid; gap: 14px; }
+.pv-check li { display: grid; gap: 8px; font-weight: 500; }
+.pv-check li div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pv-check li button { min-height: 48px; border: 1px solid var(--mm-line-strong); border-radius: 12px; background: var(--mm-surface); color: var(--mm-text); font: 600 16px 'Barlow', sans-serif; }
+.pv-check li button[aria-pressed="true"] { border-color: var(--mm-text); background: var(--mm-text); color: var(--mm-bg); }
+.pv-check textarea { width: 100%; padding: 10px; border: 1px solid var(--mm-line-strong); border-radius: 12px; background: var(--mm-surface); color: var(--mm-text); font: 16px/1.4 'Barlow', sans-serif; }
+.pv-check :focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
 @media (max-width: 350px) { .bp { padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { .pv-toast { transition: none; } }

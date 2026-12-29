@@ -74,27 +74,36 @@
       if (res.error) throw res.error;
     }
 
+    /* Delete a whole entry, or with `only` just when that is its last value.
+     * Once the newer columns exist the database keeps them from a plain delete,
+     * because an older app version would remove values it never showed. This app
+     * shows all of them, so it asks for the real thing. Says whether it went. */
+    async function removeLog(id, only, extended) {
+      var res;
+      if (extended) {
+        res = await client.rpc('delete_measurement_log', { p_id: id, p_only: only || null });
+        if (!res.error) return res.data === true;
+        if (res.error.code !== 'PGRST202') throw res.error;         // the change was taken back since the page loaded
+      }
+      res = client.from('measurement_logs').delete().eq('id', id).eq('user_id', userId);
+      if (only) M.BASE_COLUMNS.forEach(function (c) { if (c !== only) res = res.is(c, null); });
+      res = await res.select('id');
+      if (res.error) throw res.error;
+      return (res.data || []).length > 0;
+    }
+
     // One measurement out of a day's entry. The entry goes only when nothing is
     // left in it, and the database check has the last word on that.
     async function clearColumn(row, column, extended) {
-      var table = client.from('measurement_logs'), after = Object.assign({}, row), res;
+      var after = Object.assign({}, row), res;
       after[column] = null;
-      if (M.hasValue(after)) {
-        res = await table.update({ [column]: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', userId);
-      } else {
-        res = table.delete().eq('id', row.id).eq('user_id', userId);
-        (extended ? M.COLUMNS : M.BASE_COLUMNS).forEach(function (c) { if (c !== column) res = res.is(c, null); });
-        res = await res.select('id');
-        // Another device added a value meanwhile: keep that, clear only ours.
-        if (!res.error && !(res.data || []).length) res = await client.from('measurement_logs').update({ [column]: null }).eq('id', row.id).eq('user_id', userId);
-      }
+      // Not deleted: another device added a value meanwhile. Keep that, clear only ours.
+      if (!M.hasValue(after) && await removeLog(row.id, column, extended)) return;
+      res = await client.from('measurement_logs').update({ [column]: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', userId);
       if (res.error) throw res.error;
     }
 
-    async function deleteLog(id) {
-      var res = await client.from('measurement_logs').delete().eq('id', id).eq('user_id', userId);
-      if (res.error) throw res.error;
-    }
+    async function deleteLog(id, extended) { await removeLog(id, null, extended); }
 
     function customs(extra) {
       return all(function (count) {

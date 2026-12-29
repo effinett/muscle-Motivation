@@ -541,7 +541,7 @@
     }
     function askDelete(id) {
       var row = rowById(id);
-      if (row) confirm('Delete this day?', on(row.logged_on) + ': ' + describe(row, s.unit) + '. This cannot be undone.', 'Delete all', function () { return store.deleteLog(row.id); }, 'Measurement entry deleted.');
+      if (row) confirm('Delete this day?', on(row.logged_on) + ': ' + describe(row, s.unit) + '. This cannot be undone.', 'Delete all', function () { return store.deleteLog(row.id, tape.extended); }, 'Measurement entry deleted.');
     }
 
     // What an exercise someone added trains. Applies to its whole history.

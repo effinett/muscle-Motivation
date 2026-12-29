@@ -413,7 +413,17 @@ function client(tables, o = {}) {
     }
     return q;
   };
-  return { from, calls };
+  // delete_measurement_log and the delete guard, as the migration defines them (the SQL itself is tested on PostgreSQL).
+  const rpc = async (fn, a) => {
+    calls.push({ op: 'rpc', fn, a });
+    if (o.error) return { data: null, error: o.error };
+    if (o.old) return { data: null, error: { code: 'PGRST202', message: fn } };
+    const r = tables.measurement_logs.find((x) => x.id === a.p_id);
+    const gone = !!r && (!a.p_only || M.COLUMNS.every((c) => c === a.p_only || r[c] == null));
+    if (gone) tables.measurement_logs = tables.measurement_logs.filter((x) => x !== r);
+    return { data: gone, error: null };
+  };
+  return { from, rpc, calls };
 }
 const me = (rows) => rows.map((r, i) => ({ id: 'r' + i, user_id: 'u', ...r }));
 
@@ -481,6 +491,20 @@ test('store: deleting one measurement removes the day only when nothing is left'
   assert.deepStrictEqual([t.measurement_logs[1].waist_in, t.measurement_logs[1].calf_in], [null, 15]);
 });
 
+test('store: a full delete goes through the database function, and plainly while that does not exist', async () => {
+  const log = () => ({ measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, calf_in: 15 }, { logged_on: '2026-12-02', waist_in: 34 }]) });
+  let t = log(), c = client(t);
+  await Store.create(c, 'u').deleteLog('r0', true);
+  assert.deepStrictEqual([t.measurement_logs.map((r) => r.id), c.calls.map((x) => x.op)], [['r1'], ['rpc']], 'never a plain delete, which the database would only half do');
+  t = log(); c = client(t, { old: true });
+  await Store.create(c, 'u').deleteLog('r0', false);
+  assert.deepStrictEqual([t.measurement_logs.length, c.calls.map((x) => x.op)], [1, ['delete']]);
+  // The change was taken back after this page loaded.
+  await Store.create(c, 'u').clearColumn({ id: 'r1', waist_in: 34 }, 'waist_in', true);
+  assert.deepStrictEqual([t.measurement_logs.length, c.calls.slice(1).map((x) => x.op)], [0, ['rpc', 'delete']]);
+  await assert.rejects(Store.create(client(log(), { error: { message: 'offline' } }), 'u').deleteLog('r0', true));
+});
+
 /* ── page wiring ─────────────────────────────────────────────────────── */
 test('progress: loads the modules in order and keeps every way to log, edit and delete', () => {
   const order = ['weight.js', 'progression.js', 'exercise-log.js', 'muscle-groups.js', 'muscle-picker.js', 'body-regions.js', 'body-measures.js', 'training-stats.js', 'body-map.js', 'body-avatar.js', 'body-chart.js', 'body-store.js', 'body-progress.js'];
@@ -509,6 +533,15 @@ test('progress: the figure opens on this week, apart from the graph, with nothin
   // The way back to the other view sits under the stage, not inside it.
   for (const html of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.match(html, /<div id="bpStage"><\/div>\s*<div class="bp-foot">[^]*?id="bpTurn"/);
   assert.ok(!/bp-turn/.test(read('body-avatar.js')));
+});
+
+test('progress: the page hands every store call on whole, so a full delete stays one', () => {
+  for (const [name, fn] of Object.entries(Store.create({}, 'u'))) {
+    const at = PAGE.indexOf(`${name}: function (`), line = PAGE.slice(at, PAGE.indexOf('}', at));
+    const lists = [...line.matchAll(/\(([^()]*)\)/g)].map((m) => m[1]);
+    assert.ok(at > 0 && line.includes(`store.${name}(`), name);
+    assert.deepStrictEqual([lists[1], lists[0].split(',').filter(Boolean).length], [lists[0], fn.length], name);
+  }
 });
 
 test('progress: a long log can always be opened in full', () => {

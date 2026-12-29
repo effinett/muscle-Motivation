@@ -1205,6 +1205,8 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
   90 days. The graph has its own range. It draws finished weeks only, a week without a set as zero, and gives
   the week in progress as "This week so far", never as a point.
 - **Rear chest** is the tape and its callout, "Chest circumference". No back muscle lights up for it.
+- **Deleting a day** goes through `delete_measurement_log` once the newer columns exist. A plain delete then removes only
+  what an app version from before them could show, and keeps the rest: `BodyStore` must never use one for that.
 - **Labels are read at display time.** Reclassifying an exercise changes past totals and never edits the log.
 - **Custom muscles** are read by this page only. Search, Programs and swap suggestions ignore them.
 - **Incomplete reads** are errors, never smaller totals.

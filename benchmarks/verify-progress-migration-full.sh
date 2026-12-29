@@ -30,6 +30,7 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS \$\$ SELECT nulli
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS \$\$ SELECT nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'role' \$\$;
 GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
 SQL
 sed 's/\bMAINTAIN, //g' "$REPO/supabase/schema/current-schema.sql"      # MAINTAIN is PostgreSQL 17
 cat <<SQL
@@ -103,8 +104,10 @@ grep -q "^A | measurement_logs: rows it can see | 1500 of A 1500$" "$WORK/after.
   grep -q "^B | user_exercises: delete A's | 0$" "$WORK/after.acl" && grep -q "^B | measurement_logs: add for A | ERROR.*row-level security" "$WORK/after.acl" &&
   grep -q "^A | measurement_logs: give own to B | ERROR.*row-level security" "$WORK/after.acl" && grep -q "^signed_out | measurement_logs: rows it can see | 0 of A 0$" "$WORK/after.acl" &&
   grep -q "^signed_out | user_exercises: add for A | ERROR.*row-level security" "$WORK/after.acl" && pass "V4 and that is the right answer: own rows only, nothing signed out" || { fail "V4 rights are not what they should be"; cat "$WORK/after.acl"; }
-# Definitions: only the two tables, only the listed lines.
-diff "$WORK/before.def" "$WORK/after.def" | grep '^[<>]' | sed 's/,$//; s/^\([<>]\) */\1 /' | sort > "$WORK/changed"
+# Definitions: the two functions and the trigger as a block each, then only the two tables, only the listed lines.
+sed -E "/^CREATE FUNCTION public\.(keep_unseen_measurements|delete_measurement_log)\(/,/END [$]+[;]/d; /ON FUNCTION public\.(keep_unseen_measurements|delete_measurement_log)\(/d; /^CREATE TRIGGER measurement_logs_keep_unseen /d; /^ALTER FUNCTION public\.(keep_unseen_measurements|delete_measurement_log)\(/d" "$WORK/after.def" > "$WORK/after.rest"
+[ "$(grep -cE '^CREATE FUNCTION' "$WORK/after.def")" = $(( $(grep -cE '^CREATE FUNCTION' "$WORK/before.def") + 2 )) ] && [ "$(grep -cE '^CREATE TRIGGER' "$WORK/after.def")" = $(( $(grep -cE '^CREATE TRIGGER' "$WORK/before.def") + 1 )) ] && pass "V6 exactly two functions and one trigger are new" || fail "V6 functions or triggers"
+diff "$WORK/before.def" "$WORK/after.rest" | grep '^[<>]' | sed 's/,$//; s/^\([<>]\) */\1 /' | sort > "$WORK/changed"
 EXTRA=$(grep -vE "^> (forearm|calf|arm_left|arm_right|forearm_left|forearm_right|thigh_left|thigh_right|calf_left|calf_right)_in numeric$|^> CONSTRAINT measurement_logs_((forearm|calf|arm_left|arm_right|forearm_left|forearm_right|thigh_left|thigh_right|calf_left|calf_right)_in|has_value)_check CHECK |^< CONSTRAINT measurement_logs_any_site_check CHECK |^> (muscle_kind|primary_muscle) text$|^> secondary_muscles text\[\] DEFAULT '\{\}'::text\[\] NOT NULL$|^> CONSTRAINT user_exercises_muscles_check CHECK |^> (CASE|ELSE false|END\)\)|WHEN \(muscle_kind .*)$" "$WORK/changed" | awk '{k=substr($0,3); n[k]+=($1==">")?1:-1} END {for (k in n) if (n[k]) print n[k], k}')
 [ -z "$EXTRA" ] && [ "$(grep -c '^>.* numeric$' "$WORK/changed")" = 10 ] && pass "V6 no other definition in the whole schema changed" || { fail "V6 unexpected change"; echo "$EXTRA"; }
 
@@ -112,7 +115,8 @@ EXTRA=$(grep -vE "^> (forearm|calf|arm_left|arm_right|forearm_left|forearm_right
 q() { try authenticated "{\"sub\":\"$A\",\"role\":\"authenticated\"}" "$1"; }
 $P -c "insert into public.measurement_logs (user_id,logged_on,calf_left_in) values ('$A','2030-02-01',15.1); update public.measurement_logs set arm_left_in=14.9 where user_id='$A' and logged_on='2020-01-05'" >/dev/null
 [ "$(q "with i as (insert into public.measurement_logs (user_id,logged_on,note,waist_in,neck_in,shoulders_in,chest_in,hips_in,arm_in,thigh_in) values ('$A','2030-02-01',null,34,null,null,null,null,null,null) on conflict (user_id,logged_on) do update set note=excluded.note,waist_in=excluded.waist_in,arm_in=excluded.arm_in returning concat_ws(',',waist_in,calf_left_in)) select * from i")" = "34,15.1" ] && pass "V7 the old app saving over a new entry keeps its calf" || fail "V7 old app lost a new value"
-q "insert into public.measurement_logs (user_id,logged_on,note,waist_in) values ('$A','2030-02-01','x',null) on conflict (user_id,logged_on) do update set waist_in=excluded.waist_in" | grep -q has_value_check && pass "V7 the old app saving an all-empty form is refused, so it cannot wipe one" || fail "V7 emptying"
+q "insert into public.measurement_logs (user_id,logged_on,note,waist_in) values ('$A','2030-02-01','x',null) on conflict (user_id,logged_on) do update set waist_in=excluded.waist_in" | grep -q has_value_check && pass "V7 the old app saving an all-empty form is refused, so it cannot wipe one" || fail "V7 emptying"[ "$(q "delete from public.measurement_logs where user_id='$A' and logged_on='2020-01-05'; select concat_ws(',',arm_left_in,waist_in) from public.measurement_logs where user_id='$A' and logged_on='2020-01-05'")" = 14.9 ] && pass "V7 the old app deleting a day keeps the left arm it never showed" || fail "V7 old delete"
+[ "$(q "select public.delete_measurement_log(id) from public.measurement_logs where user_id='$A' and logged_on='2020-01-05'")" = t ] && pass "V7 the new app deletes the whole day" || fail "V7 new delete"
 out=$(run "$REC"); echo "$out" | grep -q "refused: 2 measurement entries" && pass "V8 recovery refuses once anyone used it" || fail "V8: $out"
 values > "$WORK/refused.val"; [ "$(grep -c . "$WORK/refused.val")" = "$(grep -c . "$WORK/before.val")" ] && [ "$($P -c "select count(*) from public.measurement_logs where calf_left_in=15.1 or arm_left_in=14.9")" = 2 ] && pass "V8 and the new entries are still there" || fail "V8 lost an entry"
 $P -c "delete from public.measurement_logs where logged_on='2030-02-01'; update public.measurement_logs set arm_left_in=null where arm_left_in is not null" >/dev/null

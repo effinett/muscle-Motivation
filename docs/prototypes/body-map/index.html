@@ -51,11 +51,15 @@
         <button type="button" data-value="app" aria-pressed="true">App colors</button>
         <button type="button" data-value="design2" aria-pressed="false">Design 2.0 colors</button>
       </div>
-      <div class="mm-segment" id="callout" role="group" aria-label="Selected label" style="--mm-seg-n:2">
-        <button type="button" data-value="tint" aria-pressed="true">Tinted label</button>
-        <button type="button" data-value="solid" aria-pressed="false">Solid red label</button>
-      </div>
     </div>
+
+    <section class="mm-card pv-check" aria-labelledby="checkTitle">
+      <h2 id="checkTitle">iPhone check</h2>
+      <p>Try each one above, then mark it. Your answers stay on this page until you copy them.</p>
+      <ol id="checks"></ol>
+      <button type="button" class="btn-calc" id="checkCopy">Copy results</button>
+      <textarea id="checkText" rows="6" readonly hidden aria-label="Results to copy"></textarea>
+    </section>
   </main>
   <p class="pv-toast" id="toast" role="status"></p>
   <div class="modal-overlay bp-sheet" id="bpSheet"><div class="modal-box" aria-labelledby="bpSheetTitle"></div></div>

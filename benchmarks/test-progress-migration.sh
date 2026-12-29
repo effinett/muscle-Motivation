@@ -28,7 +28,9 @@ STATE="select md5(
   || (select string_agg(table_name||column_name||udt_name||is_nullable||coalesce(column_default,''), ',' order by table_name, column_name) from information_schema.columns where table_schema='public')
   || (select string_agg(conrelid::regclass::text||conname||pg_get_constraintdef(oid), ',' order by conrelid::regclass::text, conname) from pg_constraint where connamespace='public'::regnamespace)
   || (select string_agg(polname||coalesce(pg_get_expr(polqual,polrelid),'')||coalesce(pg_get_expr(polwithcheck,polrelid),''), ',' order by polname) from pg_policy)
-  || (select string_agg(relname||coalesce(relacl::text,''), ',' order by relname) from pg_class where relnamespace='public'::regnamespace))"
+  || (select string_agg(relname||coalesce(relacl::text,''), ',' order by relname) from pg_class where relnamespace='public'::regnamespace)
+  || coalesce((select string_agg(pg_get_functiondef(oid)||coalesce(proacl::text,''), ',' order by proname) from pg_proc where pronamespace='public'::regnamespace),'')
+  || coalesce((select string_agg(pg_get_triggerdef(oid)||tgenabled::text, ',' order by tgname) from pg_trigger where not tgisinternal),''))"
 OLD="select md5(coalesce((select string_agg(concat_ws('~',id,user_id,logged_on,waist_in,neck_in,shoulders_in,chest_in,hips_in,arm_in,thigh_in,note,created_at,updated_at),'|' order by id) from public.measurement_logs),'')
   || coalesce((select string_agg(concat_ws('~',id,user_id,name,category,created_at,normalized_name,archived_at,updated_at),'|' order by id) from public.user_exercises),''))"
 refuse() {
@@ -44,6 +46,7 @@ CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service
 CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS \$\$ SELECT nullif(current_setting('request.jwt.claims', true)::jsonb->>'sub','')::uuid \$\$;
 GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;   -- as Supabase does
 SQL
 for t in measurement_logs user_exercises; do
   sed -n "/^CREATE TABLE public.\"$t\"/,/^);/p" "$SCHEMA"
@@ -81,6 +84,9 @@ echo "$out" | grep -q "already applied" && [ "$($P -c "$STATE")" = "$S1" ] && pa
 $P -c "alter table public.measurement_logs drop constraint measurement_logs_calf_in_check" >/dev/null
 refuse "S3 a missing check" "$MIG" "partial state"
 $P -c "alter table public.measurement_logs add constraint measurement_logs_calf_in_check check (calf_in is null or (calf_in > 0 and calf_in < 200))" >/dev/null
+$P -c "alter table public.measurement_logs disable trigger measurement_logs_keep_unseen" >/dev/null
+refuse "S3 a delete guard that was switched off" "$MIG" "partial state"
+$P -c "alter table public.measurement_logs enable trigger measurement_logs_keep_unseen" >/dev/null
 
 echo "== measurements"
 for c in forearm_in calf_in arm_left_in arm_right_in forearm_left_in forearm_right_in thigh_left_in thigh_right_in calf_left_in calf_right_in; do
@@ -98,6 +104,32 @@ expect "S5 today's app keeps the sides it does not know" "$(as $A "insert into p
 expect "S5 the new app writes one site and leaves the rest" "$(as $A "insert into public.measurement_logs (user_id,logged_on,calf_left_in) values ('$A','2026-08-02',15.1) on conflict (user_id,logged_on) do update set calf_left_in=excluded.calf_left_in returning concat_ws(',',arm_in,arm_left_in,arm_right_in,calf_left_in)")" "15,14.9,15.2,15.1"
 expect "S5 another account's entries stay hidden" "$(as $B "select count(*) from public.measurement_logs where user_id='$A'")" 0
 expect "S5 and cannot be changed" "$(as $B "with u as (update public.measurement_logs set calf_in=1 where user_id='$A' returning 1) select count(*) from u")" 0
+
+echo "== deleting, old app and new"
+# Every case runs in one transaction as one person and is undone. The live app sends exactly: delete … where id = …
+seed() { echo "insert into public.measurement_logs (id,user_id,logged_on,$1) values ('$I','$A','2026-08-03',$2)"; }
+I=33333333-3333-4333-8333-333333333333; LEFT="select coalesce((select concat_ws(',',coalesce(waist_in::text,'-'),coalesce(arm_in::text,'-'),coalesce(calf_in::text,'-'),coalesce(thigh_left_in::text,'-'),coalesce(note,'-')) from public.measurement_logs where id='$I'),'gone')"
+DEL="delete from public.measurement_logs where id='$I'"; RPC="select public.delete_measurement_log('$I'"
+expect "D1 old app, a day with only what it shows: deleted" "$(as $A "$(seed waist_in,note "34,'am'"); $DEL; $LEFT")" gone
+expect "D2 old app, a day that also has a calf and a left thigh: those stay" "$(as $A "$(seed waist_in,arm_in,note,calf_in,thigh_left_in "34,15,'am',15.1,23"); $DEL; $LEFT")" "-,-,15.1,23,-"
+expect "D3 old app, a day it shows without numbers: kept" "$(as $A "$(seed calf_in 15.1); $DEL; $LEFT")" "-,-,15.1,-,-"
+expect "D3 and pressing delete again is harmless" "$(as $A "$(seed calf_in 15.1); $DEL; $DEL; $LEFT")" "-,-,15.1,-,-"
+for c in forearm_in arm_left_in arm_right_in forearm_left_in forearm_right_in thigh_right_in calf_left_in calf_right_in; do
+  expect "D3 $c survives the old app too" "$(as $A "$(seed waist_in,$c "34,12.5"); $DEL; select $c from public.measurement_logs where id='$I'")" 12.5
+done
+expect "D4 new app, the whole day: deleted" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC); $LEFT")" gone
+expect "D4 and it says so" "$(as $A "$(seed waist_in,calf_in "34,15.1"); $RPC)")" t
+expect "D5 new app, the last value of a day: deleted" "$(as $A "$(seed calf_in 15.1); $RPC,'calf_in'); $LEFT")" gone
+expect "D5 but not if another phone added one meanwhile" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,'calf_in'); $LEFT")" "34,-,15.1,-,-"
+expect "D5 and it says no" "$(as $A "$(seed calf_in,waist_in "15.1,34"); $RPC,'calf_in')")" f
+expect "D6 the permission covers one delete, not the next one" "$(as $A "$(seed calf_in 15.1); $RPC,'waist_in'); $DEL; $LEFT")" "-,-,15.1,-,-"
+expect "D7 another account cannot delete it with the function" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $RPC); reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
+expect "D7 nor with a plain delete" "$($P -c "begin; $(seed calf_in 15.1); set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$B\"}',true) is null; $DEL; reset role; $LEFT; rollback" | tail -1)" "-,-,15.1,-,-"
+expect "D8 who may call the function" "$($P -c "select string_agg(r, ',') from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.delete_measurement_log(uuid,text)','execute')")" authenticated
+expect "D8 nobody calls the trigger function directly" "$($P -c "select count(*) from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r,'public.keep_unseen_measurements()','execute')")" 0
+expect "D8 both run with the caller's own rights" "$($P -c "select count(*) from pg_proc where proname in ('keep_unseen_measurements','delete_measurement_log') and not prosecdef and array_to_string(proconfig,',')='search_path=\"\"'")" 2
+expect "D9 the server can still delete any entry" "$($P -c "begin; $(seed calf_in 15.1); set local role service_role; $DEL; $LEFT; rollback" | tail -1)" gone
+expect "D9 deleting an account still removes its entries" "$($P -c "begin; $(seed calf_in 15.1); delete from auth.users where id='$A'; select count(*) from public.measurement_logs where user_id='$A'; rollback" | tail -1)" 0
 
 echo "== custom exercises"
 E=$($P -c "select id from public.user_exercises where name='Landmine Twist'")

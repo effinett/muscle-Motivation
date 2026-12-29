@@ -8,8 +8,9 @@ deployed. How the parts fit: [architecture](../../architecture.md).
 **App colors** are the app's current tokens and what ships. **Design 2.0 colors** is the preferred palette,
 kept here for the later app-wide change. It is one block of token values in `prototype.css`.
 
-**Tinted label** is what the app uses for the selected region; **Solid red label** is the alternative it was
-compared with.
+The selected label is a red tint with a red border (owner decision, 2026-12-29; solid red was the alternative).
+
+**iPhone check** at the bottom lists what only a real phone can answer. Answers stay on the page and can be copied.
 
 ## Anatomical mapping
 

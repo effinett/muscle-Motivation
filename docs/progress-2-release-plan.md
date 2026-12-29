@@ -6,8 +6,8 @@ tracks. Neither needs the other.
 ## Track A: measurements, sides and custom muscles
 
 Database change: `supabase/pending/progress_measurements_and_custom_muscles.sql`. It adds thirteen empty columns and
-their checks. It copies nothing into a side, changes no row, policy or grant, and gives up after five seconds rather
-than hold up a busy table.
+their checks, and a guard against deletes from an older app version (below). It copies nothing into a side, changes no
+row, policy or existing grant, and gives up after five seconds rather than hold up a busy table.
 
 | Combination | Works | What is missing |
 |---|---|---|
@@ -57,9 +57,26 @@ Steps 3 and 5 may also happen the other way round or days apart. The app checks 
 | The database change is unwanted and **nobody used it** | Run `..._recovery.sql` (*Owner*) | None. The database is exactly as before |
 | The database change is unwanted and someone used it | Do **not** remove it. Recovery refuses. Fix forward | None. Removing it would delete what people logged |
 
-Two things to know while two versions are around. A phone still on the old app shows a day that only has new
-measurements as an entry without numbers. It can also delete a whole day, including a calf or a left arm it does
-not show, but it cannot overwrite or empty them. Both end once the phone has loaded the new version.
+### While two app versions are around
+
+**The risk.** The app that is live today shows seven measurements. Its Delete removes the whole day, so it would also
+remove a calf or a left arm it never showed, without a warning.
+
+**The guard.** The database now decides. On a delete that comes straight from a signed-in person, an entry that holds a
+newer measurement is kept: the seven old values and the note go, the newer ones stay. The new app shows everything, so
+its Delete asks for the whole day through one small function, `delete_measurement_log`. Deleting an account, and the
+server, work as before. Both functions run with the person's own rights, so nobody can reach another account's entry.
+
+| The old app does this | What happens |
+|---|---|
+| Deletes a day with only old measurements | Deleted, as today |
+| Deletes a day that also has a calf or a side | The old numbers and note go. The calf or side stays |
+| Deletes a day that only has new measurements | Nothing. It keeps showing that day as an entry without numbers |
+| Saves over, or empties, a day with new measurements | The new ones stay |
+
+**How long.** App pages are never cached by the service worker, so a phone gets the new version the next time it opens
+or reloads the Progress page. The guard is for a page that was left open, and for going back after a rollback of the
+app: the new values then stay safe however long the old app runs.
 
 ## Track B: five helper muscles
 
@@ -76,7 +93,7 @@ if one of the five was relabelled since. Nothing a person logged is touched eith
 
 ## What was proven, and what was not
 
-- On disposable PostgreSQL 16: the change on its own (84 checks), against the whole recorded schema (20 checks), and
+- On disposable PostgreSQL 16: the change on its own (110 checks), against the whole recorded schema (23 checks), and
   the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
 - **Not proven:** production runs PostgreSQL 17, and its rows have not been read for this plan. Step 2 covers the rows.

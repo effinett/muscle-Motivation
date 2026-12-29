@@ -1,5 +1,5 @@
 -- progress_measurements_and_custom_muscles_recovery  (never run automatically; owner approval only)
--- Removes the thirteen columns, only while nobody has used one. Once a single value exists, roll forward.
+-- Removes the thirteen columns and the delete guard, only while nobody has used one. Once a single value exists, roll forward.
 -- The app reads either schema, so no other deployment has to come first. One DO statement.
 DO $rec$
 DECLARE v_logs int; v_ex int; v_have int;
@@ -25,6 +25,9 @@ BEGIN
   IF v_logs <> 0 OR v_ex <> 0 THEN
     RAISE EXCEPTION 'progress_measurements_and_custom_muscles recovery refused: % measurement entries and % custom exercises use the new columns.', v_logs, v_ex;
   END IF;
+  DROP TRIGGER IF EXISTS measurement_logs_keep_unseen ON public.measurement_logs;
+  DROP FUNCTION IF EXISTS public.keep_unseen_measurements();
+  DROP FUNCTION IF EXISTS public.delete_measurement_log(uuid, text);
   ALTER TABLE public.measurement_logs
     DROP CONSTRAINT measurement_logs_has_value_check,
     DROP COLUMN forearm_in, DROP COLUMN calf_in,

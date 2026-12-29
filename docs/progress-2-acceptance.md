@@ -7,7 +7,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
 (Chrome) and WebKit 26.6 (Safari's engine, the Linux build). **No row was checked on a real iPhone.**
 
-**Result: 72 pass, 7 outstanding, 0 fail.**
+**Result: 76 pass, 6 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -22,16 +22,19 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | No dashed drop to an unfinished week | Pass | The graph holds finished weeks only |
 | "This week so far" apart from the graph | Pass | Browser |
 | A finished week with no training stays a zero | Pass | Unit test, browser |
-| Solid and tinted labels compared | Pass | Switch in the preview. The app uses tinted |
+| Selected label | Pass | Decided on 2026-12-29: red tint with a red border |
 | Tape, side marks, small text and turn button refined | Pass | Before and after pictures |
 | No control covers the avatar | Pass | Browser, 828 page states |
 | Migration for nine measurements, sides, custom muscles | Pass | `supabase/pending/progress_measurements_and_custom_muscles.sql`, not applied |
-| Backward compatibility, recovery, history, authorization verified separately | Pass | `verify-progress-migration-full.sh`, 20 checks. Also fails on three deliberately broken migrations |
+| Backward compatibility, recovery, history, authorization verified separately | Pass | `verify-progress-migration-full.sh`, 23 checks. Also fails on three deliberately broken migrations |
 | Same database checks on PostgreSQL 17, which production runs | **Outstanding** | Only 16 is available here |
+| An older app version cannot delete measurements it does not show | Pass | A guard in the same migration. 25 delete checks on a real PostgreSQL, unit tests |
 | Release order and rollback | Pass | [Release plan](progress-2-release-plan.md) |
-| Six muscle corrections as an isolated proposal after Release 4 | Pass | `supabase/pending/catalog_secondary_muscles.sql`, 22 checks, not applied |
-| The other 32, one by one, with reason and effect | Pass | [Audit](exercise-muscle-audit.md) |
-| Measured effect on all Programs | **Outstanding** | Weekly volume is measured for the three Programs whose sets are in this repository. For the other six only their use of the exercise is known |
+| Six accepted muscle corrections verified independently | Pass | Five hold and are the isolated change after Release 4 (`supabase/pending/catalog_secondary_muscles.sql`, 22 checks, not applied). Hammer Curl does not hold and was taken out |
+| The other 33, one by one, with reason and effect | Pass | [Audit](exercise-muscle-audit.md) |
+| Measured effect on all Programs, adaptive plans and statistics | Pass | Every week of the nine Programs that have sessions, and 5,120 adaptive home weeks. No workout or swap changes |
+| Remaining Program coverage gaps, forearm and neck proposal | Pass | [Coverage](program-and-muscle-coverage.md). Proposal only |
+| Protected preview for iPhone testing | Pass | A private page only the owner can open, with the checklist built in. The Vercel preview is no use here: it is switched off by design until a test database exists ([why](qa-environment-boundary.md)) |
 | Regression check of Home, Train, Nutrition, Progress | Pass | Home, Train, Nutrition and History are pixel-identical to the live app at three widths. Progress is the page that changed |
 | WebKit | Pass | Every browser check repeated, 0 problems. Home, Train, Nutrition and History are pixel-identical to the live app there too. The finger-swipe check ran in Chromium only |
 
@@ -150,9 +153,16 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 
 ## On a real iPhone, before merge
 
+The design is provisionally accepted (2026-12-29), pending this list.
+
 1. Open Progress from the installed app. Tap every label once, front and back.
 2. Start a scroll on the figure, on a label and on the graph. The page must move each time.
-3. Drag a finger along the graph. The number must follow.
-4. Open the period menu and the log sheet with the keyboard up. Nothing may hide the Save button.
-5. Go through Home, Train, Nutrition and Progress, then back. Nothing may stay pressed or stuck.
-6. Turn on VoiceOver and pick a region from the menu.
+3. Drag a finger along the graph. The date and number must follow.
+4. Open the log sheet with the keyboard up. The Save button must stay reachable.
+5. Press buttons quickly and slide off them. Nothing may stay pressed or stuck.
+6. Set larger text in the iPhone settings. Nothing may be cut off.
+7. Turn on VoiceOver. Each label must say its name, its number and whether it is selected.
+8. With VoiceOver on, log a measurement from start to finish.
+
+Steps 1 to 8 work in the private preview, which has this list built in. After the merge, once in the installed app: go
+through Home, Train, Nutrition and Progress and back.

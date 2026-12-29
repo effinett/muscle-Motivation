@@ -5,6 +5,11 @@
 --                     arm_in and thigh_in keep meaning "side not recorded". No value is copied anywhere.
 --   user_exercises    what a custom exercise trains: muscle_kind, primary_muscle, secondary_muscles.
 --                     Every existing custom exercise stays unclassified (all empty).
+--   delete guard      an app version from before this change shows only the seven old sites, so its Delete
+--                     would also remove a calf the person was never shown. A trigger keeps such an entry:
+--                     the seven old values and the note go, the new ones stay. The new app shows everything
+--                     and deletes through delete_measurement_log. Account deletion and the service role are
+--                     not affected. Both functions run with the caller's own rights, so row security decides.
 -- No row, policy, grant or existing column changes. The app that is live today keeps working after it.
 -- Apply BEFORE deploying code that writes these columns; that code reads either schema.
 -- Safe to run twice. One DO statement, so it applies completely or not at all.
@@ -15,6 +20,7 @@ DECLARE
   v_muscle text[] := ARRAY['muscle_kind','primary_muscle','secondary_muscles'];
   v_have int;
   v_checks int;
+  v_guard int;
   v_words text := $w$ARRAY['Chest','Shoulders','Back','Biceps','Triceps','Forearms','Core','Glutes','Quads','Hamstrings','Calves','Neck']$w$;
   c text;
 BEGIN
@@ -28,13 +34,16 @@ BEGIN
      AND ((conrelid = 'public.measurement_logs'::regclass
            AND (conname = 'measurement_logs_has_value_check' OR conname = ANY (SELECT 'measurement_logs_' || s || '_check' FROM unnest(v_sites) s)))
        OR (conrelid = 'public.user_exercises'::regclass AND conname = 'user_exercises_muscles_check'));
+  SELECT count(*) INTO v_guard FROM (VALUES
+      (to_regprocedure('public.keep_unseen_measurements()')::oid), (to_regprocedure('public.delete_measurement_log(uuid,text)')::oid),
+      ((SELECT oid FROM pg_trigger WHERE tgrelid = 'public.measurement_logs'::regclass AND tgname = 'measurement_logs_keep_unseen' AND tgenabled = 'O'))) g(x) WHERE x IS NOT NULL;
 
-  IF v_have = 13 AND v_checks = 12 THEN
+  IF v_have = 13 AND v_checks = 12 AND v_guard = 3 THEN
     RAISE NOTICE 'progress_measurements_and_custom_muscles: already applied. No change.';
     RETURN;
   END IF;
-  IF v_have <> 0 OR v_checks <> 0 THEN
-    RAISE EXCEPTION 'progress_measurements_and_custom_muscles: partial state (% columns, % checks). Nothing changed.', v_have, v_checks;
+  IF v_have <> 0 OR v_checks <> 0 OR v_guard <> 0 THEN
+    RAISE EXCEPTION 'progress_measurements_and_custom_muscles: partial state (% columns, % checks, % delete guard parts). Nothing changed.', v_have, v_checks, v_guard;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.measurement_logs'::regclass
                   AND conname = 'measurement_logs_any_site_check') THEN
@@ -51,6 +60,40 @@ BEGIN
       waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in, forearm_in, calf_in,
       arm_left_in, arm_right_in, forearm_left_in, forearm_right_in,
       thigh_left_in, thigh_right_in, calf_left_in, calf_right_in) IS NOT NULL);
+
+  -- Returning NULL skips the delete. Only a signed-in person's own direct delete is looked at: a cascade runs
+  -- as the table owner and the server as service_role.
+  EXECUTE $fn$
+    CREATE FUNCTION public.keep_unseen_measurements() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $body$
+    BEGIN
+      IF current_user <> 'authenticated' OR current_setting('app.delete_measurement_log', true) = OLD.id::text
+         OR COALESCE(OLD.forearm_in, OLD.calf_in, OLD.arm_left_in, OLD.arm_right_in, OLD.forearm_left_in, OLD.forearm_right_in,
+                     OLD.thigh_left_in, OLD.thigh_right_in, OLD.calf_left_in, OLD.calf_right_in) IS NULL THEN
+        RETURN OLD;
+      END IF;
+      UPDATE public.measurement_logs SET waist_in = NULL, neck_in = NULL, shoulders_in = NULL, chest_in = NULL, hips_in = NULL,
+             arm_in = NULL, thigh_in = NULL, note = NULL, updated_at = now() WHERE id = OLD.id;
+      RETURN NULL;
+    END $body$ $fn$;
+  CREATE TRIGGER measurement_logs_keep_unseen BEFORE DELETE ON public.measurement_logs
+    FOR EACH ROW EXECUTE FUNCTION public.keep_unseen_measurements();
+
+  -- p_only: delete only if that site is the last value left, so a value another device just added survives.
+  -- Returns whether the entry was deleted.
+  EXECUTE $fn$
+    CREATE FUNCTION public.delete_measurement_log(p_id uuid, p_only text DEFAULT NULL) RETURNS boolean
+    LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $body$
+    DECLARE v_n int;
+    BEGIN
+      PERFORM set_config('app.delete_measurement_log', p_id::text, true);
+      DELETE FROM public.measurement_logs m WHERE m.id = p_id AND m.user_id = (SELECT auth.uid())
+         AND (p_only IS NULL OR NOT EXISTS (SELECT 1 FROM jsonb_each_text(to_jsonb(m)) v WHERE right(v.key, 3) = '_in' AND v.key <> p_only AND v.value IS NOT NULL));
+      GET DIAGNOSTICS v_n = ROW_COUNT;
+      PERFORM set_config('app.delete_measurement_log', '', true);
+      RETURN v_n = 1;
+    END $body$ $fn$;
+  REVOKE ALL ON FUNCTION public.keep_unseen_measurements(), public.delete_measurement_log(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+  GRANT EXECUTE ON FUNCTION public.delete_measurement_log(uuid, text) TO authenticated;
 
   -- muscle_kind NULL = not chosen yet. 'muscle' needs one primary. 'full_body' has none and may list what it
   -- works. 'mobility', 'cardio' and 'other' list nothing, so they are never counted for a muscle.
