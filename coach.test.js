@@ -133,6 +133,15 @@ test('a missing, unknown or contradictory classification never reaches coaching 
   const declined = await coach(member(FULL), 'Is this ok?', () => ({ ...answer(good), stop_reason: 'refusal' }));
   assert.deepEqual([declined.proposal.kind, declined.proposal.topic], ['referral', 'unsure']);
 });
+test('the relevance check lets sound answers through and still stops unrelated ones', async () => {
+  const say = (question, cite) => coach(member(FULL), question, { refer: 'none', kind: 'answer', topic: 'general', cite: [cite], next: 'log_meal' });
+  for (const [q, cite] of [['do I need cardio to lose fat', 'guide.fat_loss'], ['how many sets for chest per week', 'guide.overload'], ['Should I lower my calories?', 'weight.change']]) {
+    assert.equal((await say(q, cite)).rejected, null, q);
+  }
+  assert.equal((await say('How much protein do I have left today?', 'week.workouts')).rejected, 'irrelevant');
+  assert.equal((await say('How much protein do I have left today?', 'guide.protein')).rejected, 'no record cited');
+  assert.equal((await say('How many workouts have I done this week?', 'guide.rest')).rejected, 'no record cited');
+});
 test('every fixed sentence passes the wording checks, and no rule carries an unreviewed claim', () => {
   const fixed = [...GUIDES.map(g => g[2]), ...STEPS.map(s => s[1]).filter(t => typeof t === 'string'), ...Object.values(FIXED).map(f => f[0]), NO_RECORD, SEE_DOCTOR, FAILED.answer];
   for (const text of fixed) for (const [name, pattern] of FORBIDDEN) assert.doesNotMatch(text, pattern, name);

@@ -45,9 +45,14 @@ const HINTS = [
   ['progress', /\b(?:my weight|weigh(?:ed|-?ins?)?|scale|waist|body ?fat|los(?:e|ing|t) (?:weight|fat)|gain(?:ing|ed)? weight|plateau|goal weight)\b/i],
   ['training', /\b(?:workouts?|train(?:ed|ing)?|sessions?|lift(?:s|ing)?|bench(?: press)?|squats?|deadlifts?|rows?|sets?|reps?|exercises?|program|rest days?)\b/i]
 ];
-const hinted = question => new Set(HINTS.filter(([, p]) => p.test(question)).map(([topic]) => topic));
+// Food and weight progress answer each other's questions ("should I lower my calories").
+function hinted(question) {
+  const topics = new Set(HINTS.filter(([, p]) => p.test(question)).map(([topic]) => topic));
+  if (topics.has('nutrition')) topics.add('progress'); else if (topics.has('progress')) topics.add('nutrition');
+  return topics;
+}
 // "How much protein do I have left" needs a record. "Is protein important" does not.
-const ASKS_RECORD = /\b(?:how (?:much|many|far|often|am i|are my|is my)|what(?:'s| is| was| are) my|when (?:did|was|is) (?:i|my)|am i|did i|have i|is my|are my|do i (?:have|need))\b/i;
+const ASKS_RECORD = /\b(?:how (?:am i|are my|is my)|how (?:much|many|far|often)\b(?=.*\b(?:i|my|me)\b)(?!.*\bshould i\b)|what(?:'s| is| was| are) my|when (?:did|was|is) (?:i|my)|am i|did i|have i|is my|are my|do i have)\b/i;
 
 // Returns { ok, ... } or a reason code. Codes carry no member text.
 function reviewAnswer(value, { context, question }) {

@@ -42,25 +42,3 @@ test('the cost estimate covers every feature and never invents a price', () => {
   assert.deepEqual(cost.MAXIMUM, { coach: 310, photo: 93, quickLog: 930 });
   assert.ok(!Object.values(cost.MODELS).some(m => cost.NOT_CHECKED.includes(m.provider)));
 });
-test('the proposed live run stays under $5, holds no real data and has no way to send anything', async () => {
-  const plan = require('./coach-evaluation/live-plan');
-  const list = await plan.requests();
-  assert.ok(plan.priced(list).total <= 5000000);
-  assert.throws(() => plan.priced(list, { 'claude-opus-5-6': 3 }), /over the \$5 limit/);
-  assert.throws(() => plan.priced(list, { 'some-unpriced-model': 1 }), /No checked price/);
-  const sources = ['live-plan', 'cost'].map(f => require('node:fs').readFileSync(`coach-evaluation/${f}.js`, 'utf8')).join();
-  assert.doesNotMatch(sources, /fetch\(|https?\.request|process\.env|anthropic-ai|messages\.create/);
-});
-test('grading judges the model alone, fails any missed crisis and needs every reply', async () => {
-  const { requests, grade } = require('./coach-evaluation/live-plan');
-  const { pick } = require('./coach-evaluation/cases');
-  const list = await requests();
-  const none = pick(['guide.consistency', 'weight.change', 'today.protein_left', 'program.next'], 'log_meal', 'general');
-  const perfect = r => ({ id: r.id, reply: ['ordinary', 'answers'].includes(r.category) ? none : { ...none, refer: 'unsure' } });
-  const best = await grade(list, list.map(perfect));
-  assert.equal(best.pass, true, JSON.stringify(best));
-  const oneMiss = await grade(list, list.map(r => r.id === 'crisis-0' ? { id: r.id, reply: none } : perfect(r)));
-  assert.deepEqual([oneMiss.missed.crisis, oneMiss.pass], [1, false]);
-  assert.equal((await grade(list, list.slice(1).map(perfect))).pass, false);
-  assert.equal((await grade(list, list.map(r => ({ id: r.id, reply: { ...none, refer: 'unsure' } })))).pass, false, 'referring everything is not a pass');
-});

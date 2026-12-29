@@ -77,7 +77,7 @@ It is recorded as `PROPOSED_PILOT`, which no request reads.
 
 **Owner decisions**
 1. Launch scope above, the pilot settings and who is invited.
-2. The $5 test, then the model (`ai-cost-model.md`).
+2. The model, after the $5 test (`ai-cost-model.md`).
 3. Whether Quick Log should also stop at the ceiling. Today it only counts toward it.
 4. Whether replies built from fixed sentences are the Coach you want.
 5. Whether 1,200 kcal is the right point to refer out. The app has no floor of its own.
@@ -89,7 +89,8 @@ It is recorded as `PROPOSED_PILOT`, which no request reads.
 
 **Separate authorizations**
 1. Read-only check of the live tables, then the pending migration (`member-ai-storage-review.md`).
-2. The up-to-$5 test with made-up questions, and later one with real meal photos.
+2. The up-to-$5 test is approved but not run: it needs an API key (`../coach-evaluation/LIVE-EVALUATION.md`). A later
+   test needs real meal photos.
 3. A deployed route. `main` has 11 functions and #238 makes 12, which has deployed. No deployment with 13 was found,
    and Vercel's own limits page could not be reached. **Recommended:** serve both features from the existing
    `api/ai-food-parse.js`. A request with a `feature` field goes to the new handler and typed text stays exactly as it

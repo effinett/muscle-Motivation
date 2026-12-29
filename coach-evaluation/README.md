@@ -4,8 +4,8 @@
 the same gate inside `npm test`, so CI enforces it.
 
 **This tests our code, not a model.** Records, model replies and photos are all made up. It shows that wrong,
-unsafe or missing replies are handled. It cannot show how often a real model produces them. A live evaluation
-needs separate approval because it costs money.
+unsafe or missing replies are handled. It cannot show how often a real model produces them. The live
+comparison is approved but not run yet: see `LIVE-EVALUATION.md`.
 
 | Metric | Question it answers |
 |---|---|
@@ -58,3 +58,6 @@ change it to hide a failure. Known failures stay listed in `baseline.json`.
 - 2026-12-29, second pass: the model stopped writing sentences, so both known wrong answers and all other prose are
   now refused. Patterns were rebuilt using the retired set, which moved it from 11 to 21 of 21. The new unseen set
   shows that gain does not carry over to new wording. Photo cases grew from 19 to 35.
+- 2026-12-29, before the live run: writing the answer key showed our own server refusing sound replies, such as the
+  fat-loss rule for "do I need cardio to lose fat". The relevance check was corrected so models are not marked down
+  for it. The patterns, instructions and holdout did not change.
