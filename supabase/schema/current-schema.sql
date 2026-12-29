@@ -295,7 +295,8 @@ CREATE TABLE public."measurement_logs" (
   "thigh_in" numeric,
   "note" text,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "shoulders_in" numeric
 );
 CREATE TABLE public."personal_records" (
   "id" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -541,7 +542,8 @@ ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_arm_in_ch
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_chest_in_check" CHECK (((chest_in IS NULL) OR ((chest_in > (0)::numeric) AND (chest_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_hips_in_check" CHECK (((hips_in IS NULL) OR ((hips_in > (0)::numeric) AND (hips_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_neck_in_check" CHECK (((neck_in IS NULL) OR ((neck_in > (0)::numeric) AND (neck_in < (200)::numeric))));
-ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_not_empty" CHECK ((COALESCE(waist_in, neck_in, chest_in, hips_in, arm_in, thigh_in) IS NOT NULL));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_any_site_check" CHECK ((COALESCE(waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in) IS NOT NULL));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_shoulders_in_check" CHECK (((shoulders_in IS NULL) OR ((shoulders_in > (0)::numeric) AND (shoulders_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_thigh_in_check" CHECK (((thigh_in IS NULL) OR ((thigh_in > (0)::numeric) AND (thigh_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_waist_in_check" CHECK (((waist_in IS NULL) OR ((waist_in > (0)::numeric) AND (waist_in < (200)::numeric))));
 ALTER TABLE public."personal_records" ADD CONSTRAINT "personal_records_pkey" PRIMARY KEY (id);

@@ -27,7 +27,7 @@
 .bm-b { fill: url(#bmB); }
 
 /* Measured muscles are tappable. */
-[data-region="neck"], [data-region="chest"], [data-region="arm"],
+[data-region="neck"], [data-region="shoulders"], [data-region="chest"], [data-region="arm"],
 [data-region="waist"], [data-region="hips"], [data-region="thigh"] { cursor: pointer; }
 
 /* Lit muscles follow the accent, so a future theme reaches them too. */

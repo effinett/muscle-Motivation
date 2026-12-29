@@ -27,6 +27,30 @@ test('map: every site has muscles to light in both views', () => {
   }
 });
 
+test('map: each muscle belongs to the measurement that covers it', () => {
+  const want = {
+    front: { 'front-traps': 'shoulders', 'front-shoulder': 'shoulders', 'side-shoulder': 'shoulders',
+      'upper-chest': 'chest', chest: 'chest', biceps: 'arm', triceps: 'arm', neck: 'neck' },
+    back: { 'upper-traps': 'shoulders', 'lower-traps': 'shoulders', 'rotator-cuff': 'shoulders',
+      'rear-shoulder': 'shoulders', 'side-shoulder': 'shoulders', lats: 'chest',
+      'triceps-long': 'arm', 'triceps-outer': 'arm', glutes: 'hips', 'lower-back': 'waist' },
+  };
+  for (const view of ['front', 'back']) {
+    const got = Object.fromEntries([...B.figureSVG(view).matchAll(/data-region="([\w-]+)" data-muscle="([\w-]+)"/g)].map((m) => [m[2], m[1]]));
+    for (const [muscle, region] of Object.entries(want[view])) assert.strictEqual(got[muscle], region, `${view} ${muscle}`);
+  }
+});
+
+test('map: every measured region is marked tappable', () => {
+  const rule = read('body-map.css').match(/([^}]*)\{ cursor: pointer; \}/)[1];
+  for (const s of B.SITES) assert.ok(rule.includes(`[data-region="${s.region}"]`), s.region);
+});
+
+test('measurements: every saved column is also read back', () => {
+  const cols = read('metrics.js').match(/from\('measurement_logs'\)\s*\.select\('([^']+)'\)/)[1].split(', ');
+  for (const s of M.MS_SITES) assert.ok(cols.includes(s.key), s.key);
+});
+
 test('map: a tapped muscle resolves to its site, and unmeasured parts to nothing', () => {
   for (const s of B.SITES) assert.strictEqual(B.siteForRegion(s.region), s.key);
   for (const r of ['forearm', 'knee', 'calf', 'foot', '', undefined]) assert.strictEqual(B.siteForRegion(r), null);
