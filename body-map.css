@@ -95,6 +95,22 @@
   .bp-label.is-long { padding-inline: 4px; }
   .bp-label.is-long span { font-size: 12px; }
 }
+/* No phone is this narrow: text has been enlarged to 150% or more. The labels
+ * move below the figure, where their words have room. */
+@media (max-width: 300px) {
+  .bp-stage { aspect-ratio: auto; }
+  .bp-stage .bm-svg { height: auto; aspect-ratio: 358 / 432; }
+  .bp-lines { display: none; }
+  .bp-labels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 4px; }
+  .bp-label { position: static; transform: none; }
+  .bp-label.is-left { grid-column: 1; }
+  .bp-label.is-right { grid-column: 2; }
+}
+@media (max-width: 230px) {                                           /* 200% */
+  .bp-label { padding-inline: 2px; }
+  .bp-label.is-long span { font-size: 11px; }
+  .bp-label em { width: 14px; height: 14px; margin-left: 1px; font-size: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .bm-view { animation: none; }
   .bp-hl, .bp-hl [data-side], .bp-label { transition: none; }

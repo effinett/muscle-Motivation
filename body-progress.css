@@ -135,6 +135,17 @@
   .bp-map { padding-inline: 6px; }
   .bp-form-top { display: grid; justify-items: start; }
 }
+/* Text enlarged to 150% or more on a phone: let rows wrap instead of running off. */
+@media (max-width: 300px) {
+  .bp-mode button { padding: 0 2px; font-size: 14px; }
+  .bp-map-head, .bp-head { flex-wrap: wrap; }
+}
+@media (max-width: 230px) {                                           /* 200% */
+  .bp-mode button { font-size: 12px; }
+  .bp-tools .mm-segment button { min-width: 0; font-size: 10px; padding: 0; }
+  .bp-rows li { flex-wrap: wrap; }
+  .bp-rows li > span:first-child { flex: 1 0 100%; }
+}
 @media (prefers-reduced-motion: reduce) {
   .bp-panel > *, .bp-draw { animation: none; }
   .bp-more summary svg { transition: none; }

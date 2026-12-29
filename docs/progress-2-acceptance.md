@@ -5,9 +5,9 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 
 **How to read it.** *Pass*: built and checked. *Outstanding*: built, but a named check or approval is missing.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
-(Chrome) and WebKit 26.6 (Safari's engine, the Linux build). **No row was checked on a real iPhone.**
+(Chrome) and WebKit 26.6 (Safari's engine, the Linux build). The owner checked the list at the bottom on a real iPhone.
 
-**Result: 77 pass, 5 outstanding, 0 fail.**
+**Result: 79 pass, 4 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -130,7 +130,8 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | 180 to 250 ms, can be interrupted, off with reduced motion | Pass | Browser, styles |
 | Targets of 44 px or more | Pass | Browser. Front and Back are 44 high and at least 40 wide |
 | Keyboard, names, state not by color alone | Pass | Browser |
-| VoiceOver on an iPhone | **Outstanding** | Needs the device |
+| VoiceOver on an iPhone | Pass | The owner's own iPhone, 2026-12-29, in the private preview |
+| Text enlarged to 125, 150 and 200% | Pass | Browser: nothing is cut off, runs over or scrolls sideways. From 150% the labels sit below the figure. Not yet seen on a phone |
 | Nothing moves on selection, scrolling is never blocked | Pass | Browser: figure stays put for every region, a swipe that starts on it scrolls (Chromium) |
 | Fast with a long history | Pass | 1,668 workouts: 81 ms |
 
@@ -153,14 +154,16 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 
 ## On a real iPhone, before merge
 
-The design is provisionally accepted (2026-12-29), pending this list.
+The design is provisionally accepted (2026-12-29). The owner went through this list on their iPhone the same day and
+reported no problem with steps 1 to 5, 7 and 8. **Step 6 is open.**
 
 1. Open Progress from the installed app. Tap every label once, front and back.
 2. Start a scroll on the figure, on a label and on the graph. The page must move each time.
 3. Drag a finger along the graph. The date and number must follow.
 4. Open the log sheet with the keyboard up. The Save button must stay reachable.
 5. Press buttons quickly and slide off them. Nothing may stay pressed or stuck.
-6. Set larger text in the iPhone settings. Nothing may be cut off.
+6. In Safari, open the page menu and enlarge the page to 150%. Nothing may be cut off. (The iPhone's own text size
+   setting does not change web pages.)
 7. Turn on VoiceOver. Each label must say its name, its number and whether it is selected.
 8. With VoiceOver on, log a measurement from start to finish.
 

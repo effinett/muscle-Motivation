@@ -50,6 +50,7 @@
       display: flex; align-items: center; justify-content: space-between;
       gap: 12px; margin-bottom: 14px;
     }
+    @media (max-width: 300px) { .prog-top, .prog-cards .mm-card-head, .prog-cards .summary-val { flex-wrap: wrap; white-space: normal; } }   /* text enlarged to 150% or more */
     .page-title {
       font-family: 'Bebas Neue', sans-serif;
       font-size: 48px; font-weight: 400; line-height: 1; letter-spacing: 0.5px;
@@ -191,6 +192,7 @@
     @media (prefers-reduced-motion: reduce) {
       .wh-icon-btn { transition: none; }
     }
+    @media (max-width: 230px) { .wh-row { flex-wrap: wrap; } .wh-main { flex: 1 0 100%; } }   /* 200% */
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#121011">

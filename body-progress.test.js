@@ -554,6 +554,15 @@ test('progress: the page hands every store call on whole, so a full delete stays
   }
 });
 
+test('progress: enlarged text moves the labels below the figure, and never on a normal phone', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'body-map.css'), 'utf8');
+  const big = css.slice(css.indexOf('@media (max-width: 300px)'), css.indexOf('@media (max-width: 230px)'));
+  assert.match(big, /\.bp-lines \{ display: none; \}/);
+  assert.match(big, /\.bp-label \{ position: static; transform: none; \}/);
+  assert.match(PAGE, /@media \(max-width: 300px\) \{ \.prog-top[^}]*flex-wrap: wrap/);
+  assert.doesNotMatch(css.replace(big, ''), /position: static/);
+});
+
 test('progress: a long log can always be opened in full', () => {
   assert.match(PAGE, /open \? rows : rows\.slice\(0, LOG_PREVIEW\)/);
   assert.match(PAGE, /'Show all ' \+ rows\.length/);

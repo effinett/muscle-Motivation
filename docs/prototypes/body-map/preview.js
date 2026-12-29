@@ -31,7 +31,7 @@
     'Graph: sliding a finger along it changes the date and number',
     'Log: the Save button stays reachable with the keyboard open',
     'Feel: buttons press in and let go, nothing stays stuck',
-    'Large text: with bigger text set on the iPhone, nothing is cut off',
+    'Large text: with the page enlarged to 150% in Safari, nothing is cut off',
     'VoiceOver: each label says its name and number, and that it is selected',
     'VoiceOver: you can log a measurement from start to finish',
   ], answers = {};
