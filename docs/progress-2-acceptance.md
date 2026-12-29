@@ -7,7 +7,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
 (Chrome) and WebKit 26.6 (Safari's engine, the Linux build). **No row was checked on a real iPhone.**
 
-**Result: 76 pass, 6 outstanding, 0 fail.**
+**Result: 77 pass, 5 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -27,7 +27,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | No control covers the avatar | Pass | Browser, 828 page states |
 | Migration for nine measurements, sides, custom muscles | Pass | `supabase/pending/progress_measurements_and_custom_muscles.sql`, not applied |
 | Backward compatibility, recovery, history, authorization verified separately | Pass | `verify-progress-migration-full.sh`, 23 checks. Also fails on three deliberately broken migrations |
-| Same database checks on PostgreSQL 17, which production runs | **Outstanding** | Only 16 is available here |
+| Same database checks on PostgreSQL 17, which production runs | Pass | 110, 23 and 22 checks on 17.12; the first two fail there on a broken delete guard |
 | An older app version cannot delete measurements it does not show | Pass | A guard in the same migration. 25 delete checks on a real PostgreSQL, unit tests |
 | Release order and rollback | Pass | [Release plan](progress-2-release-plan.md) |
 | Six accepted muscle corrections verified independently | Pass | Five hold and are the isolated change after Release 4 (`supabase/pending/catalog_secondary_muscles.sql`, 22 checks, not applied). Hammer Curl does not hold and was taken out |

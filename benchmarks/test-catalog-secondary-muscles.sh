@@ -17,6 +17,8 @@ $SUDO "$BIN/initdb" -D "$WORK/data" -A trust -U postgres -E UTF8 --locale=C.UTF-
 $SUDO "$BIN/pg_ctl" -D "$WORK/data" -o "-k $WORK -p $PORT -c listen_addresses=''" -l "$WORK/log" -w start >/dev/null || exit 1
 P="$BIN/psql -h $WORK -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -Atq"
 FAIL=0; N=0
+VER=$($P -c "show server_version_num"); echo "== PostgreSQL $($P -c "show server_version")"
+OLDER=""; [ "$VER" -ge 170000 ] || OLDER="s/MAINTAIN, //g"      # a right that only exists from 17 on, as in production
 pass() { N=$((N+1)); echo "PASS  $1"; }
 fail() { echo "FAIL  $1"; FAIL=1; }
 expect() { [ "$2" = "$3" ] && pass "$1 ($2)" || fail "$1: got '$2', expected '$3'"; }
@@ -31,7 +33,7 @@ echo "CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT NUL
 sed -n '/^CREATE OR REPLACE FUNCTION public.set_updated_at()/,/^\$function\$;/p' "$SCHEMA"
 sed -n '/^CREATE TABLE public."exercises"/,/^);/p' "$SCHEMA"
 grep '^ALTER TABLE public."exercises" ' "$SCHEMA"
-grep -E '^(REVOKE|GRANT) .* ON TABLE public."exercises" ' "$SCHEMA" | sed 's/MAINTAIN, //'   # MAINTAIN is PostgreSQL 17
+grep -E '^(REVOKE|GRANT) .* ON TABLE public."exercises" ' "$SCHEMA" | sed "$OLDER"   # the real grants on 17
 sed -n '/^CREATE POLICY .* ON public."exercises"/,/;$/p' "$SCHEMA"
 node -e "
 const C=require('$REPO/benchmarks/exercise-fixtures.js').EXERCISE_CATALOG,q=(s)=>s==null?'NULL':\"'\"+String(s).replace(/'/g,\"''\")+\"'\",a=(x)=>'ARRAY['+(x||[]).map(q).join(',')+']::text[]';

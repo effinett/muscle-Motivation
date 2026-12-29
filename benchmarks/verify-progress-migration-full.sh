@@ -17,6 +17,8 @@ $SUDO "$BIN/initdb" -D "$WORK/data" -A trust -U postgres -E UTF8 --no-locale >/d
 $SUDO "$BIN/pg_ctl" -D "$WORK/data" -o "-k $WORK -p $PORT -c listen_addresses=''" -l "$WORK/log" -w start >/dev/null || exit 1
 C="-h $WORK -p $PORT -U postgres -d postgres"; P="$BIN/psql -X $C -v ON_ERROR_STOP=1 -Atq"
 FAIL=0; N=0
+VER=$($P -c "show server_version_num"); echo "== PostgreSQL $($P -c "show server_version")"
+OLDER=""; [ "$VER" -ge 170000 ] || OLDER="s/MAINTAIN, //g"      # a right that only exists from 17 on, as in production
 pass() { N=$((N+1)); echo "PASS  $1"; }
 fail() { echo "FAIL  $1"; FAIL=1; }
 same() { if diff "$2" "$3" > "$WORK/diff"; then pass "$1"; else fail "$1"; head -20 "$WORK/diff"; fi; }
@@ -32,7 +34,7 @@ GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
 SQL
-sed 's/\bMAINTAIN, //g' "$REPO/supabase/schema/current-schema.sql"      # MAINTAIN is PostgreSQL 17
+sed "$OLDER" "$REPO/supabase/schema/current-schema.sql"      # the real grants on 17
 cat <<SQL
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('$A','a@example.test','{}'), ('$B','b@example.test','{}');
 SELECT setseed(0.42);

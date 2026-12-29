@@ -93,8 +93,7 @@ if one of the five was relabelled since. Nothing a person logged is touched eith
 
 ## What was proven, and what was not
 
-- On disposable PostgreSQL 16: the change on its own (110 checks), against the whole recorded schema (23 checks), and
+- On disposable PostgreSQL 16 and 17.12: the change on its own (110 checks), against the whole recorded schema (23 checks), and
   the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
-- **Not proven:** production runs PostgreSQL 17, and its rows have not been read for this plan. Step 2 covers the rows.
-  Repeat the three scripts on 17 before approval if a local copy is available.
+- **Not proven:** production's own rows have not been read for this plan. Step 2 covers them.
