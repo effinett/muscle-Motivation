@@ -124,11 +124,13 @@
       var scale = S.width / (el.clientWidth || S.width);
       Array.prototype.forEach.call(lines.children, function (g) {
         var b = labels.querySelector('[data-key="' + g.getAttribute('data-key') + '"]'), left = b.classList.contains('is-left');
-        var pad = b.getAttribute('aria-pressed') === 'true' ? 0 : 4;      // a plain label has no visible edge
-        var edge = left ? (b.offsetWidth - pad) * scale : S.width - (b.offsetWidth - pad) * scale;
-        var line = g.firstChild, pts = line.getAttribute('points').split(' '), end = pts[3].split(',');
-        end[0] = r1(left ? Math.min(edge, S.cx - LANE.bend) : Math.max(edge, S.cx + LANE.bend));
-        pts[3] = end.join(',');
+        // A plain label has no visible edge: its line stops 4px short of the text.
+        var pad = b.getAttribute('aria-pressed') === 'true' ? 0 : parseFloat(getComputedStyle(b).paddingLeft) - 4;
+        var edge = S.cx - (b.offsetWidth - pad) * scale;                          // how far out from the middle the line may go
+        var line = g.firstChild, pts = line.getAttribute('points').split(' ');
+        [LANE.turn, LANE.bend, edge].forEach(function (d, i) {                    // a wide label pulls the bend in with it
+          pts[i + 1] = r1(S.cx + (left ? -1 : 1) * Math.min(d, i ? edge : edge - 5)) + ',' + pts[i + 1].split(',')[1];
+        });
         line.setAttribute('points', pts.join(' '));
       });
     }

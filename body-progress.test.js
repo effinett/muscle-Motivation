@@ -505,6 +505,7 @@ test('progress: the figure opens on this week, apart from the graph, with nothin
   // A week in progress is never a point, so there is no dashed line to it.
   assert.ok(!/partial|is-open/.test(read('body-chart.js') + js + read('body-progress.css')));
   assert.match(js, /This week so far/);
+  assert.match(js, /id = group \+ range \+ day/, 'numbers are not carried over midnight');
   // The way back to the other view sits under the stage, not inside it.
   for (const html of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.match(html, /<div id="bpStage"><\/div>\s*<div class="bp-foot">[^]*?id="bpTurn"/);
   assert.ok(!/bp-turn/.test(read('body-avatar.js')));

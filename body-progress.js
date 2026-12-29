@@ -86,8 +86,8 @@
     // Forearms, calves and sides need columns this database may not have yet.
     function canLog(c) { return tape.extended || M.BASE_COLUMNS.indexOf(c.column) >= 0; }
     function stats(group, range) {
-      var id = group + range;
-      return cache[id] || (cache[id] = T.analyze(log.history, group, range, today()));
+      var day = today(), id = group + range + day;                  // the day: a page left open overnight starts a new one
+      return cache[id] || (cache[id] = T.analyze(log.history, group, range, day));
     }
 
     function segment(id, label, items, value) {
@@ -209,7 +209,7 @@
         '<div><dt>Assisting sets</dt><dd>' + num(a.assisting) + '<small>from other lifts</small></dd></div>' +
         '<div><dt>Training days</dt><dd>' + a.days + (a.perWeek ? '<small>about ' + a.perWeek + ' a week</small>' : '') + '</dd></div>' +
         '<div><dt>Volume</dt><dd>' + (a.volume ? num(a.volume) + ' lb' : '—') + '<small>' +
-        (a.setsWithoutLoad ? plural(a.setsWithoutLoad, 'set') + ' without a weight not included' : 'weight × reps') + '</small></dd></div></dl>';
+        (a.setsWithoutLoad ? plural(a.setsWithoutLoad, 'set') + ' not included: bodyweight, assisted or no weight' : 'weight × reps') + '</small></dd></div></dl>';
       var lifts = ever.exercises, lift = lifts.filter(function (e) { return e.key === s.lift[c.key]; })[0] ||
         lifts.filter(function (e) { return T.strengthKind(log.history.metas[e.key]); })[0] || lifts[0];
       h += '<div class="bp-graph"><div class="bp-tools">' + segment('bpMetric', 'Graph', [['sets', 'Weekly sets'], ['volume', 'Volume'], ['strength', 'Strength']], s.metric) +
@@ -273,6 +273,8 @@
       function amount(v) { return vol ? num(v) + ' lb' : plural(v, 'direct set'); }
       // Finished weeks only. The week in progress is a figure of its own below.
       if (!w.weeks.length) el.innerHTML = '<div class="bp-empty">The graph shows finished weeks. Your first one appears after Saturday.</div>';
+      // Nothing in the whole range is a sentence, not a flat line. One empty week among others stays a zero.
+      else if (!w.current.value && !w.weeks.some(function (p) { return p.value; })) return quiet(el, 'No ' + (vol ? one(c) + ' volume' : 'direct ' + one(c) + ' sets') + ' since ' + C.dateText(w.weeks[0].day) + '.');
       else C.draw(el, { points: w.weeks, zero: true, weekly: true, label: c.label + ', weekly ' + (vol ? 'volume in pounds' : 'direct sets'),
         format: amount,
         tick: function (v) { return vol && v >= 1000 ? +(v / 1000).toFixed(1) + 'K' : String(v); } });
