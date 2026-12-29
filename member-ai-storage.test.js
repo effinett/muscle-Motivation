@@ -23,7 +23,7 @@ test('history binds both owner and feature to the original coach reservation', (
 
 test('reservation locks shared month before counting and recording, including replays', () => {
   let cursor = -1;
-  for (const step of ['for update;', "return 'duplicate'", 'sum(reserved_micros)', 'daily >= p_daily_requests',
+  for (const step of ['for update;', "return 'duplicate'", 'sum(coalesce(charged_micros, reserved_micros))', 'daily >= p_daily_requests',
     'personal + p_max_micros > p_member_monthly_micros', 'used > p_monthly_micros - p_max_micros',
     "return 'exhausted'", 'update public.member_ai_month', 'insert into public.member_ai_reservations',
     'insert into public.ai_usage', "return 'reserved'"]) {
@@ -83,4 +83,36 @@ test('never retries ambiguous outcomes or treats malformed success as approval',
   for (const data of ['exhausted','duplicate']) {
     assert.equal(await reservationService({rpc:async()=>({data,error:null})})(fixture),data);
   }
+});
+
+const { settlementService } = require('./api/_member-ai-reservation');
+const usage = { userId:fixture.userId, requestId:fixture.requestId, inputTokens:900, outputTokens:80, chargedMicros:5 };
+test('settlement sends only the five SQL parameters', async () => {
+  const names = sql.split('create function public.settle_member_ai(')[1].split(') returns')[0]
+    .split(',').map(s=>s.trim().split(' ')[0]);
+  const calls = [];
+  const settle = settlementService({rpc:async(...args)=>{ calls.push(args); return {data:'settled',error:null}; }});
+  assert.equal(await settle({...usage,question:'private',answer:'private'}),'settled');
+  assert.equal(calls[0][0],'settle_member_ai');
+  assert.deepEqual(Object.keys(calls[0][1]),names);
+  assert.doesNotMatch(JSON.stringify(calls),/private/);
+});
+test('settlement refuses untrusted usage and never throws or claims success', async () => {
+  let calls = 0;
+  const settle = settlementService({rpc:async()=>{ calls++; }});
+  for (const patch of [{inputTokens:undefined},{outputTokens:-1},{chargedMicros:1.5},{userId:null},{requestId:null},
+    {inputTokens:NaN},{outputTokens:'80'}]) assert.equal(await settle({...usage,...patch}),'unavailable');
+  assert.equal(await settle(),'unavailable');
+  assert.equal(calls,0);
+  for (const result of [null,{data:'settled'},{data:'ok',error:null},{data:'settled',error:{}}]) {
+    assert.equal(await settlementService({rpc:async()=>result})(usage),'unavailable');
+  }
+  assert.equal(await settlementService({rpc:async()=>{throw Error('private');}})(usage),'unavailable');
+  assert.equal(await settlementService(null)(usage),'unavailable');
+});
+test('settlement locks the month before the reservation, matching the reservation order', () => {
+  const body = sql.split('create function public.settle_member_ai(')[1];
+  const month = body.indexOf('from public.member_ai_month where month_start = month_key for update');
+  const row = body.indexOf('request_id = p_request_id for update');
+  assert.ok(month > 0 && row > month);
 });

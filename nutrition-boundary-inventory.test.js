@@ -152,12 +152,14 @@ test('no client .rpc call and no applied migration function writes a food table'
   // and workout_sets only; its SQL is scanned below like an applied migration. Any other RPC
   // must be reviewed for food writes before it is added here.
   // The pending server reservation writes only member_ai_month,
-  // member_ai_reservations and ai_usage. Scan its SQL alongside p6_3.
+  // member_ai_reservations and ai_usage. Its settlement writes only the first
+  // two. Scan their SQL alongside p6_3.
   const budget = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'member_ai_budget_and_history.sql'), 'utf8');
   assert.match(budget, /create function public\.reserve_member_ai\(/i);
-  assert.deepStrictEqual(scanSql(budget), [], 'public.reserve_member_ai writes no food table');
+  assert.match(budget, /create function public\.settle_member_ai\(/i);
+  assert.deepStrictEqual(scanSql(budget), [], 'the member AI functions write no food table');
   assert.doesNotMatch(budget, /\b(?:foods|food_logs)\b/i);
-  assert.deepStrictEqual(rpcs.sort(), ['api/_member-ai-reservation.js:reserve_member_ai', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
+  assert.deepStrictEqual(rpcs.sort(), ['api/_member-ai-reservation.js:reserve_member_ai', 'api/_member-ai-reservation.js:settle_member_ai', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
   const p63 = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'phase_439h_p6_3_atomic_workout_start.sql'), 'utf8');
   assert.deepStrictEqual(scanSql(p63), [], 'public.start_workout writes no food table');
   assert.match(p63, /CREATE FUNCTION public\.start_workout\(p jsonb\)/);

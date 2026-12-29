@@ -12,8 +12,15 @@ create table public.member_ai_reservations (
   model text not null check (length(btrim(model)) between 1 and 128),
   reserved_micros bigint not null check (reserved_micros > 0),
   reserved_at timestamptz not null,
+  -- Filled once, only when the provider reported its token usage. Null means the
+  -- outcome is unknown and the full reservation still counts as spent.
+  settled_at timestamptz,
+  input_tokens bigint check (input_tokens >= 0),
+  output_tokens bigint check (output_tokens >= 0),
+  charged_micros bigint check (charged_micros >= 0),
   primary key (user_id, request_id),
-  unique (user_id, request_id, feature)
+  unique (user_id, request_id, feature),
+  check (num_nulls(settled_at, input_tokens, output_tokens, charged_micros) in (0,4))
 );
 create index member_ai_by_user_time on public.member_ai_reservations(user_id, reserved_at);
 -- Store completed exchanges together. A photo request cannot own a chat turn.
@@ -37,6 +44,11 @@ revoke all on public.member_ai_month, public.member_ai_reservations, public.memb
   from public, anon, authenticated, service_role;
 grant select, insert, update on public.member_ai_month to service_role;
 grant select, insert on public.member_ai_reservations, public.member_coach_turns to service_role;
+-- The server can settle a reservation but can never rewrite its owner, model,
+-- time or reserved amount. A member may ask for their conversations to be erased.
+grant update (settled_at, input_tokens, output_tokens, charged_micros)
+  on public.member_ai_reservations to service_role;
+grant delete on public.member_coach_turns to service_role;
 
 create function public.reserve_member_ai(
   p_user_id uuid, p_request_id text, p_feature text, p_model text, p_max_micros bigint,
@@ -69,7 +81,7 @@ begin
              where user_id = p_user_id and request_id = p_request_id) then
     return 'duplicate';
   end if;
-  select coalesce(sum(reserved_micros),0),
+  select coalesce(sum(coalesce(charged_micros, reserved_micros)),0),
          count(*) filter (where feature = p_feature and reserved_at >= (today::timestamp at time zone 'UTC'))
     into personal, daily from public.member_ai_reservations
     where user_id = p_user_id and reserved_at >= (month_key::timestamp at time zone 'UTC');
@@ -78,7 +90,8 @@ begin
     return 'exhausted';
   end if;
   update public.member_ai_month set reserved_micros = used + p_max_micros where month_start = month_key;
-  insert into public.member_ai_reservations values
+  insert into public.member_ai_reservations
+    (user_id, request_id, feature, model, reserved_micros, reserved_at) values
     (p_user_id, p_request_id, p_feature, p_model, p_max_micros, stamp);
   insert into public.ai_usage(user_id, route, created_at) values (p_user_id, 'member-' || p_feature, stamp);
   return 'reserved';
@@ -88,3 +101,50 @@ revoke all on function public.reserve_member_ai(uuid,text,text,text,bigint,integ
   from public, anon, authenticated;
 grant execute on function public.reserve_member_ai(uuid,text,text,text,bigint,integer,bigint,bigint)
   to service_role;
+
+-- Replaces a reservation's worst case with the provider's reported usage. The
+-- difference returns to the month in which it was reserved. A charge above the
+-- reservation is recorded in full and reported, never hidden. Runs once.
+create function public.settle_member_ai(
+  p_user_id uuid, p_request_id text, p_input_tokens bigint, p_output_tokens bigint, p_charged_micros bigint
+) returns text language plpgsql security invoker set search_path = '' as $$
+declare
+  month_key date;
+  held bigint;
+  done timestamptz;
+begin
+  if p_user_id is null or p_request_id is null or coalesce(p_input_tokens,-1) < 0
+     or coalesce(p_output_tokens,-1) < 0 or coalesce(p_charged_micros,-1) < 0 then
+    raise exception 'Invalid settlement input';
+  end if;
+  -- reserved_at never changes, so it is safe to read before taking the locks.
+  -- Lock the month first, in the same order as reserve_member_ai.
+  select date_trunc('month', reserved_at at time zone 'UTC')::date into month_key
+    from public.member_ai_reservations where user_id = p_user_id and request_id = p_request_id;
+  if month_key is null then
+    return 'missing';
+  end if;
+  perform 1 from public.member_ai_month where month_start = month_key for update;
+  if not found then
+    raise exception 'Reservation month missing';
+  end if;
+  select reserved_micros, settled_at into held, done from public.member_ai_reservations
+    where user_id = p_user_id and request_id = p_request_id for update;
+  if held is null then
+    return 'missing';
+  end if;
+  if done is not null then
+    return 'already';
+  end if;
+  update public.member_ai_reservations
+    set settled_at = clock_timestamp(), input_tokens = p_input_tokens,
+        output_tokens = p_output_tokens, charged_micros = p_charged_micros
+    where user_id = p_user_id and request_id = p_request_id;
+  update public.member_ai_month set reserved_micros = reserved_micros - held + p_charged_micros
+    where month_start = month_key;
+  return case when p_charged_micros > held then 'overrun' else 'settled' end;
+end;
+$$;
+revoke all on function public.settle_member_ai(uuid,text,bigint,bigint,bigint)
+  from public, anon, authenticated;
+grant execute on function public.settle_member_ai(uuid,text,bigint,bigint,bigint) to service_role;

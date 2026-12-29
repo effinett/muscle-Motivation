@@ -35,4 +35,24 @@ function reservationService(client) {
     }
   };
 }
-module.exports = { reservationService };
+// Records what the provider reported. Never call it after an unknown outcome:
+// without a trusted usage report the full reservation must stand. A failure
+// here also leaves the full reservation, so the error is always on the safe side.
+function settlementService(client) {
+  const count = value => Number.isSafeInteger(value) && value >= 0;
+  return async function settle({ userId, requestId, inputTokens, outputTokens, chargedMicros } = {}) {
+    if (typeof client?.rpc !== 'function' || typeof userId !== 'string' || typeof requestId !== 'string' ||
+        ![inputTokens, outputTokens, chargedMicros].every(count)) return 'unavailable';
+    try {
+      const result = await client.rpc('settle_member_ai', {
+        p_user_id: userId, p_request_id: requestId, p_input_tokens: inputTokens,
+        p_output_tokens: outputTokens, p_charged_micros: chargedMicros
+      });
+      if (result?.error !== null || !['settled','already','overrun','missing'].includes(result.data)) {
+        return 'unavailable';
+      }
+      return result.data;
+    } catch { return 'unavailable'; }
+  };
+}
+module.exports = { reservationService, settlementService };
