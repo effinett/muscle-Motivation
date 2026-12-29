@@ -69,6 +69,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.bm-site[hidden] { display: none; }
 .bm-site.is-left { left: 0; }
 .bm-site.is-right { right: 0; text-align: right; }
 .bm-site-label, .bm-site-value { color: var(--mm-text-secondary); white-space: nowrap; }

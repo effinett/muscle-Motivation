@@ -23,22 +23,42 @@ test('map: offers exactly the measurements the app saves', () => {
 test('map: every site has muscles to light in both views', () => {
   for (const view of ['front', 'back']) {
     const have = regions(view);
-    for (const s of B.SITES) assert.ok(have.has(s.region), `${view} has ${s.region}`);
+    for (const s of B.sitesIn(view)) assert.ok(have.has(s.region), `${view} has ${s.region}`);
   }
 });
 
 test('map: each muscle belongs to the measurement that covers it', () => {
   const want = {
-    front: { 'front-traps': 'shoulders', 'front-shoulder': 'shoulders', 'side-shoulder': 'shoulders',
+    front: { 'front-traps': 'traps', 'front-shoulder': 'shoulders', 'side-shoulder': 'shoulders',
       'upper-chest': 'chest', chest: 'chest', biceps: 'arm', triceps: 'arm', neck: 'neck' },
-    back: { 'upper-traps': 'shoulders', 'lower-traps': 'shoulders', 'rotator-cuff': 'shoulders',
-      'rear-shoulder': 'shoulders', 'side-shoulder': 'shoulders', lats: 'chest',
+    back: { 'upper-traps': 'traps', 'lower-traps': 'traps', 'rotator-cuff': 'back',
+      'rear-shoulder': 'shoulders', 'side-shoulder': 'shoulders', lats: 'back',
       'triceps-long': 'arm', 'triceps-outer': 'arm', glutes: 'hips', 'lower-back': 'waist' },
   };
   for (const view of ['front', 'back']) {
     const got = Object.fromEntries([...B.figureSVG(view).matchAll(/data-region="([\w-]+)" data-muscle="([\w-]+)"/g)].map((m) => [m[2], m[1]]));
     for (const [muscle, region] of Object.entries(want[view])) assert.strictEqual(got[muscle], region, `${view} ${muscle}`);
   }
+});
+
+test('map: shoulders lights the deltoids and nothing else', () => {
+  for (const view of ['front', 'back']) {
+    const lit = [...B.figureSVG(view).matchAll(/data-region="shoulders" data-muscle="([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepStrictEqual([...new Set(lit)].sort(), [view === 'back' ? 'rear-shoulder' : 'front-shoulder', 'side-shoulder']);
+  }
+});
+
+test('map: chest is offered on the front only, and comes back with it', () => {
+  const keys = (v) => B.sitesIn(v).map((s) => s.key);
+  assert.deepStrictEqual(keys('front'), B.SITES.map((s) => s.key));
+  assert.deepStrictEqual(keys('back'), B.SITES.map((s) => s.key).filter((k) => k !== 'chest_in'));
+  assert.ok(!regions('back').has('chest'), 'nothing on the back is chest');
+  assert.strictEqual(B.siteIn('back', 'chest_in'), 'shoulders_in');
+  assert.strictEqual(B.siteIn('front', 'chest_in'), 'chest_in');
+  assert.strictEqual(B.siteIn('back', 'waist_in'), 'waist_in');
+  assert.strictEqual((B.calloutsSVG('back', 'shoulders_in').match(/<g class="bm-callout/g) || []).length, 6);
+  assert.match(read('body-map.css'), /\.bm-site\[hidden\] \{ display: none; \}/);
+  assert.ok(!/selected: msState\.site|var site = msState\.site/.test(PAGE), 'map, number and chart use the shown site');
 });
 
 test('map: every measured region is marked tappable', () => {
@@ -53,12 +73,12 @@ test('measurements: every saved column is also read back', () => {
 
 test('map: a tapped muscle resolves to its site, and unmeasured parts to nothing', () => {
   for (const s of B.SITES) assert.strictEqual(B.siteForRegion(s.region), s.key);
-  for (const r of ['forearm', 'knee', 'calf', 'foot', '', undefined]) assert.strictEqual(B.siteForRegion(r), null);
+  for (const r of ['traps', 'back', 'forearm', 'knee', 'calf', 'foot', '', undefined]) assert.strictEqual(B.siteForRegion(r), null);
 });
 
 test('map: markers land on the stage, on the side their label is on', () => {
   for (const s of B.SITES) {
-    for (const view of ['front', 'back']) {
+    for (const view of ['front', 'back'].filter((v) => B.sitesIn(v).includes(s))) {
       const a = B.anchor(s, view);
       assert.ok(a.x > 0 && a.x < B.STAGE.width && a.y > 0 && a.y < B.STAGE.height, s.key);
       assert.strictEqual(Math.sign(a.x - B.STAGE.cx), s.side, `${s.key} ${view}`);

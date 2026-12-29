@@ -601,18 +601,22 @@
   window.onBodyFatSaved = bfRefresh;
 
   /* ── Measurements section ────────────────────────────────────────── */
-  // One chosen site drives the body map, the reading and the chart.
+  // One chosen site drives the body map, the reading and the chart. A site the
+  // view does not have (Chest on the back) gives way to one it does, and returns
+  // with its own view.
   var msState = { site: 'waist_in', days: 30, view: 'front' };
   var bodyMap = BodyMap.mount(document.getElementById('bodyMap'), {
     onSelect: function (key) { msState.site = key; msRender(); },
   });
-  wireSegment('mapView', function (v) { msState.view = v; msRenderMap(); });
+  wireSegment('mapView', function (v) { msState.view = v; msRender(); });
   wireSegment('msRange', function (v) { msState.days = +v; msRender(); });
+
+  function msShownSite() { return BodyMap.siteIn(msState.view, msState.site); }
 
   function msRenderMap() {
     var values = {};
     MS_SITES.forEach(function (s) { values[s.key] = msStats(msLogs, s.key).current; });
-    bodyMap.set({ view: msState.view, selected: msState.site, values: values });
+    bodyMap.set({ view: msState.view, selected: msShownSite(), values: values });
   }
 
   function msFmtChange(win) {
@@ -624,9 +628,10 @@
 
   function msRender() {
     msRenderMap();
-    var site = msState.site;
+    var site = msShownSite();
     var siteLabel = MS_SITES.filter(function (s) { return s.key === site; })[0].label;
     var name = siteLabel.toLowerCase();
+    var kind = name.replace(/s$/, '');          // "shoulder measurements"
     var all = msWindow(msLogs, site, 0).rows;
     var latest = all[all.length - 1];
     var win = msWindow(msLogs, site, msState.days);
@@ -645,9 +650,9 @@
     var svg = wlChartSVG(series, { yField: site, gradId: 'msgrad', ariaLabel: siteLabel + ' trend',
       axis: true, width: chartWidth(cw), height: 164, pad: 24, labelSize: 14 });
     // Say what is missing instead of drawing a line from nothing.
-    var hint = !latest ? 'No ' + name + ' measurements yet. Log one to start your trend.'
+    var hint = !latest ? 'No ' + kind + ' measurements yet. Log one to start your trend.'
       : all.length === 1 ? 'Log your ' + name + ' on one more day to see a trend line.'
-      : 'Not enough ' + name + ' entries in the last ' + msState.days + ' days for a trend line. Try a longer range.';
+      : 'Not enough ' + kind + ' entries in the last ' + msState.days + ' days for a trend line. Try a longer range.';
     cw.innerHTML = '<div class="chart-card">' + (svg || '<div class="chart-hint">' + hint + '</div>') + '</div>';
   }
 

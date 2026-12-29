@@ -1186,8 +1186,10 @@ animation survive.
 - **Sites:** `SITES` keys are the `metrics.js` `MS_SITES` columns. Adding a measurement means a column, an
   `MS_SITES` entry and a `SITES` entry; the tests fail if the lists differ. The column must exist in
   production before the code that reads it is merged.
-- **Muscles:** a site lights the muscles its tape goes round. Shoulders covers the deltoids, traps and
-  rotator cuff: traps have no tape measurement of their own. Arm is biceps and triceps only.
+- **Muscles:** a site lights the muscles its name means, not everything the tape crosses. Shoulders is the
+  deltoids only and Arm is biceps and triceps only. Traps, lats and rotator cuff are drawn but not measured.
+- **Views:** a site with no marker for a view is not offered there. Chest is front only. Choosing Back while
+  Chest is selected shows the first site of that view (`siteIn`); Front brings Chest back.
 - **Access:** the callout buttons are the control. The drawing is `aria-hidden`; tapping a muscle is a
   shortcut to the same selection.
 - **Artwork:** `ART` is an owner-approved original drawing. Do not redraw it as part of other work.
