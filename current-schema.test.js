@@ -32,6 +32,22 @@ function createdBy(sql) {
   return out;
 }
 
+// A new column may share its name with a column of another table (a custom exercise's primary_muscle and the
+// catalog's). Then the table it is added to decides: { column: [tables] } for plain ALTER TABLE statements.
+function columnTables(sql) {
+  const out = {};
+  for (const st of strip(sql).matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?([^;]*)/gi)) {
+    for (const c of st[2].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?/gi)) (out[c[1].toLowerCase()] = out[c[1].toLowerCase()] || []).push(st[1].toLowerCase());
+  }
+  return out;
+}
+const tableInSnap = (t) => (new RegExp('create table (?:public\\.)?"?' + t + '"? \\(([\\s\\S]*?)\\n\\);').exec(lowerSnap) || [])[1];
+function inSnapshot(name, tables) {
+  const word = new RegExp('\\b' + name + '\\b');
+  const bodies = (tables || []).map(tableInSnap);
+  return bodies.length && bodies.every(Boolean) ? bodies.some((b) => word.test(b)) : word.test(lowerSnap);
+}
+
 // Names that pending work on open PRs creates (#203 p6_1–p6_3); listed so the rule holds before they land here.
 const OPEN_PR_PENDING = ['prescription', 'start_key', 'workouts_start_key_key', 'start_workout', 'workout_start_key_guard',
   'workouts_start_key_guard', 'workout_prescription_valid', 'workout_prescription_immutable', 'movement_abilities'];
@@ -40,8 +56,9 @@ test('no object created by a pending (unapplied) migration appears in the snapsh
   assert.ok(pendingFiles.length > 0, 'pending folder read');
   const hits = [];
   for (const f of pendingFiles) {
-    for (const name of createdBy(fs.readFileSync(path.join(PENDING, f), 'utf8'))) {
-      if (new RegExp('\\b' + name + '\\b').test(lowerSnap)) hits.push(f + ': ' + name);
+    const sql = fs.readFileSync(path.join(PENDING, f), 'utf8'), tables = columnTables(sql);
+    for (const name of createdBy(sql)) {
+      if (inSnapshot(name, tables[name])) hits.push(f + ': ' + name);
     }
   }
   assert.deepEqual(hits, []);
@@ -55,6 +72,12 @@ test('objects of pending work on open PRs (#203) are absent from the snapshot', 
 test('the extractor really finds created objects (guards the guard)', () => {
   const s = createdBy('ALTER TABLE public.x ADD COLUMN IF NOT EXISTS foo_bar int; CREATE OR REPLACE FUNCTION public.f1(); CREATE TABLE IF NOT EXISTS public.t1(); CREATE POLICY p1 ON x; CREATE TRIGGER tr1; ALTER TABLE x ADD CONSTRAINT c1 CHECK (true); -- CREATE TABLE commented_out');
   assert.deepEqual([...s].sort(), ['c1', 'f1', 'foo_bar', 'p1', 't1', 'tr1']);
+  // By table: a name the table itself has is found, the same name on another table is not, an unknown table is searched everywhere.
+  assert.deepEqual(columnTables('ALTER TABLE public.user_exercises ADD COLUMN a_b text, ADD COLUMN IF NOT EXISTS name text;'), { a_b: ['user_exercises'], name: ['user_exercises'] });
+  assert.equal(inSnapshot('primary_muscle', ['exercises']), true);
+  assert.equal(inSnapshot('primary_muscle', ['user_exercises']), false);
+  assert.equal(inSnapshot('primary_muscle', ['no_such_table']), true);
+  assert.equal(inSnapshot('primary_muscle'), true);
 });
 
 test('every migration the snapshot cites as applied is an applied file, never a pending one', () => {
