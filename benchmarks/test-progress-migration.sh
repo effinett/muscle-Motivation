@@ -1,0 +1,145 @@
+#!/bin/bash
+# Runs the UNMODIFIED pending progress_measurements_and_custom_muscles migration and its recovery on a
+# throwaway local PostgreSQL cluster created here (mktemp; never production, never a shared server), with
+# synthetic accounts. Both tables, their checks and policies come from supabase/schema/current-schema.sql.
+# Exit 1 on any failed check.
+set -u
+REPO=${REPO:-$(cd "$(dirname "$0")/.." && pwd)}
+MIG=$REPO/supabase/pending/progress_measurements_and_custom_muscles.sql
+REC=$REPO/supabase/pending/progress_measurements_and_custom_muscles_recovery.sql
+SCHEMA=$REPO/supabase/schema/current-schema.sql
+BIN=${PGBIN:-$(dirname "$(command -v initdb || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}
+WORK=$(mktemp -d); PORT=${PGPORT_TEST:-55467}
+SUDO=""; [ "$(id -u)" = 0 ] && { chown postgres "$WORK"; SUDO="runuser -u postgres --"; }
+cleanup() { $SUDO "$BIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1; rm -rf "$WORK"; }
+trap cleanup EXIT
+$SUDO "$BIN/initdb" -D "$WORK/data" -A trust -U postgres -E UTF8 --locale=C.UTF-8 >/dev/null || exit 1
+$SUDO "$BIN/pg_ctl" -D "$WORK/data" -o "-k $WORK -p $PORT -c listen_addresses=''" -l "$WORK/log" -w start >/dev/null || exit 1
+P="$BIN/psql -h $WORK -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -Atq"
+FAIL=0; N=0
+pass() { N=$((N+1)); echo "PASS  $1"; }
+fail() { echo "FAIL  $1"; FAIL=1; }
+expect() { [ "$2" = "$3" ] && pass "$1 ($2)" || fail "$1: got '$2', expected '$3'"; }
+run() { $P -f "$1" 2>&1 | grep -E "NOTICE|ERROR" | sed 's/^psql:[^:]*:[0-9]*: //' | head -3; }
+as() { $P -c "begin; set local role authenticated; select set_config('request.jwt.claims','{\"sub\":\"$1\"}',true) is null; $2; ${3:-rollback};" 2>&1 | grep -vE '^(CONTEXT|HINT|DETAIL|LINE [0-9]+|QUERY): |^ +\^?' | tail -1; }
+STATE="select md5(
+     coalesce((select string_agg(row_to_json(m)::text,'|' order by id) from public.measurement_logs m),'')
+  || coalesce((select string_agg(row_to_json(e)::text,'|' order by id) from public.user_exercises e),'')
+  || (select string_agg(table_name||column_name||udt_name||is_nullable||coalesce(column_default,''), ',' order by table_name, column_name) from information_schema.columns where table_schema='public')
+  || (select string_agg(conrelid::regclass::text||conname||pg_get_constraintdef(oid), ',' order by conrelid::regclass::text, conname) from pg_constraint where connamespace='public'::regnamespace)
+  || (select string_agg(polname||coalesce(pg_get_expr(polqual,polrelid),'')||coalesce(pg_get_expr(polwithcheck,polrelid),''), ',' order by polname) from pg_policy)
+  || (select string_agg(relname||coalesce(relacl::text,''), ',' order by relname) from pg_class where relnamespace='public'::regnamespace))"
+OLD="select md5(coalesce((select string_agg(concat_ws('~',id,user_id,logged_on,waist_in,neck_in,shoulders_in,chest_in,hips_in,arm_in,thigh_in,note,created_at,updated_at),'|' order by id) from public.measurement_logs),'')
+  || coalesce((select string_agg(concat_ws('~',id,user_id,name,category,created_at,normalized_name,archived_at,updated_at),'|' order by id) from public.user_exercises),''))"
+refuse() {
+  local before after out; before=$($P -c "$STATE"); out=$(run "$2"); after=$($P -c "$STATE")
+  if echo "$out" | grep -q ERROR && echo "$out" | grep -qF "$3" && [ "$before" = "$after" ]; then pass "$1 refused, nothing changed"
+  else fail "$1: expected an ERROR containing '$3' and no change; got: $out"; fi
+}
+A=11111111-1111-4111-8111-111111111111; B=22222222-2222-4222-8222-222222222222
+
+{
+cat <<SQL
+CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS \$\$ SELECT nullif(current_setting('request.jwt.claims', true)::jsonb->>'sub','')::uuid \$\$;
+GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role;
+SQL
+for t in measurement_logs user_exercises; do
+  sed -n "/^CREATE TABLE public.\"$t\"/,/^);/p" "$SCHEMA"
+  grep "^ALTER TABLE public.\"$t\" " "$SCHEMA"
+  grep -E "^(REVOKE|GRANT) .* ON TABLE public.\"$t\" " "$SCHEMA" | sed 's/MAINTAIN, //'   # MAINTAIN is PostgreSQL 17
+  sed -n "/^CREATE POLICY .* ON public.\"$t\"/,/;\$/p" "$SCHEMA"
+done
+grep -E "^CREATE (UNIQUE )?INDEX (measurement_logs|user_exercises)" "$SCHEMA"
+cat <<SQL
+INSERT INTO auth.users VALUES ('$A'), ('$B');
+INSERT INTO public.measurement_logs (user_id, logged_on, waist_in, arm_in, thigh_in, note) VALUES
+  ('$A','2026-01-05',36.5,14.25,23.5,'morning'), ('$A','2026-06-05',35,14.6,null,null), ('$B','2026-06-05',30,null,21,null);
+INSERT INTO public.measurement_logs (user_id, logged_on, shoulders_in) VALUES ('$A','2026-07-01',50.5);
+INSERT INTO public.user_exercises (user_id, name, archived_at) VALUES ('$A','Landmine Twist',null), ('$A','Old Thing',now()), ('$B','Sled Push',null);
+SQL
+} > "$WORK/base.sql"
+$P -f "$WORK/base.sql" >/dev/null || { echo "FAIL  base schema"; exit 1; }
+O0=$($P -c "$OLD"); S0=$($P -c "$STATE")
+
+echo "== files"; sha256sum "$MIG" "$REC" | sed "s|$REPO/||"
+$P -c "alter table public.measurement_logs add column calf_in numeric" >/dev/null
+refuse "S1 a partly changed database" "$MIG" "partial state"
+$P -c "alter table public.measurement_logs drop column calf_in" >/dev/null
+$P -c "alter table public.measurement_logs rename constraint measurement_logs_any_site_check to gone" >/dev/null
+refuse "S1 a database without the shoulders change" "$MIG" "must be applied first"
+$P -c "alter table public.measurement_logs rename constraint gone to measurement_logs_any_site_check" >/dev/null
+expect "S1 back to the starting state" "$($P -c "$STATE")" "$S0"
+
+out=$(run "$MIG"); echo "$out" | grep -q "applied" && ! echo "$out" | grep -q ERROR && pass "S2 applies" || fail "S2: $out"
+expect "S2 every old value is byte for byte the same" "$($P -c "$OLD")" "$O0"
+expect "S2 no history was given a side, a forearm or a calf" "$($P -c "select count(*) from public.measurement_logs where coalesce(forearm_in,calf_in,arm_left_in,arm_right_in,forearm_left_in,forearm_right_in,thigh_left_in,thigh_right_in,calf_left_in,calf_right_in) is not null")" 0
+expect "S2 every custom exercise stays unclassified" "$($P -c "select count(*) from public.user_exercises where muscle_kind is null and primary_muscle is null and secondary_muscles='{}'")" 3
+S1=$($P -c "$STATE"); out=$(run "$MIG")
+echo "$out" | grep -q "already applied" && [ "$($P -c "$STATE")" = "$S1" ] && pass "S3 a second run changes nothing" || fail "S3: $out"
+$P -c "alter table public.measurement_logs drop constraint measurement_logs_calf_in_check" >/dev/null
+refuse "S3 a missing check" "$MIG" "partial state"
+$P -c "alter table public.measurement_logs add constraint measurement_logs_calf_in_check check (calf_in is null or (calf_in > 0 and calf_in < 200))" >/dev/null
+
+echo "== measurements"
+for c in forearm_in calf_in arm_left_in arm_right_in forearm_left_in forearm_right_in thigh_left_in thigh_right_in calf_left_in calf_right_in; do
+  expect "S4 $c alone is a valid entry" "$(as $A "insert into public.measurement_logs (user_id,logged_on,$c) values ('$A','2026-08-01',12.5) returning $c")" 12.5
+  for v in 0 -1 200; do as $A "insert into public.measurement_logs (user_id,logged_on,$c) values ('$A','2026-08-01',$v)" | grep -q "measurement_logs_${c}_check" && pass "S4 $c = $v refused" || fail "S4 $c = $v accepted"; done
+done
+as $A "insert into public.measurement_logs (user_id,logged_on,note) values ('$A','2026-08-01','x')" | grep -q has_value_check && pass "S4 an entry with no number refused" || fail "S4 empty entry accepted"
+as $A "update public.measurement_logs set shoulders_in = null where logged_on='2026-07-01' and user_id='$A'" | grep -q has_value_check && pass "S4 clearing the last number refused" || fail "S4 last number cleared"
+expect "S4 centimetres survive the round trip (38.1 cm)" "$(as $A "insert into public.measurement_logs (user_id,logged_on,calf_in) values ('$A','2026-08-01',15) returning round(calf_in*2.54,1)")" 38.1
+
+# The app that is live today: an upsert that names only the seven old sites.
+$P -c "insert into public.measurement_logs (user_id,logged_on,arm_in,arm_left_in,arm_right_in) values ('$A','2026-08-02',15,14.9,15.2)" >/dev/null
+expect "S5 today's app keeps the sides it does not know" "$(as $A "insert into public.measurement_logs (user_id,logged_on,note,updated_at,waist_in,neck_in,shoulders_in,chest_in,hips_in,arm_in,thigh_in) values ('$A','2026-08-02',null,now(),34,null,null,null,null,null,null)
+  on conflict (user_id,logged_on) do update set note=excluded.note,updated_at=excluded.updated_at,waist_in=excluded.waist_in,neck_in=excluded.neck_in,shoulders_in=excluded.shoulders_in,chest_in=excluded.chest_in,hips_in=excluded.hips_in,arm_in=excluded.arm_in,thigh_in=excluded.thigh_in returning concat_ws(',',waist_in,arm_left_in,arm_right_in)")" "34,14.9,15.2"
+expect "S5 the new app writes one site and leaves the rest" "$(as $A "insert into public.measurement_logs (user_id,logged_on,calf_left_in) values ('$A','2026-08-02',15.1) on conflict (user_id,logged_on) do update set calf_left_in=excluded.calf_left_in returning concat_ws(',',arm_in,arm_left_in,arm_right_in,calf_left_in)")" "15,14.9,15.2,15.1"
+expect "S5 another account's entries stay hidden" "$(as $B "select count(*) from public.measurement_logs where user_id='$A'")" 0
+expect "S5 and cannot be changed" "$(as $B "with u as (update public.measurement_logs set calf_in=1 where user_id='$A' returning 1) select count(*) from u")" 0
+
+echo "== custom exercises"
+E=$($P -c "select id from public.user_exercises where name='Landmine Twist'")
+set_ex() { as $A "update public.user_exercises set muscle_kind=$1, primary_muscle=$2, secondary_muscles=$3 where id='$E' returning coalesce(muscle_kind,'none')"; }
+while IFS='|' read -r label k p s want; do
+  r=$(set_ex "$k" "$p" "$s"); if [ "$want" = no ]; then echo "$r" | grep -qE "muscles_check|not-null" && pass "S6 refused: $label" || fail "S6 accepted: $label → $r"; else expect "S6 $label" "$r" "$want"; fi
+done <<'CASES'
+one primary|'muscle'|'Chest'|'{}'|muscle
+primary and secondary|'muscle'|'Quads'|'{Glutes,Core}'|muscle
+full body, no list|'full_body'|null|'{}'|full_body
+full body with muscles worked|'full_body'|null|'{Quads,Shoulders}'|full_body
+mobility|'mobility'|null|'{}'|mobility
+cardio|'cardio'|null|'{}'|cardio
+none of the twelve|'other'|null|'{}'|other
+back to not chosen|null|null|'{}'|none
+muscle without a primary|'muscle'|null|'{}'|no
+the primary listed again as secondary|'muscle'|'Chest'|'{Chest}'|no
+an unknown muscle|'muscle'|'Pecs'|'{}'|no
+an unknown secondary|'muscle'|'Chest'|'{Pecs}'|no
+a lower-case muscle|'muscle'|'chest'|'{}'|no
+full body with a primary|'full_body'|'Chest'|'{}'|no
+cardio with a muscle|'cardio'|null|'{Calves}'|no
+a muscle with no kind|null|'Chest'|'{}'|no
+an unknown kind|'legs'|null|'{}'|no
+an empty element|'full_body'|null|'{NULL}'|no
+a missing list|'mobility'|null|null|no
+CASES
+expect "S6 today's app still creates a custom exercise" "$(as $A "insert into public.user_exercises (user_id,name) values ('$A','Tyre Flip') returning coalesce(muscle_kind,'none')||cardinality(secondary_muscles)")" none0
+expect "S6 another account cannot classify it" "$(as $B "with u as (update public.user_exercises set muscle_kind='cardio' where id='$E' returning 1) select count(*) from u")" 0
+
+echo "== recovery"
+refuse "S7 recovery while a new value exists" "$REC" "1 measurement entries"
+$P -c "delete from public.measurement_logs where logged_on='2026-08-02'; update public.user_exercises set muscle_kind='cardio' where id='$E'" >/dev/null
+refuse "S7 recovery while an exercise is classified" "$REC" "1 custom exercises"
+$P -c "update public.user_exercises set muscle_kind=null where id='$E'" >/dev/null
+out=$(run "$REC"); echo "$out" | grep -q "removed" && ! echo "$out" | grep -q ERROR && pass "S7 recovery removes it" || fail "S7: $out"
+expect "S7 exactly the starting state again" "$($P -c "$STATE")" "$S0"
+out=$(run "$REC"); echo "$out" | grep -q "already absent" && pass "S7 recovery twice is harmless" || fail "S7 twice: $out"
+out=$(run "$MIG"); echo "$out" | grep -q "applied" && pass "S7 and it can be applied again" || fail "S7 reapply: $out"
+
+echo "== a large table"
+$P -c "insert into public.measurement_logs (user_id,logged_on,waist_in) select '$B', date '1900-01-01'+g, 30 from generate_series(1,40000) g" >/dev/null
+run "$REC" >/dev/null; T0=$(date +%s%N); run "$MIG" >/dev/null; MS=$(( ($(date +%s%N)-T0)/1000000 ))
+[ $MS -lt 3000 ] && pass "S8 40,000 entries migrate in $MS ms" || fail "S8 took $MS ms"
+[ $FAIL = 0 ] && echo "ALL $N CHECKS PASS" || echo "FAILED"; exit $FAIL

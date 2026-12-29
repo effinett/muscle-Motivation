@@ -30,6 +30,15 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 `_recovery.sql` reports recovery status. Re-running the repair preserves subsequent passwords
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
+- `pending/progress_measurements_and_custom_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). One additive
+  change for the Progress body map. `measurement_logs` gets ten empty inch columns (forearm, calf, and an optional left and right for
+  upper arms, forearms, thighs and calves) with the same 0–200 check as the other sites; `measurement_logs_any_site_check` becomes
+  `measurement_logs_has_value_check`, which counts them. `arm_in` and `thigh_in` keep meaning "side not recorded" and nothing is copied
+  into a side. `user_exercises` gets `muscle_kind`, `primary_muscle` and `secondary_muscles` (check `user_exercises_muscles_check`);
+  existing custom exercises stay unclassified. No row, policy or grant changes. FRESH, REPLAY and abort on a partial state. Recovery
+  refuses once any new column holds a value. **Deploy order:** the app reads either schema, and the app that is live today keeps
+  working after it, so apply it first and deploy second. Proven on disposable PostgreSQL 16 by
+  `benchmarks/test-progress-migration.sh` (84 checks; rerun on 17 before approval). Owner approval for this file on its own.
 - `pending/measurement_logs_shoulders_recovery.sql` — the recovery for `20261229000851` (below). Removes the
   shoulders column only while nobody has saved a shoulder measurement; refuses otherwise. Deploy an app version that
   does not read the column first. Owner approval only; never run automatically.
