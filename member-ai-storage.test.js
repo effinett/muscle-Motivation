@@ -5,7 +5,7 @@ const sql = require('node:fs').readFileSync('supabase/pending/member_ai_budget_a
   .replace(/--.*/g, '').replace(/\s+/g,' ').toLowerCase();
 
 test('private AI tables have RLS and no browser grants', () => {
-  for (const table of ['member_ai_month','member_ai_reservations','member_coach_turns']) {
+  for (const table of ['member_ai_pilot','member_ai_month','member_ai_reservations','member_coach_turns']) {
     assert.ok(sql.includes('alter table public.' + table + ' enable row level security'));
     assert.ok(sql.split(';').some(stmt => stmt.includes('revoke all on ') &&
       stmt.includes('public.' + table) && stmt.includes('from public, anon, authenticated, service_role')));
@@ -23,8 +23,8 @@ test('history binds both owner and feature to the original coach reservation', (
 
 test('reservation locks shared month before counting and recording, including replays', () => {
   let cursor = -1;
-  for (const step of ['for update;', "return 'duplicate'", 'sum(coalesce(charged_micros, reserved_micros))', 'daily >= p_daily_requests',
-    'personal + p_max_micros > p_member_monthly_micros', 'used > p_monthly_micros - p_max_micros',
+  for (const step of ['for update;', "return 'duplicate'", "return 'not_invited'", 'sum(coalesce(charged_micros, reserved_micros))', 'daily >= p_daily_requests',
+    'personal + p_max_micros > p_member_monthly_micros', 'used + quick_logs > p_monthly_micros - p_max_micros',
     "return 'exhausted'", 'update public.member_ai_month', 'insert into public.member_ai_reservations',
     'insert into public.ai_usage', "return 'reserved'"]) {
     const next = sql.indexOf(step);
@@ -35,9 +35,9 @@ test('reservation locks shared month before counting and recording, including re
 
 const { reservationService } = require('./api/_member-ai-reservation');
 const fixture = { userId:'00000000-0000-4000-8000-000000000001', requestId:'sample-request-0001',
-  feature:'photo', model:'fixture', maxMicros:7, dailyRequests:5, memberMonthlyMicros:50, monthlyMicros:500 };
+  feature:'photo', model:'fixture', maxMicros:7, dailyRequests:5, memberMonthlyMicros:50, monthlyMicros:500, quickLogMicros:3 };
 
-test('dispatches only the eight SQL parameters for both features', async () => {
+test('dispatches only the nine SQL parameters for both features', async () => {
   const signature = sql.split('create function public.reserve_member_ai(')[1].split(') returns')[0];
   const names = signature.split(',').map(s=>s.trim().split(' ')[0]);
   for (const feature of ['photo','coach']) {
@@ -52,7 +52,7 @@ test('dispatches only the eight SQL parameters for both features', async () => {
     assert.equal(name,'reserve_member_ai');
     assert.deepEqual(Object.keys(params),names);
     assert.deepEqual(params,{p_user_id:fixture.userId,p_request_id:fixture.requestId,p_feature:feature,
-      p_model:'fixture',p_max_micros:7,p_daily_requests:5,p_member_monthly_micros:50,p_monthly_micros:500});
+      p_model:'fixture',p_max_micros:7,p_daily_requests:5,p_member_monthly_micros:50,p_monthly_micros:500,p_quick_log_micros:3});
   }
 });
 
@@ -61,7 +61,7 @@ test('refuses missing identity, invalid limits and unsupported feature before RP
   const reserve=reservationService({rpc:async()=>{calls++;}});
   for (const patch of [{userId:'other'},{requestId:'x'},{feature:'text'},{model:' '},{model:'x'.repeat(129)},
     {maxMicros:51},{monthlyMicros:6},{memberMonthlyMicros:NaN},{maxMicros:1.5},{dailyRequests:2147483648},
-    {monthlyMicros:Number.MAX_SAFE_INTEGER+1},{dailyRequests:0}]) {
+    {monthlyMicros:Number.MAX_SAFE_INTEGER+1},{dailyRequests:0},{quickLogMicros:0},{quickLogMicros:undefined}]) {
     assert.equal(await reserve({...fixture,...patch}),'unavailable');
   }
   assert.equal(calls,0);
@@ -80,7 +80,7 @@ test('never retries ambiguous outcomes or treats malformed success as approval',
     assert.equal(await reserve(fixture),'unavailable');
     assert.equal(calls,1);
   }
-  for (const data of ['exhausted','duplicate']) {
+  for (const data of ['exhausted','duplicate','not_invited']) {
     assert.equal(await reservationService({rpc:async()=>({data,error:null})})(fixture),data);
   }
 });

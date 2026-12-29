@@ -50,17 +50,21 @@ test('the provider sees the cleaned photo and fixed instructions, and nothing ab
 });
 test('model output is reduced to food names and portions, and refused as a whole when malformed', () => {
   const { review } = photoAdapter({});
-  const egg = { query: 'egg', quantity: 2, unit: null };
-  assert.deepEqual(review(answer({ items: [{ ...egg, calories: 999, grams: 500, brand: 'x' }] })), { items: [egg] });
-  assert.deepEqual(review(answer({ items: [] })), { items: [] });
+  const egg = { query: 'egg', quantity: 2, unit: null, unsure: false, mixed: false };
+  assert.deepEqual(review(answer({ photo: 'clear', items: [{ ...egg, calories: 999, grams: 500, brand: 'x' }] })), { photo: 'clear', items: [egg] });
+  for (const photo of ['no_food', 'unclear']) assert.deepEqual(review(answer({ photo, items: [] })), { photo, items: [] });
+  assert.equal(review(answer({ photo: 'clear', items: [{ ...egg, quantity: null }] })).items[0].quantity, null);
+  // Doubt has to be stated. A missing or contradictory field is never read as certainty.
+  for (const bad of [{ items: [egg] }, { photo: 'fine', items: [egg] }, { photo: 'no_food', items: [egg] }, { photo: 'clear', items: [] },
+    { photo: 'clear', items: [{ ...egg, unsure: undefined }] }, { photo: 'clear', items: [{ ...egg, mixed: 'no' }] }]) assert.throws(() => review(answer(bad)));
   for (const items of [null, [{ ...egg, quantity: -1 }], [egg, { ...egg, query: '<b>' }], Array(11).fill(egg), [{ ...egg, unit: 'grams' }]]) {
-    assert.throws(() => review(answer({ items })));
+    assert.throws(() => review(answer({ photo: 'clear', items })));
   }
-  assert.throws(() => review({ ...answer({ items: [egg] }), stop_reason: 'refusal' }));
+  assert.throws(() => review({ ...answer({ photo: 'clear', items: [egg] }), stop_reason: 'refusal' }));
 });
 test('the schema and the shared review accept the same units and forbid nutrients', () => {
   const fields = SCHEMA.properties.items.items;
-  assert.deepEqual(Object.keys(fields.properties), ['query', 'quantity', 'unit']);
+  assert.deepEqual(Object.keys(fields.properties), ['query', 'quantity', 'unit', 'unsure', 'mixed']);
   assert.equal(fields.additionalProperties, false);
   for (const unit of UNITS) assert.equal(requests({ items: [{ query: 'rice', quantity: 1, unit }] })[0].unit, unit);
 });

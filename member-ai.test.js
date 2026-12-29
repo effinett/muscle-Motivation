@@ -6,13 +6,14 @@ const request = { feature: 'photo', authorization: 'Bearer synthetic', requestId
 const reserved = { model: 'fixture', dailyRequests: 3, maxMicros: 10 };
 const limit = { ...reserved, enabled: true, maxOutputTokens: 100, timeoutMs: 1000,
   rates: { input: 1, output: 10, checkedAt: '2026-12-29' } };
-const policy = { enabled: true, monthlyMicros: 30, memberMonthlyMicros: 20, features: { photo: limit, coach: limit } };
+const policy = { enabled: true, monthlyMicros: 30, memberMonthlyMicros: 20, quickLogMicros: 2, features: { photo: limit, coach: limit } };
 const membership = { user_id: 'member', product: 'ai_membership', status: 'active' };
 function fixture() {
   const calls = [];
   const services = {
     verifyBearer: async token => token === 'synthetic' ? { id: 'member' } : null,
     purchasesFor: async uid => uid === 'member' ? [membership] : [],
+    invited: async uid => uid === 'member',
     reserveOnce: async args => { calls.push(args); return 'reserved'; }
   };
   return { calls, services };
@@ -23,7 +24,7 @@ test('both features bind identity, model and cost to server data', async () => {
     const result = await authorize({ ...request, feature, userId: 'other', model: 'bogus', maxMicros: 1 }, policy, services);
     assert.equal(result.status, 200);
     assert.deepEqual(calls, [{ userId:'member', feature, requestId:request.requestId, ...reserved,
-      monthlyMicros:30, memberMonthlyMicros:20 }]);
+      monthlyMicros:30, memberMonthlyMicros:20, quickLogMicros:2 }]);
   }
 });
 test('invalid identity, missing limits and invalid model cannot reserve', async () => {
@@ -34,7 +35,7 @@ test('invalid identity, missing limits and invalid model cannot reserve', async 
   const off = patch => ({ ...policy, features:{ photo:{ ...limit, ...patch } } });
   for (const invalid of [null, {}, { ...policy, enabled:false }, { ...policy, enabled:'true' }, off({ enabled:false }),
     off({ enabled:undefined }), off({ rates:null }), off({ rates:{ ...limit.rates, checkedAt:'' } }),
-    off({ rates:{ ...limit.rates, output:0 } }), off({ maxOutputTokens:null }), off({ timeoutMs:0 }), off({ timeoutMs:60001 }), { ...policy, monthlyMicros: Infinity }, { ...policy, memberMonthlyMicros: 9 },
+    off({ rates:{ ...limit.rates, output:0 } }), off({ maxOutputTokens:null }), off({ timeoutMs:0 }), off({ timeoutMs:60001 }), { ...policy, monthlyMicros: Infinity }, { ...policy, memberMonthlyMicros: 9 }, { ...policy, quickLogMicros: null },
     { ...policy, features:{ photo:{ ...limit, model:'' } } }]) {
     assert.equal((await authorize(request,invalid,services)).status,503);
   }
@@ -51,9 +52,17 @@ test('standalone, canceled, refunded, absent or foreign purchases do not qualify
   services.purchasesFor = async () => [{ ...membership, status:'past_due' }];
   assert.equal((await authorize(request,policy,services)).status,200);
 });
+test('a member who is not invited, or cannot be checked, never reserves or loads records', async () => {
+  for (const [invited, status] of [[async () => false, 403], [async () => 'yes', 403], [async () => { throw Error('down'); }, 503], [undefined, 503]]) {
+    const { services, calls } = fixture();
+    services.invited = invited;
+    assert.deepEqual(await authorize(request,policy,services),{ status });
+    assert.deepEqual(calls,[]);
+  }
+});
 test('reservation errors and duplicate requests fail closed without leaking provider details', async () => {
   const { services } = fixture();
-  for (const [value, status] of [['duplicate',409],['exhausted',429],[true,503],[undefined,503]]) {
+  for (const [value, status] of [['duplicate',409],['not_invited',403],['exhausted',429],[true,503],[undefined,503]]) {
     services.reserveOnce = async () => value;
     assert.deepEqual(await authorize(request,policy,services),{ status });
   }
@@ -242,4 +251,14 @@ test('only a normally completed response is read, and usage is never guessed', (
   for (const usage of [undefined,{},{input_tokens:5},{input_tokens:'5',output_tokens:2},{input_tokens:-5,output_tokens:2}]) {
     assert.equal(usageOf({usage}),null);
   }
+});
+test('the proposed pilot settings are a record only: nothing reads them and the live policy stays empty', () => {
+  const { PROPOSED_PILOT, MINIMUM_AGE } = require('./api/_member-ai-policy');
+  assert.deepEqual(PROPOSED_PILOT, { members: 10, minimumAge: 18, monthlyMicros: 25000000, daily: { coach: 10, photo: 3 }, quickLogDaily: 30 });
+  assert.equal(PROPOSED_PILOT.minimumAge, MINIMUM_AGE);
+  assert.throws(() => { PROPOSED_PILOT.daily.coach = 99; }, TypeError);
+  assert.equal(POLICY.enabled, false);
+  assert.equal(POLICY.quickLogMicros, null);
+  const fs = require('node:fs');
+  for (const f of fs.readdirSync('api')) if (f !== '_member-ai-policy.js') assert.doesNotMatch(fs.readFileSync('api/' + f, 'utf8'), /PROPOSED_PILOT/, f);
 });

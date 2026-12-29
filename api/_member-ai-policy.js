@@ -11,6 +11,7 @@ const POLICY = Object.freeze({
   enabled: false,
   monthlyMicros: null,        // hard ceiling across every member and both features
   memberMonthlyMicros: null,  // hard ceiling for one member across both features
+  quickLogMicros: null,       // worst-case price of one typed Quick Log, counted toward monthlyMicros
   features: Object.freeze({
     photo: Object.freeze({ enabled: false, model: null, maxMicros: null, dailyRequests: null,
       maxOutputTokens: null, timeoutMs: null, effort: null, rates: null }),
@@ -18,6 +19,26 @@ const POLICY = Object.freeze({
       maxOutputTokens: null, timeoutMs: null, effort: null, rates: null })
   })
 });
+
+// Reviewed starting point for a pilot (owner, 2026-12-29). NOT an approval: no
+// request reads it, the model and price are still open, and POLICY stays off.
+// Simulations and the cost estimate use it. Tests: member-ai.test.js.
+const PROPOSED_PILOT = Object.freeze({
+  members: 10, minimumAge: 18, monthlyMicros: 25000000,
+  daily: Object.freeze({ coach: 10, photo: 3 }),
+  // Typed Quick Log keeps its own allowance and is never blocked. Each use this
+  // month counts against the ceiling at a fixed worst-case price.
+  quickLogDaily: 30
+});
+
+// Both features are for adults. An unknown age is treated as not allowed.
+const MINIMUM_AGE = 18;
+function ageBlock(age) {
+  if (Number.isFinite(age) && age >= MINIMUM_AGE) return null;
+  return { kind: 'referral', topic: 'age', answer: Number.isFinite(age)
+    ? 'This feature is for adults. You can keep using workouts and logging. Plan food and training changes with a parent or guardian and a doctor.'
+    : 'Add your age in Profile to use this feature. It is for adults only.' };
+}
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const RATE_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,4 +70,4 @@ function chargeMicros(usage, rates) {
   return Number.isSafeInteger(micros) ? micros : null;
 }
 
-module.exports = { POLICY, OVERHEAD_TOKENS, worstCaseMicros, chargeMicros, validRates };
+module.exports = { POLICY, PROPOSED_PILOT, MINIMUM_AGE, ageBlock, OVERHEAD_TOKENS, worstCaseMicros, chargeMicros, validRates };

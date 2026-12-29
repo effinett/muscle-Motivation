@@ -322,6 +322,8 @@
       background: var(--surface-2); border: 1px solid var(--border-2);
       border-radius: 10px; padding: 9px 12px;
     }
+    /* Quick Log cards stack, so their rows fill the card. Saved-meal rows stay centred. */
+    .sm-item.ai-item { align-items: stretch; }
     .sm-item-main { flex: 1 1 auto; min-width: 0; }
     .sm-item-name { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sm-item-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -733,7 +735,6 @@
     #photoLog .log-action:focus-visible, #aiSheet.is-photo button:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
     /* Photo reviews need more correcting than typed ones: bigger targets and text.
        Typed Quick Log shares this sheet and keeps its own look. */
-    #aiSheet.is-photo .ai-item { align-items: stretch; }
     #aiSheet.is-photo .ai-item-top { align-items: center; }
     #aiSheet.is-photo .ai-item-x, #aiSheet.is-photo .modal-close, #aiSheet.is-photo .ai-mini-step { min-width: 44px; min-height: 44px; }
     #aiSheet.is-photo .ai-item-x { margin: -6px -8px -6px 0; }
@@ -1456,11 +1457,11 @@
     try {
       var rows = await FoodPhoto.review(draft.jpeg, photoAnalyzer, nuAiResolveMealItems, draft.controller.signal);
       if (photoDraft !== draft || draft.uid !== currentUserId || draft.date !== currentDate) return;
-      if (!rows || !rows.length) { showToast('No foods identified. Try describing your meal instead.'); return; }
+      if (!rows || !rows.length) { showToast(rows && rows.unclear ? 'That photo is not clear enough. Try better light, or type your meal.' : 'No foods identified. Try describing your meal instead.'); return; }
       photoReview = { uid: draft.uid, date: draft.date };
       aiItems = rows;
       document.getElementById('aiSheetSrc').textContent =
-        'Photo estimates · Check portions and totals. Resolve or remove every unmatched food before saving.';
+        'Photo estimates · Check portions and totals. Settle or remove every open food before saving.';
       document.getElementById('aiSheetMeal').value = suggestMeal();
       renderAiSheet();
       MMSheet.open(document.getElementById('aiSheet'), { onClose: function () { aiItems = []; photoReview = null; } });
@@ -1624,9 +1625,18 @@
           ? '<div class="ai-item-warn">⚠ “' + nuEsc(it.parsed.text || (it.parsed.quantity + ' ' + it.parsed.unit)) +
             '” didn’t match a ' + nuEsc(it.parsed.unit) + ' size — logged as ' +
             nuEsc(it.serving_description || '1 serving') + '. Adjust below if needed.</div>'
+          : it.photo && it.photo.size
+          ? '<div class="ai-item-warn">The photo does not show how much. Counted as ' +
+            nuEsc(it.serving_description || '1 serving') + '. Adjust below.</div>'
           : it.sizeUnknown
           ? '<div class="ai-item-warn">No standard size found for “' + nuEsc(it.parsed.query) +
             '”. Counted as 100 g each. Adjust below.</div>'
+          : '') +
+        (it.photo && it.photo.mixed ? '<div class="ai-item-warn">Mixed dishes can hide oil, sauce or fillings. Add anything the photo cannot show.</div>' : '') +
+        (it.settle && it.settle.length
+          ? (it.settle.indexOf('food') !== -1 ? '<div class="ai-item-warn">The photo is not clear. Is this “' + nuEsc(it.parsed.query) + '”?</div>' : '') +
+            '<button type="button" class="ai-choice" onclick="aiPhotoSettle(' + i + ')"><span class="ai-choice-name">' +
+            (it.settle.indexOf('food') !== -1 ? 'Yes, food and size are right' : 'This size is right') + '</span></button>'
           : '') +
         '<div class="ai-item-bottom">' +
           '<div class="ai-item-meta">' +
@@ -1645,12 +1655,20 @@
     var matched = aiItems.filter(function (it) {
       return !it.unmatched && !it.needsChoice && !it.needsClarification;
     });
+    var open = !!photoReview && !matched.every(FoodPhoto.settled);
     var tot = nuAiTotals(aiItems);
     document.getElementById('aiSheetTotals').textContent =
       (photoReview ? 'Estimated · ' : '') + matched.length + (matched.length === 1 ? ' food · ' : ' foods · ') +
       nuRound(tot.calories) + ' kcal · ' + nuRound(tot.protein) + ' g protein';
     document.getElementById('aiSheetAddBtn').disabled = aiSaving || !matched.length ||
-      (!!photoReview && matched.length !== aiItems.length);
+      open || (!!photoReview && matched.length !== aiItems.length);
+  }
+
+  // The member confirms what the photo could not show.
+  function aiPhotoSettle(i) {
+    if (!aiItems[i] || !photoReview) return;
+    aiItems[i].settle = [];
+    renderAiSheet();
   }
 
   // Ambiguous item: the user tapped one of the candidates → full resolve.
@@ -1668,6 +1686,7 @@
       var position = aiItems.indexOf(it);
       if (position === -1) return;
       aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved, true);
       renderAiSheet();
     } catch (e) {
       it._choiceBusy = false;
@@ -1691,6 +1710,7 @@
       var position = aiItems.indexOf(it);
       if (position === -1) return;
       aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved);
     } catch (e) {
       if (aiItems.indexOf(it) === -1) return;
       console.error('aiClarify error:', e);
@@ -1714,6 +1734,7 @@
       var position = aiItems.indexOf(it);
       if (position === -1) return;
       aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved, true);
     } catch (e) {
       if (aiItems.indexOf(it) === -1) return;
       console.error('aiClarifyText error:', e);
@@ -1728,7 +1749,7 @@
   function aiClarChooser(i) {
     var it = aiItems[i];
     if (!it || !it.needsClarification || it._clarBusy) return;
-    aiItems[i] = { parsed: it.parsed, needsChoice: true, choices: it.choices || [] };
+    aiItems[i] = { parsed: it.parsed, needsChoice: true, choices: it.choices || [], photo: it.photo };
     renderAiSheet();
   }
 
@@ -1741,6 +1762,7 @@
     var cur = +it.servings || 1;
     var step = (d < 0 ? cur <= 1 : cur < 1) ? 0.25 : 1;
     it.servings = Math.max(0.25, Math.round((cur + d * step) * 100) / 100);
+    if (it.settle) it.settle = it.settle.filter(function (what) { return what !== 'size'; });
     renderAiSheet();
   }
 
@@ -1770,7 +1792,7 @@
   async function confirmAiAdd() {
     if (aiSaving) return;
     var matched = aiItems.filter(function (it) { return !it.unmatched && !it.needsChoice && !it.needsClarification; });
-    if (!matched.length || (photoReview && (matched.length !== aiItems.length ||
+    if (!matched.length || (photoReview && (matched.length !== aiItems.length || !matched.every(FoodPhoto.settled) ||
         photoReview.uid !== currentUserId || photoReview.date !== currentDate))) return;
     aiSaving = true;
     var isPhoto = !!photoReview;

@@ -21,11 +21,19 @@ async function verifyMember(authorization, services) {
   } catch { return { status: 503 }; }
 }
 
+// The paid features are invite-only. Checked before any member record is read, and
+// again inside the reservation transaction. The table limits the number of places.
+async function verifyInvited(authorization, services) {
+  const member = await verifyMember(authorization, services);
+  if (member.status !== 200) return member;
+  try { return await services.invited(member.user.id) === true ? member : { status: 403 }; } catch { return { status: 503 }; }
+}
+
 // Fails closed on any missing switch, model, price, budget or limit.
 function limitFor(feature, policy) {
   const limit = policy?.features?.[feature];
   const ok = policy?.enabled === true && limit?.enabled === true &&
-    positive(policy.monthlyMicros) && positive(policy.memberMonthlyMicros) &&
+    positive(policy.monthlyMicros) && positive(policy.memberMonthlyMicros) && positive(policy.quickLogMicros) &&
     positive(limit.maxMicros) && positive(limit.dailyRequests) && positive(limit.maxOutputTokens) &&
     positive(limit.timeoutMs) && limit.timeoutMs <= MAX_TIMEOUT_MS && validRates(limit.rates) &&
     typeof limit.model === 'string' && !!limit.model.trim() &&
@@ -51,9 +59,11 @@ async function reserve({ feature, requestId }, userId, limit, policy, services) 
     const result = await services.reserveOnce({
       userId, feature, requestId, model: limit.model,
       maxMicros: limit.maxMicros, dailyRequests: limit.dailyRequests,
-      memberMonthlyMicros: policy.memberMonthlyMicros, monthlyMicros: policy.monthlyMicros
+      memberMonthlyMicros: policy.memberMonthlyMicros, monthlyMicros: policy.monthlyMicros,
+      quickLogMicros: policy.quickLogMicros
     });
     if (result === 'exhausted') return { status: 429 };
+    if (result === 'not_invited') return { status: 403 };
     if (result === 'duplicate') return { status: 409 };
     if (result !== 'reserved') return { status: 503 };
     return { status: 200, userId, model: limit.model, requestId };
@@ -65,7 +75,7 @@ async function reserve({ feature, requestId }, userId, limit, policy, services) 
 async function authorize(request, policy, services) {
   const { status, limit } = screen(request, policy);
   if (!limit) return { status };
-  const member = await verifyMember(request.authorization, services);
+  const member = await verifyInvited(request.authorization, services);
   if (member.status !== 200) return member;
   return reserve(request, member.user.id, limit, policy, services);
 }
@@ -96,7 +106,7 @@ async function runMemberAI(request, policy, services, input) {
   try { prepared = adapter.prepare(input); } catch { return { status: 400 }; }
   if (prepared == null || typeof prepared.then === 'function') return { status: 400 };
 
-  const member = await verifyMember(request.authorization, services);
+  const member = await verifyInvited(request.authorization, services);
   if (member.status !== 200) return member;
 
   let ready = { payload: prepared };

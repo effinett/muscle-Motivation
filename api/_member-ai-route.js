@@ -11,20 +11,21 @@ const { reservationService, settlementService } = require('./_member-ai-reservat
 const { providerCall } = require('./_member-ai-provider');
 const { photoAdapter } = require('./_photo-parse');
 const { coachAdapter } = require('./_coach');
-const { coachReader } = require('./_coach-data');
+const { FAILED } = require('./_coach-guard');
+const { coachReader, ageReader } = require('./_coach-data');
 
 const FIELDS = { photo: ['feature', 'image', 'requestId'], coach: ['feature', 'question', 'requestId', 'today'] };
 const MAX_BODY = 2100000;    // a 1.5 MB photo as base64, plus its envelope
 const TIMEOUT_MS = 8000;
 const ERRORS = {
-  400: 'That request could not be read.', 401: 'Not authenticated', 403: 'Membership required.',
+  400: 'That request could not be read.', 401: 'Not authenticated', 403: 'This is not available on your account.',
   405: 'Method not allowed', 409: 'This request was already sent.', 413: 'That photo is too large.',
   429: 'You have reached the current limit. You can still log and train as normal.',
   502: 'No answer right now. You can still log and train as normal.', 503: 'Not available right now. Try again later.'
 };
 
-// Server-owned dependencies. The service role is used for two things only: the
-// purchase check and the spending functions. Member records are never read with it.
+// Server-owned dependencies. The service role is used for three things only:
+// the purchase check, the invitation check and the spending functions. Member records are never read with it.
 function buildServices({ url, anonKey, serviceKey, fetch, client, alert }) {
   const service = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
   const timed = () => AbortSignal.timeout(TIMEOUT_MS);
@@ -48,11 +49,17 @@ function buildServices({ url, anonKey, serviceKey, fetch, client, alert }) {
       if (!r.ok) throw new Error('purchases ' + r.status);
       return r.json();
     },
+    async invited(userId) {
+      const r = await fetch(`${url}/rest/v1/member_ai_pilot?user_id=eq.${encodeURIComponent(userId)}&select=user_id`, { signal: timed(), headers: service });
+      if (!r.ok) throw new Error('pilot ' + r.status);
+      const rows = await r.json();
+      return Array.isArray(rows) && rows.length === 1 && rows[0].user_id === userId;
+    },
     reserveOnce: reservationService(rpcClient),
     settle: settlementService(rpcClient),
     alert,
     adapters: {
-      photo: photoAdapter({ call }),
+      photo: photoAdapter({ call, readAge: ageReader({ url, anonKey, fetch }) }),
       coach: coachAdapter({ call, read: coachReader({ url, anonKey, fetch }), onReject: reason => alert('coach answer rejected: ' + reason) })
     }
   };
@@ -79,7 +86,9 @@ function createHandler({ policy = POLICY, services, allow = allowRoute }) {
       const { feature, requestId, ...input } = body;
       const result = await runMemberAI({ feature, requestId, authorization: req.headers.authorization }, policy, services(), input);
       if (result.status === 200) return send(200, { proposal: result.proposal });
-      return fail(result.status, result.fallback ? { fallback: result.fallback } : undefined);
+      // A Coach question that ends unanswered always carries the safety text.
+      const fallback = result.fallback || (feature === 'coach' && result.status >= 429 ? FAILED : null);
+      return fail(result.status, fallback ? { fallback } : undefined);
     } catch {
       return fail(503);      // never log the request: it can hold a photo or a health question
     }

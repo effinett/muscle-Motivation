@@ -15,6 +15,7 @@ const { isCalendarDay } = require('../ramp-exposure');
 const MAX_ROWS = 1000;       // the API's own page limit: a full page may be cut short
 const RECENT_SESSIONS = 20;
 const TIMEOUT_MS = 8000;
+const OWNER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function addDays(day, n) {
   const d = new Date(day + 'T00:00:00Z');
@@ -54,7 +55,7 @@ function coachReader({ url, anonKey, fetch }) {
 
   return async function read(owner, today) {
     // Ids go into URLs, so accept only the exact shape the database issues.
-    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(owner.userId) || !isCalendarDay(today)) throw new Error('owner');
+    if (!OWNER.test(owner.userId) || !isCalendarDay(today)) throw new Error('owner');
     const me = `user_id=eq.${owner.userId}`;
     const [profiles, weight, bodyFat, measurements, food, workouts, sessions, enrollments] = await Promise.all([
       owned('rest/v1/profiles?select=id,age,goal,weight_lbs,goal_weight_lbs,body_fat_pct,training_days,training_experience,' +
@@ -83,4 +84,17 @@ function coachReader({ url, anonKey, fetch }) {
   };
 }
 
-module.exports = { coachReader, validToday, addDays };
+// The one profile field photo logging needs, with the member's own token.
+function ageReader({ url, anonKey, fetch }) {
+  return async function age({ userId, authorization }) {
+    if (!OWNER.test(userId)) throw new Error('owner');
+    const r = await fetch(`${url}/rest/v1/profiles?select=id,age&id=eq.${userId}&limit=1`,
+      { headers: { apikey: anonKey, Authorization: authorization }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!r.ok) throw new Error('read ' + r.status);
+    const rows = await r.json();
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== userId) throw new Error('read shape');
+    return rows[0].age;
+  };
+}
+
+module.exports = { ageReader, coachReader, validToday, addDays };

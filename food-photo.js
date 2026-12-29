@@ -10,12 +10,16 @@
     return result.items.map(item => {
       if (!item || typeof item.query !== 'string' || item.query.length > 80 ||
           /[<>\x00-\x1f]/.test(item.query) || !item.query.trim() ||
-          !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 100 ||
+          !(item.quantity === null || (Number.isFinite(item.quantity) && item.quantity > 0 && item.quantity <= 100)) ||
+          ![item.unsure, item.mixed].every(flag => flag === undefined || typeof flag === 'boolean') ||
           !(item.unit === null || units.has(item.unit))) throw new Error('Invalid food');
       const query = item.query.trim();
       // Image guesses must never masquerade as a stated weight or brand.
-      const text = [item.quantity, item.unit, query].filter(Boolean).join(' ');
-      return { text, query, quantity: item.quantity, unit: item.unit, grams: null, brand: null };
+      // No readable portion: look up one plain serving and make the member set it.
+      const quantity = item.quantity === null ? 1 : item.quantity;
+      const unit = item.quantity === null ? null : item.unit;
+      const text = [item.quantity, unit, query].filter(Boolean).join(' ');
+      return { text, query, quantity, unit, grams: null, brand: null };
     });
   }
 
@@ -49,26 +53,40 @@
     const result = await analyze(jpeg, signal);
     if (signal.aborted) return null;
     const items = requests(result);
-    if (!items.length) return [];
+    if (!items.length) return Object.assign([], result.photo === 'unclear' ? { unclear: true } : {});
     const rows = await resolveMeal(items, items.map(x => x.text).join(', '), null);
     if (signal.aborted) return null;
     if (!Array.isArray(rows) || rows.length !== items.length) throw new Error('Incomplete review');
-    return rows.map(checked);
+    return rows.map((row, i) => checked(row, doubts(result.items[i], result.photo)));
   }
 
-  // Two guesses a photo must not turn into a quiet match. The shared engine is
+  // What the photo left open. Null when nothing was.
+  function doubts(item, photo) {
+    const d = { food: item.unsure === true || photo === 'unclear', size: item.quantity === null, mixed: item.mixed === true };
+    return d.food || d.size || d.mixed ? d : null;
+  }
+
+  // Guesses a photo must not turn into a quiet match. The shared engine is
   // unchanged: typed text can carry a brand or a size that a picture cannot.
-  function checked(row) {
-    if (!row || !row.food) return row;
+  // `row.settle` lists what the member must confirm before anything is saved.
+  // `picked` means the member chose this food themselves from a list.
+  function checked(row, open, picked) {
+    if (!row) return row;
+    if (!row.food) return open ? Object.assign({}, row, { photo: open }) : row;
     // No brand was read, so a branded product is an identity guess. The member
     // searches for it or removes it.
-    if (row.food.brand) return { parsed: row.parsed, unmatched: true };
+    if (row.food.brand && !picked) return { parsed: row.parsed, unmatched: true };
     // "1 banana" with no known size would show 100 g as if it were measured.
-    if (row.parsed && !row.parsed.unit && !row.matchedUnit && row.serving_description === '100 g') {
-      return Object.assign({}, row, { sizeUnknown: true });
-    }
-    return row;
+    const sizeUnknown = !!row.parsed && !row.parsed.unit && !row.matchedUnit && row.serving_description === '100 g';
+    const settle = [];
+    if (open && open.food && !picked) settle.push('food');
+    if (sizeUnknown || row.unitUnresolved || (open && open.size)) settle.push('size');
+    if (!settle.length && !open) return row;
+    return Object.assign({}, row, sizeUnknown && { sizeUnknown }, settle.length && { settle }, open && { photo: open });
   }
+  // After the member answers a question about a photo item, the same rules apply.
+  const recheck = (before, row, picked) => checked(row, before.photo || null, picked === true);
+  const settled = row => !row.settle || !row.settle.length;
 
   // Transport for the page's `photoAnalyzer`. Creating it grants nothing: the
   // server decides membership, limits and whether the feature is on. The page
@@ -96,7 +114,7 @@
     };
   }
 
-  const api = { requests, prepare, review, createAnalyzer };
+  const api = { requests, prepare, review, recheck, settled, createAnalyzer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FoodPhoto = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -207,6 +207,9 @@ test('a brand or an unmeasured size is never accepted from a photo', async () =>
   assert.equal((await run({ parsed, food: { brand: '' }, serving_description: '100 g' })).sizeUnknown, true);
   assert.equal((await run({ parsed, food: { brand: '' }, serving_description: '1 large (50 g)' })).sizeUnknown, undefined);
   for (const row of [{ parsed, unmatched: true }, { parsed, needsChoice: true, choices: [] }]) assert.equal(await run(row), row);
+  // A brand the member picks from a list is their choice.
+  assert.equal(photo.recheck({}, { parsed, food: { brand: 'Some Brand' } }, true).unmatched, undefined);
+  assert.equal(photo.recheck({}, { parsed, food: { brand: 'Some Brand' } }).unmatched, true);
 });
 test('the review sheet says when a size is unknown', async () => {
   const { ctx, nodes } = fixture();
@@ -215,4 +218,52 @@ test('the review sheet says when a size is unknown', async () => {
   ctx.photoAnalyzer = async () => ({ items: [{ query: 'banana', quantity: 1, unit: null }] });
   await stage(ctx); await ctx.reviewPhoto();
   assert.match(nodes.aiSheetItems.innerHTML, /No standard size found for “banana”\. Counted as 100 g each/);
+});
+
+test('an unclear food, an unreadable portion or an unmeasured size must be settled before saving', async () => {
+  const cases = [
+    [{ items: [{ ...egg, unsure: true, mixed: false }] }, ['food'], /The photo is not clear. Is this “egg”\?/],
+    [{ photo: 'unclear', items: [egg] }, ['food'], /Yes, food and size are right/],
+    [{ items: [{ query: 'egg', quantity: null, unit: null, unsure: false, mixed: false }] }, ['size'], /The photo does not show how much/],
+    [{ items: [{ ...egg, unit: 'cup' }] }, ['size'], /This size is right/]
+  ];
+  for (const [value, settle, text] of cases) {
+    const { ctx, nodes, writes } = fixture();
+    ctx.photoAnalyzer = async () => value;
+    await stage(ctx); await ctx.reviewPhoto();
+    assert.deepEqual([...ctx.aiItems[0].settle], settle);
+    assert.match(nodes.aiSheetItems.innerHTML, text);
+    assert.equal(nodes.aiSheetAddBtn.disabled, true);
+    await ctx.confirmAiAdd();
+    assert.equal(writes.length, 0);
+    ctx.aiQtyStep(0, 1);                                   // setting an amount answers the size question only
+    assert.equal(nodes.aiSheetAddBtn.disabled, settle[0] === 'food');
+    ctx.aiPhotoSettle(0);
+    assert.equal(nodes.aiSheetAddBtn.disabled, false);
+    await ctx.confirmAiAdd();
+    assert.equal(writes.length, 1);
+  }
+});
+test('hidden ingredients are mentioned, never added or guessed', async () => {
+  const { ctx, nodes } = fixture();
+  ctx.photoAnalyzer = async () => ({ items: [{ ...egg, unsure: false, mixed: true }] });
+  await stage(ctx); await ctx.reviewPhoto();
+  assert.match(nodes.aiSheetItems.innerHTML, /can hide oil, sauce or fillings/);
+  assert.equal(ctx.aiItems.length, 1);
+  assert.equal(nodes.aiSheetAddBtn.disabled, false);
+});
+test('an unreadable photo asks for a better one', async () => {
+  const { ctx, messages } = fixture();
+  ctx.photoAnalyzer = async () => ({ photo: 'unclear', items: [] });
+  await stage(ctx); await ctx.reviewPhoto();
+  assert.match(messages[0], /not clear enough/);
+});
+test('typed Quick Log never uses the photo questions, and its rows fill the card', async () => {
+  const { ctx, nodes } = fixture();
+  ctx.aiItems = await ctx.nuAiResolveMealItems([{ text: '1 cup egg', query: 'egg', quantity: 1, unit: 'cup', grams: null, brand: null }], '1 cup egg', null);
+  ctx.renderAiSheet();
+  assert.doesNotMatch(nodes.aiSheetItems.innerHTML, /aiPhotoSettle|photo/i);
+  assert.equal(nodes.aiSheetAddBtn.disabled, false);
+  const stretch = page.indexOf('.sm-item.ai-item { align-items: stretch; }');
+  assert.ok(stretch > page.indexOf('.sm-item {'), 'comes after the rule it corrects');
 });

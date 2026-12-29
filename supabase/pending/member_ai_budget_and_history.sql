@@ -1,9 +1,18 @@
 -- Draft only. No activation. Server supplies reviewed limits in millionths of
--- one billing currency unit. This covers photo and Coach, not legacy text.
+-- one billing currency unit. Photo and Coach reserve here. Typed Quick Log is
+-- counted toward the same monthly ceiling from its existing ai_usage rows. Its
+-- route is unchanged and never blocked, so it alone could pass the ceiling.
 -- Keep aggregate spend after account deletion. No image or prompt in usage.
 create table public.member_ai_month (
   month_start date primary key,
   reserved_micros bigint not null default 0 check (reserved_micros >= 0)
+);
+-- Pilot places. The numbered slot is the limit: an eleventh member cannot be
+-- added. The owner adds rows by hand. Opening beyond the pilot is a new migration.
+create table public.member_ai_pilot (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  slot smallint not null unique check (slot between 1 and 10),
+  invited_at timestamptz not null default now()
 );
 create table public.member_ai_reservations (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -38,11 +47,15 @@ create table public.member_coach_turns (
 );
 create index member_coach_history on public.member_coach_turns(user_id, conversation_id, created_at, request_id);
 alter table public.member_ai_month enable row level security;
+alter table public.member_ai_pilot enable row level security;
 alter table public.member_ai_reservations enable row level security;
 alter table public.member_coach_turns enable row level security;
-revoke all on public.member_ai_month, public.member_ai_reservations, public.member_coach_turns
+revoke all on public.member_ai_pilot, public.member_ai_month, public.member_ai_reservations, public.member_coach_turns
   from public, anon, authenticated, service_role;
 grant select, insert, update on public.member_ai_month to service_role;
+grant select on public.member_ai_pilot to service_role;
+-- Keeps the monthly Quick Log count cheap. Adds nothing to its writes' logic.
+create index ai_usage_quick_log_month on public.ai_usage(created_at) where route = 'ai-food-parse';
 grant select, insert on public.member_ai_reservations, public.member_coach_turns to service_role;
 -- The server can settle a reservation but can never rewrite its owner, model,
 -- time or reserved amount. A member may ask for their conversations to be erased.
@@ -52,7 +65,8 @@ grant delete on public.member_coach_turns to service_role;
 
 create function public.reserve_member_ai(
   p_user_id uuid, p_request_id text, p_feature text, p_model text, p_max_micros bigint,
-  p_daily_requests integer, p_member_monthly_micros bigint, p_monthly_micros bigint
+  p_daily_requests integer, p_member_monthly_micros bigint, p_monthly_micros bigint,
+  p_quick_log_micros bigint
 ) returns text language plpgsql security invoker set search_path = '' as $$
 declare
   stamp timestamptz := clock_timestamp();
@@ -61,10 +75,12 @@ declare
   used bigint;
   daily bigint;
   personal numeric;
+  quick_logs numeric;
 begin
   if p_user_id is null or p_feature is null or p_feature not in ('photo','coach')
      or coalesce(p_max_micros,0) <= 0 or coalesce(p_daily_requests,0) <= 0
      or coalesce(p_member_monthly_micros,0) <= 0 or coalesce(p_monthly_micros,0) <= 0
+     or coalesce(p_quick_log_micros,0) <= 0
      or p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_-]{16,80}$'
      or coalesce(length(btrim(p_model)),0) not between 1 and 128 then
     raise exception 'Invalid reservation input';
@@ -81,12 +97,17 @@ begin
              where user_id = p_user_id and request_id = p_request_id) then
     return 'duplicate';
   end if;
+  if not exists (select 1 from public.member_ai_pilot where user_id = p_user_id) then
+    return 'not_invited';
+  end if;
   select coalesce(sum(coalesce(charged_micros, reserved_micros)),0),
          count(*) filter (where feature = p_feature and reserved_at >= (today::timestamp at time zone 'UTC'))
     into personal, daily from public.member_ai_reservations
     where user_id = p_user_id and reserved_at >= (month_key::timestamp at time zone 'UTC');
+  select count(*) * p_quick_log_micros::numeric into quick_logs from public.ai_usage
+    where route = 'ai-food-parse' and created_at >= (month_key::timestamp at time zone 'UTC');
   if daily >= p_daily_requests or personal + p_max_micros > p_member_monthly_micros
-     or used > p_monthly_micros - p_max_micros then
+     or used + quick_logs > p_monthly_micros - p_max_micros then
     return 'exhausted';
   end if;
   update public.member_ai_month set reserved_micros = used + p_max_micros where month_start = month_key;
@@ -97,9 +118,9 @@ begin
   return 'reserved';
 end;
 $$;
-revoke all on function public.reserve_member_ai(uuid,text,text,text,bigint,integer,bigint,bigint)
+revoke all on function public.reserve_member_ai(uuid,text,text,text,bigint,integer,bigint,bigint,bigint)
   from public, anon, authenticated;
-grant execute on function public.reserve_member_ai(uuid,text,text,text,bigint,integer,bigint,bigint)
+grant execute on function public.reserve_member_ai(uuid,text,text,text,bigint,integer,bigint,bigint,bigint)
   to service_role;
 
 -- Replaces a reservation's worst case with the provider's reported usage. The
