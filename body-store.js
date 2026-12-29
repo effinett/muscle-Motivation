@@ -107,9 +107,15 @@
       res = await res.select('id');
       if (res.error) throw res.error;
       if ((res.data || []).length) return 'deleted';
-      res = await client.from('measurement_logs').select('id').eq('id', row.id).eq('user_id', userId);
+      res = await client.from('measurement_logs').select(['id'].concat(M.BASE_COLUMNS).join(', ')).eq('id', row.id).eq('user_id', userId);
       if (res.error) throw res.error;
-      return (res.data || []).length ? 'changed' : 'missing';
+      if (!(res.data || []).length) return 'missing';
+      // An entry without any older number exists only with the newer columns: they arrived in between, and the
+      // database kept just what those hold.
+      if (!M.BASE_COLUMNS.some(function (c) { return res.data[0][c] != null; })) {
+        throw refused('The older numbers from this day are gone. Newer ones from another device were kept. Check them, then confirm again.', true);
+      }
+      return 'changed';
     }
 
     // One measurement out of a day's entry. The entry goes only when nothing is

@@ -41,11 +41,11 @@ function columnTables(sql) {
   }
   return out;
 }
-const tableInSnap = (t) => (new RegExp('create table (?:public\\.)?"?' + t + '"? \\(([\\s\\S]*?)\\n\\);').exec(lowerSnap) || [])[1];
-function inSnapshot(name, tables) {
+const tableInSnap = (t, snap) => (new RegExp('create table (?:public\\.)?"?' + t + '"? \\(([\\s\\S]*?)\\n\\);').exec(snap) || [])[1];
+function inSnapshot(name, tables, snap = lowerSnap) {
   const word = new RegExp('\\b' + name + '\\b');
-  const bodies = (tables || []).map(tableInSnap);
-  return bodies.length && bodies.every(Boolean) ? bodies.some((b) => word.test(b)) : word.test(lowerSnap);
+  const bodies = (tables || []).map((t) => tableInSnap(t, snap));
+  return bodies.length && bodies.every(Boolean) ? bodies.some((b) => word.test(b)) : word.test(snap);
 }
 
 // Names that pending work on open PRs creates (#203 p6_1–p6_3); listed so the rule holds before they land here.
@@ -74,10 +74,14 @@ test('the extractor really finds created objects (guards the guard)', () => {
   assert.deepEqual([...s].sort(), ['c1', 'f1', 'foo_bar', 'p1', 't1', 'tr1']);
   // By table: a name the table itself has is found, the same name on another table is not, an unknown table is searched everywhere.
   assert.deepEqual(columnTables('ALTER TABLE public.user_exercises ADD COLUMN a_b text, ADD COLUMN IF NOT EXISTS name text;'), { a_b: ['user_exercises'], name: ['user_exercises'] });
-  assert.equal(inSnapshot('primary_muscle', ['exercises']), true);
-  assert.equal(inSnapshot('primary_muscle', ['user_exercises']), false);
-  assert.equal(inSnapshot('primary_muscle', ['no_such_table']), true);
-  assert.equal(inSnapshot('primary_muscle'), true);
+  // On a small invented snapshot, so an applied migration never changes what this checks.
+  const snap = 'create table public."aa" (\n  "one" text,\n  "two" text\n);\ncreate table public."bb" (\n  "one" text\n);\n';
+  assert.equal(inSnapshot('two', ['aa'], snap), true);
+  assert.equal(inSnapshot('two', ['bb'], snap), false);
+  assert.equal(inSnapshot('two', ['no_such_table'], snap), true);
+  assert.equal(inSnapshot('two', undefined, snap), true);
+  assert.equal(inSnapshot('three', undefined, snap), false);
+  assert.equal(inSnapshot('primary_muscle', ['exercises']), true, 'and the real one is read the same way');
 });
 
 test('every migration the snapshot cites as applied is an applied file, never a pending one', () => {

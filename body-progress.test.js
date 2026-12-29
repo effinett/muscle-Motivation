@@ -331,7 +331,9 @@ test('regions and columns are one list, and the seven old columns stay first', (
   assert.deepStrictEqual(R.MEASUREMENTS.flatMap(M.columnsOf).sort(), [...M.COLUMNS].sort());
   assert.strictEqual(M.COLUMNS.length, 17);
   const schema = read('supabase/schema/current-schema.sql').match(/CREATE TABLE public\."measurement_logs" \(([\s\S]*?)\);/)[1];
-  assert.deepStrictEqual([...schema.matchAll(/"(\w+_in)"/g)].map((m) => m[1]).sort(), [...M.BASE_COLUMNS].sort());
+  // The recorded schema has the ten new ones exactly when their migration is filed as applied.
+  const waits = path.basename(path.dirname(migrationFile('progress_measurements_and_custom_muscles'))) === 'pending';
+  assert.deepStrictEqual([...schema.matchAll(/"(\w+_in)"/g)].map((m) => m[1]).sort(), [...(waits ? M.BASE_COLUMNS : M.COLUMNS)].sort());
   const sql = migrationSql('progress_measurements_and_custom_muscles');
   for (const c of M.ADDED_COLUMNS) assert.ok(sql.includes(`'${c}'`), c);
 });
@@ -537,6 +539,14 @@ test('store: a day that changed since it was shown is not deleted, on either dat
   const t = day(), { calf_in, ...seen } = shown(t);
   await assert.rejects(Store.create(client(t), 'u').deleteLog(seen), (e) => e.changed);
   assert.deepStrictEqual(shown(t), { ...seen, calf_in });
+});
+
+test('store: if the database changes in the middle of a delete, the page says what really happened', async () => {
+  const t = { measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, note: 'am' }]) }, o = { old: true }, c = client(t, o), from = c.from;
+  let n = 0;
+  c.from = (x) => { if (++n === 2) { o.old = false; t.measurement_logs[0].calf_in = 15; } return from(x); };
+  await assert.rejects(Store.create(c, 'u').deleteLog(shown(t)), (e) => e.changed && /older numbers from this day are gone/.test(e.says) && !/nothing was deleted/.test(e.says));
+  assert.deepStrictEqual([t.measurement_logs[0].waist_in, t.measurement_logs[0].calf_in], [null, 15]);
 });
 
 test('store: when the function cannot be reached nothing is deleted, not even in part', async () => {
