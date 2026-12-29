@@ -1,12 +1,10 @@
 -- catalog_secondary_muscles_recovery  (never run automatically; owner approval only)
 -- Puts the six helper lists back as they were. Labels are read when a page opens and are stored nowhere else,
--- so this also restores every total shown to users. Refuses if any of the six was edited since.
+-- so this also restores every total shown to users. Checks only those six rows, so a later catalog release does not
+-- block it. Refuses if the labels of any of the six were edited since.
 DO $mig$
 DECLARE
-  k_release_4 CONSTANT uuid[] := ARRAY['f4fcf6d6-20ef-4f51-9fb4-4d2536f83862','8c09ef4f-58ae-48d4-b7c9-35072a8fdf32','fe22fec1-b670-48ee-872f-f02cff7fc30e','c9a5b3a7-5ad5-4f53-bbb6-c991fd72bb37','922aec08-32a9-4bb7-a89b-4984e5e99e08','364b98f9-64fa-44d9-b56e-446ddb63282d']::uuid[];
-  k_total     CONSTANT int  := 193;                                   -- the state Release 4 leaves behind
-  k_md5       CONSTANT text := 'f7f94a46d0b70444093d687ec0aa1641';    -- of its sorted ids
-  v_total int; v_md5 text; v_from int; v_to int; v_n int; v_rest0 text; v_rest1 text;
+  v_from int; v_to int; v_n int; v_rest0 text; v_rest1 text;
 BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   LOCK TABLE public.exercises IN SHARE ROW EXCLUSIVE MODE;
@@ -19,10 +17,6 @@ BEGIN
     ('2205e63b-3486-4d1b-bc9d-189ee9d4b3bd'::uuid,'Close-Grip Bench Press','Triceps','{Chest}'::text[],'{Chest,Shoulders}'::text[])
   ) AS t(id, name, primary_muscle, old_s, new_s);
 
-  SELECT count(*), md5(string_agg(id::text, ',' ORDER BY id::text COLLATE "C")) INTO v_total, v_md5 FROM public.exercises;
-  IF v_total <> k_total OR v_md5 <> k_md5 THEN
-    RAISE EXCEPTION 'catalog_secondary_muscles recovery aborted: this needs the catalog as Release 4 leaves it (% rows, md5 %; found % rows, md5 %). Nothing changed.', k_total, k_md5, v_total, v_md5;
-  END IF;
   SELECT count(*) FILTER (WHERE coalesce(e.secondary_muscles, '{}') = x.new_s), count(*) FILTER (WHERE e.secondary_muscles = x.old_s) INTO v_from, v_to
     FROM _csm x JOIN public.exercises e ON e.id = x.id AND e.name = x.name AND e.primary_muscle = x.primary_muscle;
   IF v_to = 6 THEN

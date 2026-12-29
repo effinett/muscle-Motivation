@@ -71,8 +71,8 @@ Database change: `supabase/pending/catalog_secondary_muscles.sql`. It refuses to
    an exercise changed since the reviewed read, stop, read the catalog again and review the difference.
 4. In one pull request, refresh `benchmarks/exercise-fixtures.js` and the Program review baselines.
 
-**Rollback:** `catalog_secondary_muscles_recovery.sql` puts the six lists back, at any time. Nothing a person logged is
-touched either way. Release 4's own recovery no longer works after step 3.
+**Rollback:** `catalog_secondary_muscles_recovery.sql` puts the six lists back, also after later catalog releases. It refuses
+if one of the six was relabelled since. Nothing a person logged is touched either way. Release 4's own recovery no longer works after step 3.
 
 ## What was proven, and what was not
 

@@ -62,7 +62,7 @@ test('the pending SQL holds exactly the six recommended rows and waits for Relea
   // The state it asks for is the one Release 4 documents.
   const r4 = read('supabase/pending/phase_439h_home_catalog_additions_4.sql');
   const value = (k) => r4.match(new RegExp(k + "\\s+CONSTANT text := '(\\w+)'"))[1];
-  assert.ok(sql.includes(value('k_md5_after')) && sql.includes(value('k_fp_before')) && rec.includes(value('k_md5_after')));
+  assert.ok(sql.includes(value('k_md5_after')) && sql.includes(value('k_fp_before')));
 });
 
 test('every one of the other 32 has its own recommendation, reason and measured effect in the audit', () => {

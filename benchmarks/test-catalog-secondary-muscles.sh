@@ -72,7 +72,9 @@ for r in anon authenticated; do
 done
 $P -c "update public.exercises set secondary_muscles='{Chest}' where name='Dips'" >/dev/null; refuse "C7 recovery after one of the six was edited" "$REC" "5 of the 6 rows"
 $P -c "update public.exercises set secondary_muscles='{Chest,Shoulders}' where name='Dips'" >/dev/null
-says "C7 recovery restores" "$REC" "restored the helper muscles of 6"
+$P -c "insert into public.exercises (id,name,category,equipment,primary_muscle) values ('00000000-0000-4000-8000-000000000001','Wrist Curl','Isolation','Dumbbell','Forearms')" >/dev/null
+says "C7 recovery restores, even after a later release added an exercise" "$REC" "restored the helper muscles of 6"
+$P -c "delete from public.exercises where name='Wrist Curl'" >/dev/null
 expect "C7 every label as before" "$($P -c "$LABELS")" "$L1"; expect "C7 every other value as before" "$($P -c "$REST")" "$R1"
 says "C7 recovery twice is harmless" "$REC" "already at the original labels"
 [ $FAIL = 0 ] && echo "ALL $N CHECKS PASS" || echo "FAILED"; exit $FAIL
