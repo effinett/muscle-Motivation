@@ -10,10 +10,7 @@
   --mm-text: #F2F2F2; --mm-text-secondary: #B6B6B8; --mm-text-tertiary: #8E8E92;
   --mm-accent: #B1121B; --mm-trend: #25D366;
 }
-/* MM Red is the body of the highlight; the ends keep the muscle's own light. */
-[data-palette="design2"] .bm-on-hi { stop-color: #D8404A; }
-[data-palette="design2"] .bm-on-mid { stop-color: #BC1620; }
-[data-palette="design2"] .bm-on-lo { stop-color: #860D14; }
+/* The lit muscles keep the app's own brighter red: the owner's choice, 2026-12-29. */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--mm-bg); color: var(--mm-text); font: 16px/1.45 'Barlow', system-ui, sans-serif; overflow-x: clip; }
