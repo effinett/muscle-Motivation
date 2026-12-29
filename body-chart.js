@@ -1,5 +1,5 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Body map: the interactive graph.
+ * Body chart: the interactive graph on the Progress body map.
  *
  *   BodyChart.draw(el, { points: [{ day, value, partial }], format, label, zero })
  *
@@ -54,7 +54,7 @@
       var solid = open ? path.slice(0, path.lastIndexOf('L')) : path;
       var base = H - padB;
       plot.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false">' +
-        '<defs><linearGradient id="bpArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25D366" stop-opacity=".2"/><stop offset="1" stop-color="#25D366" stop-opacity="0"/></linearGradient></defs>' +
+        '<defs><linearGradient id="bpArea" x1="0" y1="0" x2="0" y2="1"><stop class="bp-area" offset="0" stop-opacity=".2"/><stop class="bp-area" offset="1" stop-opacity="0"/></linearGradient></defs>' +
         sc.ticks.map(function (t) {
           return '<line class="bp-grid" x1="' + L + '" x2="' + right + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '"/>' +
             '<text class="bp-tick" x="' + W + '" y="' + (Y(t) + 4).toFixed(1) + '" text-anchor="end">' + o.tick(t) + '</text>';

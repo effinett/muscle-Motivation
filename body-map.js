@@ -1,90 +1,17 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Muscle Motivation — Body map
+ * Muscle Motivation — Body map artwork
  *
- * A front/back figure with one callout per body measurement. Choosing a
- * measurement lights its muscles. Used by weight-history.html (Progress).
+ * The front and back figure on the Progress page, as SVG text. Drawing only:
+ * what a muscle means is body-regions.js, and highlights, callouts and taps are
+ * body-avatar.js. Each muscle is one path with its own `data-muscle` name.
  *
- *   var map = BodyMap.mount(el, { onSelect: function (key) { … } });
- *   map.set({ view: 'front', selected: 'waist_in', values: { waist_in: 33.5 } });
- *
- * The module draws and reports taps. It fetches nothing, stores nothing and
- * calculates nothing: values arrive ready to show, and a site with no value
- * shows a dash.
- *
- * The callout buttons are the accessible control. The drawing is hidden from
- * assistive technology; tapping a muscle is a shortcut to the same buttons.
- *
- * ART is artwork, not logic. Each view stores one half of the figure, repeated
- * mirrored, then the pieces that cross the centre line. Units: x from the
- * centre line, y from above the head, 730 tall.
+ * ART is owner-approved artwork, not logic. Do not redraw it as part of other
+ * work. Each view stores one half of the figure, repeated mirrored, then the
+ * pieces that cross the centre line. Units: x from the centre line, y from
+ * above the head, 730 tall.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (global) {
   'use strict';
-
-  /* ── callouts ──────────────────────────────────────────────────────────
-   * key     measurement column (metrics.js MS_SITES); order = tab order
-   * region  data-region on the muscles the name means, not all the tape crosses
-   * side    -1 left, 1 right
-   * at      height of the callout on the stage
-   * front/back  [x, y] of the marker, in figure units; null = not on that view */
-  var SITES = [
-    { key: 'shoulders_in', label: 'Shoulders', region: 'shoulders', side: -1, at: 38, front: [-78, 150], back: [-78, 152] },
-    { key: 'chest_in', label: 'Chest', region: 'chest', side: -1, at: 110, front: [-37, 176], back: null },
-    { key: 'waist_in', label: 'Waist', region: 'waist', side: -1, at: 183, front: [-43, 268], back: [-46, 274] },
-    { key: 'thigh_in', label: 'Thigh', region: 'thigh', side: -1, at: 264, front: [-37, 432], back: [-37, 432] },
-    { key: 'neck_in',  label: 'Neck',  region: 'neck',  side: 1,  at: 42,  front: [14, 108],  back: [14, 108] },
-    { key: 'arm_in',   label: 'Arm',   region: 'arm',   side: 1,  at: 124, front: [93, 214],  back: [101, 216] },
-    { key: 'hips_in',  label: 'Hips',  region: 'hips',  side: 1,  at: 214, front: [56, 326],  back: [46, 344] },
-  ];
-
-  // The stage every coordinate below is laid out on. It scales as one piece;
-  // the callout text is HTML, so it keeps its real size on a small phone.
-  var STAGE = { width: 358, height: 392, cx: 179, top: 4, scale: 0.52 };
-
-  function siteForRegion(region) {
-    for (var i = 0; i < SITES.length; i++) if (SITES[i].region === region) return SITES[i].key;
-    return null;       // traps, back, forearm, knee, calf and foot are drawn but not measured
-  }
-
-  function sitesIn(view) {
-    return SITES.filter(function (s) { return !!s[view === 'back' ? 'back' : 'front']; });
-  }
-
-  // The chosen site if this view has it, otherwise the view's first site.
-  function siteIn(view, key) {
-    var sites = sitesIn(view);
-    return (sites.filter(function (s) { return s.key === key; })[0] || sites[0]).key;
-  }
-
-  function anchor(site, view) {
-    var p = site[view === 'back' ? 'back' : 'front'];
-    return { x: STAGE.cx + p[0] * STAGE.scale, y: STAGE.top + p[1] * STAGE.scale };
-  }
-
-  function round(n) { return Math.round(n * 10) / 10; }
-
-  function calloutSVG(site, view, on) {
-    var a = anchor(site, view);
-    var edge = STAGE.cx + site.side * 103, bend = STAGE.cx + site.side * 79, turn = STAGE.cx + site.side * 65;
-    var x = round(a.x), y = round(a.y);
-    return '<g class="bm-callout' + (on ? ' is-on' : '') + '">' +
-      '<polyline points="' + x + ',' + y + ' ' + turn + ',' + y + ' ' + bend + ',' + site.at + ' ' + edge + ',' + site.at + '"/>' +
-      (on ? '<circle class="bm-halo" cx="' + x + '" cy="' + y + '" r="8"/>' : '') +
-      '<circle class="bm-dot" cx="' + x + '" cy="' + y + '" r="' + (on ? 4 : 3.6) + '"/></g>';
-  }
-
-  // Selected callout last, so its line is drawn over its neighbours.
-  function calloutsSVG(view, selected) {
-    return sitesIn(view).sort(function (a, b) { return (a.key === selected) - (b.key === selected); })
-      .map(function (s) { return calloutSVG(s, view, s.key === selected); }).join('');
-  }
-
-  function valueText(v) { return v == null || !isFinite(+v) ? '—' : (+v).toFixed(1); }
-
-  function siteLabel(site, v) {
-    var t = valueText(v);
-    return site.label + ', ' + (t === '—' ? 'not measured yet' : t + ' inches');
-  }
 
   var ART = {
     front: {
@@ -165,68 +92,7 @@
       '<g>' + art.half + '</g><g transform="scale(-1 1)">' + art.half + '</g>' + art.centre + '</g>';
   }
 
-  function stageMarkup() {
-    var s = STAGE, feet = s.top + 712 * s.scale;
-    return '<svg class="bm-svg" viewBox="0 0 ' + s.width + ' ' + s.height + '" aria-hidden="true" focusable="false">' +
-      DEFS +
-      '<g class="bm-rings"><circle cx="' + s.cx + '" cy="184" r="118"/><circle cx="' + s.cx + '" cy="184" r="152"/></g>' +
-      '<ellipse class="bm-shadow" cx="' + s.cx + '" cy="' + round(feet) + '" rx="52" ry="5"/>' +
-      '<g transform="translate(' + s.cx + ' ' + s.top + ') scale(' + s.scale + ')">' +
-        figureSVG('front') + figureSVG('back') +
-      '</g><g class="bm-callouts"></g></svg>' +
-      SITES.map(function (site) {
-        return '<button type="button" class="bm-site ' + (site.side < 0 ? 'is-left' : 'is-right') +
-          '" data-site="' + site.key + '" aria-pressed="false" style="top:' +
-          round(site.at / s.height * 100) + '%"><span class="bm-site-label">' + site.label +
-          '</span><span class="bm-site-value"><b>—</b><i> in</i></span></button>';
-      }).join('');
-  }
-
-  /* Draws once, then only updates classes, text and callout lines. Buttons are
-   * never replaced, so focus and the press animation survive a selection. */
-  function mount(el, opts) {
-    opts = opts || {};
-    el.classList.add('bm-stage');
-    el.innerHTML = stageMarkup();
-    var lines = el.querySelector('.bm-callouts');
-
-    el.addEventListener('click', function (e) {
-      var button = e.target.closest('[data-site]');
-      var muscle = button ? null : e.target.closest('[data-region]');
-      var key = button ? button.getAttribute('data-site')
-        : muscle ? siteForRegion(muscle.getAttribute('data-region')) : null;
-      if (key && opts.onSelect) opts.onSelect(key);
-    });
-
-    function each(sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); }
-
-    return {
-      set: function (state) {
-        var view = state.view === 'back' ? 'back' : 'front';
-        var values = state.values || {};
-        el.setAttribute('data-view', view);
-        lines.innerHTML = calloutsSVG(view, state.selected);
-        each('[data-region]', function (m) {
-          m.classList.toggle('is-on', siteForRegion(m.getAttribute('data-region')) === state.selected && !!state.selected);
-        });
-        SITES.forEach(function (site) {
-          var b = el.querySelector('[data-site="' + site.key + '"]');
-          b.hidden = sitesIn(view).indexOf(site) < 0;
-          b.setAttribute('aria-pressed', String(site.key === state.selected));
-          b.setAttribute('aria-label', siteLabel(site, values[site.key]));
-          b.querySelector('b').textContent = valueText(values[site.key]);
-          b.classList.toggle('is-empty', valueText(values[site.key]) === '—');
-        });
-      },
-    };
-  }
-
-  var BodyMap = {
-    SITES: SITES, STAGE: STAGE, DEFS: DEFS, siteForRegion: siteForRegion, anchor: anchor,
-    sitesIn: sitesIn, siteIn: siteIn,
-    calloutsSVG: calloutsSVG, figureSVG: figureSVG, stageMarkup: stageMarkup,
-    siteLabel: siteLabel, mount: mount,
-  };
+  var BodyMap = { DEFS: DEFS, figureSVG: figureSVG };
   if (typeof module !== 'undefined' && module.exports) module.exports = BodyMap;
   else global.BodyMap = BodyMap;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

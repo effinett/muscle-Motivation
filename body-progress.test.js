@@ -1,0 +1,511 @@
+/* Progress body map: what each region means, the numbers, the reads and writes,
+ * and the page wiring. The figure itself: body-map.test.js. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const R = require('./body-regions.js');
+const M = require('./body-measures.js');
+const G = require('./muscle-groups.js');
+const T = require('./training-stats.js');
+const Chart = require('./body-chart.js');
+const Store = require('./body-store.js');
+const Demo = require('./docs/prototypes/body-map/demo-data.js');
+const BodyMap = require('./body-map.js');
+const PV = require('./program-variants.js');
+const { EXERCISE_CATALOG } = require('./benchmarks/exercise-fixtures.js');
+
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const PAGE = read('weight-history.html');
+const TODAY = '2026-12-16';
+const names = (mode, key, view) => R.musclesOf(mode, key, view).map((m) => m.name).sort();
+const drawn = (view) => [...new Set([...BodyMap.figureSVG(view).matchAll(/data-muscle="([^"]+)"/g)].map((m) => m[1]))].sort();
+
+/* ── regions ─────────────────────────────────────────────────────────── */
+test('the region list is exactly what body-map.js draws', () => {
+  for (const view of ['front', 'back']) assert.deepStrictEqual([...R.MUSCLES[view]].sort(), drawn(view));
+});
+
+test('nine measurements and twelve training groups, each naming only drawn muscles', () => {
+  assert.deepStrictEqual(R.MEASUREMENTS.map((c) => c.label).sort(),
+    ['Calves', 'Chest', 'Forearms', 'Hips', 'Neck', 'Shoulders', 'Thighs', 'Upper arms', 'Waist']);
+  assert.deepStrictEqual(R.TRAINING.map((c) => c.label).sort(),
+    ['Back', 'Biceps', 'Calves', 'Chest', 'Core', 'Forearms', 'Glutes', 'Hamstrings', 'Neck', 'Quadriceps', 'Shoulders', 'Triceps']);
+  for (const mode of ['measurements', 'training']) for (const c of R.list(mode)) {
+    for (const view of ['front', 'back']) {
+      for (const n of names(mode, c.key, view)) assert.ok(R.MUSCLES[view].includes(n), `${mode} ${c.key} ${view} ${n}`);
+      if (c.at[view]) assert.ok(names(mode, c.key, view).length, `${c.key} has a callout with nothing to light on the ${view}`);
+    }
+    assert.ok(c.at[c.home], `${c.key} has no callout on its home view`);
+  }
+});
+
+test('within a mode, no muscle belongs to two categories', () => {
+  for (const mode of ['measurements', 'training']) for (const view of ['front', 'back']) {
+    const seen = {};
+    for (const c of R.list(mode)) for (const n of names(mode, c.key, view)) {
+      assert.ok(!seen[n], `${mode} ${view}: ${n} is in ${seen[n]} and ${c.key}`);
+      seen[n] = c.key;
+    }
+  }
+});
+
+test('measurement regions and what each leaves out', () => {
+  const m = (k, v) => names('measurements', k, v);
+  assert.deepStrictEqual(m('neck', 'front'), ['neck']);
+  assert.deepStrictEqual(m('neck', 'back'), ['neck']);
+  assert.deepStrictEqual(m('shoulders', 'front'), ['front-shoulder', 'side-shoulder']);
+  assert.deepStrictEqual(m('shoulders', 'back'), ['rear-shoulder', 'side-shoulder']);
+  assert.deepStrictEqual(m('chest', 'front'), ['chest', 'upper-chest']);
+  assert.deepStrictEqual(m('arm', 'front'), ['biceps', 'triceps']);
+  assert.deepStrictEqual(m('arm', 'back'), ['triceps-long', 'triceps-outer']);
+  assert.deepStrictEqual(m('forearm', 'front'), ['forearm-inner', 'forearm-outer']);
+  assert.deepStrictEqual(m('waist', 'front'), ['abs-1', 'abs-2', 'abs-3', 'abs-4', 'obliques']);
+  assert.deepStrictEqual(m('hips', 'back'), ['glutes', 'upper-glutes']);
+  assert.deepStrictEqual(m('thigh', 'back'), ['inner-hamstring', 'outer-hamstring']);
+  assert.ok(m('thigh', 'front').includes('adductors'));
+  // The rear chest is a level slice, never the whole back.
+  for (const x of R.musclesOf('measurements', 'chest', 'back')) assert.deepStrictEqual(x.clip, [164, 198]);
+  // No tape measurement for single muscles.
+  for (const bad of ['back', 'lats', 'traps', 'biceps', 'triceps', 'quads', 'hamstrings', 'abs', 'obliques']) assert.strictEqual(R.get('measurements', bad), null);
+});
+
+test('training groups and what each leaves out', () => {
+  const t = (k, v) => names('training', k, v);
+  assert.deepStrictEqual(t('back', 'back'), ['lats', 'lower-back', 'lower-traps', 'rotator-cuff', 'upper-traps']);
+  assert.deepStrictEqual(t('biceps', 'front'), ['biceps']);
+  assert.deepStrictEqual(t('biceps', 'back'), []);
+  assert.deepStrictEqual(t('triceps', 'back'), ['triceps-long', 'triceps-outer']);
+  assert.deepStrictEqual(t('quads', 'front'), ['rectus-femoris', 'vastus-lateralis', 'vastus-medialis']);
+  assert.deepStrictEqual(t('hamstrings', 'front'), []);
+  assert.deepStrictEqual(t('core', 'front'), ['abs-1', 'abs-2', 'abs-3', 'abs-4', 'obliques']);
+  assert.deepStrictEqual(t('glutes', 'back'), ['glutes', 'upper-glutes']);
+  assert.deepStrictEqual(t('neck', 'front'), ['neck']);
+  assert.ok(!t('calves', 'front').includes('shin'));
+  assert.strictEqual(R.get('training', 'traps'), null);
+});
+
+test('a tap resolves per mode, and a part-lit muscle only inside its slice', () => {
+  assert.strictEqual(R.categoryAt('measurements', 'front', 'biceps', 210), 'arm');
+  assert.strictEqual(R.categoryAt('training', 'front', 'biceps', 210), 'biceps');
+  assert.strictEqual(R.categoryAt('training', 'back', 'lats', 230), 'back');
+  assert.strictEqual(R.categoryAt('measurements', 'back', 'lats', 180), 'chest');
+  assert.strictEqual(R.categoryAt('measurements', 'back', 'lats', 230), null);
+  for (const mode of ['measurements', 'training']) assert.strictEqual(R.categoryAt(mode, 'front', 'knee', 510), null);
+});
+
+test('mode change carries only unambiguous selections', () => {
+  const to = (k, last) => R.carry('training', k, last);
+  assert.deepStrictEqual(['biceps', 'triceps', 'quads', 'hamstrings', 'core', 'glutes'].map((k) => to(k, null)), ['arm', 'arm', 'thigh', 'thigh', 'waist', 'hips']);
+  assert.strictEqual(to('back', null), null);
+  assert.strictEqual(to('back', 'waist'), 'waist');
+  assert.strictEqual(R.carry('measurements', 'arm', null), null);
+  assert.strictEqual(R.carry('measurements', 'arm', 'triceps'), 'triceps');
+  assert.strictEqual(R.carry('measurements', 'thigh', null), null);
+  for (const mode of ['measurements', 'training']) {
+    const other = mode === 'training' ? 'measurements' : 'training';
+    for (const [from, dest] of Object.entries(R.EQUIVALENT[mode])) assert.ok(R.get(mode, from) && R.get(other, dest), from);
+  }
+});
+
+test('callouts keep their order and a minimum gap', () => {
+  const out = R.layout([{ key: 'a', y: 100 }, { key: 'b', y: 110 }, { key: 'c', y: 115 }, { key: 'd', y: 390 }], 60, 34, 400);
+  assert.ok(out.b - out.a >= 60 && out.c - out.b >= 60 && out.d - out.c >= 60);
+  assert.ok(out.a >= 34 && out.d <= 400);
+});
+
+test('menus list every region once, and training names match muscle-groups.js', () => {
+  for (const mode of ['measurements', 'training']) assert.deepStrictEqual(R.ordered(mode).map((c) => c.key).sort(), R.list(mode).map((c) => c.key).sort());
+  assert.deepStrictEqual(R.ordered('training').map((c) => [c.key, c.label]), G.GROUPS.map((g) => [g.key, g.label]));
+});
+
+test('each muscle is drawn once per side, so nothing hides under another', () => {
+  for (const view of ['front', 'back']) {
+    const half = BodyMap.figureSVG(view).split('scale(-1 1)')[0];
+    const all = [...half.matchAll(/data-muscle="([^"]+)"/g)].map((m) => m[1]);
+    assert.strictEqual(new Set(all).size, all.length, view);
+  }
+});
+
+/* ── muscle groups ───────────────────────────────────────────────────── */
+test('every catalog muscle word is mapped, and agrees with ProgramVariants', () => {
+  assert.strictEqual(EXERCISE_CATALOG.length, 187);
+  for (const ex of EXERCISE_CATALOG) for (const w of [ex.primary_muscle, ...(ex.secondary_muscles || [])]) assert.ok(w in G.CATALOG, `${ex.name}: ${w}`);
+  for (const [w, g] of Object.entries(PV.MUSCLE_GROUPS)) assert.strictEqual(G.groupOf(w), g.toLowerCase(), w);
+  for (const g of G.GROUPS) assert.strictEqual(G.groupOf(g.word), g.key);
+});
+
+test('words outside the twelve groups are never forced into one', () => {
+  for (const w of ['Adductors', 'Hip Flexors', 'Diaphragm', 'Full Body', 'Legs', 'Something new', undefined]) assert.strictEqual(G.groupOf(w), null, w);
+});
+
+test('a custom exercise is unknown until someone chooses, and kinds without a muscle count for none', () => {
+  assert.strictEqual(G.fromCustom({ name: 'x', muscle_kind: null, primary_muscle: null, secondary_muscles: [] }), null);
+  assert.strictEqual(G.fromCustom({ name: 'x' }), null, 'a database without the columns');
+  const roles = (row) => G.GROUPS.map((g) => G.role(G.fromCustom({ name: 'x', ...row }), g.key)).filter(Boolean);
+  assert.deepStrictEqual(roles({ muscle_kind: 'muscle', primary_muscle: 'Quads', secondary_muscles: ['Glutes', 'Quads'] }).sort(), ['assisting', 'direct']);
+  assert.deepStrictEqual(roles({ muscle_kind: 'full_body', secondary_muscles: ['Quads', 'Shoulders'] }), ['assisting', 'assisting']);
+  for (const k of ['mobility', 'cardio', 'other']) assert.deepStrictEqual(roles({ muscle_kind: k, secondary_muscles: ['Quads'] }), [], k);
+});
+
+test('what a form saves always satisfies the table check', () => {
+  const c = G.clean;
+  assert.deepStrictEqual(c({ muscle_kind: 'muscle', primary_muscle: 'Chest', secondary_muscles: ['Triceps', 'Chest', 'Triceps', 'Pecs'] }),
+    { muscle_kind: 'muscle', primary_muscle: 'Chest', secondary_muscles: ['Triceps'] });
+  assert.deepStrictEqual(c({ muscle_kind: 'muscle', primary_muscle: 'Pecs', secondary_muscles: ['Chest'] }), { muscle_kind: null, primary_muscle: null, secondary_muscles: [] });
+  assert.deepStrictEqual(c({ muscle_kind: 'cardio', primary_muscle: 'Chest', secondary_muscles: ['Chest'] }), { muscle_kind: 'cardio', primary_muscle: null, secondary_muscles: [] });
+  assert.deepStrictEqual(c({ muscle_kind: 'full_body', secondary_muscles: ['Quads'] }), { muscle_kind: 'full_body', primary_muscle: null, secondary_muscles: ['Quads'] });
+  assert.deepStrictEqual(c(null), { muscle_kind: null, primary_muscle: null, secondary_muscles: [] });
+  // The same words and kinds as the pending migration.
+  const sql = read('supabase/pending/progress_measurements_and_custom_muscles.sql');
+  assert.deepStrictEqual(sql.match(/ARRAY\[('Chest'[^\]]+)\]/)[1].replace(/'/g, '').split(',').sort(), G.GROUPS.map((g) => g.word).sort());
+  for (const k of G.KINDS) assert.ok(sql.includes(`'${k.key}'`), k.key);
+  assert.strictEqual(G.describe({ muscle_kind: 'muscle', primary_muscle: 'Quads', secondary_muscles: ['Glutes', 'Core'] }), 'Quadriceps, also works Core and Glutes');
+  assert.strictEqual(G.describe({}), 'Muscles not chosen');
+});
+
+/* ── training numbers ────────────────────────────────────────────────── */
+const ex = (id, name, primary, secondary, pattern, tracking, o) => ({ id, name, primary_muscle: primary, secondary_muscles: secondary, movement_pattern: pattern, tracking_type: tracking, ...o });
+const CAT = [
+  ex('bench', 'Bench Press', 'Chest', ['Triceps', 'Front Delts', 'Shoulders'], 'horizontal_push', 'weight_reps'),
+  ex('push', 'Rope Pushdown', 'Triceps', [], 'isolation', 'weight_reps'),
+  ex('pull', 'Pull-Up', 'Lats', ['Upper Back'], 'vertical_pull', 'bodyweight_reps'),
+  ex('assist', 'Assisted Dip', 'Triceps', ['Chest'], 'vertical_push', 'weight_reps', { is_assisted: true }),
+  ex('carry', 'Farmer Carry', 'Traps', ['Grip'], 'carry', 'distance'),
+  ex('stretch', 'Stretch', 'Glutes', [], 'mobility', 'time'),
+  ex('run', 'Treadmill Run', 'Full Body', ['Calves'], 'gait', 'time_distance'),
+  ex('adduct', 'Hip Adduction', 'Adductors', ['Glutes'], 'isolation', 'weight_reps'),
+];
+const CUSTOM = [
+  { id: 'cu1', name: 'Landmine Press', archived_at: null, muscle_kind: 'muscle', primary_muscle: 'Shoulders', secondary_muscles: ['Chest'] },
+  { id: 'cu2', name: 'Mystery Lift', archived_at: null, muscle_kind: null, primary_muscle: null, secondary_muscles: [] },
+  { id: 'cu3', name: 'Sauna Stretch', archived_at: '2026-01-01', muscle_kind: 'mobility', primary_muscle: null, secondary_muscles: [] },
+];
+const set = (w, r, o) => ({ weight_lbs: w, reps: r, completed: true, is_warmup: false, ...o });
+const row = (id, ...sets) => {
+  const cu = CUSTOM.find((c) => c.id === id), ca = CAT.find((c) => c.id === id);
+  return { exercise_name: (cu || ca || { name: id }).name, exercise_id: ca ? id : null, user_exercise_id: cu ? id : null, workout_sets: sets };
+};
+const wk = (date, ...list) => ({ id: date, date, name: 'W', completed: true, workout_exercises: list.map((x) => (Array.isArray(x) ? row(...x) : x)) });
+const prep = (workouts, customs = CUSTOM) => T.prepare({ workouts, catalog: CAT, customs });
+
+test('direct and assisting sets stay apart and each set counts once', () => {
+  const h = prep([wk('2026-12-14', ['bench', set(45, 10, { is_warmup: true }), set(100, 10), set(100, 8), set(100, 6, { completed: false })], ['push', set(50, 10)])]);
+  const chest = T.analyze(h, 'chest', 30, TODAY), tri = T.analyze(h, 'triceps', 30, TODAY), sh = T.analyze(h, 'shoulders', 30, TODAY);
+  assert.deepStrictEqual([chest.direct, chest.assisting, chest.volume], [2, 0, 1800]);
+  assert.deepStrictEqual([tri.direct, tri.assisting, tri.volume], [1, 2, 500]);
+  assert.deepStrictEqual([sh.direct, sh.assisting], [0, 2]);      // two shoulder words, still one count
+});
+
+test('unfinished workouts, stretches, cardio and unknown exercises are not guessed at', () => {
+  const h = prep([{ ...wk('2026-12-10', ['bench', set(100, 10)]), completed: false },
+    wk('2026-12-14', ['stretch', set(0, 30)], ['run', set(0, 20)], ['cu2', set(20, 10), set(20, 10)], ['Never Heard Of It', set(5, 5)], ['adduct', set(50, 10)])]);
+  for (const g of G.GROUPS) {
+    const a = T.analyze(h, g.key, 0, TODAY);
+    assert.deepStrictEqual([a.direct, a.assisting], g.key === 'glutes' ? [0, 1] : [0, 0], g.key);
+  }
+  assert.deepStrictEqual(T.unmapped(h, 0, TODAY).map((u) => [u.name, u.customId, u.sets]), [['Mystery Lift', 'cu2', 2], ['Never Heard Of It', null, 1]]);
+  assert.deepStrictEqual(T.unmapped(h, 1, TODAY), [], 'outside the range');
+});
+
+test('choosing a muscle for a custom exercise moves its whole history, once', () => {
+  const log = [wk('2025-03-01', ['cu2', set(20, 10)]), wk('2026-12-14', ['cu2', set(20, 10), set(20, 10)])];
+  const as = (o) => prep(log, [{ ...CUSTOM[1], ...o }]);
+  const counts = (h) => G.GROUPS.map((g) => T.analyze(h, g.key, 0, TODAY)).reduce((s, a) => [s[0] + a.direct, s[1] + a.assisting], [0, 0]);
+  assert.deepStrictEqual(counts(as({})), [0, 0]);
+  const back = as({ muscle_kind: 'muscle', primary_muscle: 'Back', secondary_muscles: ['Biceps'] });
+  assert.deepStrictEqual(counts(back), [3, 3]);
+  assert.strictEqual(T.unmapped(back, 0, TODAY).length, 0);
+  assert.deepStrictEqual(counts(as({ muscle_kind: 'muscle', primary_muscle: 'Core', secondary_muscles: [] })), [3, 0], 'changed again: the old group keeps nothing');
+  const cardio = as({ muscle_kind: 'cardio' });
+  assert.deepStrictEqual([counts(cardio), T.unmapped(cardio, 0, TODAY).length], [[0, 0], 0], 'classified, so no longer reported');
+  assert.strictEqual(T.setsOf(back, 'cu2'), 3);
+});
+
+test('rows from before ids match on an identical name only', () => {
+  const old = (name) => ({ exercise_name: name, exercise_id: null, user_exercise_id: null, workout_sets: [set(100, 5)] });
+  const h = prep([wk('2025-01-05', old('bench press'), old('Landmine-Press'), old('Bench'), old('BB Bench Press'), old(null))]);
+  assert.strictEqual(T.analyze(h, 'chest', 0, TODAY).direct, 1);
+  assert.strictEqual(T.analyze(h, 'shoulders', 0, TODAY).direct, 1);
+  assert.deepStrictEqual(T.unmapped(h, 0, TODAY).map((u) => u.name).sort(), ['BB Bench Press', 'Bench', 'Unnamed exercise']);
+  // The old row and the new one are the same exercise, so they share one history.
+  const both = prep([wk('2025-01-05', old('Rope Pushdown')), wk('2026-12-14', ['push', set(120, 5)])]);
+  assert.strictEqual(T.analyze(both, 'triceps', 0, TODAY).exercises.length, 1);
+  // An archived and an active exercise with one name: the active one answers.
+  const twins = [{ ...CUSTOM[0], id: 'old', archived_at: '2025-01-01', primary_muscle: 'Chest', secondary_muscles: [] }, CUSTOM[0]];
+  for (const list of [twins, [...twins].reverse()]) assert.strictEqual(T.analyze(prep([wk('2025-01-05', old('Landmine Press'))], list), 'shoulders', 0, TODAY).direct, 1);
+});
+
+test('an id the lists do not have is reported, never matched by name', () => {
+  const h = prep([wk('2026-12-14', { exercise_name: 'Bench Press', exercise_id: 'gone', user_exercise_id: null, workout_sets: [set(100, 5)] })]);
+  assert.strictEqual(T.analyze(h, 'chest', 0, TODAY).direct, 0);
+  assert.strictEqual(T.unmapped(h, 0, TODAY)[0].name, 'Bench Press');
+});
+
+test('volume leaves out bodyweight, assisted and unit-less sets, and says how many', () => {
+  const a = T.analyze(prep([wk('2026-12-14', ['assist', set(40, 8)], ['push', set(50, 10)])]), 'triceps', 30, TODAY);
+  assert.deepStrictEqual([a.direct, a.volume, a.setsWithoutLoad], [2, 500, 1]);
+  const b = T.analyze(prep([wk('2026-12-14', ['carry', set(60, 40)], ['pull', set(0, 8)])]), 'back', 30, TODAY);
+  assert.deepStrictEqual([b.direct, b.volume, b.setsWithoutLoad], [2, 0, 2]);
+});
+
+test('two sessions on one day are one training day; short history has no weekly rate', () => {
+  const a = T.analyze(prep([wk('2026-12-14', ['push', set(50, 10)]), { ...wk('2026-12-14', ['push', set(50, 10)]), id: 'b' }]), 'triceps', 30, TODAY);
+  assert.deepStrictEqual([a.days, a.direct, a.perWeek], [1, 2, null]);
+});
+
+test('a workout dated ahead of today is not counted yet', () => {
+  const h = prep([wk('2026-12-20', ['push', set(50, 10)])]);
+  assert.deepStrictEqual([T.analyze(h, 'triceps', 0, TODAY).direct, T.analyze(h, 'triceps', 0, TODAY).lastTrained], [0, null]);
+  assert.deepStrictEqual(T.weekly(h, 'triceps', 'sets', 0, TODAY), []);
+});
+
+test('weekly points: whole weeks, real zeros, current week marked, none before the first workout', () => {
+  const h = prep([wk('2026-11-24', ['push', set(50, 10)]), wk('2026-12-08', ['push', set(50, 10), set(50, 10)])]);
+  const p = T.weekly(h, 'triceps', 'sets', 0, TODAY);
+  assert.deepStrictEqual(p.map((x) => x.value), [1, 0, 2, 0]);
+  assert.deepStrictEqual(p.map((x) => x.partial), [false, false, false, true]);
+  assert.strictEqual(new Date(p[0].day * 864e5).getUTCDay(), 1);
+  assert.deepStrictEqual(T.weekly(h, 'chest', 'sets', 0, TODAY), []);
+  assert.strictEqual(new Date(T.weekly(h, 'triceps', 'sets', 14, TODAY)[0].day * 864e5).toISOString().slice(0, 10), '2026-12-07');
+  assert.strictEqual(T.weekly(h, 'triceps', 'sets', 0, '2026-12-13').at(-1).partial, false, 'on Sunday the week is whole');
+});
+
+test('strength is one exercise at a time, by what its numbers mean', () => {
+  const h = prep([wk('2026-12-07', ['push', set(50, 10), set(60, 5)], ['pull', set(0, 8), set(0, 6)], ['assist', set(50, 8), set(40, 6)], ['carry', set(60, 40)], ['cu1', set(0, 12), set(60, 5)])]);
+  const first = (k) => T.strength(h, k, 0, TODAY).points[0].value;
+  assert.deepStrictEqual([first('push'), first('pull'), first('assist'), first('c:cu1')], [70, 8, 40, 70]);   // 60 × 5, Epley; less help is stronger
+  assert.strictEqual(T.strength(h, 'carry', 0, TODAY).kind, null);
+  const text = (k) => T.record(h, k, TODAY).text;
+  assert.deepStrictEqual([text('push'), text('assist'), text('pull')], ['60 lb × 5', '40 lb assist × 6', '8 reps']);
+  assert.strictEqual(T.record(h, 'carry', TODAY), null);
+  assert.strictEqual(T.record(prep([wk('2026-12-07', ['cu1', set(null, 12)])]), 'c:cu1', TODAY), null, 'reps without a weight have no known unit');
+  const twice = prep([wk('2026-12-07', ['push', set(50, 10)]), { ...wk('2026-12-07', ['push', set(80, 10)]), id: 'b' }]);
+  assert.strictEqual(T.strength(twice, 'push', 0, TODAY).points.length, 1, 'one point per day');
+});
+
+test('ten years of training stay fast', () => {
+  const workouts = [];
+  for (let i = 0; i < 2600; i++) workouts.push({ ...wk(new Date(Date.parse(TODAY) - i * 1.4 * 864e5).toISOString().slice(0, 10), ...['bench', 'push', 'pull', 'assist', 'carry', 'cu1', 'cu2'].map((k) => [k, set(100, 8), set(100, 8), set(100, 8), set(100, 8)])), id: 'w' + i });
+  const t0 = process.hrtime.bigint(), h = prep(workouts);
+  for (const g of G.GROUPS) T.analyze(h, g.key, 0, TODAY);
+  T.weekly(h, 'chest', 'volume', 0, TODAY); T.unmapped(h, 0, TODAY);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.strictEqual(T.analyze(h, 'chest', 0, TODAY).direct, 2600 * 4);
+  assert.ok(ms < 2000, `${ms} ms`);
+});
+
+/* ── measurement numbers ─────────────────────────────────────────────── */
+test('an entry with no side never becomes a left or right value', () => {
+  const arm = R.get('measurements', 'arm'), logs = [{ id: 1, logged_on: '2026-12-01', arm_in: 15 }];
+  assert.deepStrictEqual(M.columnsOf(arm), ['arm_in', 'arm_left_in', 'arm_right_in']);
+  assert.strictEqual(M.series(logs, 'arm_left_in').length, 0);
+  assert.strictEqual(M.series(logs, 'arm_right_in').length, 0);
+  assert.strictEqual(M.columnFor(R.get('measurements', 'waist'), 'left'), 'waist_in');
+});
+
+test('regions and columns are one list, and the seven old columns stay first', () => {
+  assert.deepStrictEqual(R.MEASUREMENTS.flatMap(M.columnsOf).sort(), [...M.COLUMNS].sort());
+  assert.strictEqual(M.COLUMNS.length, 17);
+  const schema = read('supabase/schema/current-schema.sql').match(/CREATE TABLE public\."measurement_logs" \(([\s\S]*?)\);/)[1];
+  assert.deepStrictEqual([...schema.matchAll(/"(\w+_in)"/g)].map((m) => m[1]).sort(), [...M.BASE_COLUMNS].sort());
+  const sql = read('supabase/pending/progress_measurements_and_custom_muscles.sql');
+  for (const c of M.ADDED_COLUMNS) assert.ok(sql.includes(`'${c}'`), c);
+});
+
+test('summaries for none, one and many entries', () => {
+  const s = (rows, u) => M.summary(M.series(rows.map(([d, v], i) => ({ id: i, logged_on: d, waist_in: v })), 'waist_in', u));
+  assert.strictEqual(s([]).current, null);
+  assert.deepStrictEqual([s([['2026-12-01', 34]]).current, s([['2026-12-01', 34]]).sincePrevious], [34, null]);
+  const many = s([['2026-12-10', 33.5], ['2026-11-01', 35], ['2026-12-01', 33.4]]);
+  assert.deepStrictEqual([many.current, many.sincePrevious.change, many.sinceStart.change], [33.5, 0.1, -1.5]);
+});
+
+test('every 0.1 cm and every 0.1 inch comes back exactly as typed', () => {
+  for (let i = 1; i < 5080; i++) { const cm = i / 10; assert.strictEqual(M.show(M.read(String(cm), 'cm').inches, 'cm'), cm, `${cm} cm`); }
+  for (let i = 1; i < 2000; i++) { const v = i / 10; assert.strictEqual(M.show(M.read(String(v), 'in').inches, 'in'), v, `${v} in`); }
+  assert.strictEqual(M.read('38.1', 'cm').inches, 15);
+  assert.strictEqual(M.read('85,5', 'cm').inches, M.read('85.5', 'cm').inches, 'a decimal comma');
+});
+
+test('a change is the difference between the two numbers shown, in either unit', () => {
+  const logs = [{ id: 1, logged_on: '2026-12-01', waist_in: M.read('85.0', 'cm').inches }, { id: 2, logged_on: '2026-12-10', waist_in: M.read('84.4', 'cm').inches }];
+  assert.strictEqual(M.summary(M.series(logs, 'waist_in', 'cm')).sincePrevious.change, -0.6);
+  const inch = M.series(logs, 'waist_in', 'in');
+  assert.strictEqual(M.summary(inch).sincePrevious.change, Math.round((inch[1].value - inch[0].value) * 10) / 10);
+});
+
+test('numbers the database would refuse are refused with the right unit', () => {
+  for (const bad of ['0', '-3', 'abc', '12abc', '1e3', '200', '.']) assert.ok(M.read(bad, 'in').error, bad);
+  for (const bad of ['0', '508', '0.01']) assert.match(M.read(bad, 'cm').error, /507\.9 centimeters/, bad);
+  assert.match(M.read('200', 'in').error, /199\.9 inches/);
+  assert.deepStrictEqual(M.read('  ', 'in'), { blank: true });
+  for (const ok of [['199.9', 'in'], ['507.9', 'cm'], ['.5', 'in'], ['33.', 'in']]) assert.ok(M.read(...ok).inches > 0 && M.read(...ok).inches < 200, ok.join(' '));
+});
+
+test('a limb opens on its newest entry, whichever side that is', () => {
+  const arm = R.get('measurements', 'arm'), l = (d, o) => ({ id: d, logged_on: d, ...o });
+  assert.strictEqual(M.defaultSide([], arm), 'single');
+  assert.strictEqual(M.defaultSide([l('2026-01-01', { arm_in: 15 })], arm), 'single');
+  assert.strictEqual(M.defaultSide([l('2026-01-01', { arm_in: 15 }), l('2026-02-01', { arm_right_in: 15 })], arm), 'right');
+  assert.strictEqual(M.defaultSide([l('2026-02-01', { arm_in: 15, arm_left_in: 15 })], arm), 'single');
+});
+
+test('the graph scale is never tighter than its minimum span, and counts start at zero', () => {
+  const a = Chart.scale([33.5, 33.6], { minSpan: 2 });
+  assert.ok(a.hi - a.lo >= 2 && a.lo <= 33.5 && a.hi >= 33.6);
+  assert.strictEqual(Chart.scale([5, 12], { zero: true }).lo, 0);
+  assert.ok(Chart.scale([0], { zero: true }).hi > 0);
+});
+
+/* ── reads and writes ────────────────────────────────────────────────── */
+// A stand-in for supabase-js over arrays. `old` = the database before the migration.
+function client(tables, o = {}) {
+  const calls = [];
+  const NEW = { measurement_logs: M.ADDED_COLUMNS, user_exercises: ['muscle_kind', 'primary_muscle', 'secondary_muscles'] };
+  const from = (t) => {
+    const f = []; let op = 'select', body, cols = '', range, sort = [], counted = false;
+    const q = {
+      select(c, x) { cols = c; counted = !!(x && x.count); return q; },
+      eq(k, v) { f.push((r) => r[k] === v); return q; }, is(k, v) { f.push((r) => (r[k] ?? null) === v); return q; },
+      order(k, x) { sort.push([k, x && x.ascending === false ? -1 : 1]); return q; }, range(a, b) { range = [a, b]; return q; },
+      update(b) { op = 'update'; body = b; return q; }, delete() { op = 'delete'; return q; },
+      upsert(b, x) { op = 'upsert'; body = b; assert.strictEqual(x.onConflict, 'user_id,logged_on'); return q; },
+      then(a, b) { return Promise.resolve().then(run).then(a, b); },
+    };
+    function run() {
+      const used = op === 'select' ? cols : Object.keys(body || {}).join(',');
+      calls.push({ t, op, body, range });
+      if (o.error) return { data: null, error: o.error };
+      const miss = o.old && (NEW[t] || []).find((c) => used.includes(c));
+      if (miss) return { data: null, error: { code: op === 'select' ? '42703' : 'PGRST204', message: miss } };
+      let hit = tables[t].filter((r) => f.every((x) => x(r)));
+      if (op === 'update') hit.forEach((r) => Object.assign(r, body));
+      if (op === 'delete') tables[t] = tables[t].filter((r) => !hit.includes(r));
+      if (op === 'upsert') { let r = tables[t].find((x) => x.user_id === body.user_id && x.logged_on === body.logged_on); if (r) Object.assign(r, body); else tables[t].push(r = { id: 'n' + tables[t].length, ...body }); hit = [r]; }
+      if (op !== 'select') return { data: hit.map((r) => ({ id: r.id })), error: null };
+      hit = [...hit].sort((x, y) => sort.reduce((s, [k, d]) => s || (x[k] < y[k] ? -d : x[k] > y[k] ? d : 0), 0));
+      const count = hit.length;
+      if (range) hit = hit.slice(range[0], Math.min(range[1] + 1, range[0] + (o.max || 1000)));
+      return { data: hit, error: null, count: counted ? count : null };
+    }
+    return q;
+  };
+  return { from, calls };
+}
+const me = (rows) => rows.map((r, i) => ({ id: 'r' + i, user_id: 'u', ...r }));
+
+test('store: reads the new columns, or says the database does not have them yet', async () => {
+  const rows = me([{ logged_on: '2026-12-01', waist_in: 34 }]);
+  const now = await Store.create(client({ measurement_logs: rows }), 'u').loadLogs();
+  assert.deepStrictEqual([now.extended, now.rows.length], [true, 1]);
+  const before = await Store.create(client({ measurement_logs: rows }, { old: true }), 'u').loadLogs();
+  assert.deepStrictEqual([before.extended, before.rows.length], [false, 1]);
+  await assert.rejects(Store.create(client({ measurement_logs: rows }, { error: { message: 'offline' } }), 'u').loadLogs());
+});
+
+test('store: a long log is read whole, however small the server page is, and only once', async () => {
+  const workouts = me(Array.from({ length: 1234 }, (_, i) => ({ date: '2026-01-01', completed: true, workout_exercises: [], n: i })));
+  for (const max of [1000, 150]) {
+    const c = client({ workouts, exercises: [], user_exercises: [] }, { max });
+    const d = await Store.create(c, 'u').loadTraining();
+    assert.strictEqual(d.workouts.length, 1234, `page limit ${max}`);
+    assert.strictEqual(new Set(d.workouts.map((w) => w.id)).size, 1234);
+  }
+  const only = client({ workouts: workouts.concat({ id: 'x', user_id: 'other', completed: true }, { id: 'y', user_id: 'u', completed: false }), exercises: [], user_exercises: [] });
+  assert.strictEqual((await Store.create(only, 'u').loadTraining()).workouts.length, 1234);
+});
+
+test('store: an incomplete read is an error, not a smaller total', async () => {
+  const c = client({ measurement_logs: me([{ logged_on: '2026-12-01' }]) }), real = c.from;
+  c.from = (t) => { const q = real(t), then = q.then; q.then = (a, b) => then.call(q, (r) => ({ ...r, count: 5 })).then(a, b); return q; };
+  await assert.rejects(Store.create(c, 'u').loadLogs(), /incomplete/);
+});
+
+test('store: custom muscles are optional until the database has them', async () => {
+  const t = { workouts: [], exercises: [], user_exercises: me([{ name: 'x', archived_at: null }]) };
+  assert.strictEqual((await Store.create(client(t, { old: true }), 'u').loadTraining()).canClassify, false);
+  const s = Store.create(client(t), 'u');
+  assert.strictEqual((await s.loadTraining()).canClassify, true);
+  await s.saveMuscles('r0', G.clean({ muscle_kind: 'muscle', primary_muscle: 'Back' }));
+  assert.strictEqual(t.user_exercises[0].primary_muscle, 'Back');
+  await assert.rejects(s.saveMuscles('nope', G.clean({ muscle_kind: 'cardio' })), /not found/);
+});
+
+test('store: saving one measurement leaves the rest of that day alone', async () => {
+  const t = { measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, arm_in: 15, note: 'am' }]) }, c = client(t), s = Store.create(c, 'u');
+  await s.saveLog('2026-12-01', { calf_left_in: 15.2 }, undefined, t.measurement_logs[0]);
+  await s.saveLog('2026-12-01', { neck_in: 15 }, undefined, null);                       // this device had not seen the entry
+  assert.deepStrictEqual((({ waist_in, arm_in, note, calf_left_in, neck_in }) => [waist_in, arm_in, note, calf_left_in, neck_in])(t.measurement_logs[0]), [34, 15, 'am', 15.2, 15]);
+  assert.strictEqual(t.measurement_logs.length, 1);
+  assert.ok(!('note' in c.calls.at(-1).body), 'an untouched note is not written');
+  await s.saveLog('2026-12-02', { waist_in: 33.9, neck_in: null }, '', null);
+  assert.deepStrictEqual([t.measurement_logs.length, 'neck_in' in t.measurement_logs[1]], [2, false]);
+  // The entry was deleted on another device: what was typed is still saved.
+  await s.saveLog('2026-12-03', { waist_in: 33 }, undefined, { id: 'gone' });
+  assert.strictEqual(t.measurement_logs[2].waist_in, 33);
+});
+
+test('store: deleting one measurement removes the day only when nothing is left', async () => {
+  const t = { measurement_logs: me([{ logged_on: '2026-12-01', waist_in: 34, arm_in: 15 }, { logged_on: '2026-12-02', waist_in: 34 }, { logged_on: '2026-12-03', waist_in: 34 }]) };
+  const s = Store.create(client(t), 'u'), seen = t.measurement_logs.map((r) => ({ ...r }));
+  await s.clearColumn(seen[0], 'waist_in', true);
+  assert.deepStrictEqual([t.measurement_logs.length, t.measurement_logs[0].waist_in, t.measurement_logs[0].arm_in], [3, null, 15]);
+  await s.clearColumn(seen[1], 'waist_in', true);
+  assert.deepStrictEqual(t.measurement_logs.map((r) => r.id), ['r0', 'r2']);
+  t.measurement_logs[1].calf_in = 15;                                                     // added elsewhere since this page loaded
+  await s.clearColumn(seen[2], 'waist_in', true);
+  assert.deepStrictEqual([t.measurement_logs[1].waist_in, t.measurement_logs[1].calf_in], [null, 15]);
+});
+
+/* ── page wiring ─────────────────────────────────────────────────────── */
+test('progress: loads the modules in order and keeps every way to log, edit and delete', () => {
+  const order = ['weight.js', 'progression.js', 'exercise-log.js', 'muscle-groups.js', 'muscle-picker.js', 'body-regions.js', 'body-measures.js', 'training-stats.js', 'body-map.js', 'body-avatar.js', 'body-chart.js', 'body-store.js', 'body-progress.js'];
+  const at = order.map((f) => PAGE.indexOf(`<script src="${f}"></script>`));
+  assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), at.join());
+  for (const f of ['body-map.css', 'body-progress.css', 'muscle-picker.css']) assert.ok(PAGE.indexOf(`href="${f}"`) > PAGE.indexOf('href="app-shell.css"'), f);
+  for (const fn of ['bodyProgress.openLog', 'wlOpenModal', 'bfOpenModal']) {
+    assert.ok(PAGE.includes(`onclick="logPick(${fn})"`), `Log entry offers ${fn}`);
+    assert.ok(PAGE.includes(`class="mm-pill" onclick="${fn}()"`), `${fn} has its own button`);
+  }
+  for (const fn of ['editEntry', 'deleteEntry', 'editBfEntry', 'deleteBfEntry', 'editMsEntry', 'deleteMsEntry']) {
+    assert.match(PAGE, new RegExp(`function ${fn}\\(btn\\)`));
+    assert.ok(PAGE.includes(`'${fn}'`), `${fn} is wired to a row`);
+  }
+  for (const id of ['bpMode', 'bpView', 'bpUnits', 'bpCaption', 'bpStage', 'bpPanel', 'bpStatus', 'bpSheet']) for (const src of [PAGE, read('docs/prototypes/body-map/index.html')]) assert.ok(src.includes(`id="${id}"`), id);
+});
+
+test('progress: a long log can always be opened in full', () => {
+  assert.match(PAGE, /open \? rows : rows\.slice\(0, LOG_PREVIEW\)/);
+  assert.match(PAGE, /'Show all ' \+ rows\.length/);
+});
+
+test('progress: app tokens only, direction is never good or bad, motion can be off', () => {
+  for (const f of ['body-progress.css', 'muscle-picker.css']) {
+    const css = read(f).replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css), `${f} has a raw colour`);
+    for (const t of css.matchAll(/var\((--mm-[\w-]+)/g)) assert.ok(new RegExp(`${t[1]}:`).test(read('app-shell.css')), t[1]);
+  }
+  assert.match(read('body-progress.css'), /prefers-reduced-motion: reduce/);
+  assert.ok(!/--mm-(success|danger|warning)|recover|readiness|imbalance/i.test(read('body-progress.css') + read('body-progress.js')));
+});
+
+/* ── isolation ───────────────────────────────────────────────────────── */
+test('the preview runs the app modules, and its invented data stays out of the app', () => {
+  const dir = 'docs/prototypes/body-map', html = read(dir + '/index.html');
+  assert.match(read('.vercelignore'), /^docs\/$/m);
+  for (const f of ['body-regions', 'body-measures', 'body-avatar', 'body-chart', 'body-progress', 'training-stats', 'muscle-groups', 'muscle-picker']) assert.ok(html.includes(`src="../../../${f}.js"`), f);
+  assert.ok(!html.includes('body-store.js') && !html.includes('app-config'));
+  for (const f of fs.readdirSync(__dirname).filter((n) => /\.(html|js|json|webmanifest)$/.test(n) && n !== path.basename(__filename))) {
+    assert.ok(!/prototypes\/body-map|BodyDemo/.test(read(f)), f);
+  }
+  for (const f of fs.readdirSync(path.join(__dirname, dir)).filter((n) => /\.(js|html)$/.test(n))) assert.ok(!/supabase|fetch\(|XMLHttpRequest/i.test(read(dir + '/' + f)), f);
+});
+
+test('the demo lifts match the real catalog', () => {
+  for (const m of Demo.CATALOG) {
+    const real = EXERCISE_CATALOG.find((r) => r.id === m.id);
+    assert.deepStrictEqual([m.name, m.primary_muscle, m.secondary_muscles, m.movement_pattern], [real.name, real.primary_muscle, real.secondary_muscles, real.movement_pattern]);
+  }
+});

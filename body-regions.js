@@ -1,17 +1,17 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Body map, two modes: what each region means.
+ * Body regions: what each part of the Progress body map means.
  *
  * Data and pure lookups only. The artwork stays in body-map.js; nothing here
  * redraws it. The same drawn muscle can belong to a different category in each
  * mode, so every table below points AT data-muscle names and never the reverse.
  *
- *   MUSCLES       (1) the drawn regions, per view
- *   MEASUREMENTS  (2) nine tape measurements
- *   TRAINING      (3) twelve training groups
- *   CATALOG       (4) exercise catalog muscle -> training group
- *   labels/view   (5) `label`, `side` and `at` on each category
- *   (6) which numbers each panel shows lives in app.js, computed by
- *       measurements.js and training.js.
+ *   MUSCLES       the drawn regions, per view
+ *   MEASUREMENTS  nine tape measurements, and how to take each one
+ *   TRAINING      twelve training groups (keys and names: muscle-groups.js)
+ *   EQUIVALENT    where a selection goes when the mode changes
+ *
+ * Which exercises count for a group is muscle-groups.js. Numbers come from
+ * body-measures.js and training-stats.js.
  *
  * Drill-down later: a subdivision is another entry with a `parent` and a
  * shorter muscle list. The avatar does not change.
@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  /* (1) Every drawn muscle, by view. A test holds this equal to body-map.js. */
+  /* Every drawn muscle, by view. A test holds this equal to body-map.js. */
   var MUSCLES = {
     front: ['neck', 'front-traps', 'upper-chest', 'chest', 'front-shoulder', 'side-shoulder', 'biceps', 'triceps',
       'forearm-outer', 'forearm-inner', 'serratus-1', 'serratus-2', 'serratus-3', 'obliques', 'abs-1', 'abs-2', 'abs-3',
@@ -38,49 +38,48 @@
    *   one      the word before "sets" or "entry", where it is not the label
    *   home     the view that shows it best */
 
-  /* (2) `column` is the measurement_logs column. `live: false` columns do not
-   * exist yet: only the prototype's own data has them.
+  /* `column` is the measurement_logs column; `sides` = a left and right may be
+   * recorded too (body-measures.js columnFor).
    * tape: the loop, per view: [centre x, height, half width, tilt]. */
   var MEASUREMENTS = [
-    { key: 'shoulders', label: 'Shoulders', one: 'shoulder', column: 'shoulders_in', live: true, home: 'front', side: { front: -1, back: -1 },
+    { key: 'shoulders', label: 'Shoulders', one: 'shoulder', column: 'shoulders_in', home: 'front', side: { front: -1, back: -1 },
       muscles: { front: ['front-shoulder', 'side-shoulder'], back: ['rear-shoulder', 'side-shoulder'] },
       at: { front: [-86, 150], back: [-92, 154] }, tape: [0, 160, 104, 0],
       how: 'Arms relaxed at your sides. Go round the widest part of both shoulders, tape level all the way.' },
-    { key: 'arm', label: 'Upper arms', one: 'upper arm', column: 'arm_in', live: true, sides: true, home: 'front', side: { front: -1, back: -1 },
+    { key: 'arm', label: 'Upper arms', one: 'upper arm', column: 'arm_in', sides: true, home: 'front', side: { front: -1, back: -1 },
       muscles: { front: ['biceps', 'triceps'], back: ['triceps-long', 'triceps-outer'] },
       at: { front: [-92, 218], back: [-101, 216] }, tape: [93.5, 212, 20, -8],
       how: 'Go round the thickest part of one upper arm, halfway between shoulder and elbow. Relaxed or flexed, keep it the same each time.' },
-    { key: 'waist', label: 'Waist', column: 'waist_in', live: true, home: 'front', side: { front: -1, back: -1 },
+    { key: 'waist', label: 'Waist', column: 'waist_in', home: 'front', side: { front: -1, back: -1 },
       muscles: { front: ['abs-1', 'abs-2', 'abs-3', 'abs-4', 'obliques'], back: [['lower-back', 236, 292], 'obliques'] },
       at: { front: [-44, 268], back: [-44, 268] }, tape: [0, 268, 60, 0],
       how: 'Stand tall, breathe out, and go round level with your belly button. Snug, not tight.' },
-    { key: 'thigh', label: 'Thighs', one: 'thigh', column: 'thigh_in', live: true, sides: true, home: 'front', side: { front: -1, back: -1 },
+    { key: 'thigh', label: 'Thighs', one: 'thigh', column: 'thigh_in', sides: true, home: 'front', side: { front: -1, back: -1 },
       muscles: { front: ['adductors', 'rectus-femoris', 'vastus-lateralis', 'vastus-medialis'], back: ['outer-hamstring', 'inner-hamstring'] },
       at: { front: [-42, 430], back: [-42, 430] }, tape: [35.5, 396, 35, 0],
       how: 'Weight even on both feet. Go round the thickest part of one thigh, just below the glute.' },
-    { key: 'neck', label: 'Neck', column: 'neck_in', live: true, home: 'front', side: { front: 1, back: 1 },
+    { key: 'neck', label: 'Neck', column: 'neck_in', home: 'front', side: { front: 1, back: 1 },
       muscles: { front: ['neck'], back: ['neck'] },
       at: { front: [11, 108], back: [13, 104] }, tape: [0, 109, 25, 0],
       how: 'Look straight ahead. Go round just below the Adam’s apple, tape level.' },
-    { key: 'chest', label: 'Chest', column: 'chest_in', live: true, home: 'front', side: { front: 1, back: 1 },
+    { key: 'chest', label: 'Chest', column: 'chest_in', home: 'front', side: { front: 1, back: 1 },
       muscles: { front: ['upper-chest', 'chest'], back: [['lower-traps', 164, 198], ['rotator-cuff', 164, 198], ['lats', 164, 198]] },
       at: { front: [40, 178], back: [40, 181] }, tape: [0, 181, 75, 0],
       how: 'Go under your arms and round the fullest part of your chest, level across your back. Arms down, breathe out.' },
-    { key: 'forearm', label: 'Forearms', one: 'forearm', column: 'forearm_in', live: false, sides: true, home: 'front', side: { front: 1, back: 1 },
+    { key: 'forearm', label: 'Forearms', one: 'forearm', column: 'forearm_in', sides: true, home: 'front', side: { front: 1, back: 1 },
       muscles: { front: ['forearm-outer', 'forearm-inner'], back: ['forearm-outer', 'forearm-inner'] },
       at: { front: [106, 282], back: [106, 282] }, tape: [104, 268, 20, -8],
       how: 'Arm relaxed, palm up. Go round the thickest part, just below the elbow.' },
-    { key: 'hips', label: 'Hips', one: 'hip', column: 'hips_in', live: true, home: 'front', side: { front: 1, back: 1 },
+    { key: 'hips', label: 'Hips', one: 'hip', column: 'hips_in', home: 'front', side: { front: 1, back: 1 },
       muscles: { front: ['hip-flexor', 'outer-hip'], back: ['upper-glutes', 'glutes'] },
       at: { front: [54, 326], back: [46, 344] }, tape: [0, 350, 68, 0],
       how: 'Feet together. Go round the widest part of your glutes, tape level.' },
-    { key: 'calf', label: 'Calves', one: 'calf', column: 'calf_in', live: false, sides: true, home: 'front', side: { front: 1, back: 1 },
+    { key: 'calf', label: 'Calves', one: 'calf', column: 'calf_in', sides: true, home: 'front', side: { front: 1, back: 1 },
       muscles: { front: [['shin', 515, 628], ['inner-calf', 515, 628]], back: ['outer-calf', 'inner-calf'] },
       at: { front: [44, 560], back: [44, 548] }, tape: [34, 556, 27, 0],
       how: 'Stand with your weight even on both feet. Go round the thickest part of one calf.' },
   ];
 
-  /* (3) */
   var TRAINING = [
     { key: 'shoulders', label: 'Shoulders', one: 'shoulder', home: 'front', side: { front: -1, back: -1 },
       muscles: { front: ['front-shoulder', 'side-shoulder'], back: ['rear-shoulder', 'side-shoulder'] },
@@ -114,20 +113,6 @@
       at: { front: [22, 570], back: [-44, 548] } },
   ];
 
-  /* (4) Every muscle word the exercise catalog uses. null = trained, but not
-   * one of the twelve groups, so it is reported and never guessed. */
-  var CATALOG = {
-    'Chest': 'chest', 'Upper Chest': 'chest',
-    'Shoulders': 'shoulders', 'Front Delts': 'shoulders', 'Rear Delts': 'shoulders',
-    'Back': 'back', 'Lats': 'back', 'Upper Back': 'back', 'Traps': 'back', 'Lower Back': 'back',
-    'Biceps': 'biceps', 'Brachialis': 'biceps', 'Triceps': 'triceps',
-    'Grip': 'forearms', 'Forearms': 'forearms',
-    'Core': 'core', 'Abs': 'core',
-    'Glutes': 'glutes', 'Abductors': 'glutes',
-    'Quads': 'quads', 'Hamstrings': 'hamstrings', 'Calves': 'calves', 'Neck': 'neck',
-    'Adductors': null, 'Hip Flexors': null, 'Diaphragm': null, 'Full Body': null, 'Legs': null,
-  };
-
   /* Mode change. Only pairs with one possible answer are listed. Upper arms
    * and Thighs are missing from the second table on purpose: each covers two
    * training groups, and choosing one would be a guess. Back has no tape
@@ -139,7 +124,15 @@
       hips: 'glutes', calf: 'calves' },
   };
 
+  // The order people see in menus and forms: top of the body to the bottom for
+  // the tape, and the order of MuscleGroups for training.
+  var ORDER = {
+    measurements: ['neck', 'shoulders', 'chest', 'arm', 'forearm', 'waist', 'hips', 'thigh', 'calf'],
+    training: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'neck', 'core', 'glutes', 'quads', 'hamstrings', 'calves'],
+  };
+
   function list(mode) { return mode === 'training' ? TRAINING : MEASUREMENTS; }
+  function ordered(mode) { return ORDER[mode].map(function (k) { return get(mode, k); }); }
   function get(mode, key) {
     return list(mode).filter(function (c) { return c.key === key; })[0] || null;
   }
@@ -191,8 +184,8 @@
   }
 
   var api = {
-    MUSCLES: MUSCLES, MEASUREMENTS: MEASUREMENTS, TRAINING: TRAINING, CATALOG: CATALOG, EQUIVALENT: EQUIVALENT,
-    list: list, get: get, musclesOf: musclesOf, labelled: labelled, categoryAt: categoryAt, carry: carry, layout: layout,
+    MUSCLES: MUSCLES, MEASUREMENTS: MEASUREMENTS, TRAINING: TRAINING, EQUIVALENT: EQUIVALENT,
+    list: list, ordered: ordered, get: get, musclesOf: musclesOf, labelled: labelled, categoryAt: categoryAt, carry: carry, layout: layout,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BodyRegions = api;

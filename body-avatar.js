@@ -1,5 +1,5 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Body map: the avatar and its callouts.
+ * Body avatar: the figure on the Progress page and its callouts.
  *
  *   var a = BodyAvatar.mount(el, { onSelect: function (key) {}, onView: function (view) {} });
  *   a.set({ mode, view, selected, side, values: { key: { big, small, spoken } } });
@@ -7,7 +7,7 @@
  * One drawing (BodyMap.figureSVG) serves both modes. A highlight is a red copy
  * of the category's own muscle paths laid over the silver, so the segments and
  * shading stay and neighbours keep their colour. Which paths, and which slice
- * of them, comes from regions.js.
+ * of them, comes from body-regions.js.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (global) {
   'use strict';

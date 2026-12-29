@@ -35,11 +35,18 @@
     ['5e02a1cf-e84c-47ae-943d-e01a5ffc7575', 'Cable Crunch', 'Abs', [], 'core', 'weight_reps'],
     ['b2168db4-fb33-4dd0-a8e2-ab5fa81677e4', '90/90 Hip Rotation', 'Glutes', ['Hip Flexors'], 'mobility', 'bodyweight_reps'],
   ];
-  var CATALOG = {}, ID = {};
-  LIFTS.forEach(function (l) {
-    CATALOG[l[0]] = { name: l[1], primary: l[2], secondary: l[3], pattern: l[4], tracking: l[5], assisted: false };
+  var ID = {};
+  var CATALOG = LIFTS.map(function (l) {
     ID[l[1]] = l[0];
+    return { id: l[0], name: l[1], primary_muscle: l[2], secondary_muscles: l[3], movement_pattern: l[4], tracking_type: l[5], is_assisted: false };
   });
+  // Two exercises the person added: one with its muscles chosen, one without.
+  function customs() {
+    return [
+      { id: 'demo-custom-1', name: 'Landmine twist press', archived_at: null, muscle_kind: null, primary_muscle: null, secondary_muscles: [] },
+      { id: 'demo-custom-2', name: 'Wrist roller', archived_at: null, muscle_kind: 'muscle', primary_muscle: 'Forearms', secondary_muscles: [] },
+    ];
+  }
 
   // name, sets, starting load, reps, load added every `every` weeks
   var PLAN = [
@@ -48,6 +55,11 @@
     { name: 'Upper Body B', dow: 3, lifts: [['Incline Dumbbell Press', 4, 55, 10, 5, 7], ['Pull-Up', 3, 0, 6, 0, 1], ['Lateral Raise', 4, 15, 14, 2.5, 8], ['Cable Fly', 3, 30, 12, 5, 9], ['Face Pull', 3, 45, 15, 5, 8], ['Hammer Curl', 3, 30, 10, 5, 10], ['Overhead Tricep Extension', 3, 45, 12, 5, 8]] },
     { name: 'Lower Body B', dow: 4, lifts: [['Hip Thrust', 4, 185, 8, 10, 3], ['Leg Curl', 4, 80, 10, 5, 5], ['Farmer Carry', 3, 60, 40, 5, 8], ['Cable Crunch', 3, 70, 12, 5, 6]] },
   ];
+
+  function own(name, id, load, reps) {
+    var set = { weight_lbs: load, reps: reps, completed: true, is_warmup: false };
+    return { exercise_name: name, exercise_id: null, user_exercise_id: id, workout_sets: [set, set] };
+  }
 
   function iso(day) { return new Date(day * 86400000).toISOString().slice(0, 10); }
 
@@ -68,11 +80,13 @@
           var sets = [];
           if (load > 60) sets.push({ weight_lbs: Math.round(load / 10) * 5, reps: 8, completed: true, is_warmup: true });
           for (var s = 0; s < l[1]; s++) sets.push({ weight_lbs: load, reps: Math.max(1, l[3] + up - (s > 1 ? 1 : 0)), completed: true, is_warmup: false });
-          return { name: l[0], exercise_id: ID[l[0]], user_exercise_id: null, sets: sets };
+          return { exercise_name: l[0], exercise_id: ID[l[0]], user_exercise_id: null, workout_sets: sets };
         });
-        // An exercise the person added: the app stores no muscle for these.
-        if (p === 2 && w % 2 === 0) exercises.push({ name: 'Landmine twist press', exercise_id: null, user_exercise_id: 'demo-custom-1', sets: [{ weight_lbs: 45, reps: 10, completed: true, is_warmup: false }, { weight_lbs: 45, reps: 10, completed: true, is_warmup: false }] });
-        out.push({ id: 'w' + w + '-' + p, date: iso(date), name: day.name, completed: true, exercises: exercises });
+        if (p === 2 && w % 2 === 0) exercises.push(own('Landmine twist press', 'demo-custom-1', 45, 10));
+        if (p === 2 && w > 30) exercises.push(own('Wrist roller', 'demo-custom-2', 10, 12));
+        // Logged before exercises had an id: only the name is known.
+        if (p === 1 && w < 3) exercises.push(own('Old sled thing', null, 90, 10));
+        out.push({ id: 'w' + w + '-' + p, date: iso(date), name: day.name, completed: true, workout_exercises: exercises });
       });
     }
     return out;
@@ -98,16 +112,40 @@
     return rows;
   }
 
-  function set(kind, today) {
-    if (kind === 'empty') return { logs: [], workouts: [], catalog: CATALOG };
+  function data(kind, today) {
+    var d = { logs: [], workouts: [], catalog: CATALOG, customs: customs() };
     if (kind === 'first') {
-      var w = workouts(today).slice(-1);
-      return { logs: [{ id: 'm0', logged_on: today, waist_in: 34, chest_in: 42, arm_in: 14.5 }], workouts: w, catalog: CATALOG };
-    }
-    return { logs: logs(today), workouts: workouts(today), catalog: CATALOG };
+      d.workouts = workouts(today).slice(-1);
+      d.logs = [{ id: 'm0', logged_on: today, waist_in: 34, chest_in: 42, arm_in: 14.5 }];
+    } else if (kind !== 'empty') { d.workouts = workouts(today); d.logs = logs(today); }
+    return d;
   }
 
-  var api = { set: set, CATALOG: CATALOG };
+  // The functions of body-store.js, on data that lives in this page only.
+  function store(kind, today) {
+    var d = data(kind, today), n = 0;
+    function copy(x) { return JSON.parse(JSON.stringify(x)); }
+    function find(id) { return d.logs.filter(function (l) { return l.id === id; })[0]; }
+    return {
+      loadLogs: async function () { return { rows: copy(d.logs).sort(function (a, b) { return a.logged_on < b.logged_on ? 1 : -1; }), extended: true }; },
+      saveLog: async function (date, patch, note, row) {
+        var l = (row && find(row.id)) || d.logs.filter(function (x) { return x.logged_on === date; })[0];
+        if (!l) d.logs.push(l = { id: 'n' + (++n), logged_on: date });
+        Object.assign(l, patch);
+        if (note !== undefined) l.note = note;
+      },
+      clearColumn: async function (row, column) {
+        var l = find(row.id);
+        l[column] = null;
+        if (!Object.keys(l).some(function (k) { return /_in$/.test(k) && l[k] != null; })) d.logs.splice(d.logs.indexOf(l), 1);
+      },
+      deleteLog: async function (id) { d.logs.splice(d.logs.indexOf(find(id)), 1); },
+      loadTraining: async function () { return { workouts: d.workouts, catalog: d.catalog, customs: copy(d.customs), canClassify: true }; },
+      saveMuscles: async function (id, fields) { Object.assign(d.customs.filter(function (c) { return c.id === id; })[0], fields); },
+    };
+  }
+
+  var api = { data: data, store: store, CATALOG: CATALOG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BodyDemo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
