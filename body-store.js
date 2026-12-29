@@ -83,7 +83,7 @@
       if (extended) {
         res = await client.rpc('delete_measurement_log', { p_id: id, p_only: only || null });
         if (!res.error) return res.data === true;
-        if (res.error.code !== 'PGRST202') throw res.error;         // the change was taken back since the page loaded
+        if (res.error.code !== 'PGRST202') throw res.error;         // taken back, or not listed yet
       }
       res = client.from('measurement_logs').delete().eq('id', id).eq('user_id', userId);
       if (only) M.BASE_COLUMNS.forEach(function (c) { if (c !== only) res = res.is(c, null); });
@@ -103,7 +103,15 @@
       if (res.error) throw res.error;
     }
 
-    async function deleteLog(id, extended) { await removeLog(id, null, extended); }
+    async function deleteLog(id, extended) {
+      if (await removeLog(id, null, extended)) return;
+      var res = await client.from('measurement_logs').select('id').eq('id', id).eq('user_id', userId);
+      if (res.error) throw res.error;
+      if (!(res.data || []).length) return;                          // another device deleted it first
+      var kept = new Error('entry kept');
+      kept.says = 'This day also has newer measurements this page did not show, so they were kept. Reload the page to see them.';
+      throw kept;
+    }
 
     function customs(extra) {
       return all(function (count) {

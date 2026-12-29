@@ -403,7 +403,12 @@ function client(tables, o = {}) {
       if (miss) return { data: null, error: { code: op === 'select' ? '42703' : 'PGRST204', message: miss } };
       let hit = tables[t].filter((r) => f.every((x) => x(r)));
       if (op === 'update') hit.forEach((r) => Object.assign(r, body));
-      if (op === 'delete') tables[t] = tables[t].filter((r) => !hit.includes(r));
+      if (op === 'delete') {
+        const keep = o.guard ? hit.filter((r) => M.ADDED_COLUMNS.some((c) => r[c] != null)) : [];
+        keep.forEach((r) => { M.BASE_COLUMNS.forEach((c) => { r[c] = null; }); r.note = null; });
+        hit = hit.filter((r) => !keep.includes(r));
+        tables[t] = tables[t].filter((r) => !hit.includes(r));
+      }
       if (op === 'upsert') { let r = tables[t].find((x) => x.user_id === body.user_id && x.logged_on === body.logged_on); if (r) Object.assign(r, body); else tables[t].push(r = { id: 'n' + tables[t].length, ...body }); hit = [r]; }
       if (op !== 'select') return { data: hit.map((r) => ({ id: r.id })), error: null };
       hit = [...hit].sort((x, y) => sort.reduce((s, [k, d]) => s || (x[k] < y[k] ? -d : x[k] > y[k] ? d : 0), 0));
@@ -499,9 +504,14 @@ test('store: a full delete goes through the database function, and plainly while
   t = log(); c = client(t, { old: true });
   await Store.create(c, 'u').deleteLog('r0', false);
   assert.deepStrictEqual([t.measurement_logs.length, c.calls.map((x) => x.op)], [1, ['delete']]);
+  await Store.create(c, 'u').deleteLog('r0', false);                                     // already gone: nothing to complain about
   // The change was taken back after this page loaded.
   await Store.create(c, 'u').clearColumn({ id: 'r1', waist_in: 34 }, 'waist_in', true);
-  assert.deepStrictEqual([t.measurement_logs.length, c.calls.slice(1).map((x) => x.op)], [0, ['rpc', 'delete']]);
+  assert.deepStrictEqual([t.measurement_logs.length, c.calls.slice(1).map((x) => x.op)], [0, ['delete', 'select', 'rpc', 'delete']]);
+  // The database changed while this page was open: say that something was kept, never "deleted".
+  t = log(); t.measurement_logs[0].note = 'am';
+  await assert.rejects(Store.create(client(t, { old: true, guard: true }), 'u').deleteLog('r0', false), (e) => /were kept. Reload/.test(e.says));
+  assert.deepStrictEqual((({ waist_in, calf_in, note }) => [waist_in, calf_in, note])(t.measurement_logs[0]), [null, 15, null]);
   await assert.rejects(Store.create(client(log(), { error: { message: 'offline' } }), 'u').deleteLog('r0', true));
 });
 
