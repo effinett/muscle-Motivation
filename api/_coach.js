@@ -84,7 +84,8 @@ function coachAdapter({ call, read, now = () => new Date(), onReject = () => {} 
       const { kind, answer, why, nextStep, evidence, topics } = checked;
       // The server adds what the member must know about this topic's data.
       const notes = context.notes.filter(n => topics.has(n.topic) || n.id.startsWith('flag.') || n.id.startsWith('unread.')).map(n => n.text);
-      return { kind, answer, why, nextStep, evidence, notes };
+      // The holdout shows a health question can look ordinary, so help is always on screen.
+      return { kind, answer, why, nextStep, evidence, notes, safety: FAILED.safety };
     }
   };
 }

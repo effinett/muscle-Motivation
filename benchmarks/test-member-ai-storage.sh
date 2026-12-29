@@ -112,7 +112,7 @@ expect "a full ceiling never blocks typed Quick Log" "$(as service_role "" "inse
 expect "the pilot has ten places and no more" "$(q "insert into auth.users select ('55555555-5555-4555-8555-'||lpad(i::text,12,'0'))::uuid from generate_series(4,10) i; insert into public.member_ai_pilot(user_id,slot) select ('55555555-5555-4555-8555-'||lpad(i::text,12,'0'))::uuid, i from generate_series(4,10) i; select count(*) from public.member_ai_pilot")|$(as postgres "" "insert into public.member_ai_pilot(user_id,slot) values('$D',11)")|$(as postgres "" "insert into public.member_ai_pilot(user_id,slot) values('$D',10)")" "10|ERROR:23514|ERROR:23505"
 
 echo "== proposed pilot limits, all members at once =="
-# 10 members, 10 Coach + 3 photo a day, \$25 a month, 2 Quick Logs already used at 6,300 micros each.
+# 10 members, 10 Coach + 3 photo a day, \$25 a month, 2 Quick Logs already used at an example price of 6,300 micros.
 reset; quick_logs $D 2 'clock_timestamp()'
 q "insert into public.member_ai_month values (date_trunc('month',clock_timestamp() at time zone 'UTC')::date, 24000000); select 1" >/dev/null 2>&1
 people="$A $B $C $(for i in 4 5 6 7 8 9 10; do printf '55555555-5555-4555-8555-%012d ' $i; done)"
