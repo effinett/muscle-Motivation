@@ -4,10 +4,10 @@ Every requirement of the body map specification and of the reviews after it, aga
 Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 
 **How to read it.** *Pass*: built and checked. *Outstanding*: built, but a named check or approval is missing.
-*Fail*: does not meet the requirement. "Browser" means Chromium imitating phone and desktop screens. **No row was
-checked on a real iPhone or in Safari's engine (WebKit).** WebKit is not installed here and its download site is blocked.
+*Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
+(Chrome) and WebKit 26.6 (Safari's engine, the Linux build). **No row was checked on a real iPhone.**
 
-**Result: 71 pass, 8 outstanding, 0 fail.**
+**Result: 72 pass, 7 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -33,7 +33,7 @@ checked on a real iPhone or in Safari's engine (WebKit).** WebKit is not install
 | The other 32, one by one, with reason and effect | Pass | [Audit](exercise-muscle-audit.md) |
 | Measured effect on all Programs | **Outstanding** | Weekly volume is measured for the three Programs whose sets are in this repository. For the other six only their use of the exercise is known |
 | Regression check of Home, Train, Nutrition, Progress | Pass | Home, Train, Nutrition and History are pixel-identical to the live app at three widths. Progress is the page that changed |
-| WebKit | **Outstanding** | Not available here |
+| WebKit | Pass | Every browser check repeated, 0 problems. Home, Train, Nutrition and History are pixel-identical to the live app there too. The finger-swipe check ran in Chromium only |
 
 ## Design
 
@@ -128,7 +128,7 @@ checked on a real iPhone or in Safari's engine (WebKit).** WebKit is not install
 | Targets of 44 px or more | Pass | Browser. Front and Back are 44 high and at least 40 wide |
 | Keyboard, names, state not by color alone | Pass | Browser |
 | VoiceOver on an iPhone | **Outstanding** | Needs the device |
-| Nothing moves on selection, scrolling is never blocked | Pass | Browser: figure stays put for every region, a swipe that starts on it scrolls |
+| Nothing moves on selection, scrolling is never blocked | Pass | Browser: figure stays put for every region, a swipe that starts on it scrolls (Chromium) |
 | Fast with a long history | Pass | 1,668 workouts: 81 ms |
 
 ## 9 and 10. Structure and scope
