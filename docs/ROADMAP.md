@@ -1188,6 +1188,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   equipment-dependent exercise are never added to its reviewed equipment-free pool or to equipment-free
   Swap or picker results. Pulling content belongs to a Program or variant that requires the declared
   equipment.
+  **Known limitation, accepted for this release (owner, 2026-12-30):** Bodyweight Foundations has no pulling sets at any
+  weekly frequency or length, and its Program page says so. Its programming stays unchanged. Future improvement, in addition to
+  the equipment-aware pulling above: review equipment-free upper-back exercises for the catalog (such as prone Y-T-W raises and
+  reverse snow angels), then the Program. They are light work and must not be described as a replacement for pulling. Weekly numbers and
+  options: `docs/pre-workout-sheet/bodyweight-balance.md`.
 
 These are intended to **deepen an already-served catalog**, in contrast to 4.3.9-L which closes coverage
 failures. **That premise is not yet proven.** Current Program equipment metadata is known to be inaccurate
@@ -2284,6 +2289,11 @@ Lower B at every day count; `bodyweight_fat_loss` (hidden draft) uses one identi
 these Programs must get a distinct, reviewed split per supported day count before it becomes an adaptive
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
+
+**Outstanding: a replacement for the Home Fat Loss draft (owner decision 2026-12-30).** Draft #131 is outdated and must not be
+applied: it repeats one rotation at every day count and has no vertical pull or calf work. Its replacement needs a reviewed split
+for each supported day count, workouts that meet `docs/home-fat-loss-exercise-requirements.md`, a trainer's review, and the four
+lengths that `program-length-plans.test.js` requires. The Program stays hidden until then (4.3.9-L). Not scheduled yet.
 
 ## 10.16 Swap suggests exercises that are not genuine replacements — **RESOLVED 2026-12-04 (PR #163, live); §10.16b stays open**
 

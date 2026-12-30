@@ -22,7 +22,8 @@ const vm = require('node:vm');
 
 const Progression = require('./progression.js');
 
-const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
+// The page and the shared session code it loads.
+const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8') + fs.readFileSync(path.join(__dirname, 'session-source.js'), 'utf8');
 
 function extractFn(src, name) {
   let start = src.indexOf('function ' + name + '(');
@@ -801,7 +802,8 @@ test('guidance: representative content reaches the right entries', () => {
 
 /* ── Wiring: launch, resume, swap ───────────────────────────────────────── */
 
-const launchFn = () => extractFn(WORKOUT, 'startProgramSession');
+// Each prescribed exercise of a Start is saved here, one entry at a time.
+const launchFn = () => extractFn(WORKOUT, 'saveStartExercise');
 const resumeFn = () => extractFn(WORKOUT, 'applyTemplateRanges');
 const swapFn = () => extractFn(WORKOUT, 'applySwap');
 

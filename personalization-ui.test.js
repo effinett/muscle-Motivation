@@ -370,7 +370,7 @@ test('4.3.9-L: the no-fit state offers browsing, and browsing names no Program',
   const train = trainAll.slice(0, trainAll.indexOf('return;'));
   // The handler is emitted inside a single-quoted JS string, so the inner
   // quotes are backslash-escaped in source.
-  assert.ok(/showTrainPane\(\\?'programs\\?'\)/.test(train),
+  assert.ok(/chooseTrainPane\(\\?'programs\\?'\)/.test(train),
     'Train browse must open the Programs pane');
   assert.ok(/Browse Programs/.test(train), 'the Train action must say Browse Programs');
   assert.ok(!/rec\.pagePath/.test(train),

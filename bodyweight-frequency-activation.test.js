@@ -263,7 +263,7 @@ test('Home: another Program is labelled by its own Routine, not by Bodyweight\'s
 
 /* ── Train "Next up" (workout.html) ────────────────────────────────────── */
 
-const WORKOUT = read('workout.html');
+const WORKOUT = read('workout.html') + read('session-source.js');   // the page and the shared session code it loads
 
 function trainHarness(o) {
   const db = makeDb(o);

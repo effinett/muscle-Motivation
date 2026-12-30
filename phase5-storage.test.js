@@ -55,13 +55,13 @@ test('applied: the four migrations sit under their production versions, and no s
 });
 
 test('the canonical programming is the owner-approved generator output, not the older main draft', () => {
-  const sha = crypto.createHash('sha256').update(JSON.stringify(H.generate())).digest('hex');
+  const sha = crypto.createHash('sha256').update(JSON.stringify(H.generate({ revision: 4 }))).digest('hex');
   assert.notStrictEqual(sha, '816941a1e3c1e6061bd96b59763dc425823ab2576587ec18947930c64ef22280', 'stale pre-revision-4 programming');
   assert.strictEqual(sha, '6fa52db0ce612f3cb2d47ce7f4179c58ada2045e4f6654616ff3fd290216534f');
 });
 
 test('the 13 home Routines are the reviewed Phase 4 draft, one per Muscle Gain split session', () => {
-  const home = H.generate();
+  const home = H.generate({ revision: 4 });
   const rows = B.rows();
   assert.strictEqual(rows.length, 13);
   assert.deepStrictEqual(rows.map((r) => r.key).sort(), Object.keys(home).sort());

@@ -498,7 +498,7 @@
     }
     /* Phase 4.3.9G — workout length chips and preview on Train's next-up card. */
     .len-row { display: flex; gap: 8px; margin-top: -2px; }
-    .len-chip { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--border-2);
+    .len-chip { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--border-2);
       background: var(--surface-1); color: var(--text); font: 700 13px 'Barlow', sans-serif; cursor: pointer; }
     .len-chip.is-on { background: var(--red); border-color: var(--red); color: #fff; }
     .len-preview { margin-top: 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
@@ -511,6 +511,9 @@
       font-family: 'Barlow', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
     .len-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
     .len-details[hidden] { display: none; }
+    .len-chip[aria-disabled="true"] { color: var(--text-muted); text-decoration: line-through; cursor: default; }
+    .len-chip:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+    .len-alert { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
     .btn-tpl-start {
       padding: 9px 16px; background: var(--red); border: none; border-radius: 7px;
       color: #fff; font-family: 'Bebas Neue', sans-serif; font-size: 16px;
@@ -1186,6 +1189,7 @@
   <link rel="stylesheet" href="app-shell.css">
   <link rel="stylesheet" href="muscle-picker.css">
   <link rel="stylesheet" href="safe-area.css">
+  <link rel="stylesheet" href="session-setup.css">
   <script src="mm-errors.js" defer></script>
 </head>
 <body>
@@ -1216,11 +1220,11 @@
            destinations (Home · Train · Nutrition · Progress) per O5. -->
       <div class="tseg" role="tablist" aria-label="Train sections">
         <button class="tseg-btn" role="tab" id="tabToday" aria-controls="paneToday"
-                aria-selected="true" onclick="showTrainPane('today')">Today</button>
+                aria-selected="true" onclick="chooseTrainPane('today')">Today</button>
         <button class="tseg-btn" role="tab" id="tabWorkouts" aria-controls="paneWorkouts"
-                aria-selected="false" onclick="showTrainPane('workouts')">Workouts</button>
+                aria-selected="false" onclick="chooseTrainPane('workouts')">Workouts</button>
         <button class="tseg-btn" role="tab" id="tabPrograms" aria-controls="panePrograms"
-                aria-selected="false" onclick="showTrainPane('programs')">Programs</button>
+                aria-selected="false" onclick="chooseTrainPane('programs')">Programs</button>
       </div>
 
       <!-- ── TODAY — what should I do right now? ───────────────────────── -->
@@ -1636,6 +1640,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="app-config.js"></script>
+<!-- Tab, scroll position and selection when Back, Forward or a reload rebuilds this page. -->
+<script src="page-state.js"></script>
 <script src="supabase.js"></script>
 <script src="schedules.js"></script>
 <script src="program-catalog.js"></script>
@@ -1646,6 +1652,11 @@
 <script src="progression.js"></script>
 <script src="bodyweight-progression.js"></script>
 <script src="workout-duration.js"></script>
+<script src="session-setup.js"></script>
+<!-- Whether a Program session may open, and the version of it for this person today. Shared with Home and
+     the Program pages (session-open.js), so a preview is always built by the code that starts it. -->
+<script src="session-source.js"></script>
+<script src="start-handoff.js"></script>
 <script src="rest-timer.js"></script>
 <!-- Shared exercise-intelligence core (Phase 4.2.1E) — powers the picker's
      normalization/alias/variant-aware search (Phase 4.2.1F). Load before the
@@ -1689,6 +1700,7 @@
 <script src="session-variants.js"></script>
 <script src="ramp-exposure.js"></script>
 <script src="workout-start.js"></script>
+<script src="equipment-checklist.js"></script>
 <!-- Shared favorites & recents core (Phase 4.3.6J) — explicit favorites and
      history-derived recents, both keyed by stable identity. Loads after
      exercise-log (reuses identityType), so a favorite can never be keyed by a
@@ -1765,11 +1777,17 @@
         var templateId = params.get('template');
         var resumeId   = params.get('resume');
         var histOpts = { limit: 10, targetId: 'historyList', emptyText: 'No workouts yet — start your first session above.' };
+        // Phase 4.3.9G: the usual length. The pre-workout sheet opens on it.
+        useProfileLength(profile);
+        var setupSheet = null, paneReady = null;
         if (progSlug && sessKey) {
-          // Phase 4.3.9G: the usual length, read by startProgramSession.
-          var bootLen = parseInt(profile && profile.workout_minutes, 10);
-          if ([30, 45, 60, 90].indexOf(bootLen) >= 0) usualWorkoutMinutes = bootLen;
-          await Promise.all([startProgramSession(progSlug, sessKey, mode), loadHistory(histOpts)]);
+          // A Program link never starts a workout by itself: it opens the pre-workout sheet, or goes
+          // straight back to a workout that is already open. The one exception is a Start the person has
+          // just confirmed in the sheet on Home or a Program page.
+          var confirmed = StartHandoff.take(window.sessionStorage, { code: params.get('start'), user: currentUser.id,
+            program: progSlug, session: sessKey, mode: mode }, Date.now());
+          if (confirmed) document.querySelector('#authGate p').textContent = 'Starting your workout…';
+          setupSheet = (await Promise.all([openProgramLink(progSlug, sessKey, mode, confirmed), loadHistory(histOpts)]))[0];
         } else if (templateId) {
           // Launched from a saved template (?template=<uuid>). Same active-session
           // guard as a program launch; loads My Workouts so the list is ready if
@@ -1786,7 +1804,7 @@
         // ordinary navigation to workout.html is unchanged. showTrainPane keeps
         // the segmented control, the visible panel and aria-selected in step.
         if (typeof AppNav !== 'undefined' && AppNav.resolveTrainPane) {
-          showTrainPane(AppNav.resolveTrainPane(window.location.search));
+          paneReady = showTrainPane(AppNav.resolveTrainPane(window.location.search));
         }
 
         document.getElementById('authGate').style.display   = 'none';
@@ -1796,6 +1814,21 @@
         showSessionSheet();
         window.addEventListener('online', function () { recheckSession(true); flushUnsentSets(); });
         WorkoutSession.onReturn(document, recheckSession);
+        if (setupSheet) {
+          linkSheet = true;
+          // Closing this sheet goes back to the page it was opened from, so no part of Train shows behind it.
+          if (SessionSetup.canLeave()) document.getElementById('startView').style.display = 'none';
+          SessionSetup.open(setupSheet);
+        } else if (!currentWorkout) {
+          // Back, Forward and reload rebuild this page: same tab, same place in it, same sheet.
+          Promise.resolve(paneReady).then(PageState.restoreScroll);
+          var shown = SessionSetup.entry();
+          if (shown) reopenCardSheet(shown);
+        } else if (SessionSetup.entry()) SessionSetup.dropAddress();
+        // The rest of Train fills in behind the sheet, so closing it leaves a complete page.
+        if (progSlug && sessKey && !currentWorkout) {
+          Promise.all([loadRecommended(profile), loadTemplates()]).then(function () { lucide.createIcons(); });
+        }
       } catch (err) {
         console.error('Init error:', err);
         window.location.href = 'auth.html';
@@ -1814,15 +1847,13 @@
     // so alias/abbreviation/variant search works. The DB stays the source of truth
     // for the catalog; exercise-core.js keys off the SAME exercises.id values.
     var results = await Promise.all([
-      supabaseClient.from('exercises')
-        .select('id, name, category, equipment, aliases, primary_muscle, secondary_muscles, movement_pattern, force_type, difficulty, is_bodyweight, is_unilateral, tracking_type, default_unit, is_assisted')
-        .order('name'),
+      readExerciseCatalog(),
       // ALL of the user's customs (active + archived). Archived rows are kept in
       // customExercises for the manager but excluded from the picker/search
       // library below (Phase 4.2.1H).
       loadCustomRows()
     ]);
-    var globalEx = results[0].data || [];
+    var globalEx = results[0];
     var userEx   = results[1].data || [];
     customExercises = userEx;
     var seen = {};
@@ -2296,13 +2327,24 @@
         await restoreProgramSetup(data);
       }
       restoreTodaySetup(currentWorkout);
+      restoreTodayKit(currentWorkout);
       var act = sessionState.active;
       var from = act && WorkoutSession.timerStart(act, Date.now());
       if (from != null) { try { localStorage.setItem('wkt_start_' + data.id, String(from)); } catch (e) { /* no storage */ } }
+      // Only when what was saved is really known: an unread workout is never added to.
+      var finished = !exercisesRead ? undefined : await finishInterruptedStart(currentWorkout);
+      if (!currentWorkout) return finished;     // removed, so the person can start the one they chose
+      // Finishing it was activity, so the revision and idle time read above are old.
+      if (finished === 'finished' && act) {
+        var again = await WorkoutSession.settle(supabaseClient);
+        if (again.state === 'ok' && again.active && again.active.id === data.id) act = sessionState.active = again.active;
+      }
       showActiveView();
       if (act && act.offer) askAboutSession(null);
     }
   }
+
+  var exercisesRead = true;       // false when the saved exercises could not be read
 
   // ── Unfinished-workout choice (workout-session.js) ─────────────────
   // Save parks the workout as incomplete: sets kept, resumable, never counted as finished. Nothing here
@@ -2555,6 +2597,7 @@
         .eq('workout_id', workoutId).order('order_index');
     }, 'id, exercise_name, exercise_id, user_exercise_id, order_index, reps_low, reps_high, target_sets, workout_sets(*)',
        'id, exercise_name, exercise_id, user_exercise_id, order_index, workout_sets(*)');
+    exercisesRead = !!wexs;
     if (!wexs) return;
     exercises = wexs.map(function(we) {
       // The target saved when this exercise was added wins on resume (a swapped
@@ -2789,15 +2832,6 @@
      legacy name-only row, or an id missing from the catalog — is UNKNOWN, never
      "reps". Unknown is the honest answer, and it is what keeps a 45-second hold
      from being recorded as 45 reps. */
-  function catalogRowForExercise(ex) {
-    if (!ex || ex.exercise_id == null) return null;      // custom / legacy / none
-    var lib = (typeof exerciseLibrary !== 'undefined' && exerciseLibrary) ? exerciseLibrary : [];
-    for (var i = 0; i < lib.length; i++) {
-      if (lib[i] && lib[i].id === ex.exercise_id) return lib[i];
-    }
-    return null;                                          // not in the catalog
-  }
-
   function trackingTypeForExercise(ex) {
     var row = catalogRowForExercise(ex);
     return row ? (row.tracking_type || null) : null;
@@ -2999,77 +3033,6 @@
     return text ? text : null;
   }
 
-  /* ── Program session source (CP8b) ──────────────────────────────────────
-     Program prescriptions now come from the canonical Routine reached through
-     program_routines — program_workouts is frozen rollback data and is no
-     longer read at runtime.
-
-     One protected query, not a waterfall: the relationship, its Program and
-     the Routine prescription arrive together. Both RLS policies apply, so an
-     unentitled caller simply gets no row and never sees a prescription. There
-     is deliberately NO fallback to program_workouts — a silent fallback would
-     restore dual authority and hide exactly the defects this convergence
-     exists to remove. Rollback is a deployment action, not a runtime branch. */
-  async function loadProgramSession(programSlug, sessionKey) {
-    if (!programSlug || !sessionKey) return null;
-    try {
-      var res = await supabaseClient
-        .from('program_routines')
-        .select((typeof ADAPTIVE_EQUIPMENT_GATE !== 'undefined' && ADAPTIVE_EQUIPMENT_GATE === true &&
-          programSlug === 'muscle_gain' ? 'id, ' : '') + 'session_key, sort_order, length_plan, programs!inner(slug), workout_templates!inner(id, name, exercises)')
-        .eq('session_key', sessionKey)
-        .eq('programs.slug', programSlug)
-        .maybeSingle();
-      if (res.error || !res.data || !res.data.workout_templates) return null;
-      var routine = res.data.workout_templates;
-      return {
-        programRoutineId: res.data.id,
-        routineId: routine.id,
-        session_name: routine.name,
-        // Normalized through the ONE shared contract — no Program-specific
-        // prescription shape exists any more.
-        exercises: rtNormalizeExercises(routine.exercises || []),
-        // Phase 4.3.9G: per-session essentials and trim/add order. NULL means
-        // the session is shown at its stored length.
-        lengthPlan: res.data.length_plan || null,
-      };
-    } catch (e) {
-      console.error('loadProgramSession:', e);
-      return null;
-    }
-  }
-
-  /* ── Workout length (Phase 4.3.9G) ───────────────────────────────────────
-     The usual length comes from profiles.workout_minutes (NULL → 60). Train's
-     chips choose a length for ONE session: it travels in the launch URL and is
-     remembered per workout (wkt_len_<id>) so a resumed workout rebuilds the
-     same version. It is never written to the profile. The session is built by
-     workout-duration.js from the Routine's own prescription and its stored
-     length_plan; exercise identity, rep ranges and rest never change, so
-     history and progression are untouched. */
-  var usualWorkoutMinutes = 60;
-  var chosenWorkoutMinutes = null;
-  var recommendedLaunch = null;   // { slug, key, sess } for the next-up card
-
-  function wlWithTracking(list) {
-    return (list || []).map(function (e) {
-      return trackingTypeForExercise(e) === 'time' ? Object.assign({}, e, { tracking: 'time' }) : e;
-    });
-  }
-
-  // { exercises, estimateMin, changes, fits, planned } or null without the module.
-  function lengthAdjustedSession(sess, minutes) {
-    if (!sess || typeof WorkoutDuration === 'undefined') return null;
-    var list = wlWithTracking(sess.exercises);
-    if (!sess.lengthPlan) {
-      return { exercises: sess.exercises, changes: [], fits: true, planned: false,
-        estimateMin: Math.round(WorkoutDuration.estimate(list, 60) / 60) };
-    }
-    var r = WorkoutDuration.build(list, sess.lengthPlan, minutes);
-    r.planned = true;
-    return r;
-  }
-
   function storedWorkoutLength(workoutId) {
     var v = parseInt(localStorage.getItem('wkt_len_' + workoutId), 10);
     return (typeof WorkoutDuration !== 'undefined' && WorkoutDuration.isLength(v)) ? v : null;
@@ -3110,6 +3073,7 @@
 
   // ── Start workout ─────────────────────────────────────────────────
   async function startWorkout() {
+    if (programStarting()) return;
     // An earlier check that got no answer is repeated first, so this never opens a second workout unseen.
     if (!sessionState && ((await checkActiveWorkout()) === false || currentWorkout)) return;
     var name = document.getElementById('workoutNameInput').value.trim();
@@ -3168,7 +3132,8 @@
       localStorage.setItem(key, new Date(currentWorkout.created_at).getTime());
     }
     timerInterval = setInterval(function() {
-      var elapsed = Math.floor((Date.now() - parseInt(localStorage.getItem(key))) / 1000);
+      // A phone clock behind the server's would count up from below zero.
+      var elapsed = Math.max(0, Math.floor((Date.now() - parseInt(localStorage.getItem(key))) / 1000));
       var m = Math.floor(elapsed / 60), s = elapsed % 60;
       document.getElementById('timerDisplay').textContent = m + ':' + String(s).padStart(2, '0');
     }, 1000);
@@ -3702,7 +3667,8 @@
       equipmentFreeProgram: equipmentFreeSlug(w.program_slug),
       entitled: w.adaptive_entitled === true,
       setup: w.today_setup,
-      profile: sessionProfile
+      // today's equipment, when it was changed for this workout only
+      profile: Array.isArray(w.today_equipment) ? Object.assign({}, sessionProfile, { equipment: w.today_equipment }) : sessionProfile
     });
   }
   // If the module failed to load, only today's equipment-free rule applies (and still fails closed).
@@ -3729,11 +3695,9 @@
     return g ? SessionEquipment.discoveryOptions(g) : { equipmentFree: true };
   }
 
-  // Phase 6 draft (4.3.9H) — today-only setup. The choice rides in the URL for ONE workout, is remembered
-  // for a resume of that workout, and is never written to the profile. A workout that has started never
-  // changes it: the Train chips exist only before Start. OFF with the gate; nothing renders until the
-  // authorized variant read fills recommendedLaunch.variants.
-  var chosenTodaySetup = null;
+  // Phase 6 draft (4.3.9H) — today-only setup and equipment. Chosen in the pre-workout sheet for ONE
+  // workout, remembered for a resume of that workout, and never written to the profile. A workout that has
+  // started never changes it. OFF with the gate; the sheet offers a place only when it really has a version.
   var TODAY_SETUP_LABELS = { gym: 'Gym', home: 'Home' };
   function readTodaySetupParam() {
     if (ADAPTIVE_EQUIPMENT_GATE !== true) return null;
@@ -3743,26 +3707,22 @@
     if (ADAPTIVE_EQUIPMENT_GATE !== true || !w || w.today_setup !== undefined) return;
     try { var v = localStorage.getItem('wkt_setup_' + w.id); if (v) w.today_setup = v; } catch (e) { /* no storage */ }
   }
-  function todaySetupOptions() {
-    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof SessionLoader === 'undefined') return [];
-    var L = recommendedLaunch;
-    return (L && L.variants) ? SessionLoader.setupOptions(L.variants, L.programRoutineId) : [];
+  function restoreTodayKit(w) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || !w || w.today_equipment !== undefined) return;
+    try { var v = JSON.parse(localStorage.getItem('wkt_equip_' + w.id)); if (Array.isArray(v)) w.today_equipment = v; } catch (e) { /* none kept */ }
   }
-  function todaySetupHtml() {
-    var opts = todaySetupOptions();
-    if (opts.length < 2) return '';
-    return '<div class="len-row" role="group" aria-label="Where are you training today">' +
-      opts.map(function (o) {
-        var on = chosenTodaySetup === o;
-        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" aria-pressed="' + on +
-          '" onclick="pickTodaySetup(\'' + esc(o) + '\')">' + esc(TODAY_SETUP_LABELS[o] || o) + '</button>';
-      }).join('') + '</div><div class="len-note">Today only — your profile stays the same.</div>';
+  function keepTodayKit(w, equipment) {
+    if (!w || !Array.isArray(equipment)) return;
+    w.today_equipment = equipment;
+    try { localStorage.setItem('wkt_equip_' + w.id, JSON.stringify(equipment)); } catch (e) { /* no storage */ }
   }
-  function pickTodaySetup(setup) {
-    chosenTodaySetup = (chosenTodaySetup === setup) ? null : setup;
-    var wrap = document.getElementById('todaySetupWrap');
-    if (wrap) wrap.innerHTML = todaySetupHtml();
-    if (typeof renderLengthPreview === 'function') renderLengthPreview();
+  // The profile as it applies to one workout: today's equipment, when it was changed for today.
+  function profileForToday(profile, equipment) {
+    return Array.isArray(equipment) ? Object.assign({}, profile, { equipment: equipment }) : profile;
+  }
+  function todaySetupOptions(pilot) {
+    if (ADAPTIVE_EQUIPMENT_GATE !== true || typeof SessionLoader === 'undefined' || !pilot || !pilot.variants) return [];
+    return SessionLoader.setupOptions(pilot.variants, pilot.programRoutineId);
   }
 
   // §16 — completed work is never silently reattributed to a different exercise.
@@ -5064,106 +5024,48 @@
   //   'optional'    (from a Program Page)          → logs only, never advances
   // Default to 'optional' when missing so a stray link can never wrongly
   // advance progression (Priority 2 safety rule — never rely on session_key).
-  /* ── Program-session authorization (Phase 4.3.9B CP3d-1) ──────────────────
-     Every program launch is URL-driven (?program=&session=&mode=), so all three
-     parameters are UNTRUSTED input. Before CP3d-1 the launcher trusted them:
-     loadProgramSession() correctly returned null for a Program the caller
-     cannot read, but startProgramSession() fell through and inserted a
-     `workouts` row anyway — attributing a blank workout to a Program the user
-     has no access to. With mode=progression (also URL-supplied) finishWorkout()
-     would then let advanceProgramSession() bootstrap a `user_programs`
-     ENROLMENT for it. A draft Program was reachable this way.
-
-     This gate is slug-GENERIC and re-derives authorization from the same
-     boundaries every other surface uses. It never widens access — it only
-     refuses to WRITE before access is proven, and every failure path denies.
-
-     Note on the "belongs to this Program" check: loadProgramSession() queries
-     program_routines filtered by BOTH session_key and programs.slug, so a
-     single scoped read proves membership AND readability. A separate schedule
-     -membership test is deliberately NOT used: the database still carries
-     legacy session keys (`push`, `legs`, `session_a`, `upper`, …) that the
-     current schedules no longer list, and denying an old bookmark that still
-     resolves to a real Routine of an entitled Program would be a regression,
-     not a security gain. */
-  var PROGRAM_ACCESS_MESSAGE = {
-    invalid_input:   'That workout link is incomplete.',
-    unknown_program: 'That program isn’t available.',
-    no_access:       'You don’t have access to that program yet.',
-    unavailable:     'That workout isn’t available yet.',
-    lookup_failed:   'Couldn’t check your program access — please try again.',
-  };
-
-  function programAccessDenied(reason) {
-    return { allowed: false, reason: reason, session: null };
+  // What the pre-workout sheet confirmed for the one Start it makes: { lengthMin, setup, equipment,
+  // signature }. Null at any other time.
+  var todayChoice = null;
+  // One Start at a time on this page: a closed sheet may still be saving its workout.
+  function programStarting() {
+    if (typeof todayChoice === 'undefined' || !todayChoice) return false;
+    showToast('Your workout is still starting. One moment.');
+    return true;
   }
 
-  async function authorizeProgramSession(programSlug, sessionKey) {
-    if (typeof programSlug !== 'string' || typeof sessionKey !== 'string'
-        || !programSlug || !sessionKey) {
-      return programAccessDenied('invalid_input');
-    }
-    try {
-      // 1. The catalog is published-only, so a draft or retired Program is
-      //    simply absent. pcLoadCatalog() degrades to [] on failure, which is
-      //    indistinguishable from an empty catalog — both must deny.
-      var catalog = await pcLoadCatalog();
-      if (!catalog || !catalog.length) return programAccessDenied('lookup_failed');
-
-      var program = pcBySlug(catalog, programSlug);
-      if (!program) return programAccessDenied('unknown_program');
-
-      // 2. Entitlement via the shared resolver, never a page-local predicate.
-      //    Purchases come from the ONE deduped fetch Train already uses, so
-      //    the gate adds no extra request. That helper returns [] when the
-      //    read fails, which the resolver turns into "no qualifying purchase"
-      //    — a denial, so an unreadable purchases table still fails closed.
-      if (!currentUser || !currentUser.id) return programAccessDenied('lookup_failed');
-      var rows = await loadPurchaseRowsOnce();
-      if (!Array.isArray(rows)) return programAccessDenied('lookup_failed');
-
-      var access = resolveProgramAccess(program, rows);
-      if (!access || !access.allowed) return programAccessDenied('no_access');
-
-      // 3 + 4. Program-scoped Routine read. Proves the session key belongs to
-      //        THIS Program and that the Routine is readable under RLS.
-      var session = await loadProgramSession(programSlug, sessionKey);
-      if (!session) return programAccessDenied('unavailable');
-
-      return { allowed: true, reason: 'ok', session: session };
-    } catch (e) {
-      return programAccessDenied('lookup_failed');
-    }
+  // Two tabs cannot save a Start at the same time. The lock ends with the tab, however it closes.
+  async function oneStartPerBrowser(start) {
+    var locks = typeof navigator !== 'undefined' && navigator.locks;
+    if (!locks || typeof locks.request !== 'function') return start();
+    return locks.request('mm-program-start', { ifAvailable: true }, function (lock) {
+      if (lock) return start();
+      startProblem('A workout is already starting in another tab. Check that tab, or try again in a moment.');
+    });
   }
 
-  // Bodyweight Exercise Progression v1 — this client's step-up choices for one
-  // Program, oldest first (the latest per exercise wins). Never throws.
-  async function loadProgressionSteps(programSlug) {
-    if (!programSlug || !currentUser) return [];
-    try {
-      var res = await supabaseClient.from('user_exercise_progressions')
-        .select('from_exercise_id,to_exercise_id,state,created_at')
-        .eq('user_id', currentUser.id).eq('program_slug', programSlug)
-        .order('created_at', { ascending: true });
-      return (res && !res.error && res.data) ? res.data : [];
-    } catch (e) { return []; }
+  // Why a Start did not happen: shown inside the sheet that asked for it, else as a message on the page.
+  function startProblem(message) {
+    if (typeof todayChoice !== 'undefined' && todayChoice) todayChoice.problem = message;
+    else showToast(message);
   }
 
   async function startProgramSession(programSlug, sessionKey, mode) {
     mode = (mode === 'progression') ? 'progression' : 'optional';
+    var today = typeof todayChoice !== 'undefined' ? todayChoice : null;
     var lengthMin = null;
     if (typeof WorkoutDuration !== 'undefined') {
       var lenParam = null;
       try { lenParam = new URLSearchParams(window.location.search).get('length'); } catch (e) { /* no URL */ }
       lengthMin = WorkoutDuration.lengthForSession(
-        typeof usualWorkoutMinutes !== 'undefined' ? usualWorkoutMinutes : null, parseInt(lenParam, 10));
+        typeof usualWorkoutMinutes !== 'undefined' ? usualWorkoutMinutes : null, today ? today.lengthMin : parseInt(lenParam, 10));
     }
 
     // Authorization BEFORE any write. Nothing below this line may run for a
     // Program the user cannot currently open.
     var auth = await authorizeProgramSession(programSlug, sessionKey);
     if (!auth.allowed) {
-      showToast(PROGRAM_ACCESS_MESSAGE[auth.reason] || PROGRAM_ACCESS_MESSAGE.unavailable);
+      startProblem(today && auth.reason === 'unavailable' ? START_LOST : PROGRAM_ACCESS_MESSAGE[auth.reason] || PROGRAM_ACCESS_MESSAGE.unavailable);
       showStartView();
       return;
     }
@@ -5172,30 +5074,33 @@
     // exists, resume IT instead of overwriting it with this new session.
     var checked = await checkActiveWorkout();
     if (checked === false) {     // unknown: never risk a second workout or a hidden one
-      showToast('We couldn’t check for an unfinished workout. Please try again.');
+      startProblem('We couldn’t check for an unfinished workout. Please try again.');
       showStartView();
       return;
     }
     if (currentWorkout) {
-      if (!offerBeforeStart({ program: programSlug, session: sessionKey }, window.location.href)) {
+      var link = 'workout.html?program=' + encodeURIComponent(programSlug) + '&session=' + encodeURIComponent(sessionKey) + '&mode=' + mode;
+      if (offerBeforeStart({ program: programSlug, session: sessionKey }, link)) return;
+      if (!today || currentWorkout.program_slug !== programSlug || currentWorkout.session_key !== sessionKey) {
         showToast('You have an unfinished workout — finish or discard it before starting another.');
-      }
+      } else if (!today.finished) showToast(START_OTHER);
       return;
     }
 
     var sessData = auth.session;
-    var todaySetup = readTodaySetupParam();
+    var todaySetup = today ? today.setup : readTodaySetupParam();
     var pilot = ADAPTIVE_EQUIPMENT_GATE === true ? await pilotInputs(programSlug, sessionKey, sessData) : null;
+    if (pilot && today) pilot = Object.assign({}, pilot, { profile: profileForToday(pilot.profile, today.equipment) });
     var choice = pilot && resolvePilot(pilot, todaySetup, lengthMin);
     if (choice && choice.status === 'blocked') {
-      showToast(choice.message);
+      startProblem(choice.message);
       showStartView();
       return;
     }
     var home = choice && choice.status === 'variant';
     todaySetup = choice ? choice.setup : null;
     // An extra session outside the weekly plan is the standard version, and says so.
-    if (home && choice.fit === 'standard') showToast(STANDARD_SESSION_NOTE);
+    if (home && choice.fit === 'standard' && !today) showToast(STANDARD_SESSION_NOTE);   // the sheet has said it
 
     var day = new Date().toLocaleDateString('en-US', { weekday: 'short' });
     var sessLabel = sessData ? sessData.session_name : (SESSION_LABELS[sessionKey] || sessionKey.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); }));
@@ -5205,14 +5110,13 @@
     // part of the same INSERT. Same inputs and steps as before; only the order moved.
     var exList = null, lenPlanned = false;
     if (sessData) {
-      exList = sessData.exercises || [];
-      var lenAdj = home ? Object.assign({ planned: true }, choice.result)
-        : lengthMin ? lengthAdjustedSession(sessData, lengthMin) : null;
-      if (lenAdj && lenAdj.planned) { exList = lenAdj.exercises; lenPlanned = true; }
-      if (!home && typeof BodyweightProgression !== 'undefined') {
-        exList = BodyweightProgression.applySteps(exList, await loadProgressionSteps(programSlug));
-      }
+      var built = home ? Object.assign({ planned: true }, choice.result)
+        : todaysSession(sessData, lengthMin, await loadProgressionSteps(programSlug));
+      exList = built.exercises; lenPlanned = built.planned === true;
     }
+    // The workout confirmed in the sheet is the workout that starts. If the Program, the step-ups or the
+    // equipment changed since, nothing is written and the sheet shows the new version first.
+    if (today && today.signature !== SessionSetup.signature(exList)) { today.changed = true; return; }
     var snap = sessData && typeof startPrescription === 'function' ? startPrescription(programSlug, exList) : null;
     // p6_3 (pending migration): the adaptive pilot's Start is one database transaction, so an
     // interruption leaves the whole workout or nothing. On that flag-on path it is the ONLY way to
@@ -5224,9 +5128,11 @@
         lengthMin: lengthMin });
       return;
     }
+    var ownId = newWorkoutId();
+    if (exList) rememberStart(NEW_START, exList, { id: ownId.id, user: currentUser.id, min: lenPlanned ? lengthMin : null });
     var { data: workout, error } = await supabaseClient
       .from('workouts')
-      .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+      .insert({ ...ownId, user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
         session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}),
         ...(snap ? { prescription: snap } : {}) })
       .select().single();
@@ -5234,11 +5140,17 @@
     if (error && snap && prescriptionColumnMissing(error)) {
       ({ data: workout, error } = await supabaseClient
         .from('workouts')
-        .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+        .insert({ ...ownId, user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
           session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}) })
         .select().single());
     }
-    if (error) { showToast('Error starting workout.'); return; }
+    if (error) {
+      // 23505: this very workout is there already; its first save arrived and the answer was lost.
+      if (error.code === '23505') { await checkActiveWorkout(); forgetStart(NEW_START); }
+      if (!currentWorkout) startProblem(START_LOST);
+      return;
+    }
+    if (exList && await gaveWay(workout)) return;
 
     currentWorkout = workout;
     exercises = [];
@@ -5260,16 +5172,43 @@
       if (lenPlanned) {
         try { localStorage.setItem('wkt_len_' + workout.id, String(lengthMin)); } catch (e) { /* optional cache */ }
       }
+      rememberStart(workout.id, exList);
+      forgetStart(NEW_START);
       for (var i = 0; i < exList.length; i++) {
-        var ex = exList[i];
+        if (await saveStartExercise(workout.id, exList[i], i, null, programSlug, home)) continue;
+        if (home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
+        var removed = await removeUntouchedStart(workout.id, (startedList(workout.id) || { list: exList }).list);
+        if (removed === 'gone') clearStart(workout.id);
+        currentWorkout = null; exercises = [];
+        startProblem(removed === 'gone' ? START_LOST : START_PART);
+        return;
+      }
+      forgetStart(workout.id);
+    }
+    showActiveView();
+    // The Task #8 "plan is coming soon" fallback is gone by construction: a
+    // session with no readable Routine is now DENIED before any write rather
+    // than launched blank, so there is no empty program workout to explain.
+  }
+
+  // One prescribed exercise of a Start, with its sets, saved and added to `exercises`. `have` is what an
+  // interrupted Start already saved for this slot. False when anything could not be saved.
+  async function saveStartExercise(workoutId, ex, i, have, programSlug, home) {
+    try {
+      var newEx = have;
+      if (!newEx) {
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
         var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high, ex.sets);   // after step-ups and the length override
         var { data: we } = await insertWorkoutExercise(
-          { workout_id: workout.id, exercise_name: ex.name, order_index: i,
+          { ...ownRow(workoutId, i, 0), workout_id: workoutId, exercise_name: ex.name, order_index: i,
             exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id }, ptarget);
-        if (!we && home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
-        if (!we) continue;
-        var newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
+        var there = null;
+        if (!we) {      // it may be there already: a save that arrived late, or whose answer was lost
+          there = await savedRow('workout_exercises', ownRow(workoutId, i, 0).id, 'id, exercise_name, exercise_id, user_exercise_id, workout_sets(*)');
+          if (!there || there.exercise_name !== ex.name) return false;
+          we = there;
+        }
+        newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
           customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null, sets: [],
           history: [], reps_low: ex.reps_low, reps_high: ex.reps_high, target_sets: ex.sets,
           // Paired with THIS prescription entry, not looked up by name. Memory
@@ -5278,27 +5217,272 @@
           // context without the guidance helpers still logs normally.
           programGuidance: ((home && typeof readProgramGuidance === 'function') ||
             typeof programGuidanceEligible === 'function' && programGuidanceEligible(programSlug)) ? readProgramGuidance(ex) : null };
+        if (there) newEx.sets = (there.workout_sets || []).slice().sort(function (a, b) { return a.set_number - b.set_number; });
         await Promise.all([loadLastPerf(newEx), loadExerciseHistory(newEx)]);
         exercises.push(newEx);
-        // Pre-fill the recommended weight on every straight set; reps stay blank
-        // (the measured result). Set count honors the programmed/target logic.
-        var prec  = recForExercise(newEx);
-        var pSets = (!home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
-        var pw    = prec ? prec.recommendedWeight : null;
-        for (var s = 0; s < pSets; s++) {
-          var { data: sd } = await supabaseClient
-            .from('workout_sets')
-            .insert({ workout_exercise_id: we.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
-            .select().single();
-          if (!sd && home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
-          if (sd) newEx.sets.push({ id: sd.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false });
-        }
+      }
+      // Pre-fill the recommended weight on every straight set; reps stay blank
+      // (the measured result). Set count honors the programmed/target logic.
+      var prec  = recForExercise(newEx);
+      var pSets = (!home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
+      var pw    = prec ? prec.recommendedWeight : null;
+      for (var s = newEx.sets.length; s < pSets; s++) {
+        renewStart(workoutId, i, pw);
+        var own = ownRow(workoutId, i, s + 1);
+        var { data: sd } = await supabaseClient
+          .from('workout_sets')
+          .insert({ ...own, workout_exercise_id: newEx.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
+          .select().single();
+        if (sd) sd = { id: sd.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false };
+        else sd = await savedRow('workout_sets', own.id, '*');
+        if (!sd) return false;
+        newEx.sets.push(sd);
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* A Start is many small saves, so a lost connection or a closed app can stop it part-way. (p6_3 makes it
+     one transaction; until it is applied, this keeps the confirmed workout whole.)
+       • The confirmed prescription is kept on this phone until every save is known to have arrived. The next
+         Start or the next open finishes it, as long as nothing has been logged in it.
+       • Every row has an id chosen here before it is sent. Sending it again, or a slow save arriving late,
+         meets the same row (23505) instead of adding a second one.
+       • It is removed only by removeUntouchedStart, below. No page code deletes it directly. */
+  var START_LOST = 'We couldn’t save your workout. Check your connection and try again.';
+  var START_PART = 'Only part of your workout was saved. Check your connection, then start it again to finish saving it.';
+  var START_OTHER = 'This workout was already open, so we opened it. To choose another length, discard it first.';
+  var START_QUIET_MS = 8000;      // longer than one set takes to save on a slow connection
+  // `id` is NEW_START until the workout is known to be saved: the save can arrive while its answer is lost.
+  var NEW_START = 'new';
+  var startPage = newStartKey();  // this page load: its own unfinished Start needs no waiting
+  var startsInMemory = {};        // for a phone that refuses storage
+  function rememberStart(id, exList, what) {
+    var rec = Object.assign({ at: Date.now(), by: startPage, list: exList }, what);
+    try { localStorage.setItem('wkt_rx_' + id, JSON.stringify(rec)); delete startsInMemory[id]; } catch (e) { startsInMemory[id] = rec; }
+  }
+  function startedList(id) {
+    try { var r = JSON.parse(localStorage.getItem('wkt_rx_' + id)); if (r && Array.isArray(r.list)) return r; } catch (e) { /* no storage */ }
+    return startsInMemory[id] || null;
+  }
+  // Still saving: anyone else who opens this workout waits. `weight` is what this Start puts in that exercise.
+  function renewStart(id, i, weight) {
+    var r = startedList(id);
+    if (!r) return;
+    if (i != null && r.list[i]) r.list[i].start_weight = weight;
+    rememberStart(id, r.list);
+  }
+  function forgetStart(id) { delete startsInMemory[id]; try { localStorage.removeItem('wkt_rx_' + id); } catch (e) { /* no storage */ } }
+  function clearStart(id) {
+    forgetStart(id);
+    ['start', 'prog', 'sess', 'len', 'setup', 'equip'].forEach(function (k) {
+      try { localStorage.removeItem('wkt_' + k + '_' + id); } catch (e) { /* no storage */ }
+    });
+  }
+  // The id for the workout about to be saved: the one already sent when its answer is still missing, else a new
+  // one. {} when this browser cannot make one; the database then chooses, as before.
+  function newWorkoutId() {
+    var sent = startedList(NEW_START);
+    var id = sent && sent.id && sent.user === currentUser.id && Date.now() - sent.at < 12e4 ? sent.id : newStartKey();
+    return id ? { id: id } : {};
+  }
+  // The id of exercise `i` (n = 0) or its set `n`: the workout's own random part, then the position.
+  function ownRow(workoutId, i, n) {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(workoutId)) return {};
+    return { id: workoutId.slice(0, 24) + ('00000' + (i + 1).toString(16)).slice(-6) + ('00000' + n.toString(16)).slice(-6) };
+  }
+  async function savedRow(table, id, cols) {
+    if (!id) return null;
+    var { data } = await supabaseClient.from(table).select(cols).eq('id', id).maybeSingle();
+    return data || null;
+  }
+
+  /* Removes a half-saved workout, and only one that is exactly what this Start saved. workout_session
+     (workout-session.js) checks the revision and deletes in one transaction. The revision is read BEFORE the
+     rows: an earlier change on any device shows in the rows, a later one moves the revision and is refused.
+       'gone'     removed
+       'kept'     it stays: someone used or changed it, or this database cannot remove it safely
+       'unknown'  no clear answer. Nothing may be assumed, and an unreachable database is never "no guard". */
+  async function removeUntouchedStart(id, list) {
+    if (typeof WorkoutSession === 'undefined') return 'kept';
+    var st = await WorkoutSession.settle(supabaseClient);
+    if (st.state === 'absent') return 'kept';
+    if (st.state !== 'ok' || !st.active || st.active.id !== id) return 'unknown';
+    var w = null;
+    try { w = await savedRow('workouts', id, 'id, notes, completed, workout_exercises(exercise_name, exercise_id, order_index, notes, workout_sets(set_number, weight_lbs, reps, completed, notes))'); }
+    catch (e) { /* unknown */ }
+    if (!w || !Array.isArray(w.workout_exercises)) return 'unknown';
+    if (w.completed || w.notes || !w.workout_exercises.every(function (e) {
+      var p = list[e.order_index];
+      return p && p.name === e.exercise_name && !e.notes && (p.exercise_id == null || p.exercise_id === e.exercise_id) &&
+        (e.workout_sets || []).every(function (x) {
+          return !x.completed && x.reps == null && !x.notes && (p.start_weight === undefined || Number(x.weight_lbs) === Number(p.start_weight));
+        });
+    })) return 'kept';
+    var s = await WorkoutSession.act(supabaseClient, 'discard', id, st.active.rev);
+    return s === 'discarded' ? 'gone' : s === 'changed' ? 'kept' : 'unknown';
+  }
+
+  // Two phones can press Start in the same moment, each before the other's workout exists. The first one saved
+  // stays; the other is still empty here and gives way, where the database can remove it safely.
+  async function gaveWay(workout) {
+    var { data } = await supabaseClient.from('workouts').select('*').eq('user_id', currentUser.id).eq('completed', false)
+      .order('created_at', { ascending: false }).limit(5);
+    var earlier = (data || []).some(function (w) {
+      return w.id !== workout.id && !w.parked_at && (w.created_at < workout.created_at || (w.created_at === workout.created_at && w.id < workout.id));
+    });
+    if (!earlier || (await removeUntouchedStart(workout.id, [])) !== 'gone') return false;
+    forgetStart(NEW_START);
+    await checkActiveWorkout();
+    if (currentWorkout) showToast('This workout was just started on another device, so we opened that one.');
+    else startProblem(START_LOST);
+    return true;
+  }
+
+  // 'finished' when it completed one, false when it is not known whether the half-saved workout is still there.
+  async function finishInterruptedStart(w) {
+    var rx = startedList(w.id);
+    if (!rx) {
+      var sent = startedList(NEW_START);
+      if (sent && sent.id === w.id) {
+        rx = sent;
+        rememberStart(w.id, sent.list, { at: sent.at, by: sent.by });
+        forgetStart(NEW_START);
+        if (sent.min) { try { localStorage.setItem('wkt_len_' + w.id, String(sent.min)); } catch (e) { /* optional cache */ } }
       }
     }
-    showActiveView();
-    // The Task #8 "plan is coming soon" fallback is gone by construction: a
-    // session with no readable Routine is now DENIED before any write rather
-    // than launched blank, so there is no empty program workout to explain.
+    if (!rx) return;
+    // Saved a moment ago: another tab, or the page this one replaced, may still be saving it. Each set
+    // renews the time, so this waits until that has really stopped, or finds that it finished.
+    var wait, waited = false;
+    while (!(rx.by && rx.by === startPage) && (wait = START_QUIET_MS - (Date.now() - rx.at)) > 0) {
+      waited = true;
+      await new Promise(function (done) { setTimeout(done, Math.min(wait, START_QUIET_MS)); });
+      rx = startedList(w.id);
+      if (!rx) break;
+    }
+    if (waited) { await loadExercisesForWorkout(w.id); if (!exercisesRead) return; }
+    if (!rx) return;
+    var list = rx.list;
+    var touched = exercises.some(function (ex) {
+      return completedSetCount(ex) > 0 || !list[ex.order_index] || list[ex.order_index].name !== ex.name;
+    });
+    // Trying again with a different length or equipment: the workout confirmed now is the one that starts,
+    // unless the first one cannot be removed safely. Then that one is finished, opened and explained.
+    var same = !todayChoice || todayChoice.signature === SessionSetup.signature(list);
+    if (!touched && !same) {
+      var removed = await removeUntouchedStart(w.id, list);
+      if (removed !== 'kept') {
+        if (removed === 'gone') clearStart(w.id);
+        currentWorkout = null; exercises = [];
+        return removed === 'gone' ? undefined : false;
+      }
+      await loadExercisesForWorkout(w.id);       // 'kept' can mean another phone has just changed it
+      if (!exercisesRead) return;
+      touched = exercises.some(function (ex) { return completedSetCount(ex) > 0; });
+    }
+    for (var i = 0; !touched && i < list.length; i++) {
+      renewStart(w.id);
+      var have = exercises.find(function (ex) { return ex.order_index === i; }) || null;
+      if (!(await saveStartExercise(w.id, list[i], i, have, w.program_slug, !!w.template_id))) {
+        showToast('Part of this workout hasn’t saved yet. Check your connection and open it again.');
+        return;   // kept, so the next open finishes it
+      }
+    }
+    exercises.sort(function (a, b) { return a.order_index - b.order_index; });
+    forgetStart(w.id);
+    if (touched) return;
+    if (todayChoice && same) todayChoice.finished = true;
+    // Training starts now, not when the first try was cut off. A database that times workouts keeps its own.
+    if (!w.last_activity_at) { try { localStorage.setItem('wkt_start_' + w.id, Date.now()); } catch (e) { /* no storage */ } }
+    return 'finished';
+  }
+
+  /* ── Pre-workout sheet (Training Experience 2.0) ─────────────────────────
+     Every Program Start on this page: Train and links. Home and the Program pages show the same sheet in place
+     (session-open.js) and hand the confirmed Start to openProgramLink below. Opening it reads only. Nothing is
+     created, timed, counted or saved until Start, which runs startProgramSession above.
+     → the sheet's settings, or null when there is nothing to set up: a workout is already open (it is on
+     screen), or this one cannot be started (the person was told why). */
+  async function prepareSessionSetup(programSlug, sessionKey, mode, fromLink) {
+    var both = await Promise.all([checkActiveWorkout(), authorizeProgramSession(programSlug, sessionKey)]);
+    var auth = both[1];
+    if (currentWorkout) {
+      var href = 'workout.html?program=' + encodeURIComponent(programSlug) + '&session=' + encodeURIComponent(sessionKey) +
+        '&mode=' + (mode === 'progression' ? 'progression' : 'optional');
+      // Automatic closure (workout-session.js) offers Save or Discard here once it ships.
+      if (typeof offerBeforeStart === 'function' && offerBeforeStart({ program: programSlug, session: sessionKey }, href)) return null;
+      if (currentWorkout.program_slug !== programSlug || currentWorkout.session_key !== sessionKey) {
+        showToast('You have an unfinished workout — finish or discard it before starting another.');
+      }
+      return null;
+    }
+    if (!auth.allowed || both[0] === false || typeof SessionSetup === 'undefined') {
+      showToast(!auth.allowed ? (PROGRAM_ACCESS_MESSAGE[auth.reason] || PROGRAM_ACCESS_MESSAGE.unavailable)
+        : both[0] === false ? 'We couldn’t check for an unfinished workout. Please try again.'
+        : 'We couldn’t load this workout. Please try again.');
+      showStartView();
+      if (fromLink && typeof SessionSetup !== 'undefined') SessionSetup.clearAddress();
+      return null;
+    }
+
+    return sessionSetup(programSlug, sessionKey, mode, auth.session, fromLink);
+  }
+
+  /* One Program workout, ready to be adjusted and started. The sheet and Train's next-up card both work from this
+     and nothing else: the same lengths, the same builder (session-source.js), the same Start with all its checks. */
+  async function sessionSetup(programSlug, sessionKey, mode, session, fromLink) {
+    var asked = fromLink ? parseInt(new URLSearchParams(window.location.search).get('length'), 10) : NaN;
+    var settings = await programSessionSettings(programSlug, sessionKey, mode, session, {
+      asked: asked, setup: fromLink ? readTodaySetupParam() : null,
+      pilot: ADAPTIVE_EQUIPMENT_GATE === true ? {
+        load: function (sess) { return pilotInputs(programSlug, sessionKey, sess); },
+        choose: function (inputs, setup, equipment, min) {
+          return resolvePilot(Object.assign({}, inputs, { profile: profileForToday(inputs.profile, equipment) }), setup, min);
+        },
+        setups: todaySetupOptions, label: function (id) { return TODAY_SETUP_LABELS[id] || id; }, standardNote: STANDARD_SESSION_NOTE
+      } : null
+    });
+    return Object.assign(settings, {
+      onStart: async function (c) {
+        var out = await startConfirmed(programSlug, sessionKey, mode, c);
+        if (out.ok) { if (fromLink) SessionSetup.clearAddress(); return out; }
+        if (!out.changed) return out;
+        var fresh = await loadProgramSession(programSlug, sessionKey);
+        if (!fresh) return { message: 'We couldn’t load this workout. Please try again.' };
+        await settings.reload(fresh);
+        return { refresh: true, message: START_CHANGED };
+      },
+      onClose: function (reason, message) {
+        if (message) showToast(message);
+        if (!fromLink) return;
+        if (reason === 'failed') SessionSetup.clearAddress();
+        else if (SessionSetup.leave()) return;
+        showStartView();
+      }
+    });
+  }
+
+  var START_CHANGED = 'This workout was just updated. Check it, then start.';
+  // The one Start behind every confirmed preview, wherever the sheet was shown.
+  // → { ok } a workout is open · { changed } the Program changed since the preview · { message } why it did not start
+  async function startConfirmed(programSlug, sessionKey, mode, c) {
+    var choice = todayChoice = { lengthMin: c.min || usualWorkoutMinutes, setup: c.setup, equipment: c.equipment, signature: c.signature };
+    try {
+      await oneStartPerBrowser(function () { return startProgramSession(programSlug, sessionKey, mode); });
+    } finally { todayChoice = null; }
+    return currentWorkout ? { ok: true } : { changed: choice.changed === true, message: choice.problem };
+  }
+
+  // A Program link → the sheet to open, or null when a workout is on screen or nothing can start. `confirmed` is a
+  // Start from the sheet on Home or a Program page: it starts now, and the sheet comes back only to say why it could not.
+  async function openProgramLink(programSlug, sessionKey, mode, confirmed) {
+    if (!confirmed) return prepareSessionSetup(programSlug, sessionKey, mode, true);
+    var out = await startConfirmed(programSlug, sessionKey, mode, confirmed);
+    if (out.ok) { SessionSetup.clearAddress(); return null; }
+    var sheet = await prepareSessionSetup(programSlug, sessionKey, mode, true);
+    if (sheet) sheet.problem = out.changed ? START_CHANGED : out.message || 'We couldn’t start this workout. Please try again.';
+    return sheet;
   }
 
   // The in-memory and per-workout local state of a workout the atomic Start just
@@ -5467,6 +5651,7 @@
     }
     adoptStartedWorkout(row.data, { programSlug: c.programSlug, sessionKey: c.sessionKey, home: c.home, todaySetup: c.todaySetup,
       lenPlanned: c.lenPlanned, lengthMin: c.lengthMin });
+    keepTodayKit(currentWorkout, todayChoice && todayChoice.equipment);
     exercises = planned.map(function (p, idx) {
       p.newEx.id = attached[idx].id;
       p.newEx.sets = attached[idx].sets;
@@ -5637,7 +5822,7 @@
       reviewState = null;
       document.getElementById('reviewView').style.display = 'none';
       showStartView();
-      showTrainPane('workouts');
+      chooseTrainPane('workouts');
       await loadTemplates();
     } finally {
       endAction('createRoutine');
@@ -5645,21 +5830,35 @@
   }
 
   // ── Train local navigation (CP5) ─────────────────────────────────────
-  // Today · Workouts · Programs. Pane state is view-local: no router, no
-  // history entry, no app-shell change.
+  // Today · Workouts · Programs. The pane is a function of the address
+  // (`?pane=`, Phase 4.3.9-L); parsing and the unsupported-value fallback live
+  // in app-nav.js (AppNav.resolveTrainPane).
   //
-  // Phase 4.3.9-L added ONE read-only entry point — `?pane=` — so another
-  // surface can land the user on a specific pane. It is still not a route:
-  // switching panes in the page does not push history or rewrite the URL, so
-  // Back leaves Train exactly as before, and a reload re-reads the address and
-  // therefore lands on the same pane deterministically. Parsing and the
-  // unsupported-value fallback live in app-nav.js (AppNav.resolveTrainPane).
+  // Tapping a tab replaces the address and never adds a history entry, so Back
+  // still leaves Train. It has to be in the address: iOS often rebuilds this page
+  // when the person swipes back from a Program, and a page that did not record its
+  // tab reopened on Today, scrolled to wherever they had been in Programs.
   var trainPane = 'today';
   var TRAIN_PANES = { today: 'tabToday', workouts: 'tabWorkouts', programs: 'tabPrograms' };
 
+  // This page came back whole, as it was left: behind a link's sheet, with nothing of Train showing. Forward to
+  // it means that workout again, so read it again.
+  var linkSheet = false;
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted && linkSheet && !currentWorkout && !SessionSetup.isOpen()) window.location.reload();
+  });
+
+  // Every tab tap keeps the address in step, so Back, Forward and reload come back to the same tab.
+  function chooseTrainPane(pane) {
+    PageState.setAddress(AppNav.trainPaneHref(pane));
+    return showTrainPane(pane);
+  }
+
+  // → a promise once the tab's content is drawn, or undefined when it already is.
   function showTrainPane(pane) {
     if (!TRAIN_PANES[pane]) pane = 'today';
     trainPane = pane;
+    var ready;
     Object.keys(TRAIN_PANES).forEach(function (key) {
       var panel = document.getElementById('pane' + key.charAt(0).toUpperCase() + key.slice(1));
       var tab = document.getElementById(TRAIN_PANES[key]);
@@ -5667,34 +5866,9 @@
       if (tab) tab.setAttribute('aria-selected', key === pane ? 'true' : 'false');
     });
     // Programs data loads on first open, so Train startup never pays for it.
-    if (pane === 'programs') loadPrograms();
+    if (pane === 'programs') ready = loadPrograms();
     if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  // ── Purchases, fetched once per page load ────────────────────────────
-  // Both the recommended card and the Programs pane need the user's purchase
-  // rows. One request serves both; before CP5 the recommended card fetched its
-  // own. Rows are UNFILTERED by status — entitlement-core is the only policy.
-  var trainPurchaseRows = null;
-  var trainPurchasesInflight = null;
-
-  async function loadPurchaseRowsOnce() {
-    if (trainPurchaseRows) return trainPurchaseRows;
-    if (trainPurchasesInflight) return trainPurchasesInflight;
-    trainPurchasesInflight = (async function () {
-      try {
-        var res = await supabaseClient.from('purchases')
-          .select('product, status').eq('user_id', currentUser.id);
-        trainPurchaseRows = res.error ? [] : (res.data || []);
-      } catch (e) {
-        console.error('loadPurchaseRowsOnce:', e);
-        trainPurchaseRows = [];
-      } finally {
-        trainPurchasesInflight = null;
-      }
-      return trainPurchaseRows;
-    })();
-    return trainPurchasesInflight;
+    return ready;
   }
 
   // ── Programs pane ────────────────────────────────────────────────────
@@ -5873,18 +6047,12 @@
     // The Routine's own name is the label (Phase 4.3.9B CP4e-2), read through
     // the same Program-scoped session loader the launch uses.
     var sess = await loadProgramSession(slug, key);
-    // Phase 4.3.9G: the next-up card's length chips start on the usual length.
-    var um = parseInt(profile.workout_minutes, 10);
-    var hasUsual = [30, 45, 60, 90].indexOf(um) >= 0;
-    usualWorkoutMinutes = hasUsual ? um : 60;
-    chosenWorkoutMinutes = usualWorkoutMinutes;
-    recommendedLaunch = { slug: slug, key: key, sess: sess, hasUsual: hasUsual };
-    if (typeof ADAPTIVE_EQUIPMENT_GATE !== 'undefined' && ADAPTIVE_EQUIPMENT_GATE === true) {
-      chosenTodaySetup = null;
-      var pilot = await pilotInputs(slug, key, sess);
-      if (pilot) Object.assign(recommendedLaunch, { pilot: pilot, variants: pilot.variants, programRoutineId: pilot.programRoutineId });
-    }
+    trainCard = null;
     renderRecommended(slug, key, sess && sess.session_name);
+    if (sess && typeof SessionSetup !== 'undefined') {
+      try { setTrainCard(slug, key, await sessionSetup(slug, key, 'progression', sess, false)); }
+      catch (e) { /* no buttons: Start opens the sheet, which says what is wrong */ }
+    }
     return true;
   }
 
@@ -5935,7 +6103,7 @@
             '</div>' +
             '<div class="tpl-actions">' +
               '<button type="button" class="btn-tpl-start" ' +
-                'onclick="showTrainPane(\'programs\')">Browse Programs</button>' +
+                'onclick="chooseTrainPane(\'programs\')">Browse Programs</button>' +
             '</div>' +
           '</div>';
         document.getElementById('suggestedSection').style.display = '';
@@ -6013,104 +6181,125 @@
         '<div class="tpl-actions">' +
           '<button id="recommendedStart" class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
         '</div>' +
-      '</div>' + (typeof lengthPickerHtml === 'function' ? lengthPickerHtml() : '') +
-      '<div id="todaySetupWrap">' + (typeof todaySetupHtml === 'function' ? todaySetupHtml() : '') + '</div>';
+      '</div><div id="recommendedLength"></div>';
     document.getElementById('recommendedSection').style.display = '';
-    if (typeof renderLengthPreview === 'function') renderLengthPreview();
   }
 
-  // Phase 4.3.9G — the length chips. Shown only for a session with a stored
-  // length plan; every other session starts exactly as before.
-  function lengthPickerHtml() {
-    var L = recommendedLaunch;
-    if (L && L.pilot && (!L.sess || !L.sess.lengthPlan || typeof WorkoutDuration === 'undefined')) {
-      return '<div class="len-preview" id="lenPreview" aria-live="polite"></div>';
+  /* ── Train's length buttons (owner decision 2026-12-29) ─────────────────
+     Under Start on the next-up card: pick a length, see what it is, tap Start. No second screen. Everything they
+     show and start comes from sessionSetup(), like the sheet. When today also needs a place or equipment
+     (Home/Gym), Start opens the sheet on the chosen length instead of asking it all here. */
+  var trainCard = null;          // { slug, key, setup, options, min, choice }
+  var lenDetailsOpen = false;    // stays the way the person left it while they compare
+  function setTrainCard(slug, key, setup, min) {
+    trainCard = { slug: slug, key: key, setup: setup, options: null, min: null, choice: null };
+    if (setup.lengths) {
+      trainCard.options = SessionSetup.lengthOptions(cardChoice, setup.lengths);
+      trainCard.min = SessionSetup.defaultLength(trainCard.options, min || setup.preferred).min;
     }
-    if (!L || !L.sess || !L.sess.lengthPlan || typeof WorkoutDuration === 'undefined') return '';
-    return '<div class="len-row" role="group" aria-label="Workout length">' +
-      WorkoutDuration.LENGTHS.map(function (m) {
-        var on = m === chosenWorkoutMinutes;
-        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" aria-pressed="' + on +
-          '" onclick="pickWorkoutLength(' + m + ')">' + m + ' min</button>';
-      }).join('') + '</div>' +
-      '<div class="len-preview" id="lenPreview" aria-live="polite"></div>';
+    trainCard.choice = cardChoice(trainCard.min == null ? setup.preferred : trainCard.min);
+    renderTrainCard();
   }
-
-  // The exercise list under the length chips starts collapsed and stays the
-  // way the user left it while they compare lengths.
-  var lenDetailsOpen = false;
+  function cardChoice(min) { return trainCard.setup.resolve(min, null, null); }
+  function pickWorkoutLength(min) {
+    var o = trainCard && trainCard.options && trainCard.options.filter(function (x) { return x.min === min; })[0];
+    if (!o || !o.ok || trainCard.starting) return;
+    trainCard.min = min;
+    trainCard.choice = cardChoice(min);
+    // The buttons stay in place, so focus and the scroll position do too.
+    document.querySelectorAll('#recommendedLength .len-chip').forEach(function (b) {
+      var on = b.getAttribute('data-min') === String(min);
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    cardMessage('');
+    document.getElementById('lenPreview').innerHTML = lengthPreviewHtml(trainCard);
+  }
   function toggleLenDetails() {
     lenDetailsOpen = !lenDetailsOpen;
-    renderLengthPreview();
+    var t = document.querySelector('#recommendedLength .len-toggle'), list = document.getElementById('lenDetails');
+    if (!t || !list) return;
+    t.setAttribute('aria-expanded', String(lenDetailsOpen));
+    t.textContent = lenDetailsOpen ? 'Hide exercises' : 'See exercises';
+    list.hidden = !lenDetailsOpen;
+  }
+  function renderTrainCard() {
+    var c = trainCard, el = document.getElementById('recommendedLength');
+    if (!el || !c) return;
+    // One length only (its plan is not stored yet): the card is as it always was for such a workout.
+    if (!c.options) { el.innerHTML = ''; return; }
+    var why = c.options.filter(function (o) { return !o.ok; }).map(function (o) { return o.reason; });
+    el.innerHTML = '<div class="len-row" role="group" aria-label="Workout length">' +
+      c.options.map(function (o) {
+        var on = o.min === c.min;
+        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" data-min="' + o.min + '" aria-pressed="' + on + '"' +
+          (o.ok ? '' : ' aria-disabled="true"') + ' onclick="pickWorkoutLength(' + o.min + ')">' + o.min + ' min</button>';
+      }).join('') + '</div>' +
+      '<div class="len-alert" id="lenAlert" role="alert" hidden></div>' +
+      '<div class="len-preview" id="lenPreview" aria-live="polite">' + lengthPreviewHtml(c) + '</div>' +
+      why.filter(function (r, i) { return why.indexOf(r) === i; }).map(function (r) { return '<div class="len-preview">' + esc(r) + '</div>'; }).join('');
+  }
+  function lengthPreviewHtml(c) {
+    if (!c.choice || c.choice.status !== 'ready') return esc((c.choice && c.choice.message) || 'We couldn’t load this workout. Please try again.');
+    var r = c.choice.result, main = r.exercises.filter(function (e) { return !e.optional; }).length, usual = c.setup.usual;
+    var tag = usual == null ? ' · <a href="profile.html?edit=length">Set your usual length</a>' : c.min === usual ? ' · your usual length' : ' · today only';
+    return '<div><span class="len-est">About ' + r.estimateMin + ' min</span> · ' + main + (main === 1 ? ' exercise' : ' exercises') + tag + '</div>' +
+      (r.optionalMin > 0 ? '<div class="len-note">Lifting about ' + r.liftingMin + ' min · optional ' + esc(SessionSetup.walkName(r.exercises[r.exercises.length - 1].name)) + ' about ' + r.optionalMin +
+        ' min — skip it and finish whenever you like.</div>' : '') +
+      '<button type="button" class="len-toggle" aria-expanded="' + lenDetailsOpen + '" aria-controls="lenDetails" onclick="toggleLenDetails()">' +
+        (lenDetailsOpen ? 'Hide exercises' : 'See exercises') + '</button>' +
+      '<div class="len-details" id="lenDetails"' + (lenDetailsOpen ? '' : ' hidden') + '><ul>' + r.exercises.map(function (e) {
+        return '<li>' + esc(e.name) + ' · ' + (e.optional ? 'optional' : e.sets + (e.sets === 1 ? ' set' : ' sets')) + '</li>';
+      }).join('') + '</ul></div>';
+  }
+  function cardMessage(text) {
+    var el = document.getElementById('lenAlert');
+    if (!el) { if (text) showToast(text); return; }
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+  // Starts exactly what the card shows, through the sheet's own Start.
+  async function startFromCard(c, btn) {
+    c.starting = true;
+    btn.textContent = 'Starting…';
+    cardMessage('');
+    try {
+      var out = await c.setup.onStart({ min: c.min, setup: c.choice.setup, equipment: null, signature: SessionSetup.signature(c.choice.result.exercises) });
+      if (out && out.ok) return;
+      if (out && out.refresh) setTrainCard(c.slug, c.key, c.setup, c.min);     // the Program changed: show it first
+      cardMessage((out && out.message) || 'We couldn’t start this workout. Please try again.');
+    } finally { c.starting = false; btn.textContent = 'Start'; }
   }
 
-  function pickWorkoutLength(m) {
-    chosenWorkoutMinutes = m;
-    var chips = document.querySelectorAll('#recommendedWrap [aria-label="Workout length"] .len-chip');
-    for (var i = 0; i < chips.length; i++) {
-      var on = chips[i].textContent === m + ' min';
-      chips[i].classList.toggle('is-on', on);
-      chips[i].setAttribute('aria-pressed', String(on));
+  // The next-up workout. With its length chosen on the card it starts right here; anything else still to decide,
+  // or to explain, goes to the same pre-workout sheet as every other Start.
+  async function startRecommended(slug, key, min) {
+    if (programStarting() || !beginAction('sessionSetup')) return;
+    var btn = document.getElementById('recommendedStart');
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    try {
+      var c = trainCard && trainCard.slug === slug && trainCard.key === key ? trainCard : null;
+      if (c && btn && c.min != null && c.choice && c.choice.status === 'ready' && c.setup.setups.length < 2) { await startFromCard(c, btn); return; }
+      var sheet = await prepareSessionSetup(slug, key, 'progression', false);
+      if (sheet && c && c.min != null) sheet.preferred = c.min;
+      if (sheet && min) sheet.preferred = min;
+      if (sheet) { sheet.address = { program: slug, session: key, min: sheet.preferred }; await SessionSetup.settled(); }
+      if (btn) btn.disabled = false;           // before opening, so focus can come back to it
+      if (sheet) { if (btn) btn.focus({ preventScroll: true }); SessionSetup.open(sheet); }
+    } catch (e) {
+      showToast('We couldn’t load this workout. Please try again.');
+    } finally {
+      if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+      endAction('sessionSetup');
     }
-    renderLengthPreview();
   }
 
-  function renderLengthPreview() {
-    var el = document.getElementById('lenPreview');
-    var L = recommendedLaunch;
-    if (!el || !L) return;
-    if (L.pilot) {
-      var choice = resolvePilot(L.pilot, chosenTodaySetup, chosenWorkoutMinutes);
-      L.blocked = choice.status === 'blocked';
-      L.resolvedSetup = choice.setup;
-      document.getElementById('recommendedStart').disabled = L.blocked;
-      document.getElementById('recommendedName').textContent = L.blocked ? 'Workout unavailable'
-        : (choice.name || L.sess.session_name) + (choice.fit === 'standard' ? ' · Standard session' : '');
-      if (L.blocked) { el.textContent = choice.message; return; }
-    }
-    if (!L.sess) return;
-    var r = (choice && choice.result) || lengthAdjustedSession(L.sess, chosenWorkoutMinutes);
-    if (!r) { el.innerHTML = ''; return; }
-    // A session that lands under the chosen time needs no warning: the
-    // summary's "About N min" already says it (owner decision 2026-12-01).
-    // Only what changes the decision before Start stays visible.
-    var fitNote = r.fits ? '' : 'This one needs about ' + r.estimateMin + ' min — we kept the main lifts.';
-    // No "Added" / "Skipped" line (owner decision 2026-12-01): it compared
-    // against the session as written, which the user never sees, so it read
-    // wrong on their own usual length. The list itself is the plan.
-    // An optional block (the easy walk) is estimated apart and can be skipped.
-    var split = (r.optionalMin > 0)
-      ? '<div class="len-note">Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
-        ' min — skip it and finish whenever you like.</div>' : '';
-    var n = r.exercises.length;
-    // "Your usual length" / "today only" only once the user has saved a usual
-    // length; until then the line offers the setting instead.
-    var tag = !L.hasUsual ? ''
-      : (chosenWorkoutMinutes === usualWorkoutMinutes ? ' · your usual length' : ' · today only');
-    var setUsual = L.hasUsual ? '' : ' · <a href="profile.html?edit=length">Set your usual length</a>';
-    el.innerHTML = '<div><span class="len-est">About ' + r.estimateMin + ' min</span> · ' +
-        n + (n === 1 ? ' exercise' : ' exercises') + tag + setUsual + '</div>' + split +
-      (fitNote ? '<div class="len-note">' + esc(fitNote) + '</div>' : '') +
-      '<button type="button" class="len-toggle" aria-expanded="' + lenDetailsOpen + '" aria-controls="lenDetails"' +
-        ' onclick="toggleLenDetails()">' + (lenDetailsOpen ? 'Hide exercises' : 'See exercises') + '</button>' +
-      '<div class="len-details" id="lenDetails"' + (lenDetailsOpen ? '' : ' hidden') + '>' +
-        '<ul>' + r.exercises.map(function (e) {
-          return '<li>' + esc(e.name) + ' · ' + e.sets + (e.sets === 1 ? ' set' : ' sets') + '</li>';
-        }).join('') + '</ul>' +
-      '</div>';
+  // Forward, or a reload while the card's sheet was open: show it again, unless the next-up workout has moved on.
+  function reopenCardSheet(shown) {
+    if (trainCard && trainCard.slug === shown.program && trainCard.key === shown.session) startRecommended(shown.program, shown.session, shown.min);
+    else SessionSetup.dropAddress();
   }
-
-  function startRecommended(slug, key) {
-    // Re-use the existing program launch (the dashboard's progression driver).
-    // Phase 4.3.9G: the chosen length rides along for this session only.
-    var L = recommendedLaunch;
-    var len = (L && L.sess && L.sess.lengthPlan && chosenWorkoutMinutes) ? '&length=' + chosenWorkoutMinutes : '';
-    if (L && L.blocked) return;
-    var setup = (L && L.resolvedSetup) || chosenTodaySetup;
-    var su = (ADAPTIVE_EQUIPMENT_GATE === true && setup) ? '&setup=' + encodeURIComponent(setup) : '';
-    window.location.href = 'workout.html?program=' + encodeURIComponent(slug) +
-      '&session=' + encodeURIComponent(key) + '&mode=progression' + len + su;
-  }
+  if (typeof SessionSetup !== 'undefined') SessionSetup.onReturn(reopenCardSheet);
 
   async function loadTemplates() {
     try {
@@ -6379,6 +6568,7 @@
   // only read here — it is preserved and reusable forever. template_id is stored
   // on the workout for provenance (future AI).
   async function startTemplateSession(templateId) {
+    if (programStarting()) return;
     // Same active-session guard as a program launch (Priority 5).
     if ((await checkActiveWorkout()) === false) { showStartView(); return; }
     if (currentWorkout) {

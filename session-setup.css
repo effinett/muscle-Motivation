@@ -1,0 +1,152 @@
+/* ──────────────────────────────────────────────────────────────────────────
+ * Muscle Motivation — Pre-workout sheet (session-setup.js)
+ *
+ * Colors come from the shared 2.0 tokens in app-shell.css. Red means "start"
+ * here and nothing else; the chosen option is light, so the two never compete.
+ * ──────────────────────────────────────────────────────────────────────── */
+.ss-overlay {
+  --ss-obsidian: var(--mm-bg);
+  --ss-graphite: var(--mm-surface-raised);
+  --ss-platinum: var(--mm-text);
+  --ss-red: var(--mm-brand-red);
+  --ss-muted: var(--mm-text-secondary);
+  --ss-line: rgba(242, 242, 242, 0.10);
+  --ss-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  position: fixed; inset: 0; z-index: 200;
+  align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+}
+.ss-overlay:not(.open) { display: none; }
+.ss-overlay.open { display: flex; animation: ss-fade 0.18s ease-out; }
+.ss-overlay.open .ss-sheet { animation: ss-rise 0.32s var(--ss-ease); }
+@keyframes ss-fade { from { background-color: rgba(0, 0, 0, 0); } }
+@keyframes ss-rise { from { transform: translateY(32px); opacity: 0; } }
+
+.ss-sheet {
+  display: flex; flex-direction: column; box-sizing: border-box;
+  width: 100%; max-width: 560px;
+  max-height: 92vh; max-height: min(92dvh, 100%);
+  padding: 12px 0 0;
+  color: var(--ss-platinum); background: var(--ss-graphite);
+  border-top: 1px solid var(--ss-line); border-radius: 22px 22px 0 0;
+  font-family: 'Barlow', sans-serif; font-size: 15px; line-height: 1.45;
+}
+.ss-sheet p, .ss-sheet h2, .ss-sheet h3, .ss-sheet ol { margin: 0; padding: 0; }
+.ss-sheet button { font-family: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ss-sheet :focus-visible { outline: 2px solid var(--ss-platinum); outline-offset: 2px; }
+.ss-title:focus { outline: none; }
+.ss-sheet .mm-sheet-handle { margin-bottom: 12px; background: rgba(242, 242, 242, 0.24); }
+
+/* Title */
+.ss-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 0 20px 16px; }
+.ss-eyebrow { color: var(--ss-muted); font-size: 13px; font-weight: 600; }
+.ss-title { font: 400 36px/1 'Bebas Neue', sans-serif; letter-spacing: 1px; overflow-wrap: anywhere; }
+.ss-program { color: var(--ss-muted); }
+.ss-close {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px -8px 0 0;
+  background: none; border: 0; border-radius: 50%; cursor: pointer;
+}
+.ss-close svg, .ss-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.ss-body { flex: 1 1 auto; min-height: 0; padding: 0 20px 20px; }
+.ss-block { margin-bottom: 20px; }
+.ss-block[hidden] { display: none; }
+.ss-q { margin-bottom: 10px !important; font-size: 16px; font-weight: 600; }
+.ss-line { margin-top: 8px !important; color: var(--ss-muted); font-size: 14px; }
+.ss-line a { display: inline-block; padding: 12px 0; margin: -12px 0; color: var(--ss-platinum); }
+.ss-notice { color: var(--ss-platinum); }
+
+/* One choice from a few: the light thumb slides under the chosen option */
+.ss-seg {
+  position: relative; display: grid; grid-template-columns: repeat(var(--ss-n), minmax(0, 1fr));
+  padding: 4px; background: var(--ss-obsidian); border: 1px solid var(--ss-line); border-radius: 14px;
+}
+.ss-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--ss-n));
+  background: var(--ss-platinum); border-radius: 10px;
+  transform: translateX(calc(100% * var(--ss-i))); transition: transform 0.24s var(--ss-ease);
+}
+.ss-seg[data-none] .ss-thumb { display: none; }
+.ss-opt {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 60px; padding: 4px 2px; background: none; border: 0; border-radius: 10px; cursor: pointer;
+  transition: color 0.18s ease;
+}
+.ss-opt-main { font: 400 26px/1 'Bebas Neue', sans-serif; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; }
+.ss-opt-tag { margin-top: 3px; color: var(--ss-muted); font-size: 12px; font-weight: 600; line-height: 1; transition: color 0.18s ease; }
+.ss-opt[aria-checked="true"], .ss-opt[aria-checked="true"] .ss-opt-tag { color: var(--ss-obsidian); }
+.ss-opt[aria-disabled="true"] { cursor: default; color: var(--mm-text-tertiary); }
+.ss-opt[aria-disabled="true"] .ss-opt-main { text-decoration: line-through; text-decoration-thickness: 1px; }
+.ss-opt[aria-disabled="true"] .ss-opt-tag { color: inherit; }
+.ss-seg[data-group="place"] .ss-opt { min-height: 48px; }
+.ss-seg[data-group="place"] .ss-opt-main { font: 600 16px/1 'Barlow', sans-serif; letter-spacing: 0; }
+.ss-opt:active:not([aria-disabled="true"]) .ss-opt-main { transform: scale(0.96); }
+
+/* Preview */
+.ss-card { padding: 16px 16px 4px; background: var(--ss-obsidian); border: 1px solid var(--ss-line); border-radius: 16px; }
+.ss-numbers { display: grid; grid-template-columns: 1.3fr 1fr 1fr; align-items: baseline; gap: 8px; }
+.ss-numbers strong { display: block; font: 400 34px/0.95 'Bebas Neue', sans-serif; font-variant-numeric: tabular-nums; }
+.ss-numbers span { display: block; margin-top: 4px; color: var(--ss-muted); font-size: 13px; line-height: 1.2; }
+.ss-time strong { font-size: 56px; }
+.ss-time { display: flex; align-items: baseline; gap: 6px; }
+.ss-time span { margin: 0; color: var(--ss-platinum); font-weight: 600; font-size: 15px; }
+.ss-time small { display: block; color: var(--ss-muted); font-size: 12px; font-weight: 500; }
+.ss-muscles { margin-top: 14px !important; font-size: 16px; font-weight: 600; }
+.ss-muscles i { color: var(--ss-muted); font-style: normal; }
+
+.ss-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 8px; padding: 0;
+  background: none; border: 0; border-top: 1px solid var(--ss-line); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.ss-card[hidden] { display: none; }
+.ss-toggle svg { transition: transform 0.24s var(--ss-ease); }
+.ss-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Opens and closes smoothly to whatever height the list needs; closed content is out of reach. */
+.ss-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.28s var(--ss-ease), visibility 0s 0.28s; }
+.ss-fold > div { min-height: 0; overflow: hidden; }
+.ss-fold.is-open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.28s var(--ss-ease), visibility 0s; }
+.ss-list { list-style: none; }
+.ss-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--ss-line); }
+.ss-ex { min-width: 0; overflow-wrap: anywhere; }
+.ss-rx { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ss-list small { display: block; color: var(--ss-muted); font-size: 13px; font-weight: 400; }
+
+/* Today's equipment */
+.ss-tools { border-top: 0; margin-top: 4px; }
+.ss-tool-group { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
+.ss-tool { min-height: 44px; padding: 0 14px; background: none; border: 1px solid rgba(242, 242, 242, 0.24); border-radius: 22px; font-size: 14px; cursor: pointer; }
+.ss-tool[aria-pressed="true"] { color: var(--ss-obsidian); background: var(--ss-platinum); border-color: var(--ss-platinum); }
+
+/* Start, always in reach */
+.ss-foot { flex: none; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ss-line); }
+.ss-today { margin-bottom: 10px !important; color: var(--ss-muted); font-size: 13px; text-align: center; }
+.ss-alert { margin-bottom: 10px !important; font-size: 14px; font-weight: 600; text-align: center; }
+.ss-start {
+  width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: var(--ss-red); cursor: pointer;
+  font: 400 24px/1 'Bebas Neue', sans-serif !important; letter-spacing: 1.5px; transition: transform 0.12s ease, opacity 0.18s ease;
+}
+.ss-start:active:not(:disabled) { transform: scale(0.985); }
+.ss-start:disabled { opacity: 0.5; cursor: default; }
+.ss-start[aria-busy="true"] { opacity: 0.8; }
+
+@media (max-width: 340px) {
+  .ss-head, .ss-body, .ss-foot { padding-left: 16px; padding-right: 16px; }
+  .ss-title { font-size: 30px; }
+  .ss-numbers strong { font-size: 30px; }
+  .ss-time strong { font-size: 46px; }
+}
+/* A phone zoomed in to 150% or more: the time gets its own line, so no number runs off the card. */
+@media (max-width: 290px) {
+  .ss-numbers { grid-template-columns: 1fr 1fr; }
+  .ss-time { grid-column: 1 / -1; }
+}
+/* Short screens and landscape: the numbers stay visible without scrolling past the header. */
+@media (max-height: 480px) {
+  .ss-sheet { max-height: 100%; }
+  .ss-title { font-size: 28px; }
+  .ss-foot { padding-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-overlay.open, .ss-overlay.open .ss-sheet { animation: none; }
+  .ss-thumb, .ss-opt, .ss-opt-tag, .ss-toggle svg, .ss-fold, .ss-fold.is-open, .ss-start { transition: none; }
+}

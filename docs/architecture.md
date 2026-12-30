@@ -739,13 +739,63 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
 - `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
   `dropped_for_week`).
-- **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`; the next-up
-  card shows length chips and a live preview only when a plan exists; `startProgramSession` builds the
-  session (before Bodyweight step-ups) and stores `wkt_len_<workout id>` so `applyTemplateRanges` rebuilds
+- `opts.strict` (how the app builds every Program workout): never over the chosen length, and always the detailed timing model.
+  `opts.catalog(id)` gives it catalog rows, so work a plan adds is timed like the workout's own.
+- **One timing model.** `withCatalog(row, catalogRow)` attaches what the timer needs (timed, one-sided, alternating) and
+  `bothSides(row)` decides whether a set is done on both sides: the prescription's words first, then the catalog's flag. The sheet,
+  Train, Start and the tests all use these. The timer itself knows that Dead Bug is done on both sides, so the Home/Gym workouts,
+  which are timed from their own rows, count it too (their corrected plans: `docs/pre-workout-sheet/home-gym-readiness.md`).
+  Accessories lose sets first (never below 2), then main lifts down to their floor, then one set below it.
+  If that is not enough the result is `fits: false`.
+- `plan.versions` writes a length out: which exercises, in order, and how many sets (pending `training_2_gym_length_versions.sql`).
+  Read only with `opts.strict`; the never-over rule still applies to it, and an app that does not know it ignores it.
+- `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
+  prescription's words.
+- **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`
+  applies Bodyweight step-ups first and then the length, and is the one builder behind both the pre-workout
+  sheet and `startProgramSession`, which stores `wkt_len_<workout id>` so `applyTemplateRanges` rebuilds
   the same version on resume. The usual length is `profiles.workout_minutes` (NULL → 60), written only by
   onboarding and Profile's length sheet; a Train choice is never written to the profile.
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
+
+- **Equipment line (2026-12-30).** `gearFor(rows)` names what a workout uses (tag, home-kit items, apparatus and `GYM_GEAR`: bench, squat
+  rack, trap bar) for the pre-workout sheet. Description only: `GYM_GEAR` ids stay `unknown` in `physicalRequirement`, so nothing becomes available by it.
+
+### Pre-workout sheet — `session-setup.js`, `session-setup.css` (Training Experience 2.0, QA-01)
+
+- Home and the Program pages open it in place, for every Program Start; links open it on `workout.html`. Train's next-up card has the length buttons inline and starts
+  directly; it opens the sheet only when a place or equipment is still to choose. Record: `docs/pre-workout-sheet/README.md`.
+- Pure layer (Node-tested): `lengthOptions`, `defaultLength`, `summarize`, `compare`, `signature` and the markup.
+  DOM layer on `MMSheet`: `open(cfg)`. Choices are buttons, never form fields, so MMDirty never sees unsaved work.
+- **Invariants.** It writes nothing, reads no network, storage or clock, and builds no prescription: the page gives
+  it `resolve(length, setup, equipment)`. A length is offered only if the built workout fits and differs from a
+  shorter one. Only `onStart` leads to a write. Today's choices never reach the profile.
+- **One builder, shared.** `session-source.js` holds what every surface reads with: access (`authorizeProgramSession`), the Routine
+  read (`loadProgramSession`), step-ups, `todaysSession` and `programSessionSettings` (the sheet's lengths, `resolve`, notes and
+  equipment line). Reads only, plain browser globals. `workout.html` and `session-open.js` both use it.
+- **In place.** `session-open.js` (Home, Program pages) takes over a plain tap on a `workout.html?program=&session=` link, loads the
+  sheet's files on demand, checks access and for an open workout, and opens the sheet there. Anything unsure, a modified click, or no
+  script: the link works as a link. It never writes. Start stores the confirmed choice under a one-time code (`start-handoff.js`:
+  same person, workout and mode, two minutes, removed before use) and `openProgramLink` runs the normal guarded Start with it.
+- **History.** A sheet with an `address` gets one history entry (`history.state.mmPreview`), so Back closes it and Forward or reload
+  shows it again. Every other way of closing takes the entry away. Start replaces it.
+- **`page-state.js`** (Train, Program pages) keeps the scroll position and picked session of one visit, keyed in `history.state.mmKey`,
+  in `sessionStorage`. Train's tab is in the address (`chooseTrainPane`, replaceState only). `a[data-back]` goes back when the page it
+  names is where the person came from.
+- **Page side.** `sessionSetup()` is the one source of lengths, preview (`resolve`) and Start (`onStart`) on Train, for both the sheet
+  and the card, which hold no builder or Start of their own. `startConfirmed` is the one Start behind every confirmed preview. `prepareSessionSetup` checks for an open workout and for access before
+  opening the sheet, and fails closed. `startProgramSession` checks both again for every Start, from either place.
+  An open workout is shown directly. `todayChoice` carries the confirmed choice into `startProgramSession`, which
+  refuses to save if the rebuilt workout's `signature` differs from the one shown.
+- **Interrupted Start (direct path).** `wkt_rx_<workout id>` (or `wkt_rx_new` until there is an id) keeps the
+  confirmed prescription until everything is saved. `finishInterruptedStart` completes one on the next Start or
+  open, never once a set is completed. Every row carries an id chosen by the page before it is sent (`ownRow`), so a repeated or
+  late save meets the same row (23505). `removeUntouchedStart` is the only code that removes a half-saved workout: it reads the
+  revision, then checks every saved row is still this Start's, then discards through `workout_session` (#243). Without that function
+  nothing is deleted and the first workout is finished instead. `gaveWay` settles two phones starting at once the same way.
+  `p6_3` replaces all of this with one transaction, for the Starts that use it.
+- Tests: `session-setup.test.js`, `preview-navigation.test.js`, the `sheet:` tests in `rep-range-flow.test.js`, `today-setup.test.js`.
 
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 

@@ -18,74 +18,44 @@ function extractFn(src, name) {
   for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) return src.slice(start, i + 1); }
   throw new Error('unbalanced braces in ' + name);
 }
-const FNS = ['readTodaySetupParam', 'restoreTodaySetup', 'todaySetupOptions', 'todaySetupHtml', 'pickTodaySetup', 'startRecommended'];
+const FNS = ['readTodaySetupParam', 'restoreTodaySetup', 'restoreTodayKit', 'keepTodayKit', 'profileForToday', 'todaySetupOptions'];
 const VARIANTS = [{ id: 'v1', program_routine_id: 'pr-1', setup: 'home', routine_id: 'r1' }];
+const PILOT = { programRoutineId: 'pr-1', variants: VARIANTS };
+const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function harness(o) {
   o = o || {};
   const store = Object.assign({}, o.storage || {});
-  const wrap = { innerHTML: '' };
-  const nav = { href: null };
   const sandbox = {
-    console: { error() {} },
     SessionLoader: o.noLoader ? undefined : SL,
-    document: { getElementById: (id) => (id === 'todaySetupWrap' ? wrap : null) },
-    window: { location: { search: o.search || '', set href(v) { nav.href = v; } } },
+    window: { location: { search: o.search || '' } },
     URLSearchParams,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-    encodeURIComponent,
-    esc: (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
   };
-  sandbox.window.location = { search: o.search || '', get href() { return nav.href; }, set href(v) { nav.href = v; } };
   vm.createContext(sandbox);
   vm.runInContext('var ADAPTIVE_EQUIPMENT_GATE = ' + (o.on ? 'true' : 'false') + ';\n' +
-    'var chosenTodaySetup = null; var TODAY_SETUP_LABELS = { gym: "Gym", home: "Home" };\n' +
-    'var chosenWorkoutMinutes = 45; var usualWorkoutMinutes = 60;\n' +
-    'var recommendedLaunch = ' + JSON.stringify(o.launch === undefined ? { slug: 'muscle_gain', key: 'k1', programRoutineId: 'pr-1', variants: VARIANTS, sess: { lengthPlan: {} } } : o.launch) + ';\n' +
     FNS.map((n) => extractFn(PAGE, n)).join('\n'), sandbox);
-  return { s: sandbox, store, wrap, nav };
+  return { s: sandbox, store };
 }
 
-test('flag OFF (as shipped): no chips, no setup in the URL, nothing remembered or restored', () => {
+test('flag OFF (as shipped): no place to choose, the address is ignored, nothing remembered or restored', () => {
   assert.match(PAGE, /var ADAPTIVE_EQUIPMENT_GATE = false;/);
-  const h = harness({ search: '?program=muscle_gain&session=k1&setup=home' });
-  assert.strictEqual(h.s.todaySetupHtml(), '');
+  const h = harness({ search: '?program=muscle_gain&session=k1&setup=home', storage: { wkt_setup_w1: 'home', wkt_equip_w1: '["dumbbells"]' } });
+  assert.deepStrictEqual(plain(h.s.todaySetupOptions(PILOT)), []);
   assert.strictEqual(h.s.readTodaySetupParam(), null);
-  h.s.pickTodaySetup('home');
-  h.s.startRecommended('muscle_gain', 'k1');
-  assert.ok(!/setup=/.test(h.nav.href), h.nav.href);
   const w = { id: 'w1' };
-  h.store.wkt_setup_w1 = 'home';
   h.s.restoreTodaySetup(w);
-  assert.strictEqual(w.today_setup, undefined);
+  h.s.restoreTodayKit(w);
+  assert.deepStrictEqual(w, { id: 'w1' });
 });
 
-test('flag ON: chips need variants for the session; the baseline and each setup are offered; picking again clears', () => {
-  const h = harness({ on: true });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.s.todaySetupOptions())), ['gym', 'home']);
-  const html = h.s.todaySetupHtml();
-  assert.match(html, /aria-label="Where are you training today"/);
-  assert.match(html, />Gym</);
-  assert.match(html, />Home</);
-  assert.match(html, /Today only — your profile stays the same\./);
-  assert.ok(!/is-on/.test(html), 'nothing is pre-selected: the profile decides until a chip is tapped');
-  h.s.pickTodaySetup('home');
-  assert.match(h.wrap.innerHTML, /is-on" aria-pressed="true" onclick="pickTodaySetup\('home'\)"/);
-  h.s.pickTodaySetup('home');
-  assert.strictEqual(h.s.chosenTodaySetup, null);
-  [null, { variants: [] }, { variants: null }, { variants: VARIANTS, programRoutineId: 'other' }].forEach((launch) =>
-    assert.strictEqual(harness({ on: true, launch }).s.todaySetupHtml(), ''));
-  assert.strictEqual(harness({ on: true, noLoader: true }).s.todaySetupHtml(), '');
-});
-
-test('flag ON: Start carries the choice in the URL only when one was made; no choice leaves the URL as before', () => {
-  const none = harness({ on: true });
-  none.s.startRecommended('muscle_gain', 'k1');
-  assert.strictEqual(none.nav.href, 'workout.html?program=muscle_gain&session=k1&mode=progression&length=45');
-  const home = harness({ on: true });
-  home.s.pickTodaySetup('gym');
-  home.s.startRecommended('muscle_gain', 'k1');
-  assert.strictEqual(home.nav.href, 'workout.html?program=muscle_gain&session=k1&mode=progression&length=45&setup=gym');
+test('flag ON: a place is offered only when this workout really has a version for it', () => {
+  assert.deepStrictEqual(plain(harness({ on: true }).s.todaySetupOptions(PILOT)), ['gym', 'home']);
+  [null, {}, { variants: [] }, { variants: null }, { variants: VARIANTS, programRoutineId: 'other' }].forEach((pilot) =>
+    assert.deepStrictEqual(plain(harness({ on: true }).s.todaySetupOptions(pilot)), []));
+  assert.deepStrictEqual(plain(harness({ on: true, noLoader: true }).s.todaySetupOptions(PILOT)), []);
+  // The sheet draws the control from two places up, so a lone version is never shown as a choice.
+  assert.match(fs.readFileSync(path.join(__dirname, 'session-setup.js'), 'utf8'), /cfg\.setups && cfg\.setups\.length > 1/);
 });
 
 test('flag ON: the URL choice is read raw (an invalid one reaches the gate and is refused, never ignored); a resume restores the started choice only', () => {
@@ -105,10 +75,26 @@ test('flag ON: the URL choice is read raw (an invalid one reaches the gate and i
   assert.strictEqual(started.today_setup, 'gym', 'an already-set setup is never overwritten');
 });
 
+test('today\'s equipment belongs to one workout: the profile object is never changed, and only a change is kept', () => {
+  const h = harness({ on: true });
+  const profile = { id: 'u', equipment: ['dumbbells'] };
+  assert.strictEqual(h.s.profileForToday(profile, null), profile, 'untouched: the profile decides');
+  assert.deepStrictEqual(plain(h.s.profileForToday(profile, ['kettlebell'])), { id: 'u', equipment: ['kettlebell'] });
+  assert.deepStrictEqual(plain(h.s.profileForToday(profile, [])).equipment, [], 'nothing today is an answer');
+  assert.deepStrictEqual(profile, { id: 'u', equipment: ['dumbbells'] });
+  const w = { id: 'w1' };
+  h.s.keepTodayKit(w, null);
+  assert.ok(!('wkt_equip_w1' in h.store));
+  h.s.keepTodayKit(w, ['kettlebell']);
+  const later = { id: 'w1' };
+  h.s.restoreTodayKit(later);
+  assert.deepStrictEqual(plain(later.today_equipment), ['kettlebell']);
+});
+
 test('the page never writes the setup to the profile and wires the start paths once', () => {
-  assert.ok(!/update\(\{[^}]*today_setup/.test(PAGE) && !/profiles'\)\.update\([^)]*setup/.test(PAGE));
-  assert.strictEqual((PAGE.match(/readTodaySetupParam\(\)/g) || []).length, 2, 'defined once, used once at Start');
-  assert.match(PAGE, /restoreTodaySetup\(currentWorkout\);/);
+  assert.ok(!/update\(\{[^}]*today_(setup|equipment)/.test(PAGE) && !/profiles'\)\.update\([^)]*(setup|equipment)/.test(PAGE));
+  assert.strictEqual((PAGE.match(/readTodaySetupParam\(\)/g) || []).length, 3, 'defined once; read by the sheet and by Start');
+  assert.match(PAGE, /restoreTodaySetup\(currentWorkout\);\n\s+restoreTodayKit\(currentWorkout\);/);
   assert.match(PAGE, /<script src="session-equipment.js"><\/script>\s*<script src="session-loader.js"><\/script>/);
   assert.match(PAGE, /localStorage\.setItem\('wkt_setup_' \+ workout\.id, todaySetup\)/);
 });

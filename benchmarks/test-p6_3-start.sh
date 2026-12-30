@@ -142,7 +142,7 @@ bad_case "an exercise without a name" "$(payload $K1 ",{\"target_sets\":1,\"sets
 bad_case "a malformed prescription (p6_1 shape check)" "$(payload $K1 "" '{"v":2}')"
 # Bounds and integers: refused before any row exists.
 bad_case "reps_low 0 (rep range starts at 1)" "$(payload $K1 | sed 's/"reps_low":8/"reps_low":0/')"
-bad_case "reps_high 101" "$(payload $K1 | sed 's/"reps_high":12/"reps_high":101/')"
+bad_case "reps_high 3601" "$(payload $K1 | sed 's/"reps_high":12/"reps_high":3601/')"
 bad_case "fractional reps" "$(payload $K1 | sed 's/"reps_low":8/"reps_low":8.5/')"
 bad_case "half a rep range" "$(payload $K1 | sed 's/,"reps_high":12//')"
 bad_case "reps low above high" "$(payload $K1 | sed 's/"reps_low":8,"reps_high":12/"reps_low":12,"reps_high":8/')"
@@ -182,6 +182,9 @@ setcount_ok() {  # $1 label, $2 payload, $3 expected "target:rows"
 setcount_ok "a recommendation adds a set (target 3, 4 rows)" "$(rows_n 4)" "3:4"
 setcount_ok "a recommendation drops sets (target 3, 1 row)" "$(rows_n 1)" "3:1"
 setcount_ok "the row maximum (target 3, 20 rows)" "$(rows_n 20)" "3:20"
+# Timed work is stored in seconds: the optional walk is 600-900.
+setcount_ok "a walk of 600-900 seconds" "$(payload $K1 | sed 's/"reps_low":8,"reps_high":12/"reps_low":600,"reps_high":900/')" "3:3"
+setcount_ok "the target maximum, 3600" "$(payload $K1 | sed 's/"reps_high":12/"reps_high":3600/')" "3:3"
 bad_msg() {  # $1 label, $2 payload, $3 expected message fragment: refused for THAT reason, nothing written
   local r; r=$($P -c "begin; set local role authenticated; $(CLAIMS $A); $(call "$2"); commit;" 2>&1 | grep -m1 ERROR)
   if echo "$r" | grep -qF "$3" && [ "$($P -c "$ROWS")" = "$BASE_ROWS" ]; then pass "S5c refused ($3), nothing written: $1"; else fail "S5c $1 → $r"; fi

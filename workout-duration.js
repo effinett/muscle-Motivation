@@ -3,8 +3,8 @@
  *
  * Pure and shared: estimates how long a Program session takes and builds that
  * session toward a target length of 30, 45, 60 or 90 minutes. No DOM, fetch,
- * DB or clock. NOT YET CONSUMED — the Train, Onboarding and Profile wiring and
- * the stored priorities each wait for owner approval.
+ * DB or clock. Used by the pre-workout sheet (session-setup.js) and the start
+ * path in workout.html, with the plan stored per Program session.
  *
  * What it owns
  *   • estimate(exercises)        → seconds for warm-up, work, rest, changeovers
@@ -37,7 +37,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var LENGTHS = Object.freeze([30, 45, 60, 90]);
   var DEFAULT_LENGTH = 60;
 
@@ -54,14 +54,17 @@
     changeoverSec: 75
   });
 
-  /* The detailed model (roadmap 4.3.9H phase 4) — opt-in per plan with
-   * `durationModel: 'detailed'`; every plan without it keeps MODEL exactly,
-   * so live gym sessions are unchanged. It adds what MODEL leaves out:
+  /* The detailed model (roadmap 4.3.9H phase 4). The app uses it for every
+   * session (`opts.strict`); outside that a plan opts in with
+   * `durationModel: 'detailed'`. It adds what MODEL leaves out:
    *   rep range    a rep set lasts setSetupSec + secPerRep × the range's
    *                midpoint (8–12 → 45 s, the same as MODEL)
    *   both sides   a row marked `per_side: true` (unilateral, reps per side)
    *                works each side in turn, with a side switch between; rest
-   *                comes after both sides
+   *                comes after both sides. See bothSides() for how a row
+   *                without the flag is read
+   *   alternating  a row marked `alternating` (left, right, left) does the reps of
+   *                both sides in one go: one set-up and no switch
    *   setup        a row may carry `setup_sec`, once per exercise, for setup
    *                beyond the usual changeover (anchoring a band in a door)
    *   tempo        a row may carry `sec_per_rep` when a rep takes longer than
@@ -86,7 +89,41 @@
     return isFinite(n) ? n : fallback;
   }
 
+  /* A Program row with what the timer needs from its catalog row. Everything that times a Program goes
+   * through this. Carries are "distance" there, but every Program prescribes them in seconds.
+   * Two facts are not in the catalog, so the timer knows them itself and nothing that builds a workout can
+   * forget them: every Program prescribes Dead Bug per side although it is not flagged one-sided, and Dead Bug
+   * and Walking Lunge alternate sides rep by rep. */
+  var DEAD_BUG = '9c8998ab-9713-43f4-940b-5f8feec39d3c', WALKING_LUNGE = 'ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88';
+  function withCatalog(ex, row) {
+    var add = {}, id = ex.exercise_id;
+    if (row && /^(time|distance)$/.test(row.tracking_type || '')) add.tracking = 'time';
+    if ((row && row.is_unilateral === true) || id === DEAD_BUG) add.one_sided = true;
+    if (id === DEAD_BUG || id === WALKING_LUNGE) add.alternating = true;
+    return Object.keys(add).length ? Object.assign({}, ex, add) : ex;
+  }
+
+  /* Is each set done on both sides? The one rule for the estimate and for what the sheet says:
+   *   1. the row's own `per_side`   2. its words: "per leg", or "total, not per side"
+   *   3. the catalog's one-sided flag (withCatalog), or Dead Bug, where the words say nothing */
+  function bothSides(ex) {
+    if (ex.per_side === true || ex.per_side === false) return ex.per_side;
+    if (/\b(in )?total\b|not per side/i.test(ex.notes || '')) return false;
+    return !!sideWord(ex.notes) || ex.one_sided === true || ex.exercise_id === DEAD_BUG;
+  }
+  function alternates(ex) { return ex.alternating === true || ex.exercise_id === DEAD_BUG || ex.exercise_id === WALKING_LUNGE; }
+
+  /* 'arm' | 'leg' | 'side' when a prescription's notes say each set is done on both sides, else ''.
+   * Stored Program prescriptions say it only in words ("Reps are per leg."). */
+  function sideWord(notes) {
+    var m = /\b(?:per|each) (arm|leg|side)\b/i.exec(notes || '');
+    return m && !/not per side/i.test(notes) ? m[1].toLowerCase() : '';
+  }
+
   function isTimed(ex) { return ex && ex.tracking === 'time'; }
+
+  // One timed block with room to be shorter: the optional easy walk.
+  function flexibleBlock(ex) { return isTimed(ex) && int(ex.sets, 0) === 1 && int(ex.reps_low, 0) < int(ex.reps_high, 0); }
 
   function isDetailed(model) { return model === 'detailed'; }
 
@@ -100,9 +137,11 @@
     }
     var lo = int(ex.reps_low, 10), hi = int(ex.reps_high, lo);
     var perRep = Number(ex.sec_per_rep) > 0 ? Number(ex.sec_per_rep) : DETAILED.secPerRep;
-    var side = isTimed(ex) ? hi : DETAILED.setSetupSec + perRep * (lo + hi) / 2;
-    var sides = ex.per_side === true ? 2 : 1;
-    var setWork = side * sides + (sides - 1) * DETAILED.sideSwitchSec;
+    var reps = perRep * (lo + hi) / 2;
+    var side = isTimed(ex) ? hi : DETAILED.setSetupSec + reps;
+    var setWork = !bothSides(ex) ? side
+      : alternates(ex) && !isTimed(ex) ? DETAILED.setSetupSec + reps * 2
+      : side * 2 + DETAILED.sideSwitchSec;
     return Math.round(sets * setWork + (sets - 1) * rest + MODEL.changeoverSec + Math.max(0, int(ex.setup_sec, 0)));
   }
 
@@ -138,8 +177,23 @@
    *   trim: [ {cut: ref} | {sets: ref, to: n}, … ]   in the order to apply
    *   add:  [ {exercise: {...}} | {sets: ref, to: n}, … ] in the order to apply
    *   durationModel: 'detailed'      optional; see DETAILED
-   * } */
-  function build(exercises, plan, lengthMin) {
+   *   perSide:   [ref, …]            optional; each set is done on both sides
+   *                                  (counted by the detailed model only)
+   *   versions:  { '30': [[ref, sets], …] }  optional; opts.strict only. The session at that
+   *                                  length, written out: which exercises, in what order, how
+   *                                  many sets. Rows come from the session or from `add`, with
+   *                                  their own reps and rest; a flexible block fits what is left.
+   *                                  An app that does not know `versions` ignores it
+   * }
+   * opts.strict: never longer than the chosen length, timed with the detailed
+   * model whatever the plan says. The plan's own order runs first; then, only
+   * if the session is still over, single sets come off: accessories first (last
+   * listed first, never below 2), then main lifts with more sets than their
+   * floor, and last of all one set from a main lift at its floor (last listed
+   * first, never below 2). Exercises are never removed here. If that is not
+   * enough, `fits` is false and the length is not offered.
+   * opts.catalog(exercise_id) → catalog row, so that added work is timed like the session's own. */
+  function build(exercises, plan, lengthMin, opts) {
     if (!isLength(lengthMin)) throw new Error('length must be one of ' + LENGTHS.join(', '));
     plan = plan || {};
     var essential = (plan.essential || []).slice();
@@ -149,7 +203,16 @@
     // 2 min). 0 means never longer than the length the user chose.
     var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
       ? Math.max(0, plan.overToleranceSec) : OVER_TOLERANCE_SEC;
-    var out = (exercises || []).map(copyEx);
+    var strict = !!opts && opts.strict === true;
+    if (strict) overSec = 0;
+    var perSide = plan.perSide || [];
+    // An own row's flag wins; otherwise the plan says which work is per side.
+    function markSides(ex) {
+      if (ex.per_side == null && (perSide.indexOf(ex.exercise_id) >= 0 || perSide.indexOf(ex.name) >= 0)) ex.per_side = true;
+      return ex;
+    }
+    function known(ex) { return opts && typeof opts.catalog === 'function' ? withCatalog(ex, opts.catalog(ex.exercise_id)) : ex; }
+    var out = (exercises || []).map(known).map(copyEx).map(markSides);
     var changes = [];
 
     function isEssential(ex) {
@@ -160,10 +223,42 @@
       if (f == null) f = minSets[ex.name];
       return isEssential(ex) ? int(f, 3) : 1;
     }
-    var model = plan.durationModel;
+    var model = strict ? 'detailed' : plan.durationModel;
     function now() { return estimate(out, lengthMin, model); }
 
-    if (now() > targetSec + overSec) {
+    // One line per exercise, against what the session prescribes today.
+    function noteReduction(ex) {
+      for (var c = 0; c < changes.length; c++) {
+        if (changes[c].name !== ex.name || changes[c].to == null) continue;
+        changes[c].to = ex.sets;
+        if (changes[c].from === ex.sets) changes.splice(c, 1);
+        else changes[c].action = ex.sets > changes[c].from ? 'sets_added' : 'sets_reduced';
+        return;
+      }
+      changes.push({ action: 'sets_reduced', name: ex.name, from: ex.sets + 1, to: ex.sets });
+    }
+
+    var version = strict && plan.versions ? plan.versions[lengthMin] : null;
+    if (version) {
+      var base = out, pool = (plan.add || []).map(function (s) { return s.exercise; }).filter(Boolean);
+      out = [];
+      version.forEach(function (v) {
+        var own = find(base, v[0]), extra = find(pool, v[0]);
+        if (own < 0 && extra < 0) return;
+        var row = own >= 0 ? base[own] : markSides(copyEx(known(pool[extra])));
+        var was = own >= 0 ? row.sets : 0;
+        row.sets = v[1];
+        out.push(row);
+        if (was !== v[1]) changes.push(was ? { action: v[1] > was ? 'sets_added' : 'sets_reduced', name: row.name, from: was, to: v[1] }
+          : { action: 'added', name: row.name, sets: v[1] });
+        if (flexibleBlock(row)) {
+          row.optional = true;
+          while (now() > targetSec && row.reps_high - 60 >= int(row.reps_low, 0)) row.reps_high -= 60;
+          if (now() > targetSec) { out.pop(); changes.pop(); }
+        }
+      });
+      base.forEach(function (ex) { if (find(out, key(ex)) < 0) changes.push({ action: 'removed', name: ex.name, sets: ex.sets }); });
+    } else if (now() > targetSec + overSec) {
       (plan.trim || []).forEach(function (step) {
         if (now() <= targetSec + overSec) return;
         if (step.cut != null) {
@@ -190,12 +285,12 @@
         if (!plan.fillToTarget && before >= targetSec - UNDER_TOLERANCE_SEC) return;
         if (step.exercise) {
           if (find(out, key(step.exercise)) >= 0) return;
-          var ex = copyEx(step.exercise);
+          var ex = markSides(copyEx(known(step.exercise)));
           out.push(ex);
           // A single timed block (e.g. easy cardio) may run anywhere between
           // its reps_low and reps_high seconds: shorten it a minute at a time
           // until it fits rather than dropping it.
-          var flexible = isTimed(ex) && int(ex.sets, 0) === 1 && int(ex.reps_low, 0) < int(ex.reps_high, 0);
+          var flexible = flexibleBlock(ex);
           // That block is optional by definition: shown and estimated apart
           // from the lifting, and the user may skip it and finish normally.
           if (flexible) ex.optional = true;
@@ -213,6 +308,24 @@
           changes.push({ action: 'sets_added', name: out[k].name, from: from, to: out[k].sets });
         }
       });
+    }
+
+    if (strict) {
+      for (var over = now() > targetSec; over;) {
+        var pick = -1;
+        for (var a = out.length - 1; a >= 0 && pick < 0; a--) {
+          if (!isEssential(out[a]) && out[a].sets > 2) pick = a;
+        }
+        out.forEach(function (ex, b) {
+          if (pick >= 0 && !isEssential(out[pick])) return;
+          if (isEssential(ex) && ex.sets > floorFor(ex) && (pick < 0 || ex.sets > out[pick].sets)) pick = b;
+        });
+        for (var m = out.length - 1; m >= 0 && pick < 0; m--) if (out[m].sets > 2) pick = m;
+        if (pick < 0) break;
+        out[pick].sets -= 1;
+        noteReduction(out[pick]);
+        over = now() > targetSec;
+      }
     }
 
     // An optional block (the easy walk) always finishes the workout: time is
@@ -283,7 +396,7 @@
   var api = {
     VERSION: VERSION, LENGTHS: LENGTHS, DEFAULT_LENGTH: DEFAULT_LENGTH, MODEL: MODEL, DETAILED: DETAILED,
     OVER_TOLERANCE_SEC: OVER_TOLERANCE_SEC, UNDER_TOLERANCE_SEC: UNDER_TOLERANCE_SEC,
-    isLength: isLength, estimate: estimate, build: build,
+    isLength: isLength, sideWord: sideWord, bothSides: bothSides, withCatalog: withCatalog, estimate: estimate, build: build,
     lengthForSession: lengthForSession, evaluateWeek: evaluateWeek
   };
   root.WorkoutDuration = api;

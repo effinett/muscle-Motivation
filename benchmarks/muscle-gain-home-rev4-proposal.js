@@ -82,11 +82,13 @@ function report() {
   p('# Phase 4 revision 4 proposal: never over the selected length (Muscle Gain home)');
   p();
   p('> **Generated** by `node benchmarks/muscle-gain-home-rev4-proposal.js --write`. **For the owner\'s approval.** Approved 2026-12-06, subject to the owner\'s final review of the');
-  p('> coverage and volume trade-offs (§1, §3; the hamstring week first). Revision 4 is now the default and what p5_4 embeds.');
+  p('> coverage and volume trade-offs (§1, §3; the hamstring week first). Revision 4 is what p5_4 embeds; revision 5 follows it.');
   p('> Owner decision 2026-12-06 (PR #173, option B): never exceed the selected estimated duration; re-author the');
   p('> affected 30- and 45-minute plans prioritising essential movements, appropriate rest and weekly muscle');
   p('> coverage, without forcing volume or movement patterns into a workout to satisfy a benchmark. Revision 3');
   p('> remains reproducible with `generate({ revision: 3 })` for this comparison only. Ability gating applies to every experience level in both revisions (engine, 2026-12-06).');
+  p('> **Recalculated 2026-12-30:** the timer now counts Dead Bug on both sides, so both columns differ slightly from the ones');
+  p('> approved on 2026-12-06. Revision 5 (`docs/adaptive-programs-phase4-review.md` §3) corrects the plans for it.');
   p();
   p('## 1. Result');
   p();

@@ -87,7 +87,7 @@ function harness(o) {
     lucide: { createIcons() {} },
     location: { search: o.search == null ? '?slug=home_strength' : o.search },
     document: { getElementById: getEl, title: '' },
-    encodeURIComponent,
+    encodeURIComponent, PageState: o.pageState || { recall: () => null, remember() {}, restoreScroll() {} },
   };
   sb.window = sb;
   let handler = null;

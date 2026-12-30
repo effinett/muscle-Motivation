@@ -46,6 +46,7 @@
 --        - another unfinished workout exists    → {"status":"active_exists","workout_id"} (resume that one)
 --        - otherwise inserts the workout, every exercise and every set → {"status":"created", ids...}
 --      Any failure rolls the whole Start back: no orphaned parent, no partial list.
+--      Targets run from 1 to 3600: reps, or seconds for timed work (the optional walk is stored as 600-900).
 --   EXECUTE: authenticated only (PUBLIC and anon revoked).
 -- No policy or table grant changes.
 -- One DO statement.
@@ -53,7 +54,7 @@ DO $mig$
 DECLARE
   v_type text; v_null text; v_def text; v_n int;
   c_guard_md5 CONSTANT text := '085e0cf5ac4b2f01ce2d69f6a0e87d07';
-  c_start_md5 CONSTANT text := '580055f76bd24797e8cdfc3f2d274a61';
+  c_start_md5 CONSTANT text := '3a3dd297bd965042b1205c25ff44c8cc';
   c_pair_def CONSTANT text := 'CHECK ((((start_key IS NULL) = (start_digest IS NULL)) AND ((start_digest IS NULL) OR (start_digest ~ ''^[0-9a-f]{32}$''::text))))';
   v_has_col boolean; v_has_con boolean; v_has_trg boolean; v_has_guard boolean; v_has_start boolean;
 BEGIN
@@ -186,7 +187,7 @@ BEGIN
           IF v IS NOT NULL AND jsonb_typeof(v) <> 'null' THEN
             IF jsonb_typeof(v) <> 'number' THEN RAISE EXCEPTION 'start_workout: exercise %: % must be an integer', i + 1, f USING ERRCODE = '22023'; END IF;
             n := (v#>>'{}')::numeric;
-            IF n <> trunc(n) OR n < 1 OR n > (CASE WHEN f = 'target_sets' THEN 20 ELSE 100 END) THEN
+            IF n <> trunc(n) OR n < 1 OR n > (CASE WHEN f = 'target_sets' THEN 20 ELSE 3600 END) THEN
               RAISE EXCEPTION 'start_workout: exercise %: % is out of range', i + 1, f USING ERRCODE = '22023';
             END IF;
           END IF;
