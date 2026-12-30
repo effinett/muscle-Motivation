@@ -31,11 +31,12 @@ chin-ups. The gap is known and is roadmap item 4.3.9X.3.
 
 | | Change | Cost | View |
 |---|---|---|---|
-| A | Say it in the preview too, in one line | Small copy change | **Recommended now** |
+| A | Say it in the preview too, in one line | Small copy change | Not in this release |
 | B | Bring Superman and Wall Slide into Full Body A | Some minutes, so something else gets shorter at 30. More shoulder-blade and lower-back work, **still not a pull** | Worth a trainer's view. It must not be described as back training |
 | C | New equipment-free upper-back exercises (prone Y-T-W raises, reverse snow angels) | Exercise review, then the Program | Best equipment-free improvement. Light, but it does train the upper back |
 | D | A separate version for people who say they have a bar or band | Already planned: 4.3.9X.3 | The real fix for pulling. Never inside the equipment-free Program |
 
 Towel or doorway rows are left out on purpose: they depend on a door or furniture holding a person's weight.
 
-**Decision for Effi:** A, C or both. Neither is part of this release.
+**Decided by Effi, 2026-12-30:** the programming stays unchanged for this release. The limitation and option C are recorded in roadmap 4.3.9X.3,
+next to D. Option A is not part of this release; the Program page already states the limit.
