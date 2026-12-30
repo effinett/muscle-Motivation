@@ -1,18 +1,15 @@
 /* ──────────────────────────────────────────────────────────────────────────
  * Muscle Motivation — Pre-workout sheet (session-setup.js)
  *
- * Uses the Design System 2.0 palette through its own --ss-* tokens, so the
- * sheet is ready for the 2.0 rollout without changing any other screen. When
- * app-shell.css takes on the 2.0 values, point these at --mm-* and delete the
- * literals. Red means "start" here and nothing else; the chosen option is
- * light, so the two never compete.
+ * Colors come from the shared 2.0 tokens in app-shell.css. Red means "start"
+ * here and nothing else; the chosen option is light, so the two never compete.
  * ──────────────────────────────────────────────────────────────────────── */
 .ss-overlay {
-  --ss-obsidian: #0A0A0A;
-  --ss-graphite: #161616;
-  --ss-platinum: #F2F2F2;
-  --ss-red: var(--mm-brand-red, #B1121B);
-  --ss-muted: #B4B0B1;
+  --ss-obsidian: var(--mm-bg);
+  --ss-graphite: var(--mm-surface-raised);
+  --ss-platinum: var(--mm-text);
+  --ss-red: var(--mm-brand-red);
+  --ss-muted: var(--mm-text-secondary);
   --ss-line: rgba(242, 242, 242, 0.10);
   --ss-ease: cubic-bezier(0.32, 0.72, 0, 1);
   position: fixed; inset: 0; z-index: 200;
@@ -78,7 +75,7 @@
 .ss-opt-main { font: 400 26px/1 'Bebas Neue', sans-serif; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; }
 .ss-opt-tag { margin-top: 3px; color: var(--ss-muted); font-size: 12px; font-weight: 600; line-height: 1; transition: color 0.18s ease; }
 .ss-opt[aria-checked="true"], .ss-opt[aria-checked="true"] .ss-opt-tag { color: var(--ss-obsidian); }
-.ss-opt[aria-disabled="true"] { cursor: default; color: #8F8B8C; }
+.ss-opt[aria-disabled="true"] { cursor: default; color: var(--mm-text-tertiary); }
 .ss-opt[aria-disabled="true"] .ss-opt-main { text-decoration: line-through; text-decoration-thickness: 1px; }
 .ss-opt[aria-disabled="true"] .ss-opt-tag { color: inherit; }
 .ss-seg[data-group="place"] .ss-opt { min-height: 48px; }

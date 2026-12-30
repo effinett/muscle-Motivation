@@ -1757,7 +1757,7 @@ function sheetPage(db, opts = {}) {
 const savedRows = (db) => db.tables.workout_exercises.slice().sort((a, b) => a.order_index - b.order_index)
   .map((e) => [e.exercise_name, db.tables.workout_sets.filter((s) => s.workout_exercise_id === e.id).length, e.reps_low, e.reps_high]);
 const listed = (result) => result.exercises.map((e) => [e.name, e.sets, e.reps_low, e.reps_high]);
-const writeCount = (db) => db.calls.filter((c) => c.op !== 'select').length;
+const writeCount = (db) => db.calls.filter((c) => ['insert', 'update', 'delete'].includes(c.op) || c.table === 'rpc:start_workout').length;
 
 test('sheet: for every Program workout at every length, the workout that starts is the one shown', async () => {
   const BP = require('./bodyweight-progression.js');

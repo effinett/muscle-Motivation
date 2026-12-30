@@ -94,7 +94,8 @@ test('every Program Start reaches the sheet: the page has one opener per route a
 test('styles: red is only for Start, targets are large, motion can be turned off, safe area is respected', () => {
   assert.match(CSS, /prefers-reduced-motion/);
   assert.match(CSS, /safe-area|--safe-bottom|env\(/);
-  assert.match(CSS, /#0A0A0A/i);
-  assert.match(CSS, /#161616/i);
-  assert.match(CSS, /#F2F2F2/i);
+  // The 2.0 palette is owned by app-shell.css; the sheet has no colors of its own.
+  assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b/i);
+  const shell = read('app-shell.css');
+  for (const t of new Set(CSS.match(/--mm-[a-z-]+/g))) assert.ok(shell.includes(t + ':'), t);
 });
