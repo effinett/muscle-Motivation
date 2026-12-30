@@ -1188,6 +1188,11 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   equipment-dependent exercise are never added to its reviewed equipment-free pool or to equipment-free
   Swap or picker results. Pulling content belongs to a Program or variant that requires the declared
   equipment.
+  **Known limitation, accepted for this release (owner, 2026-12-30):** Bodyweight Foundations has no pulling sets at any
+  weekly frequency or length, and its Program page says so. Its programming stays unchanged. Future improvement, in addition to
+  the equipment-aware pulling above: review equipment-free upper-back exercises for the catalog (such as prone Y-T-W raises and
+  reverse snow angels), then the Program. They are light work and must not be described as a replacement for pulling. Weekly numbers and
+  options: `docs/pre-workout-sheet/bodyweight-balance.md`.
 
 These are intended to **deepen an already-served catalog**, in contrast to 4.3.9-L which closes coverage
 failures. **That premise is not yet proven.** Current Program equipment metadata is known to be inaccurate
