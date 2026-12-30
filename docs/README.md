@@ -34,6 +34,7 @@ scope and protected commitments. Use §4 for current gates and §13 for sequenci
 | [exercise-intelligence-architecture.md](exercise-intelligence-architecture.md) | Exercise taxonomy + resolution design | `exercise-core.js` |
 | [exercise-intelligence-foundation.md](exercise-intelligence-foundation.md) | Shipped exercise-core reference (Phase 4.2.1E/F) | `exercise-core.js`, workout picker |
 | [progression-spec.md](progression-spec.md) | Progressive-overload rules | `progression.js` |
+| [pre-workout-sheet/](pre-workout-sheet/README.md) | Pre-workout sheet: entry points, Program coverage, screenshots | `session-setup.js`, `workout.html` |
 
 ## Historical SQL (reference only — never re-run)
 

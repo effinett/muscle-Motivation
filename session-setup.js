@@ -274,6 +274,9 @@
       S.min = null;
     }
     S.choice = build(S.min == null ? wanted : S.min);
+    // Where today is, kept when nothing can be built, so the choice that caused it can be undone.
+    S.place = (S.choice && S.choice.setup) || S.setup || S.place || null;
+    if (S.place === 'home' && S.equipment && !S.equipment.length) S.tools = true;   // the next thing they need
     drawLength(); drawPlace(); drawPreview();
   }
 
@@ -287,7 +290,7 @@
     }
     var why = S.options.filter(function (o) { return !o.ok; }).map(function (o) { return o.reason; })
       .filter(function (r, i, all) { return all.indexOf(r) === i; });
-    // When nothing can be built, the preview says why once instead of four times here.
+    // When nothing can be built, the reason is given once, by the Start button.
     el.innerHTML = lengthHtml(S.options, S.min, S.cfg.usual) +
       (S.notice ? '<p class="ss-line ss-notice" role="status">' + esc(S.notice) + '</p>' : '') +
       (S.cfg.usualHref ? '<p class="ss-line"><a href="' + esc(S.cfg.usualHref) + '">Set your usual length</a> and we’ll open on it next time.</p>' : '') +
@@ -297,8 +300,8 @@
   function drawPlace() {
     var cfg = S.cfg, el = $('[data-part="place"]'), html = '';
     if (cfg.setups && cfg.setups.length > 1) {
-      html = '<h3 class="ss-q" id="ss-place-q">Where are you training today?</h3>' + choiceHtml('place', cfg.setups, (S.choice && S.choice.setup) || S.setup);
-      if (cfg.equipment && ((S.choice && S.choice.setup) || S.setup) === 'home') {
+      html = '<h3 class="ss-q" id="ss-place-q">Where are you training today?</h3>' + choiceHtml('place', cfg.setups, S.place);
+      if (cfg.equipment && S.place === 'home') {
         html += '<button type="button" class="ss-toggle ss-tools" data-act="tools" aria-expanded="' + S.tools + '" aria-controls="ss-tools"><span>' +
             (S.equipment.length ? plural(S.equipment.length, 'item') + ' of equipment today' : 'No equipment today') + '</span>' + ICON_CHEVRON + '</button>' +
           '<div class="ss-fold' + (S.tools ? ' is-open' : '') + '" id="ss-tools"><div>' + cfg.equipment.groups.map(function (g) {
@@ -319,12 +322,10 @@
     title.textContent = (ready && c.name) || S.cfg.title;
     var box = $('[data-part="preview"]'), toggle = $('[data-act="details"]'), fold = $('[data-part="details"]'), start = $('[data-act="start"]');
     start.disabled = !ready || S.starting;
-    toggle.hidden = !ready;
-    if (!ready) {
-      box.innerHTML = '<p class="ss-problem">' + esc(c.message || 'We couldn’t build this workout. Please try again.') + '</p>';
-      fold.innerHTML = '';
-      return;
-    }
+    box.parentNode.hidden = !ready;
+    // Why there is no workout sits by the Start button, where it is always on screen.
+    if (!ready) { showProblem(c.message || 'We couldn’t build this workout. Please try again.'); return; }
+    var old = $('.ss-alert'); if (old) old.remove();
     var sum = summarize(c.result, facts()), lines = [];
     if (S.min != null && S.cfg.usual && S.min !== S.cfg.usual) {
       var u = build(S.cfg.usual);
@@ -352,7 +353,7 @@
       var n = $('.ss-notice'); if (n) n.remove();
       drawPreview();
     } else if (group === 'place') {
-      if (id === ((S.choice && S.choice.setup) || S.setup)) return;
+      if (id === S.place) return;
       S.setup = id;
       settle(S.min == null ? S.cfg.preferred : S.min);
       focusOption('place', id);
@@ -391,6 +392,7 @@
       if (S.starting) return;
       var at = S.equipment.indexOf(item);
       S.edited = true;
+      S.setup = S.place;      // today's equipment is for this place; it never moves the workout elsewhere
       if (at < 0) S.equipment.push(item); else S.equipment.splice(at, 1);
       settle(S.min == null ? S.cfg.preferred : S.min);
       var again = $('[data-item="' + item + '"]'); if (again) again.focus({ preventScroll: true });

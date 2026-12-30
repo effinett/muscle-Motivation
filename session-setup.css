@@ -93,13 +93,12 @@
 .ss-time small { display: block; color: var(--ss-muted); font-size: 12px; font-weight: 500; }
 .ss-muscles { margin-top: 14px !important; font-size: 16px; font-weight: 600; }
 .ss-muscles i { color: var(--ss-muted); font-style: normal; }
-.ss-problem { padding-bottom: 12px !important; }
 
 .ss-toggle {
   display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 8px; padding: 0;
   background: none; border: 0; border-top: 1px solid var(--ss-line); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
 }
-.ss-toggle[hidden] { display: none; }
+.ss-card[hidden] { display: none; }
 .ss-toggle svg { transition: transform 0.24s var(--ss-ease); }
 .ss-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* Opens and closes smoothly to whatever height the list needs; closed content is out of reach. */

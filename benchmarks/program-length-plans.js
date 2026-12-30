@@ -1,7 +1,7 @@
 /* Workout-length plans for the six Programs that have none (PROPOSED, 2026-12-30).
  *
- * PLANS[slug][session_key] is what the pending migration
- * supabase/pending/training_2_program_length_plans.sql stores in
+ * PLANS[slug][session_key] is what the pending migrations
+ * supabase/pending/training_2_length_plans_{live,drafts}.sql store in
  * program_routines.length_plan. Prescriptions come from ./program-sessions.js.
  *
  * Every plan here follows the same rules:

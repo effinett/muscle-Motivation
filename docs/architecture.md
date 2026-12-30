@@ -739,13 +739,35 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
 - `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
   `dropped_for_week`).
-- **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`; the next-up
-  card shows length chips and a live preview only when a plan exists; `startProgramSession` builds the
-  session (before Bodyweight step-ups) and stores `wkt_len_<workout id>` so `applyTemplateRanges` rebuilds
+- `opts.strict` (used by the app since 2026-12-30): never over the chosen length, whatever the plan's tolerance.
+  Accessories lose sets first (never below 2), then main lifts down to their floor, then one set below it.
+  If that is not enough the result is `fits: false`.
+- `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
+  prescription's words.
+- **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`
+  applies Bodyweight step-ups first and then the length, and is the one builder behind both the pre-workout
+  sheet and `startProgramSession`, which stores `wkt_len_<workout id>` so `applyTemplateRanges` rebuilds
   the same version on resume. The usual length is `profiles.workout_minutes` (NULL → 60), written only by
   onboarding and Profile's length sheet; a Train choice is never written to the profile.
 - Pilot data: `benchmarks/muscle-gain-duration-fixtures.js` (live snapshot + approved plans). Review pack:
   `docs/workout-length-pilot.md`. Tests: `workout-duration.test.js`.
+
+### Pre-workout sheet — `session-setup.js`, `session-setup.css` (Training Experience 2.0, QA-01)
+
+- The one place a Program workout is adjusted before it starts. `workout.html` opens it for every Program Start.
+  No other surface has its own controls. Record: `docs/pre-workout-sheet/README.md`.
+- Pure layer (Node-tested): `lengthOptions`, `defaultLength`, `summarize`, `compare`, `signature` and the markup.
+  DOM layer on `MMSheet`: `open(cfg)`. Choices are buttons, never form fields, so MMDirty never sees unsaved work.
+- **Invariants.** It writes nothing, reads no network, storage or clock, and builds no prescription: the page gives
+  it `resolve(length, setup, equipment)`. A length is offered only if the built workout fits and differs from a
+  shorter one. Only `onStart` leads to a write. Today's choices never reach the profile.
+- **Page side.** `prepareSessionSetup` checks for an open workout and for access before opening, and fails closed.
+  An open workout is shown directly. `todayChoice` carries the confirmed choice into `startProgramSession`, which
+  refuses to save if the rebuilt workout's `signature` differs from the one shown.
+- **Interrupted Start (direct path).** `wkt_rx_<workout id>` (or `wkt_rx_new` until there is an id) keeps the
+  confirmed prescription until everything is saved. `undoStart` removes a half-saved workout.
+  `finishInterruptedStart` completes one on the next open, never once a set is completed. `p6_3` replaces this.
+- Tests: `session-setup.test.js`, the `sheet:` tests in `rep-range-flow.test.js`, `today-setup.test.js`.
 
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 

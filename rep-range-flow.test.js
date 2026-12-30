@@ -1781,6 +1781,10 @@ test('sheet: for every Program workout at every length, the workout that starts 
           assert.equal(!!sheet.lengths, !!plan, at);
           const shown = sheet.resolve(min, null, null);
           if (plan) assert.ok(shown.result.estimateSec <= min * 60, at + ' never runs over');
+          if (plan && min === 30 && !steps.length) {
+            const off = page.SessionSetup.lengthOptions((m) => sheet.resolve(m, null, null)).filter((o) => !o.ok).map((o) => o.min).join();
+            assert.equal(off, key === 'mobility_recovery' ? '90' : '', at + ': every length is a real one');
+          }
           const out = await page.press(sheet, min);
           assert.equal(out.ok, true, at);
           assert.equal(db.tables.workouts.length, 1, at);

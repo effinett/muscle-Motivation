@@ -134,3 +134,8 @@ test('a plan follows a step-up without changing the stored plan', () => {
   assert.strictEqual(BP.applyStepsToPlan(null, steps), null);
   assert.strictEqual(BP.applyStepsToPlan(plan, []), plan);
 });
+
+test('the coverage report in docs is what the current Programs give', () => {
+  const { FILE, report } = require('./benchmarks/build-program-length-coverage.js');
+  assert.strictEqual(fs.readFileSync(FILE, 'utf8'), report(), 'run: node benchmarks/build-program-length-coverage.js');
+});
