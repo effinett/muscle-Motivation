@@ -103,12 +103,14 @@ it, so apply it **before** this version goes live.
 
 `training_2_home_both_sides_plans.sql` is for Home/Gym only, which stays off. See [home-gym-readiness.md](home-gym-readiness.md).
 
-## Decisions for the owner
+## Owner decisions (2026-12-30)
 
-1. **Apply the live length update.** Without it, Home Strength shows one length and says so.
-2. **Corrected lengths for the three gym Programs.** Approve `training_2_gym_length_versions.sql`. Main lifts keep today's sets in
-   142 of 144 versions. Without it the app still never runs over, but takes main-lift sets in 32 places.
-3. **Home/Gym.** Stays off. See [home-gym-readiness.md](home-gym-readiness.md).
+1. **Lengths for four more Programs** (`training_2_length_plans_live.sql`): approved. Applying it is a release step.
+2. **Corrected lengths for the three gym Programs** (`training_2_gym_length_versions.sql`): approved. Applying it is a release step.
+   Main lifts keep today's sets in 142 of 144 versions.
+3. **Home/Gym** stays off. See [home-gym-readiness.md](home-gym-readiness.md).
+4. **#181** stays open until these lengths are checked live.
+5. **Home Fat Loss draft #131** is not applied. Its replacement is outstanding in roadmap §10.15.
 
 ## Checking it
 

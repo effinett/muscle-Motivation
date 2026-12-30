@@ -1,16 +1,20 @@
 # Pre-workout sheet: release plan
 
-Nothing here is approved or applied. Each merge, database change and rollback needs Effi's approval. Merging to `main` deploys.
+Nothing here has been merged or applied. The workouts and lengths in steps 3 and 5 were approved on 2026-12-30. Each merge, database
+change and rollback still needs Effi's go-ahead when it happens. Merging to `main` deploys.
+
+Checked 2026-12-30: `main` is `873edb5`, already in this branch. Production's migration list has none of the files below.
 
 ## Recommended order
 
 | Step | What | Before it |
 |---|---|---|
-| 1 | Merge **#243** (automatic closure) | Its second review. Merge `main` into it (conflicts in two files since #241) |
-| 2 | Apply `workout_session_inactivity.sql` | #243 live. Rerun its test on PostgreSQL 17 |
-| 3 | Apply `training_2_gym_length_versions.sql` | Your approval of the workouts. The app live today ignores it |
-| 4 | Merge **#246** | Its review. Merge `main` into it using the resolution below, then a green `verify` |
-| 5 | Apply `training_2_length_plans_live.sql` | #246 live |
+| 1 | Merge **#243** (automatic closure) | Merge `main` into it (conflicts in two files since #241), then its second review and a green `verify` |
+| 2 | Apply `workout_session_inactivity.sql` | #243 live. Its test passes on PostgreSQL 17 |
+| 3 | Apply `training_2_gym_length_versions.sql` | Nothing. The app live today ignores it |
+| 4 | Merge **#246** | Merge `main` into it using the resolution below, a green `verify`, and part A of the iPhone checklist |
+| 5 | Apply `training_2_length_plans_live.sql` | #246 live, then part B of the iPhone checklist |
+| 6 | Close **#181** | Steps 3 to 5 checked live. Until then it stays open |
 | Later | `training_2_length_plans_drafts.sql` | When those Programs are released |
 | Later | `training_2_home_both_sides_plans.sql`, `p6_1`, then `p6_3` | Home/Gym activation only. The home plans before publishing the home workouts |
 
@@ -33,7 +37,8 @@ moment can create two workouts, and changing the length after a cut-off Start op
    `c_guard_md5` `085e0cf5ac4b2f01ce2d69f6a0e87d07` and `c_start_md5` `3a3dd297bd965042b1205c25ff44c8cc`.
 
 **Tested 2026-12-30** on a throwaway merge of #243 at `5971572` with this branch: every unit test, the database tests for
-`workout_session` (106), `p6_3` (137), the length plans (31) and Routine access (94), and 26 Chromium flows. The older copy on
+`workout_session` (106), `p6_3` (137), the length plans (31) and Routine access (94) on PostgreSQL 16 and 17, 26 flows in both Chromium
+and WebKit, and 66 more WebKit checks. The older copy on
 `test/integration-243-246` does not have the changes in point 9.
 
 No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
@@ -57,22 +62,63 @@ Undo database steps in reverse order. Every recovery stops without changes if th
 4. Watch the error log for a day for failed workout saves.
 5. After step 5, check that Home Strength shows four lengths.
 
+## What was tested, and what that proves
+
+| Test | Proves | Does not prove |
+|---|---|---|
+| Playwright WebKit 26.6 on Linux, 2026-12-30: 92 checks | The pages work in the browser engine that Safari is built on, at iPhone sizes | Anything about Safari itself or a real iPhone |
+| Safari | **Not tested.** Apple's Safari does not run on Linux | |
+| A real iPhone | **Not tested.** The checklist below is the only proof | |
+
+PostgreSQL 17.12 (production runs 17.6): every pending file for this release was applied, applied twice, applied to changed data (it
+refuses), and rolled back. All passed.
+
+**14 unit tests are skipped, by design.** All are in `usda-search.test.js`. They call the live USDA food search and run only with a key.
+Offline food tests cover the same ranking rules. This release changes no food code, so they add no risk to it.
+
 ## iPhone checklist
 
-Needs a real iPhone, installed from the Home Screen. About 10 minutes.
+About 20 minutes. Release only if every line passes. If one fails, note the number and take a screenshot.
 
-| # | Do this | Expect |
+**Before you start**
+
+- An iPhone on its normal iOS version. Write down the model and version.
+- A **test account**, not your own. The #246 preview uses the live database, so workouts you start are real rows. The account needs
+  Muscle Gain active, a usual length of 60, and no open workout.
+- Part A: open the #246 preview link (on the PR, from Vercel) in Safari and sign in. Share, then **Add to Home Screen**. Close Safari and
+  use the new icon for every step.
+- After each step that starts a workout, discard it.
+
+### Part A. Before merging #246
+
+| # | Do this | Pass |
 |---|---|---|
-| 0 | On Train, tap 30, 45, 60 and 90, then Start | The text under the buttons changes at once. Start goes straight to that workout |
-| 1 | Tap Start Workout on Home | The sheet slides up. Nothing is hidden by the notch or home bar |
-| 2 | Scroll the exercise list, then drag the sheet down | The list scrolls, the page behind does not. The sheet closes and nothing started |
-| 3 | Start, then swipe the app away within a second. Reopen it | One workout, with every exercise |
-| 4 | Turn on Airplane Mode and tap Start | A message in the sheet. Turn it off, tap Start again: one workout |
-| 5 | Start, lock the phone for 5 minutes, unlock | Same workout. The timer includes the 5 minutes |
-| 6 | Set text size to the largest | Buttons and numbers stay readable |
-| 7 | Turn on VoiceOver and choose a length | Each length is read with "selected" or "not available" |
-| 8 | Start on the iPhone, then open Train on another device | The same workout opens |
+| 1 | Train: tap 30, 45, 60, 90, then 30 again | Minutes, exercises and sets change at once. Minutes are never above the button |
+| 2 | Tap Start on Train | The workout opens directly. Same exercises and sets as the preview. The timer starts near 0:00 and counts up |
+| 3 | Discard it. On Home, tap Start Workout | The sheet slides up. Start is above the home bar and nothing is under the notch or Dynamic Island |
+| 4 | Open **See exercises**, scroll to the end and keep pulling | Only the list moves. The page behind stays still |
+| 5 | Drag the sheet down | It closes and you are back on Home. Train shows no open workout |
+| 6 | Open the sheet, choose 45, tap Start twice quickly | One workout, the one shown. It opens once |
+| 7 | Discard. Start again and swipe the app away within a second. Reopen it | One workout with every exercise and set, or none and you can start again. Never a partial one |
+| 8 | Discard. Open the sheet, turn on Airplane Mode, tap Start | A message in the sheet, and it stays open |
+| 9 | Turn Airplane Mode off and tap Start | One complete workout |
+| 10 | Lock the phone for 5 minutes, then unlock | Same workout, same sets. The timer includes the 5 minutes |
+| 11 | Log one set, close the app, reopen it | The set is still there |
+| 12 | With that workout open, start a different one from the Program page | The open workout is shown. It is not replaced |
+| 13 | Discard. Settings, Accessibility, Display & Text Size: turn on Bold Text and Reduce Motion. Open the sheet | Everything is readable, nothing cut off, no slide |
+| 14 | In Safari (not the icon), open the preview's Home, set the page zoom to 150% and open the sheet | You can scroll to everything and tap Start |
+| 15 | Turn on VoiceOver. Open the sheet and swipe through it | It reads the title, each length, which one is selected, and Start. It never reads the page behind |
+| 16 | Turn the phone sideways with the sheet open | You can scroll to everything, and Start is reachable |
+| 17 | Look for Home or Gym choices | None, in any Program |
 
-**Already covered automatically, no device needed:** double taps, refresh, being cut off at any save, late and lost replies, two tabs,
-two phones, sign-in expiring, another workout open, saved incomplete workouts, all Programs and lengths, screens from 320 px, and
-reduced motion. These ran in Chromium or on an emulated database. Safari's own engine was not available.
+### Part B. On the live app, after step 5
+
+| # | Do this | Pass |
+|---|---|---|
+| 18 | Open the app from its usual icon, close it fully, reopen it | Train has the length buttons under Start |
+| 19 | Repeat 2, 3, 6 and 7 | As above |
+| 20 | Open Home Strength (or another Program from step 5) at all four lengths | All four are offered, each within its time |
+| 21 | Start on the iPhone, then open Train on another device with the same account | The same workout opens |
+| 22 | Do one full workout at 45 minutes, warm-up and rest included, and note the real time | Write it down. It shows how close the estimate is |
+
+**Record:** date · iPhone model · iOS version · commit tested · lines failed · tested by.

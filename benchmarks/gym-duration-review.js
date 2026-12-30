@@ -71,7 +71,7 @@ function report() {
     '| Check weeks that mix lengths | Every combination at 2 to 6 days, below |',
     '| Check both timers | Below |',
     '| Fail a test when a muscle drops to nothing or a workout runs over | `workout-duration.test.js` |',
-    '| Real timings, and your approval of the workouts | **Still open** |', '',
+    '| Your approval of the workouts | Given 2026-12-30 |', '| Real timings | **Still open.** Step 22 of the iPhone checklist |', '',
     '## Muscle Gain hamstrings and glutes', '', 'Effective weekly sets, hamstrings / glutes. "Extra time off" is the switch #181 warned about.', '',
     '| Days | Length | Today | Extra time off | Proposed |', '|---|---|---|---|---|'];
   for (const d of [2, 3, 4, 5, 6]) for (const min of [30, 45]) out.push('| ' + [d, min, ham('today', d, min), ham('zero', d, min), ham('proposed', d, min)].join(' | ') + ' |');
