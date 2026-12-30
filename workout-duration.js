@@ -3,8 +3,8 @@
  *
  * Pure and shared: estimates how long a Program session takes and builds that
  * session toward a target length of 30, 45, 60 or 90 minutes. No DOM, fetch,
- * DB or clock. NOT YET CONSUMED — the Train, Onboarding and Profile wiring and
- * the stored priorities each wait for owner approval.
+ * DB or clock. Used by the pre-workout sheet (session-setup.js) and the start
+ * path in workout.html, with the plan stored per Program session.
  *
  * What it owns
  *   • estimate(exercises)        → seconds for warm-up, work, rest, changeovers
@@ -37,7 +37,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var LENGTHS = Object.freeze([30, 45, 60, 90]);
   var DEFAULT_LENGTH = 60;
 
@@ -61,7 +61,8 @@
    *                midpoint (8–12 → 45 s, the same as MODEL)
    *   both sides   a row marked `per_side: true` (unilateral, reps per side)
    *                works each side in turn, with a side switch between; rest
-   *                comes after both sides
+   *                comes after both sides. Stored Routines do not carry that
+   *                flag, so a plan names those exercises in `perSide`
    *   setup        a row may carry `setup_sec`, once per exercise, for setup
    *                beyond the usual changeover (anchoring a band in a door)
    *   tempo        a row may carry `sec_per_rep` when a rep takes longer than
@@ -138,6 +139,8 @@
    *   trim: [ {cut: ref} | {sets: ref, to: n}, … ]   in the order to apply
    *   add:  [ {exercise: {...}} | {sets: ref, to: n}, … ] in the order to apply
    *   durationModel: 'detailed'      optional; see DETAILED
+   *   perSide:   [ref, …]            optional; each set is done on both sides
+   *                                  (counted by the detailed model only)
    * } */
   function build(exercises, plan, lengthMin) {
     if (!isLength(lengthMin)) throw new Error('length must be one of ' + LENGTHS.join(', '));
@@ -149,7 +152,13 @@
     // 2 min). 0 means never longer than the length the user chose.
     var overSec = (plan.overToleranceSec != null && isFinite(plan.overToleranceSec))
       ? Math.max(0, plan.overToleranceSec) : OVER_TOLERANCE_SEC;
-    var out = (exercises || []).map(copyEx);
+    var perSide = plan.perSide || [];
+    // An own row's flag wins; otherwise the plan says which work is per side.
+    function markSides(ex) {
+      if (ex.per_side == null && (perSide.indexOf(ex.exercise_id) >= 0 || perSide.indexOf(ex.name) >= 0)) ex.per_side = true;
+      return ex;
+    }
+    var out = (exercises || []).map(copyEx).map(markSides);
     var changes = [];
 
     function isEssential(ex) {
@@ -190,7 +199,7 @@
         if (!plan.fillToTarget && before >= targetSec - UNDER_TOLERANCE_SEC) return;
         if (step.exercise) {
           if (find(out, key(step.exercise)) >= 0) return;
-          var ex = copyEx(step.exercise);
+          var ex = markSides(copyEx(step.exercise));
           out.push(ex);
           // A single timed block (e.g. easy cardio) may run anywhere between
           // its reps_low and reps_high seconds: shorten it a minute at a time
