@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="mm-palette.css">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Muscle Motivation – 12 Week Muscle Gain Program</title>
@@ -9,14 +10,14 @@
   <script src="https://unpkg.com/lucide@1.23.0/dist/umd/lucide.min.js" integrity="sha384-ouAVEJVCMsf8Svzn+BwqbaBhxBEA0xgeVBhHnxmWd+Wqyv18yhWCQwGegFD/OHLq" crossorigin="anonymous"></script>
   <style>
     :root {
-      --red: #B1121B;
+      --red: var(--mm-accent, #B1121B);
       --red-dim: rgba(177,18,27,0.12);
-      --bg: #050505;
-      --surface: #0f0f0f;
-      --surface2: #161616;
-      --border: #222;
-      --text: #ffffff;
-      --muted: #888;
+      --bg: var(--mm-bg, #0A0A0A);
+      --surface: var(--mm-surface-raised, #161616);
+      --surface2: var(--mm-surface, #1D1D1D);
+      --border: var(--mm-line, #262626);
+      --text: var(--mm-text, #F2F2F2);
+      --muted: var(--mm-text-tertiary, #8E8E92);
       --light: #ccc;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -47,7 +48,7 @@
     /* Header */
     header {
       position: sticky; top: 0; z-index: 100;
-      background: rgba(5,5,5,0.97);
+      background: rgba(10,10,10,0.97);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 0 20px;
@@ -268,7 +269,7 @@
     .bulk-card .verdict { font-size: 12px; color: var(--muted); margin-top: 10px; font-style: italic; line-height: 1.5; }
 
     /* Sticky CTA */
-    .sticky-cta { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; background: rgba(5,5,5,0.97); backdrop-filter: blur(12px); border-top: 1px solid var(--border); padding: 14px 20px 18px; }
+    .sticky-cta { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; background: rgba(10,10,10,0.97); backdrop-filter: blur(12px); border-top: 1px solid var(--border); padding: 14px 20px 18px; }
     .sticky-cta-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .sticky-cta-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
     .sticky-cta-name { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1px; color: var(--text); line-height: 1.1; }
@@ -282,7 +283,7 @@
     }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#121011">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="application-name" content="Muscle Motivation">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">

@@ -142,17 +142,19 @@ Premium · Athletic · Clean · Masculine · Minimal · Motivating
 **NOT:** Cheap · Cluttered · Cartoonish · Generic · Sci-fi · Neon
 
 ### Color Palette
+Use the shared tokens in `app-shell.css`. Standalone pages load the same colors from `mm-palette.css`. The theme tests enforce parity.
+
 | Token | Hex |
 |---|---|
-| Background | `#050505` |
-| Surface | `#111111` |
-| Card | `#181818` |
-| Border | `#2A2A2A` |
-| Primary Text | `#FFFFFF` |
-| Secondary Text | `#B8B8B8` |
-| Muted Text | `#777777` |
+| Background | `#0A0A0A` |
+| Surface | `#1D1D1D` |
+| Card | `#161616` |
+| Border | `#262626` |
+| Primary Text | `#F2F2F2` |
+| Secondary Text | `#B6B6B8` |
+| Muted Text | `#8E8E92` |
 | Accent Red | `#B1121B` |
-| Accent Red Hover | `#D11D27` |
+| Trend Green | `#25D366` |
 
 ### Typography
 | Font | Usage |
