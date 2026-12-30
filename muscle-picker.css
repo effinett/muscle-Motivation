@@ -1,0 +1,25 @@
+/* Muscle picker (muscle-picker.js). Needs the app-shell.css tokens. */
+.mp { display: grid; gap: 8px; min-width: 0; }
+.mp-label { display: block; padding: 0; font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); }
+.mp-label span { font-weight: 400; }
+.mp-select { position: relative; }
+.mp-select select {
+  width: 100%; min-height: 48px; padding: 0 40px 0 12px; border: 1px solid var(--mm-line-strong); border-radius: 12px;
+  background: var(--mm-surface); color: var(--mm-text); font: 500 16px 'Barlow', sans-serif; appearance: none; -webkit-appearance: none;
+}
+.mp-select::after {
+  content: ''; position: absolute; right: 12px; top: 15px; width: 18px; height: 18px; background: var(--mm-text-secondary); pointer-events: none;
+  -webkit-mask: var(--mm-icon-chevron) center / contain no-repeat; mask: var(--mm-icon-chevron) center / contain no-repeat; transform: rotate(90deg);
+}
+.mp-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--mm-text-secondary); }
+.mp-also { margin: 6px 0 0; padding: 0; border: 0; min-width: 0; }
+.mp-also[hidden], .mp-chip[hidden] { display: none; }
+.mp-also > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mp-chip {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--mm-line-strong); border-radius: 22px; background: none;
+  color: var(--mm-text); font: 500 15px 'Barlow', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+/* Chosen: filled and ticked, so it does not rest on colour. */
+.mp-chip[aria-pressed="true"] { background: var(--mm-text); border-color: var(--mm-text); color: var(--mm-bg); font-weight: 600; }
+.mp-chip[aria-pressed="true"]::before { content: '\2713\00a0'; }
+.mp-select select:focus-visible, .mp-chip:focus-visible { outline: 2px solid var(--mm-accent-bright); outline-offset: 2px; }

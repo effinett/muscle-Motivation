@@ -1,16 +1,13 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Muscle Motivation — Body map (CSS half of body-map.js; link them together)
- * Needs the app-shell.css tokens.
+ * Muscle Motivation — Body map: the figure and its callouts
+ * CSS for body-map.js and body-avatar.js. Needs the app-shell.css tokens; the
+ * silver of the figure is part of the artwork.
  * ──────────────────────────────────────────────────────────────────────── */
-.bm-stage { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 358 / 392; }
 .bm-svg { display: block; width: 100%; height: 100%; }
 
-.bm-rings { fill: none; stroke: var(--mm-line); stroke-dasharray: 5 6; }
-.bm-shadow { fill: var(--mm-bg); }
-
 /* ── figure ───────────────────────────────────────────────────────────── */
-.bm-stage[data-view="front"] .bm-view[data-view="back"],
-.bm-stage[data-view="back"] .bm-view[data-view="front"] { display: none; }
+.bp-stage[data-view="front"] .bm-view[data-view="back"],
+.bp-stage[data-view="back"] .bm-view[data-view="front"] { display: none; }
 .bm-view { animation: bm-fade 0.22s ease-out; }
 .bm-base { fill: url(#bmBase); }
 .bm-edge { stroke: #76777c; stroke-width: 4.4; stroke-linejoin: round; paint-order: stroke; }
@@ -26,10 +23,6 @@
 .bm-a { fill: url(#bmA); }
 .bm-b { fill: url(#bmB); }
 
-/* Measured muscles are tappable. */
-[data-region="neck"], [data-region="shoulders"], [data-region="chest"], [data-region="arm"],
-[data-region="waist"], [data-region="hips"], [data-region="thigh"] { cursor: pointer; }
-
 /* Lit muscles follow the accent, so a future theme reaches them too. */
 .bm-on-hi, .bm-on-mid { stop-color: var(--mm-accent-bright); }
 .bm-on-lo { stop-color: var(--mm-accent); }
@@ -37,51 +30,88 @@
   .bm-on-hi { stop-color: color-mix(in srgb, var(--mm-accent-bright) 84%, var(--mm-white)); }
   .bm-on-lo { stop-color: color-mix(in srgb, var(--mm-accent-bright) 45%, var(--mm-accent)); }
 }
-.bm-m.is-on { fill: url(#bmOn); animation: bm-fade 0.22s ease-out; }
 
-/* ── callouts ─────────────────────────────────────────────────────────── */
-.bm-callouts { pointer-events: none; }
-.bm-callout polyline { fill: none; stroke: var(--mm-text-tertiary); stroke-width: 1.2; }
-.bm-callout .bm-dot { fill: var(--mm-neutral-muted); stroke: var(--mm-surface-high); stroke-width: 1.4; }
-.bm-callout.is-on polyline { stroke: var(--mm-accent-bright); stroke-width: 1.5; }
-.bm-callout.is-on .bm-dot { fill: var(--mm-white); stroke: none; }
-.bm-halo { fill: var(--mm-accent-bright); fill-opacity: 0.35; }
+/* ── stage, highlights and callouts ───────────────────────────────────── */
+.bp-stage { position: relative; width: 100%; max-width: 430px; margin: 6px auto 0; aspect-ratio: 358 / 432; }
+.bp-body { cursor: pointer; }
+.bp-floor { fill: var(--mm-bg); opacity: .55; }
+.bp-body [data-muscle="knee"], .bp-body [data-muscle="foot"], .bp-body [data-muscle="heel"] { cursor: default; }
 
-.bm-site {
-  position: absolute;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 72px;
-  min-height: 50px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 10px;
-  color: var(--mm-text);
-  font-family: 'Barlow', sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.15;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+.bp-hl { fill: url(#bmOn); opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
+.bp-hl.is-on { opacity: 1; }
+.bp-hl [data-side] { transition: opacity .2s ease-out; }
+/* One side chosen: the other stays faintly part of the region, without a tape. */
+.bp-hl .is-off { opacity: .3; }
+.bp-tape .is-off { opacity: 0; }
+.bp-tape path { fill: none; }
+.bp-tape-edge { stroke: var(--mm-bg); stroke-opacity: .5; stroke-width: 7.6; }
+.bp-tape-body { stroke: url(#bpTape); stroke-width: 5.8; }
+.bp-tape-near { stop-color: var(--mm-text); }
+.bp-tape-far { stop-color: var(--mm-text-tertiary); }
+.bp-tape-tick { stroke: var(--mm-line-strong); stroke-width: 2.4; stroke-dasharray: .7 2.3; }
+.bp-tape-mark { stroke: var(--mm-line-strong); stroke-width: 3.6; stroke-dasharray: .9 14.1; }
+.bp-sides-mark text { fill: var(--mm-text-tertiary); font: 600 13px 'Barlow', sans-serif; text-anchor: middle; }
+.bp-sides-mark .is-on { fill: var(--mm-text); }
+
+.bp-lines { pointer-events: none; }
+.bp-line polyline { fill: none; stroke: var(--mm-text-tertiary); stroke-width: .9; stroke-linejoin: round; }
+.bp-line circle { fill: var(--mm-text); stroke: var(--mm-surface-raised); stroke-width: 1.2; }
+.bp-line.is-on polyline { stroke: var(--mm-text); stroke-width: 1.2; }
+.bp-line.is-on circle { stroke: var(--mm-accent); stroke-width: 2; }
+
+.bp-label {
+  color: var(--mm-text); font-family: 'Barlow', sans-serif;
+  position: absolute; transform: translateY(-50%); min-width: 48px; min-height: 46px; padding: 4px 8px; border: 0; border-radius: 11px; background: none;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; line-height: 1.15; cursor: pointer; white-space: nowrap;
+  transition: background-color .18s ease-out, box-shadow .18s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.bm-site.is-left { left: 0; }
-.bm-site.is-right { right: 0; text-align: right; }
-.bm-site-label, .bm-site-value { color: var(--mm-text-secondary); white-space: nowrap; }
-.bm-site-value b { color: var(--mm-text); font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
-.bm-site-value i { font-style: normal; }
-.bm-site.is-empty b { color: var(--mm-text-tertiary); }
-.bm-site.is-empty i { display: none; }
-.bm-site[aria-pressed="true"] span,
-.bm-site[aria-pressed="true"] b,
-.bm-site[aria-pressed="true"] i { color: var(--mm-accent-bright); }
-.bm-site:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; }
+.bp-label.is-left { left: 0; }
+.bp-label.is-right { right: 0; align-items: flex-end; text-align: right; }
+.bp-label span { font-size: 14px; font-weight: 500; color: var(--mm-text-secondary); white-space: pre; }
+.bp-label b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bp-label i { font-style: normal; font-size: 13px; font-weight: 500; color: var(--mm-text-secondary); }
+.bp-label.is-long span { font-size: 13px; line-height: 1.1; }
+/* Which side a figure is for. */
+.bp-label em { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 5px; background: var(--mm-line-strong); color: var(--mm-text); font: 700 12px/1 'Barlow', sans-serif; vertical-align: 2px; }
+.bp-label.is-empty b { color: var(--mm-text-tertiary); }
+/* Selected: a red tint with a fine red edge. Solid red first, for browsers without color-mix. */
+.bp-label[aria-pressed="true"] { background: var(--mm-accent); }
+.bp-label[aria-pressed="true"] :is(span, b, i) { color: var(--mm-accent-contrast); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .bp-label[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mm-accent) 30%, var(--mm-surface-raised));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mm-accent-bright) 78%, var(--mm-surface-raised));
+  }
+}
+.bp-label:focus-visible { outline: 2px solid var(--mm-text); outline-offset: 2px; }
 
 @keyframes bm-fade { from { opacity: 0.35; } }
+@media (max-width: 350px) {
+  .bp-label { padding-inline: 5px; }
+  .bp-label span { font-size: 13px; }
+  .bp-label b { font-size: 16px; }
+  .bp-label i { font-size: 12px; }
+  .bp-label em { width: 16px; height: 16px; margin-left: 2px; }
+  .bp-label.is-long { padding-inline: 4px; }
+  .bp-label.is-long span { font-size: 12px; }
+}
+/* No phone is this narrow: text has been enlarged to 150% or more. The labels
+ * move below the figure, where their words have room. */
+@media (max-width: 300px) {
+  .bp-stage { aspect-ratio: auto; }
+  .bp-stage .bm-svg { height: auto; aspect-ratio: 358 / 432; }
+  .bp-lines { display: none; }
+  .bp-labels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 4px; }
+  .bp-label { position: static; transform: none; }
+  .bp-label.is-left { grid-column: 1; }
+  .bp-label.is-right { grid-column: 2; }
+}
+@media (max-width: 230px) {                                           /* 200% */
+  .bp-label { padding-inline: 2px; }
+  .bp-label.is-long span { font-size: 11px; }
+  .bp-label em { width: 14px; height: 14px; margin-left: 1px; font-size: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .bm-view, .bm-m.is-on { animation: none; }
+  .bm-view { animation: none; }
+  .bp-hl, .bp-hl [data-side], .bp-label { transition: none; }
 }

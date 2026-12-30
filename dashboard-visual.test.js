@@ -713,7 +713,9 @@ test('weight: the full Progress chart did not regress', () => {
   assert.match(page, /var svg = wlChartSVG\(logs, \{ axis: true, width: chartWidth\(wrap\)/, 'weight chart: measured width');
   assert.ok(!/wlChartSVG\([^;]*width: \d/.test(page), 'no fixed width crept in');
   assert.match(page, /wlChartSVG\(bfLogs, \{ yField: 'body_fat_pct'/, 'body-fat chart unchanged');
-  assert.match(page, /wlChartSVG\(series, \{ yField: site/, 'measurement chart unchanged');
+  // Measurements moved to the body map's inspectable graph: also the real width, also the trend colour.
+  assert.match(read('body-chart.js'), /W = plot\.clientWidth/, 'measurement chart: measured width');
+  assert.match(read('body-progress.css'), /\.bp-curve \{[^}]*stroke: var\(--mm-trend\)/);
 });
 
 test('progress: weight direction is never coloured good or bad', () => {
