@@ -30,33 +30,30 @@
  *                indistinguishable from "primary action", and if they pick
  *                green, "success" must not silently become their accent.
  *
- * This block is the canonical application palette. It is defined here rather
- * than per page because app-shell.css is linked AFTER each page's inline
- * <style>, so these values win at equal (0,1,0) specificity. Pages keep their
- * own :root as a graceful fallback if this sheet ever fails to load.
+ * Shared by the app shell and standalone pages.
  * ══════════════════════════════════════════════════════════════════════════ */
 :root {
   /* ── 1 · BRAND ───────────────────────────────────────────────────────── */
   --mm-brand-red:      #B1121B;   /* identity red — not the personalization knob */
-  --mm-bg:             #121011;   /* primary dark background */
-  --mm-surface:        #231F20;   /* secondary dark surface */
-  --mm-neutral-light:  #F7F5F2;   /* primary light neutral */
-  --mm-neutral-muted:  #B8B3B4;   /* muted neutral */
+  --mm-bg:             #0A0A0A;   /* primary dark background */
+  --mm-surface:        #1D1D1D;   /* secondary dark surface */
+  --mm-neutral-light:  #F2F2F2;   /* primary light neutral */
+  --mm-neutral-muted:  #B6B6B8;   /* muted neutral */
   --mm-white:          #FFFFFF;   /* functional white */
 
   /* Derived neutral steps, interpolated between the brand background and
-     surface so every elevation stays on the same warm-charcoal hue. */
-  --mm-surface-raised: #1A1717;
-  --mm-surface-high:   #2C2827;
-  --mm-line-subtle:    #241F20;
-  --mm-line:           #332D2E;
-  --mm-line-strong:    #443C3D;
+     surface so every elevation stays on the same neutral scale. */
+  --mm-surface-raised: #161616;
+  --mm-surface-high:   #242424;
+  --mm-line-subtle:    #202020;
+  --mm-line:           #262626;
+  --mm-line-strong:    #3A3A3A;
 
   /* Text tiers. All three clear WCAG AA on --mm-bg (≈17:1 / 9.3:1 / 5.4:1);
      the old #555 tertiary sat near 2.3:1 and failed. */
   --mm-text:           var(--mm-neutral-light);
   --mm-text-secondary: var(--mm-neutral-muted);
-  --mm-text-tertiary:  #8A8384;
+  --mm-text-tertiary:  #8E8E92;
 
   /* ── 2 · ACCENT (user-selectable later) ──────────────────────────────── */
   --mm-accent:          var(--mm-brand-red);

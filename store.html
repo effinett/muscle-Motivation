@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="mm-palette.css">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Fat Loss, Muscle &amp; Glute Workout Programs | Muscle Motivation</title>
@@ -8,18 +9,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --red: #B1121B;
+      --red: var(--mm-accent, #B1121B);
       --red-dim: #D11D27;
       --red-glow: rgba(177,18,27,0.18);
       --red-subtle: rgba(177,18,27,0.08);
-      --bg: #080808;
-      --surface: #101010;
-      --surface2: #161616;
-      --surface3: #1c1c1c;
-      --border: #222;
+      --bg: var(--mm-bg, #0A0A0A);
+      --surface: var(--mm-surface-raised, #161616);
+      --surface2: var(--mm-surface, #1D1D1D);
+      --surface3: var(--mm-surface-high, #242424);
+      --border: var(--mm-line, #262626);
       --border-light: #2a2a2a;
-      --text: #ffffff;
-      --muted: #777;
+      --text: var(--mm-text, #F2F2F2);
+      --muted: var(--mm-text-tertiary, #8E8E92);
       --light: #bbb;
       --font-display: 'Bebas Neue', Impact, sans-serif;
       --font-sub: 'Barlow', sans-serif;
@@ -49,7 +50,7 @@
     /* ── Header ── */
     header {
       position: sticky; top: 0; z-index: 200;
-      background: rgba(8,8,8,0.97);
+      background: rgba(10,10,10,0.97);
       backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
       padding: 0 6%;
@@ -691,7 +692,7 @@
     }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#121011">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="application-name" content="Muscle Motivation">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
