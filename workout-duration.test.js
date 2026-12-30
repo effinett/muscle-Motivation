@@ -854,3 +854,37 @@ test('detailed estimate: a tempo exercise (sec_per_rep) is timed by its own rep 
   assert.strictEqual(sec(Object.assign({}, neg, { sec_per_rep: 10 })), 3 * (10 + 10 * 4.5) + 2 * 120 + 75);
   assert.strictEqual(W.estimate([Object.assign({}, neg, { sec_per_rep: 10 })], 60), W.estimate([neg], 60), 'MODEL ignores tempo');
 });
+
+/* ── Muscle Gain at 30 minutes (proposal, pending) ──────────────────────── */
+
+test('Muscle Gain at 30: the proposal keeps three sets of every main lift, inside 30 minutes, and changes no other length', () => {
+  const M = require('./benchmarks/muscle-gain-30.js');
+  for (const key of M.KEYS) {
+    const live = M.VERSIONS.live(key, 30), now = M.VERSIONS.proposed(key, 30);
+    assert.ok(now.fits && now.estimateSec <= 1800, key);
+    assert.ok(M.bothSides(now.exercises, 30) <= 1800, key + ' also fits with both sides counted');
+    for (const id of PLANS[key].essential) {
+      const before = live.exercises.find((e) => e.exercise_id === id), after = now.exercises.find((e) => e.exercise_id === id);
+      assert.strictEqual(after.sets, before.sets, key + ' keeps ' + before.name);
+    }
+    for (const e of now.exercises) {
+      const orig = SESSIONS[key].find((o) => o.exercise_id === e.exercise_id);
+      for (const f of ['reps_low', 'reps_high', 'rest_sec']) assert.strictEqual(e[f], orig[f], key + ' ' + e.name);
+      assert.ok(e.sets >= 2, key + ' ' + e.name);
+    }
+    for (const len of [45, 60, 90]) assert.deepStrictEqual(M.VERSIONS.proposed(key, len), M.VERSIONS.fallback(key, len), key + ' @' + len);
+  }
+  for (const days of DAYS) {
+    const main = (v) => Object.keys(M.week(days, v).patterns).filter((p) => /squat|hinge|lunge|push|pull/.test(p)).sort();
+    assert.deepStrictEqual(main('proposed'), main('live'), days + ' days keep every main movement');
+  }
+  for (const [f, text] of Object.entries(M.FILES)) assert.strictEqual(fs.readFileSync(f, 'utf8'), text, 'run: node benchmarks/muscle-gain-30.js');
+});
+
+test('a length-only entry never touches the plan or another length', () => {
+  const plan = { essential: [], trim: [], atLength: { 30: { overToleranceSec: 0 } } }, copy = JSON.stringify(plan);
+  const rows = [{ name: 'a', sets: 4, reps_low: 8, reps_high: 12, rest_sec: 90 }];
+  assert.deepStrictEqual(W.build(rows, plan, 45), W.build(rows, { essential: [], trim: [] }, 45));
+  W.build(rows, plan, 30);
+  assert.strictEqual(JSON.stringify(plan), copy);
+});

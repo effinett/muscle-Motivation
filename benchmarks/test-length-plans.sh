@@ -43,6 +43,18 @@ expect "drafts recover" "$(run "$PEND/training_2_length_plans_drafts_recovery.sq
 expect "live recovers" "$(run "$PEND/training_2_length_plans_live_recovery.sql")" ""
 expect "recovery restores the exact starting state" "$($P -c "$STATE")" "$START"
 
+# Muscle Gain at 30 minutes.
+expect "Muscle Gain 30 applies" "$(run "$PEND/training_2_muscle_gain_30.sql")" ""
+expect "six rows have a 30-minute entry" "$($P -c "select count(*) from program_routines where length_plan ? 'atLength'")" "6"
+expect "the rest of every plan is unchanged" "$($P -c "update program_routines set length_plan = length_plan - 'atLength' where length_plan ? 'atLength'; $STATE")" "$START"
+expect "recovery refuses a plan it does not know" "$(run "$PEND/training_2_muscle_gain_30_recovery.sql")" "ERROR:  muscle gain 30: full_a is not in the expected state"
+expect "it applies again" "$(run "$PEND/training_2_muscle_gain_30.sql")" ""
+AGAIN=$($P -c "$STATE")
+expect "a second run refuses" "$(run "$PEND/training_2_muscle_gain_30.sql")" "ERROR:  muscle gain 30: full_a is not in the expected state"
+expect "a refused run changes nothing" "$($P -c "$STATE")" "$AGAIN"
+expect "Muscle Gain 30 recovers" "$(run "$PEND/training_2_muscle_gain_30_recovery.sql")" ""
+expect "and restores the exact starting state" "$($P -c "$STATE")" "$START"
+
 # A workout edited since the plan was written must stop the whole migration.
 $P -c "update workout_templates set exercises = jsonb_set(exercises,'{0,sets}','5') where id = (select routine_id from program_routines pr join programs p on p.id=pr.program_id where p.slug='advanced_fat_loss' and session_key='upper')"
 DRIFT=$($P -c "$STATE")

@@ -126,3 +126,15 @@ Estimated time, exercises and working sets. The optional walk is counted in the 
 | Advanced Home Strength (draft) | lower_a | 30 min, 3 ex, 9 sets | 44 min, 5 ex, 14 sets | 56 min, 5 ex, 19 sets | 89 min, 7 ex, 25 sets + 17 min walk |
 | Advanced Home Strength (draft) | upper_b | 29 min, 4 ex, 12 sets | 45 min, 6 ex, 20 sets | 60 min, 7 ex, 26 sets | 89 min, 8 ex, 30 sets + 19 min walk |
 | Advanced Home Strength (draft) | lower_b | 29 min, 3 ex, 10 sets | 45 min, 5 ex, 15 sets | 59 min, 5 ex, 20 sets | 90 min, 7 ex, 26 sets + 14 min walk |
+
+## Known gap: one-sided exercises in the three older gym Programs
+
+Their stored plans use the original timer, which counts a split squat, lunge or one-arm row as one side only. Timed again with
+the rep range and both sides, many versions run past the length chosen. The six other Programs already count both sides.
+Fixing it changes live workouts, so it needs the owner's decision.
+
+| Program | Versions over | Of | By length (30 / 45 / 60 / 90) | Longest overrun |
+|---|---|---|---|---|
+| Muscle Gain | 26 | 52 | 6 / 8 / 6 / 6 | 6 min |
+| 90-Day Fat Loss Blueprint | 43 | 52 | 10 / 9 / 12 / 12 | 10 min |
+| Glute Builder | 33 | 40 | 6 / 8 / 9 / 10 | 17 min |

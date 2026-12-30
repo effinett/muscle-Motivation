@@ -148,6 +148,7 @@
    *   durationModel: 'detailed'      optional; see DETAILED
    *   perSide:   [ref, …]            optional; each set is done on both sides
    *                                  (counted by the detailed model only)
+   *   atLength:  { '30': {…} }       optional; replaces any of the above for that length only
    * }
    * opts.strict: never longer than the chosen length, even for a plan that
    * allows 2 min over. The plan's own order runs first; then, only if the
@@ -159,6 +160,7 @@
   function build(exercises, plan, lengthMin, opts) {
     if (!isLength(lengthMin)) throw new Error('length must be one of ' + LENGTHS.join(', '));
     plan = plan || {};
+    if (plan.atLength && plan.atLength[lengthMin]) plan = Object.assign({}, plan, plan.atLength[lengthMin]);
     var essential = (plan.essential || []).slice();
     var minSets = plan.minSets || {};
     var targetSec = lengthMin * 60;

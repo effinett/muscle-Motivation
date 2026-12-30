@@ -25,6 +25,9 @@ function lengths(slug, key) {
   const made = (min) => ({ status: 'ready', result: W.build(list, plan, min, { strict: true }) });
   return { stored, options: SS.lengthOptions(made), built: W.LENGTHS.map((m) => made(m).result) };
 }
+// The three gym Programs whose stored plans use the original timer, timed again with the rep range and both sides.
+const oneSided = new Set(EXERCISE_CATALOG.filter((e) => e.is_unilateral || e.name === 'Dead Bug').map((e) => e.id));
+const fuller = (r, min) => W.estimate(r.exercises.map((e) => ({ ...e, per_side: !!W.sideWord(e.notes) || oneSided.has(e.exercise_id) })), min, 'detailed');
 const cell = (o, r) => (o.ok ? r.estimateMin + ' min, ' + r.exercises.filter((e) => !e.optional).length + ' ex, ' +
   r.exercises.reduce((n, e) => n + (e.optional ? 0 : e.sets), 0) + ' sets' + (r.optionalMin ? ' + ' + r.optionalMin + ' min walk' : '') : 'not offered');
 
@@ -50,6 +53,19 @@ function report() {
   for (const slug of Object.keys(NAMES)) for (const key of seen[slug]) {
     const l = lengths(slug, key);
     out.push('| ' + [NAMES[slug], key, ...l.options.map((o, i) => cell(o, l.built[i]))].join(' | ') + ' |');
+  }
+  out.push('', '## Known gap: one-sided exercises in the three older gym Programs', '',
+    'Their stored plans use the original timer, which counts a split squat, lunge or one-arm row as one side only. Timed again with',
+    'the rep range and both sides, many versions run past the length chosen. The six other Programs already count both sides.',
+    'Fixing it changes live workouts, so it needs the owner\'s decision.', '',
+    '| Program | Versions over | Of | By length (30 / 45 / 60 / 90) | Longest overrun |', '|---|---|---|---|---|');
+  for (const slug of ['muscle_gain', 'fat_loss_blueprint', 'glute_builder']) {
+    const by = [0, 0, 0, 0]; let n = 0, max = 0;
+    for (const key of seen[slug]) lengths(slug, key).built.forEach((r, i) => {
+      const over = fuller(r, W.LENGTHS[i]) - W.LENGTHS[i] * 60; n++;
+      if (over > 0) { by[i]++; max = Math.max(max, over); }
+    });
+    out.push('| ' + [NAMES[slug], by.reduce((a, b) => a + b, 0), n, by.join(' / '), Math.round(max / 60) + ' min'].join(' | ') + ' |');
   }
   return out.join('\n') + '\n';
 }
