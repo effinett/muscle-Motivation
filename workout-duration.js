@@ -176,7 +176,6 @@
    *   minSets:   { ref: n, … }       floor for essentials (default 3)
    *   trim: [ {cut: ref} | {sets: ref, to: n}, … ]   in the order to apply
    *   add:  [ {exercise: {...}} | {sets: ref, to: n}, … ] in the order to apply
-   *                                  orSets: n on an exercise allows fewer sets if it does not fit in full
    *   durationModel: 'detailed'      optional; see DETAILED
    *   perSide:   [ref, …]            optional; each set is done on both sides
    *                                  (counted by the detailed model only)
@@ -308,19 +307,6 @@
           if (now() > targetSec + overSec) { out[k].sets = from; return; }
           changes.push({ action: 'sets_added', name: out[k].name, from: from, to: out[k].sets });
         }
-      });
-      // `orSets`: an addition that did not fit at its full sets may be made with fewer. Only after every full
-      // addition had its turn, so it never takes another one's time.
-      (plan.add || []).forEach(function (step) {
-        if (!step.exercise || !(int(step.orSets, 0) >= 1) || now() >= targetSec) return;
-        if (step.fromLength != null && lengthMin < step.fromLength) return;
-        if (find(out, key(step.exercise)) >= 0) return;
-        var less = markSides(copyEx(known(step.exercise)));
-        if (step.orSets >= less.sets) return;
-        less.sets = step.orSets;
-        out.push(less);
-        if (now() > targetSec + overSec) { out.pop(); return; }
-        changes.push({ action: 'added', name: less.name, sets: less.sets });
       });
     }
 

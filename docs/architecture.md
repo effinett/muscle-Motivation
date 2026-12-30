@@ -749,7 +749,6 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   If that is not enough the result is `fits: false`.
 - `plan.versions` writes a length out: which exercises, in order, and how many sets (pending `training_2_gym_length_versions.sql`).
   Read only with `opts.strict`; the never-over rule still applies to it, and an app that does not know it ignores it.
-- `orSets: n` on an added exercise lets it join with fewer sets when it does not fit in full, after every full addition had its turn.
 - `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
   prescription's words.
 - **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`

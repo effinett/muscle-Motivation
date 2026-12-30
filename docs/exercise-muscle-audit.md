@@ -106,8 +106,8 @@ Per Program, over every different week its schedule can produce:
 **Adaptive programming.** The app builds a workout from the Program, the equipment, the time and the level, and does not
 read helper muscles for it. Only the order of swap suggestions does. All 5,120 weeks of the adaptive home plan come out identical with and without the five labels,
 all still pass every hard check, and no swap suggestion changes. Only the owner's review notes move: the gym week gains
-hamstring volume from Hip Thrust, so 272 more home weeks are listed as "below 80% of the gym's hamstrings" (1,472 to
-1,744, with the home plans of 2026-12-30). The home version of that lift already has the label, so this makes the comparison fairer; no workout got worse.
+hamstring volume from Hip Thrust, so 352 more home weeks are listed as "below 80% of the gym's hamstrings" (1,472 to
+1,824, with the home plans of 2026-12-30). The home version of that lift already has the label, so this makes the comparison fairer; no workout got worse.
 Run `node benchmarks/catalog-muscle-audit.js --adaptive` to repeat it.
 
 **Rollback.** The recovery puts all five lists back, and with them every total shown. It still works after later catalog

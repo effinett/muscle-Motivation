@@ -216,7 +216,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 ### 4 days × 90 minutes
 
 - upper_a (85:41): Dumbbell Floor Press 5×8–12, rest 150s; Dumbbell Bent-Over Row 5×8–12, rest 150s; Dumbbell Shoulder Press 3×8–12, rest 90s; Rear Delt Fly 3×12–20, rest 60s; Bicep Curl 3×10–15, rest 60s; Triceps Kickback 3×10–15, rest 60s; Plank 3×30–60 sec, rest 60s; Push-Up 3×8–15, rest 90s; Lateral Raise 3×12–20, rest 60s
-- lower_a (88:59): Dumbbell Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 120s; Reverse Lunge 3×8–12, rest 90s; Hamstring Walkout 4×6–10, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Single-Leg Glute Bridge 3×10–15, rest 60s; Single-Leg Dumbbell Calf Raise 3×10–15, rest 60s; Lying Leg Raise 2×10–15, rest 60s
+- lower_a (84:56): Dumbbell Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 120s; Reverse Lunge 3×8–12, rest 90s; Hamstring Walkout 4×6–10, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Single-Leg Glute Bridge 3×10–15, rest 60s; Single-Leg Dumbbell Calf Raise 3×10–15, rest 60s
 - upper_b (71:29): Dumbbell Floor Press 5×8–12, rest 150s; Dumbbell Bent-Over Row 5×8–12, rest 90s; Lateral Raise 4×12–20, rest 60s; Hammer Curl 3×10–15, rest 60s; Overhead Tricep Extension 3×10–15, rest 60s; Plank 3×30–60 sec, rest 60s; Rear Delt Fly 3×12–20, rest 60s; Floor Dumbbell Pullover 2×12–15, rest 60s
 - lower_b (82:39): Goblet Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 90s; Walking Lunge 3×10–12, rest 60s; Single-Leg Glute Bridge 3×10–15, rest 60s; Hamstring Walkout 3×6–10, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Lying Leg Raise 3×10–15, rest 60s; Single-Leg Dumbbell Calf Raise 2×10–15, rest 60s; Dead Bug 3×10–15, rest 60s
 
@@ -231,7 +231,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Hamstrings | 15 | 6 | 18 |
 | Glutes | 6 | 31 | 21.5 |
 | Calves | 13 | 0 | 13 |
-| Core | 17 | 6 | 20 |
+| Core | 15 | 6 | 18 |
 
 ### 5 days × 30 minutes
 
@@ -520,15 +520,15 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 ### 3 days × 60 minutes
 
 - full_a (58:19): Dumbbell Squat 4×10–15, rest 120s; Dumbbell Press 4×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 150s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Bicep Curl 2×10–15, rest 60s; Band Triceps Extension 3×10–15, rest 60s
-- full_b (57:07): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Chest-Supported Dumbbell Row 2×8–12, rest 120s
+- full_b (52:22): Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Shoulder Press 3×8–12, rest 120s; Band Lat Pulldown 3×10–15, rest 90s; Dumbbell Romanian Deadlift 3×8–12, rest 90s; Lateral Raise 3×12–20, rest 60s; Dead Bug 3×10–15, rest 60s
 - full_c (56:27): Goblet Squat 3×10–15, rest 120s; Incline Dumbbell Press 3×8–12, rest 90s; Chest-Supported Dumbbell Row 3×8–12, rest 90s; Band Pull-Apart 3×15–20, rest 60s; Slider Leg Curl 3×8–12, rest 60s; Farmer Carry 3×30–40 sec, rest 60s; Standing Dumbbell Calf Raise 2×12–20, rest 60s; Dumbbell Romanian Deadlift 3×8–12, rest 90s
 
 | Muscle | Direct | Indirect | Effective heuristic |
 |---|---:|---:|---:|
 | Chest | 7 | 0 | 7 |
-| Back | 12 | 3 | 13.5 |
+| Back | 10 | 3 | 11.5 |
 | Shoulders | 9 | 0 | 9 |
-| Biceps | 2 | 12 | 8 |
+| Biceps | 2 | 10 | 7 |
 | Triceps | 3 | 10 | 8 |
 | Quads | 10 | 0 | 10 |
 | Hamstrings | 12 | 0 | 12 |
@@ -618,7 +618,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 ### 4 days × 90 minutes
 
 - upper_a (83:52): Dumbbell Press 5×8–12, rest 150s; Chest-Supported Dumbbell Row 5×8–12, rest 150s; Dumbbell Shoulder Press 3×8–12, rest 90s; Band Lat Pulldown 3×10–15, rest 90s; Band Pull-Apart 3×15–20, rest 60s; Bicep Curl 3×10–15, rest 60s; Band Triceps Extension 3×10–15, rest 60s; Plank 3×30–60 sec, rest 60s; Incline Dumbbell Press 3×8–12, rest 90s
-- lower_a (89:13): Dumbbell Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 120s; Reverse Lunge 3×8–12, rest 90s; Slider Leg Curl 4×8–12, rest 60s; Band Leg Extension 3×12–20, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Dumbbell Hip Thrust 3×10–15, rest 90s; Single-Leg Dumbbell Calf Raise 2×10–15, rest 60s
+- lower_a (83:03): Dumbbell Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 120s; Reverse Lunge 3×8–12, rest 90s; Slider Leg Curl 4×8–12, rest 60s; Band Leg Extension 3×12–20, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Dead Bug 3×10–15, rest 60s; Dumbbell Hip Thrust 3×10–15, rest 90s
 - upper_b (83:10): Incline Dumbbell Press 5×8–12, rest 150s; Chest-Supported Dumbbell Row 4×8–12, rest 90s; Band Lat Pulldown 4×10–15, rest 90s; Lateral Raise 3×12–20, rest 60s; Hammer Curl 3×10–15, rest 60s; Overhead Tricep Extension 3×10–15, rest 60s; Plank 3×30–60 sec, rest 60s; Dumbbell Fly 3×10–15, rest 60s; Band Pull-Apart 3×15–20, rest 60s; Dumbbell Pullover 2×12–15, rest 60s
 - lower_b (83:46): Goblet Squat 5×10–15, rest 120s; Dumbbell Romanian Deadlift 4×8–12, rest 90s; Bulgarian Split Squat 3×8–12, rest 90s; Dumbbell Hip Thrust 3×10–15, rest 90s; Slider Leg Curl 3×8–12, rest 60s; Standing Dumbbell Calf Raise 4×12–20, rest 60s; Lying Leg Raise 3×10–15, rest 60s; Band Leg Extension 3×12–20, rest 60s; Single-Leg Dumbbell Calf Raise 2×10–15, rest 60s
 
@@ -632,7 +632,7 @@ D+I is direct + catalog-secondary sets; E = D + 0.5 × I. These are comparison h
 | Quads | 22 | 0 | 22 |
 | Hamstrings | 15 | 6 | 18 |
 | Glutes | 6 | 31 | 21.5 |
-| Calves | 12 | 0 | 12 |
+| Calves | 10 | 0 | 10 |
 | Core | 12 | 0 | 12 |
 
 ### 5 days × 30 minutes

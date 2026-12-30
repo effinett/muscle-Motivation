@@ -88,5 +88,5 @@ test('the five labels change no swap and no adaptive workout, only the review no
   const r = A.adaptiveReview(A.READY);
   assert.deepStrictEqual([r.runs, r.passed, r.samePlan], [5120, [5120, 5120], true]);
   // Home plans revision 5 (a Dead Bug counted on both sides); [1152, 1552] with revision 4 and the one-sided timer.
-  assert.deepStrictEqual(r.moved, { 'volume Hamstrings': [1472, 1744] });
+  assert.deepStrictEqual(r.moved, { 'volume Hamstrings': [1472, 1824] });
 });

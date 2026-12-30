@@ -20,7 +20,7 @@
 | Hard checks, beginner first-two-weeks ramp | 5120 / 5120 pass |
 | Longest session over its length | 0 min (limit 0: never over the selected length), detailed estimate |
 | reviewSlots gate (§10.16) | 0 errors in all 13 workouts |
-| Weeks with review triggers | 4761 / 5120; reference kit C: 31 / 40, fully equipped D: 0 / 40 |
+| Weeks with review triggers | 4785 / 5120; reference kit C: 32 / 40, fully equipped D: 0 / 40 |
 | Adapted sessions where moved sets gave way to the length | 3464 of 13312 |
 | Adapted sessions shortened by their own length plan | 7192 of 13312 |
 | Essentials after substitution | every essential with a possible stand-in is kept at or above its minimum sets in all 10,240 weeks (hard check); none possible: pull_a Chin-Up in 1152 sessions, pull_b Chin-Up in 576 sessions (no bar, bands or loop band; its sets move to a row) |
@@ -57,7 +57,7 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | excess Back week_direct | 16 | — |
 | excess Chest session_direct | — | 32 |
 | excess Chest week_direct | — | 32 |
-| excess Core week_direct | 224 | 232 |
+| excess Core week_direct | 224 | 224 |
 | excess Quads session_direct | 8 | — |
 | excess Quads week_direct | 8 | — |
 | recovery Back back_to_back | 62 | 40 |
@@ -66,9 +66,9 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | recovery Hamstrings session_sets | 64 | — |
 | recovery Quads session_sets | 12 | — |
 | recovery Shoulders session_sets | 136 | 128 |
-| volume Back | 916 (41%) | 1324 (62%) |
-| volume Biceps | 252 (69%) | 492 (62%) |
-| volume Calves | 128 (50%) | 176 (50%) |
+| volume Back | 916 (41%) | 1336 (62%) |
+| volume Biceps | 252 (69%) | 504 (62%) |
+| volume Calves | 128 (50%) | 220 (50%) |
 | volume Chest | 304 (57%) | 96 (64%) |
 | volume Core | — | 288 (0%) |
 | volume Glutes | — | 120 (77%) |
@@ -76,7 +76,7 @@ trigger counts are compared on the 64 combinations without one (half the after m
 | volume Quads | 224 (73%) | 388 (73%) |
 | volume Shoulders | 12 (67%) | 530 (38%) |
 | volume Triceps | — | 224 (60%) |
-| **Weeks with any trigger** | 1954 | 2440 |
+| **Weeks with any trigger** | 1954 | 2452 |
 
 **Movement coverage lost** (weeks where the gym trains a pattern the home week lacks): vertical pull 1440 → 1920; isolation 32 → 0. With a loop band as well, beginners with a bar get the Band-Assisted Chin-Up: 960 of 2560 loop-band weeks lose vertical pull (only those with no bar and no band + anchor).
 
@@ -118,10 +118,10 @@ Kit B (Dumbbells + bench):
 | Session | 30 | 45 | 60 | 90 |
 |---|---|---|---|---|
 | full_a | 28→30 / 29→30 | 46→45 / 42→45 | 57→58 / 61→58 | 86→84 / 83→86 |
-| full_b | 28→29 / 31→30 | 47→43 / 45→44 | 55→57 / 57→59 | 83→88 / 81→87 |
+| full_b | 28→29 / 31→30 | 47→43 / 45→44 | 55→52 / 57→59 | 83→88 / 81→87 |
 | full_c | 30→29 / 28→30 | 45 / 40→41 | 52→56 / 54→57 | 81→82 / 74→78 |
 | upper_a | 31→27 / 30 | 45→43 / 47→44 | 59→60 / 56→59 | 85→84 / 82→86 |
-| lower_a | 28→30 / 30→26 | 47→42 / 46→43 | 60→54 / 57→56 | 82→89 / 82→89 |
+| lower_a | 28→30 / 30→26 | 47→42 / 46→43 | 60→54 / 57→56 | 82→83 / 82→85 |
 | upper_b | 30 / 31→30 | 46→42 / 46→45 | 57→60 / 56→54 | 82→83 / 68→71 |
 | lower_b | 31→30 / 31→29 | 46→42 / 46→44 | 62→55 / 61→56 | 85→84 / 77→83 |
 | push_a | 32→30 / 31→25 | 47→44 / 43→45 | 54→55 / 53→55 | 89→90 / 86→88 |
@@ -273,7 +273,7 @@ Full-body examples use the three-day frequency; see the short-week correction fo
 | 30 | 32 / 30 | A | Walking Lunge 2 · Dumbbell Shoulder Press 3 · Dumbbell Bent-Over Row 3 · Dead Bug 2 | 30 |
 | 45 | 45 / 46 | D | Bulgarian Split Squat 3 · Dumbbell Shoulder Press 3 · Band Lat Pulldown 3 · Dumbbell Romanian Deadlift 2 · Dead Bug 3 | 43 |
 | 45 | 45 / 46 | A | Walking Lunge 3 · Dumbbell Shoulder Press 3 · Dumbbell Bent-Over Row 3 · Dumbbell Romanian Deadlift 2 · Lateral Raise 2 · Dead Bug 3 | 44 |
-| 60 | 54 / 59 | D | Bulgarian Split Squat 3 · Dumbbell Shoulder Press 3 · Band Lat Pulldown 3 · Dumbbell Romanian Deadlift 3 · Lateral Raise 3 · Dead Bug 3 · Chest-Supported Dumbbell Row 2 | 57 |
+| 60 | 54 / 59 | D | Bulgarian Split Squat 3 · Dumbbell Shoulder Press 3 · Band Lat Pulldown 3 · Dumbbell Romanian Deadlift 3 · Lateral Raise 3 · Dead Bug 3 | 52 |
 | 60 | 54 / 59 | A | Walking Lunge 3 · Dumbbell Shoulder Press 3 · Dumbbell Bent-Over Row 3 · Dumbbell Romanian Deadlift 3 · Lateral Raise 3 · Dead Bug 3 · Dumbbell Row 3 | 59 |
 | 90 | 82 / 87 | D | Bulgarian Split Squat 3 · Dumbbell Shoulder Press 3 · Band Lat Pulldown 3 · Dumbbell Romanian Deadlift 4 · Lateral Raise 3 · Dead Bug 3 · Chest-Supported Dumbbell Row 3 · Incline Dumbbell Press 3 · Hammer Curl 3 · Overhead Tricep Extension 3 · Standing Dumbbell Calf Raise 3 | 88 |
 | 90 | 82 / 87 | A | Walking Lunge 3 · Dumbbell Shoulder Press 3 · Dumbbell Bent-Over Row 3 · Dumbbell Romanian Deadlift 4 · Lateral Raise 3 · Dead Bug 3 · Dumbbell Row 3 · Dumbbell Floor Press 3 · Hammer Curl 3 · Overhead Tricep Extension 3 · Standing Dumbbell Calf Raise 3 | 87 |
@@ -368,8 +368,8 @@ Full-body examples use the three-day frequency; see the short-week correction fo
 | 45 | 47 / 44 | A | Dumbbell Squat 4 · Dumbbell Romanian Deadlift 3 · Reverse Lunge 2 · Hamstring Walkout 2 · Dead Bug 3 | 43 |
 | 60 | 61 / 61 | D | Dumbbell Squat 4 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Slider Leg Curl 2 · Standing Dumbbell Calf Raise 2 · Dead Bug 3 | 54 |
 | 60 | 61 / 61 | A | Dumbbell Squat 4 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Hamstring Walkout 3 · Standing Dumbbell Calf Raise 2 · Dead Bug 3 | 56 |
-| 90 | 85 / 88 | D | Dumbbell Squat 5 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Slider Leg Curl 4 · Band Leg Extension 3 · Standing Dumbbell Calf Raise 4 · Dead Bug 3 · Dumbbell Hip Thrust 3 · Single-Leg Dumbbell Calf Raise 2 | 89 |
-| 90 | 85 / 88 | A | Dumbbell Squat 5 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Hamstring Walkout 4 · Standing Dumbbell Calf Raise 4 · Dead Bug 3 · Single-Leg Glute Bridge 3 · Single-Leg Dumbbell Calf Raise 3 · Lying Leg Raise 2 | 89 |
+| 90 | 85 / 88 | D | Dumbbell Squat 5 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Slider Leg Curl 4 · Band Leg Extension 3 · Standing Dumbbell Calf Raise 4 · Dead Bug 3 · Dumbbell Hip Thrust 3 | 83 |
+| 90 | 85 / 88 | A | Dumbbell Squat 5 · Dumbbell Romanian Deadlift 4 · Reverse Lunge 3 · Hamstring Walkout 4 · Standing Dumbbell Calf Raise 4 · Dead Bug 3 · Single-Leg Glute Bridge 3 · Single-Leg Dumbbell Calf Raise 3 | 85 |
 
 ### Upper B
 
@@ -638,9 +638,9 @@ version prescribes today under the live estimate. Intermediate, full volume, 60 
 | Muscle | Gym prescribed (live) | Gym, same estimate | D Fully equipped home | C Reference kit | B Dumbbells + bench | A Dumbbells only |
 |---|---|---|---|---|---|---|
 | Chest | 7 / 0 → 7 | 7 / 0 → 7 | 7 / 0 → 7 (100%) | 7 / 0 → 7 (100%) | 7 / 0 → 7 (100%) | 7 / 0 → 7 (100%) |
-| Back | 16 / 3 → 17.5 | 13 / 3 → 14.5 | 12 / 3 → 13.5 (93%) | 12 / 3 → 13.5 (93%) | 13 / 3 → 14.5 (100%) | 13 / 3 → 14.5 (100%) |
+| Back | 16 / 3 → 17.5 | 13 / 3 → 14.5 | 10 / 3 → 11.5 (79% ⚑) | 10 / 3 → 11.5 (79% ⚑) | 13 / 3 → 14.5 (100%) | 13 / 3 → 14.5 (100%) |
 | Shoulders | 9 / 0 → 9 | 9 / 0 → 9 | 9 / 0 → 9 (100%) | 9 / 0 → 9 (100%) | 9 / 0 → 9 (100%) | 9 / 0 → 9 (100%) |
-| Biceps | 3 / 16 → 11 | 3 / 13 → 9.5 | 2 / 12 → 8 (84%) | 2 / 12 → 8 (84%) | 2 / 13 → 8.5 (89%) | 2 / 13 → 8.5 (89%) |
+| Biceps | 3 / 16 → 11 | 3 / 13 → 9.5 | 2 / 10 → 7 (74% ⚑) | 2 / 10 → 7 (74% ⚑) | 2 / 13 → 8.5 (89%) | 2 / 13 → 8.5 (89%) |
 | Triceps | 3 / 10 → 8 | 3 / 10 → 8 | 3 / 10 → 8 (100%) | 3 / 10 → 8 (100%) | 2 / 10 → 7 (88%) | 2 / 10 → 7 (88%) |
 | Quads | 10 / 0 → 10 | 10 / 0 → 10 | 10 / 0 → 10 (100%) | 10 / 0 → 10 (100%) | 10 / 0 → 10 (100%) | 10 / 0 → 10 (100%) |
 | Hamstrings | 12 / 0 → 12 | 12 / 0 → 12 | 12 / 0 → 12 (100%) | 12 / 0 → 12 (100%) | 12 / 0 → 12 (100%) | 12 / 0 → 12 (100%) |
@@ -703,7 +703,7 @@ replacements (tested). These intermediate-rated exercises reach beginner weeks; 
 |---|---|
 | Dumbbell Bent-Over Row | 3360 |
 | Bulgarian Split Squat | 2304 |
-| Incline Dumbbell Press | 1536 |
+| Incline Dumbbell Press | 1472 |
 | Walking Lunge | 1152 |
 | Dumbbell Row | 732 |
 | Single-Leg Dumbbell Calf Raise | 640 |
@@ -716,15 +716,15 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 | Trigger | Weeks | Lowest share | Day × length cells | Combinations |
 |---|---|---|---|---|
 | coverage vertical_pull | 2880 | — | 2×30, 2×45, 2×60, 2×90, 3×30, 3×45, 3×60, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×60, 5×90, 6×30, 6×45, 6×60, 6×90 | 72 |
-| volume Back | 2162 | 62% | 2×30, 2×60, 2×90, 3×45, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×90, 6×45, 6×90, 3×60 | 128 |
+| volume Back | 2186 | 62% | 2×30, 2×60, 2×90, 3×45, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×90, 6×45, 6×90, 3×60 | 128 |
 | volume Hamstrings | 1472 | 43% | 3×45, 3×60, 3×90, 4×30, 4×45, 4×60, 4×90, 5×30, 5×45, 5×60, 5×90 | 128 |
 | volume Shoulders | 1150 | 38% | 2×30, 2×45, 3×30, 3×45, 4×30, 4×60, 4×90 | 128 |
-| volume Biceps | 930 | 62% | 2×30, 2×60, 4×30, 4×45, 4×90, 3×60 | 128 |
+| volume Biceps | 954 | 62% | 2×30, 2×60, 4×30, 4×45, 4×90, 3×60 | 128 |
 | volume Quads | 776 | 73% | 4×90, 5×90, 6×60, 6×30 | 128 |
 | volume Core | 568 | 0% | 2×30, 2×45, 2×60, 4×60 | 128 |
 | volume Triceps | 496 | 60% | 4×30, 5×30, 6×30 | 128 |
-| excess Core week_direct | 464 | — | 5×90, 6×90 | 128 |
-| volume Calves | 400 | 50% | 2×90, 3×90, 6×60 | 92 |
+| volume Calves | 470 | 50% | 2×90, 3×90, 6×60, 4×90 | 110 |
+| excess Core week_direct | 448 | — | 5×90, 6×90 | 112 |
 | recovery Shoulders session_sets | 256 | — | 3×45, 3×90 | 128 |
 | volume Glutes | 252 | 77% | 3×90, 4×30 | 128 |
 | volume Chest | 192 | 64% | 6×45, 6×90 | 64 |
@@ -745,8 +745,8 @@ The first two weeks also use the starting-volume ramp (all 5,120 ramp weeks pass
 - **volume Quads.** Dumbbells only at 4–6 days × 60–90 min: without bands the leg extension moves its sets onto the squat (+2, at most 5 on one exercise) and no other quad isolation exists. 73% or more, 16+ effective sets a week. Acceptable in absolute terms.
 - **volume Core.** Beginner, 4 days × 60 min with a bench but no sliders: the dead bug is the length plan's first trim after the beginner options add time. 67%, 6 sets a week. Acceptable.
 - **volume Triceps.** Revision 4 trade-off (never over the selected length, approved 2026-12-06 subject to the owner's final review of coverage and volume): at 30 minutes the Triceps Kickback (5–6 days, both push days) and the Dumbbell Shoulder Press (4 days, Upper A) no longer fit, so triceps are trained only through the pressing. 60% of the gym week or more, every kit and level at 4–6 days × 30 min; none at 45 minutes or longer.
-- **excess Core week_direct.** At 5–6 days × 90 min, when the user's kit has no stand-in for one of a leg day's machine exercises, or a quicker one, the freed minutes reach the plan's next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)
 - **volume Calves.** A full-body or lower day reaches the end of its length before the plan's calf addition: the plan stops adding once a session is within 8 minutes of the chosen length, and the home session gets there sooner (heavy lifts keep up to 150 s of rest; a single-leg calf raise works each leg in turn). Relative flags do not detect a zero-calf week when the gym comparison also has none; absolute coverage needs separate review. Reviewed 2026-12-05 and kept: putting the calf raise ahead of the fourth hip-hinge set only moves the shortfall to hamstrings (232 new weeks flagged), and filling every session to its full length adds excess volume across the week. Neither was adopted; rest is not shortened. A step adds range at no time cost.
+- **excess Core week_direct.** At 5–6 days × 90 min, when the user's kit has no stand-in for one of a leg day's machine exercises, or a quicker one, the freed minutes reach the plan's next addition, a core exercise: 21 direct core sets a week against 18 in the gym (the full home kit has no flag). Reviewed 2026-12-05 and kept: core work is low-fatigue and quick to recover from, and removing it would only leave minutes of the chosen length unused. (Excess = above 20 direct sets a week and above the gym.)
 - **recovery Shoulders session_sets.** In the three-day beginner alternative, removing the middle session hinge leaves room for shoulder work: at 45 minutes the full-volume home comparison has six catalog-direct shoulder sets in one session versus five in the gym baseline. The starting ramp reduces nonessential work. This is a review signal, not proof of excess or of adequate recovery; training effort and consecutive-day scheduling still matter.
 - **volume Glutes.** The separately authored beginner sessions retain one hinge instead of repeating it in a curl slot. Together with the beginner volume ramp and strict time limit, this can reduce catalog-estimated glute volume relative to the full gym comparison. Review the actual squat, lunge, hinge and bridge work across the week; the heuristic is not a measured stimulus.
 - **volume Chest.** No bench at 6 days: both push days use the floor press, the fly has nothing to become (a push-up is not a fly), so its sets move onto the press. 68% or more, 9+ effective sets a week, a reasonable minimum; not chased with extra sets. **Fix if wanted:** a bench.
@@ -773,7 +773,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, door anchor | 40/40 | 34 | Shoulders 38% |
-| dumbbells, bench, bands, door anchor | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, pull-up bar | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, pull-up bar | 40/40 | 40 | Hamstrings 50% |
@@ -781,7 +781,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, pull-up bar | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor, pull-up bar | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, door anchor, pull-up bar | 40/40 | 34 | Shoulders 38% |
-| dumbbells, bench, bands, door anchor, pull-up bar | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar | 40/40 | 32 | Core 0% |
 | dumbbells, sliders | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, sliders | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, sliders | 40/40 | 40 | Hamstrings 50% |
@@ -789,7 +789,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, sliders | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor, sliders | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, door anchor, sliders | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, bands, door anchor, sliders | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, sliders | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, pull-up bar, sliders | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, pull-up bar, sliders | 40/40 | 40 | Hamstrings 50% |
@@ -797,39 +797,39 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, pull-up bar, sliders | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor, pull-up bar, sliders | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, door anchor, pull-up bar, sliders | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders | 40/40 | 32 | Core 0% |
 | dumbbells, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, bands, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, door anchor, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, door anchor, step | 40/40 | 40 | Shoulders 38% |
-| dumbbells, bands, door anchor, step | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, step | 40/40 | 31 | Core 0% |
+| dumbbells, bands, door anchor, step | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, step | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, bands, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, door anchor, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, door anchor, pull-up bar, step | 40/40 | 40 | Shoulders 38% |
-| dumbbells, bands, door anchor, pull-up bar, step | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, step | 40/40 | 31 | Core 0% |
-| dumbbells, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, door anchor, pull-up bar, step | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, step | 40/40 | 32 | Core 0% |
+| dumbbells, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, door anchor, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, door anchor, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, door anchor, sliders, step | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, sliders, step | 40/40 | 31 | Core 0% |
-| dumbbells, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, door anchor, sliders, step | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders, step | 40/40 | 32 | Core 0% |
+| dumbbells, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, pull-up bar, sliders, step | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, door anchor, pull-up bar, sliders, step | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step | 40/40 | 31 | Core 0% |
+| dumbbells, bands, door anchor, pull-up bar, sliders, step | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step | 40/40 | 32 | Core 0% |
 | dumbbells, loop band | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, loop band | 40/40 | 40 | Hamstrings 50% |
@@ -837,7 +837,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, loop band | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, door anchor, loop band | 40/40 | 34 | Shoulders 38% |
-| dumbbells, bench, bands, door anchor, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, loop band | 40/40 | 35 | Hamstrings 43% |
 | dumbbells, bench, pull-up bar, loop band | 40/40 | 35 | Shoulders 38% |
 | dumbbells, bands, pull-up bar, loop band | 40/40 | 35 | Hamstrings 43% |
@@ -845,7 +845,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, pull-up bar, loop band | 40/40 | 35 | Hamstrings 43% |
 | dumbbells, bench, door anchor, pull-up bar, loop band | 40/40 | 35 | Shoulders 38% |
 | dumbbells, bands, door anchor, pull-up bar, loop band | 40/40 | 33 | Shoulders 38% |
-| dumbbells, bench, bands, door anchor, pull-up bar, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, sliders, loop band | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, sliders, loop band | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, sliders, loop band | 40/40 | 40 | Hamstrings 50% |
@@ -853,7 +853,7 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, sliders, loop band | 40/40 | 40 | Hamstrings 50% |
 | dumbbells, bench, door anchor, sliders, loop band | 40/40 | 40 | Hamstrings 43% |
 | dumbbells, bands, door anchor, sliders, loop band | 40/40 | 34 | Calves 50% |
-| dumbbells, bench, bands, door anchor, sliders, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, sliders, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, bench, pull-up bar, sliders, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, bands, pull-up bar, sliders, loop band | 40/40 | 34 | Hamstrings 43% |
@@ -861,39 +861,39 @@ day count and length. "Triggers" counts weeks (of 40) with any review trigger.
 | dumbbells, door anchor, pull-up bar, sliders, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, bench, door anchor, pull-up bar, sliders, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 33 | Calves 50% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, step, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, step, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bands, step, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, bands, step, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, door anchor, step, loop band | 40/40 | 40 | Shoulders 38% |
 | dumbbells, bench, door anchor, step, loop band | 40/40 | 40 | Shoulders 38% |
-| dumbbells, bands, door anchor, step, loop band | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, step, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bands, door anchor, step, loop band | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, step, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, step, loop band | 40/40 | 37 | Shoulders 38% |
 | dumbbells, bench, pull-up bar, step, loop band | 40/40 | 35 | Shoulders 38% |
 | dumbbells, bands, pull-up bar, step, loop band | 40/40 | 37 | Shoulders 38% |
 | dumbbells, bench, bands, pull-up bar, step, loop band | 40/40 | 35 | Shoulders 38% |
 | dumbbells, door anchor, pull-up bar, step, loop band | 40/40 | 37 | Shoulders 38% |
 | dumbbells, bench, door anchor, pull-up bar, step, loop band | 40/40 | 35 | Shoulders 38% |
-| dumbbells, bands, door anchor, pull-up bar, step, loop band | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, step, loop band | 40/40 | 31 | Core 0% |
-| dumbbells, sliders, step, loop band | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, door anchor, pull-up bar, step, loop band | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, step, loop band | 40/40 | 32 | Core 0% |
+| dumbbells, sliders, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, sliders, step, loop band | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, sliders, step, loop band | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, bands, sliders, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, bands, sliders, step, loop band | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, door anchor, sliders, step, loop band | 40/40 | 40 | Hamstrings 50% |
+| dumbbells, door anchor, sliders, step, loop band | 40/40 | 40 | Calves 50% |
 | dumbbells, bench, door anchor, sliders, step, loop band | 40/40 | 40 | Hamstrings 43% |
-| dumbbells, bands, door anchor, sliders, step, loop band | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, sliders, step, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bands, door anchor, sliders, step, loop band | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, sliders, step, loop band | 40/40 | 32 | Core 0% |
 | dumbbells, pull-up bar, sliders, step, loop band | 40/40 | 37 | Hamstrings 43% |
 | dumbbells, bench, pull-up bar, sliders, step, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, bands, pull-up bar, sliders, step, loop band | 40/40 | 37 | Hamstrings 43% |
 | dumbbells, bench, bands, pull-up bar, sliders, step, loop band | 40/40 | 34 | Hamstrings 43% |
 | dumbbells, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 37 | Hamstrings 43% |
 | dumbbells, bench, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 34 | Hamstrings 43% |
-| dumbbells, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 34 | Core 0% |
-| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 31 | Core 0% |
+| dumbbells, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 35 | Core 0% |
+| dumbbells, bench, bands, door anchor, pull-up bar, sliders, step, loop band | 40/40 | 32 | Core 0% |
 
 ## 11. Gym → home replacements
 

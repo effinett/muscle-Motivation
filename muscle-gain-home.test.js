@@ -530,9 +530,9 @@ test('three-day 30-minute weeks always keep core work, and only one two-day 30-m
   assert.strictEqual(none, 42);
 });
 
-test('revision 5 changes only the length plans of the three sessions with a Dead Bug, and its migration is current', () => {
+test('revision 5 changes only the length plan of Full Body B, and its migration is current', () => {
   const N = require('./benchmarks/home-both-sides-plans.js'), r4 = H.generate({ revision: 4 });
-  assert.deepStrictEqual(N.CHANGED.map((r) => r.key), ['full_b', 'lower_a', 'legs_a']);
+  assert.deepStrictEqual(N.CHANGED.map((r) => r.key), ['full_b']);
   for (const k of H.SESSION_KEYS) {
     assert.deepStrictEqual([HOME[k].routine, HOME[k].slots], [r4[k].routine, r4[k].slots], k);
     if (!N.CHANGED.some((r) => r.key === k)) assert.deepStrictEqual(HOME[k].plan, r4[k].plan, k);

@@ -492,31 +492,22 @@ function generate(opts) {
 //   - 3 days × 30 min: Full B holds the week's only core work, and it was the last thing cut. The shoulder press
 //     and the chin-up now go to 2 sets first, exactly as they already do in the 2-day 30-minute week.
 //   - 2 days × 60 min: the second chest press of the week is written into Full B, not left to chance.
-//   - an added exercise that no longer fits at its full sets is added with 2 instead of being left out.
 function correctForBothSides(key, plan) {
-  const core = idOf('Dead Bug');
-  if (!['full_b', 'lower_a', 'legs_a'].includes(key)) return;
-  const experience = plan.experiencePlans ? Object.values(plan.experiencePlans).map((e) => e.plan) : [];
-  const orTwo = (p) => {
-    if (p.add) p.add = p.add.map((a) => (a.exercise && a.exercise.sets > 2 && a.exercise.tracking !== 'time' ? Object.assign({}, a, { orSets: 2 }) : a));
-  };
-  [plan].concat(experience).forEach((p) => { orTwo(p); (p.sessionPlans || []).forEach((s) => { s.plan = Object.assign({}, s.plan); orTwo(s.plan); }); });
-  if (key === 'full_b') {
-    const ids = ['Dumbbell Shoulder Press', 'Chin-Up'].map(idOf);
-    [plan].concat(experience).forEach((p) => {
-      const trim = p.trim.slice();
-      trim.splice(trim.findIndex((t) => t.cut === core), 0, ...ids.map((id) => ({ sets: id, to: 2 })));
-      const minSets = Object.assign({}, p.minSets, ...ids.map((id) => ({ [id]: 2 })));
-      // Two days × 60 min: the chest press is written in beside the calf raise, so a curl never takes its place.
-      // Dead Bug gives up its third set first, so the week keeps its hamstring work.
-      const press = p.add.find((a) => a.exercise && a.exercise.name === 'Incline Dumbbell Press');
-      p.sessionPlans = (p.sessionPlans || []).map((x) => (x.trainingDays !== 2 || x.lengthMin !== 60 ? x
-        : Object.assign({}, x, { plan: Object.assign({}, x.plan, { routineAdd: x.plan.routineAdd.concat([press.exercise]),
-          trim: [p.trim.find((t) => t.sets === core)].concat(p.trim.filter((t) => t.sets !== core)),
-          add: x.plan.add.filter((a) => a !== press && !(a.exercise && a.exercise.name === press.exercise.name)) }) })));
-      p.sessionPlans = (p.sessionPlans || []).concat([{ trainingDays: 3, lengthMin: 30, plan: { minSets, trim } }]);
-    });
-  }
+  if (key !== 'full_b') return;
+  const core = idOf('Dead Bug'), ids = ['Dumbbell Shoulder Press', 'Chin-Up'].map(idOf);
+  [plan].concat(Object.values(plan.experiencePlans || {}).map((e) => e.plan)).forEach((p) => {
+    const trim = p.trim.slice();
+    trim.splice(trim.findIndex((t) => t.cut === core), 0, ...ids.map((id) => ({ sets: id, to: 2 })));
+    const minSets = Object.assign({}, p.minSets, ...ids.map((id) => ({ [id]: 2 })));
+    // Two days × 60 min: the chest press is written in beside the calf raise, so a curl never takes its place.
+    // Dead Bug gives up its third set first, so the week keeps its hamstring work.
+    const press = p.add.find((a) => a.exercise && a.exercise.name === 'Incline Dumbbell Press');
+    p.sessionPlans = (p.sessionPlans || []).map((x) => (x.trainingDays !== 2 || x.lengthMin !== 60 ? x
+      : Object.assign({}, x, { plan: Object.assign({}, x.plan, { routineAdd: x.plan.routineAdd.concat([press.exercise]),
+        trim: [p.trim.find((t) => t.sets === core)].concat(p.trim.filter((t) => t.sets !== core)),
+        add: x.plan.add.filter((a) => a !== press && !(a.exercise && a.exercise.name === press.exercise.name)) }) })));
+    p.sessionPlans = p.sessionPlans.concat([{ trainingDays: 3, lengthMin: 30, plan: { minSets, trim } }]);
+  });
 }
 
 // The gym sessions with the same duration facts, for a like-for-like
