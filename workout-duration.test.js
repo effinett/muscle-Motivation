@@ -953,3 +953,51 @@ test('strict: the Fat Loss Blueprint is lifting only at 30 and 45, and Glute Bui
   for (const len of [30, 45, 60]) assert.deepStrictEqual(walks(GB, len), []);
   assert.ok(walks(GB, 90).length);
 });
+
+test('strict with the plans stored today: only what the plan lets go goes, in the same order, and one main lift falls below its floor', () => {
+  const P = require('./benchmarks/program-sessions.js').PROGRAMS;
+  const below = [];
+  let last = 0, untouched = 0;
+  for (const slug of ['muscle_gain', 'fat_loss_blueprint', 'glute_builder']) for (const [key, { exercises, plan }] of Object.entries(P[slug].sessions)) for (const len of plan ? W.LENGTHS : []) {
+    const at = `${slug}/${key} @${len}`, copy = JSON.stringify([exercises, plan]), r = app(exercises, plan, len);
+    assert.strictEqual(plan.versions, undefined);
+    const ref = (list, e) => list.includes(e.exercise_id) || list.includes(e.name);
+    const cuts = (plan.trim || []).filter((t) => t.cut).map((t) => t.cut), essential = plan.essential || [];
+    const own = (e) => exercises.find((o) => o.exercise_id === e.exercise_id);
+    // The engine may tighten sets at the end, but only the plan's own cuts remove an exercise.
+    for (const e of exercises) if (!r.exercises.some((x) => x.exercise_id === e.exercise_id)) assert.ok(ref(cuts, e) && !ref(essential, e), at + ' lost ' + e.name);
+    const order = r.exercises.filter((e) => own(e)).map((e) => exercises.indexOf(own(e)));
+    assert.deepStrictEqual(order, order.slice().sort((a, b) => a - b), at + ' order');
+    for (const e of r.exercises) {
+      const written = own(e) || plan.add.map((a) => a.exercise).find((a) => a && a.exercise_id === e.exercise_id);
+      const floor = plan.minSets && (plan.minSets[e.exercise_id] || plan.minSets[e.name]);
+      if (!e.optional) assert.ok(e.sets >= Math.min(2, written.sets), `${at} ${e.name}`);
+      if (ref(essential, e) && e.sets < Math.min(floor || 3, written.sets)) below.push(`${at} ${e.name} ${e.sets}`);
+      assert.deepStrictEqual([e.reps_low, e.rest_sec, e.notes], [written.reps_low, written.rest_sec, written.notes], at);
+    }
+    // A workout that fits as written never gets shorter.
+    const whole = exercises.map((e) => W.withCatalog(e, catalog(e.exercise_id)));
+    if (W.estimate(whole, len, 'detailed') <= len * 60) { untouched++; for (const e of exercises) assert.ok(r.exercises.find((x) => x.exercise_id === e.exercise_id).sets >= e.sets, at + ' ' + e.name); }
+    else last++;
+    assert.strictEqual(JSON.stringify([exercises, plan]), copy, at + ' the stored rows are not touched');
+  }
+  assert.ok(last > 20 && untouched > 20, [last, untouched].join());
+  // The one case where nothing else is left to give. The written-out lengths (gym-length-versions.js) keep its third set.
+  assert.deepStrictEqual(below, ['fat_loss_blueprint/full_c @30 Dumbbell Row 2']);
+});
+
+test('a length plan can say which exercises are done on both sides, by id or name, unless the row says so itself', () => {
+  const row = (id, o) => Object.assign({ name: id.toUpperCase(), exercise_id: id, sets: 3, reps_low: 8, reps_high: 12, rest_sec: 90 }, o);
+  const time = (perSide, o) => W.build([row('a', o)], { essential: ['a'], perSide, durationModel: 'detailed' }, 60).estimateSec;
+  assert.strictEqual(time(['a']) - time([]), 3 * (45 + 10));
+  assert.strictEqual(time(['A']), time(['a']));
+  assert.strictEqual(time(['a'], { per_side: false }), time([]));
+  // Every plan written for the other Programs names exactly its per-side exercises.
+  const { PROGRAMS } = require('./benchmarks/program-sessions.js'), { PLANS: OTHERS } = require('./benchmarks/program-length-plans.js');
+  let named = 0;
+  for (const slug of ['home_strength', 'bodyweight_foundations', 'advanced_muscle', 'advanced_fat_loss', 'bodyweight_fat_loss', 'advanced_home_strength']) for (const [key, s] of Object.entries(PROGRAMS[slug].sessions)) {
+    const p = OTHERS[slug][key], rows = s.exercises.concat(p.add.map((a) => a.exercise).filter(Boolean));
+    for (const e of rows) if (/^(?!.*(total|not per side)).*\bper (leg|arm|side)\b/i.test(e.notes || '')) { named++; assert.ok(p.perSide.includes(e.exercise_id), `${slug}/${key} ${e.name}`); }
+  }
+  assert.ok(named > 10, named);
+});
