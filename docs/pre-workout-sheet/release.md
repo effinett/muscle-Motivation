@@ -87,7 +87,9 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
   a safeguard (`docs/qa-environment-boundary.md`), not a fault. Never point a preview at the live database.
 - The QA site has its own database with made-up accounts and every published Program. It must show the red strip "QA PREVIEW · SYNTHETIC DATA
   ONLY". If the strip is missing, or says NOT CONNECTED, stop.
-- **The QA site does not exist yet.** It needs Effi's approval and setup.
+- **The QA database is ready (2026-12-30); the QA website does not exist yet.** The database (MM-QA) has every published Program. The site built
+  from branch `qa` was checked against it in Chromium: sign-in, all 68 workouts, saving, finishing and recovery. Branch `qa` is never merged. The
+  website's hosting still needs Effi's decision.
 - Sign in with the QA test account. Open the site in Safari, tap Share, then **Add to Home Screen**. Use the new icon from then on.
 - Not available in QA: food search, AI, payments, Google sign-in, Program guide text, offline reopening. Part B covers the live app.
 - After each step that starts a workout, discard it.
