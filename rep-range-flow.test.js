@@ -1959,3 +1959,80 @@ test('sheet: the save arrived but its answer was lost: the retry gives exactly o
     assert.equal(W.localStorage.getItem('wkt_rx_new'), null, 'nothing is left pending');
   }
 });
+
+// A workout whose Start stopped after two exercises, as another page would find it.
+async function halfSaved(at) {
+  const db = new FakeDB();
+  const W = sheetPage(db);
+  await W.press(await W.show(), 45);
+  const whole = savedRows(db);
+  const keep = db.tables.workout_exercises.slice(0, 2).map((e) => e.id);
+  const rest = { workout_exercises: db.tables.workout_exercises.slice(2), workout_sets: db.tables.workout_sets.filter((s) => !keep.includes(s.workout_exercise_id)) };
+  db.tables.workout_exercises = db.tables.workout_exercises.slice(0, 2);
+  db.tables.workout_sets = db.tables.workout_sets.filter((s) => keep.includes(s.workout_exercise_id));
+  const id = db.tables.workouts[0].id, P = sheetPage(db);
+  const record = (when) => P.localStorage.setItem('wkt_rx_' + id, JSON.stringify({ at: when, list: W.todaysSession(W.session, 45, []).exercises }));
+  record(at);
+  return { db, P, id, whole, rest, record };
+}
+
+test('sheet: a page opened while the workout is still being saved elsewhere waits for it and adds nothing', async () => {
+  const h = await halfSaved(Date.now());
+  let waits = 0;
+  h.P.setTimeout = (fn) => {
+    // Two more exercises arrive, each renewing the record, and then the other page is done.
+    if (++waits < 4) h.record(Date.now());
+    else { h.db.tables.workout_exercises.push(...h.rest.workout_exercises); h.db.tables.workout_sets.push(...h.rest.workout_sets); h.P.localStorage.removeItem('wkt_rx_' + h.id); }
+    fn(); return 0;
+  };
+  const before = writeCount(h.db);
+  await h.P.checkActiveWorkout();
+  assert.equal(waits, 4);
+  assert.equal(writeCount(h.db), before);
+  assert.deepEqual(savedRows(h.db), h.whole);
+  assert.equal(h.P.exercises.length, h.whole.length, 'and shows the whole workout');
+});
+
+test('sheet: when the saved exercises cannot be read, nothing is added; the next open finishes it', async () => {
+  const h = await halfSaved(1);
+  const before = writeCount(h.db);
+  h.db.fail('workout_exercises', 'select', { message: 'offline' }, 9);
+  await h.P.checkActiveWorkout();
+  assert.equal(writeCount(h.db), before);
+  h.db.faults = [];
+  await h.P.checkActiveWorkout();
+  assert.deepEqual(savedRows(h.db), h.whole);
+});
+
+test('sheet: trying again never removes a workout that has been trained in since', async () => {
+  for (const finish of [false, true]) {
+    const db = new FakeDB();
+    const W = sheetPage(db);
+    const sheet = await W.show();
+    db.fail('workout_sets', 'insert', { message: 'offline' });
+    db.fail('workouts', 'delete', { message: 'offline' });
+    await W.press(sheet, 45);
+    const w = db.tables.workouts[0];
+    // Another phone opened it, logged a set, and maybe finished.
+    db.tables.workout_sets.push({ id: 's-1', workout_exercise_id: db.tables.workout_exercises[0].id, set_number: 1, reps: 8, weight_lbs: 100, completed: true });
+    w.completed = finish;
+    await W.press(sheet, 45);
+    assert.ok(db.tables.workouts.includes(w), 'still there');
+    assert.ok(db.tables.workout_sets.some((s) => s.id === 's-1'));
+    assert.equal(db.tables.workouts.length, finish ? 2 : 1, finish ? 'a new one starts beside the finished one' : 'the open one is opened');
+  }
+});
+
+test('sheet: while a workout is being saved, no other Start on the page can run', async () => {
+  const db = new FakeDB();
+  const W = sheetPage(db);
+  const sheet = await W.show();
+  W.__elements.workoutNameInput = { value: 'Quick' };
+  const starting = W.press(sheet, 45);
+  await W.startWorkout();
+  await W.startRecommended('muscle_gain', 'full_a');
+  await starting;
+  assert.equal(db.tables.workouts.length, 1);
+  assert.equal(W.currentWorkout.name.startsWith('Session'), true);
+  assert.equal(W.__toasts.length, 2);
+});

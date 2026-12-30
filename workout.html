@@ -2196,18 +2196,21 @@
       }
       restoreTodaySetup(currentWorkout);
       restoreTodayKit(currentWorkout);
-      var finished = await finishInterruptedStart(currentWorkout);
+      // Only when what was saved is really known: an unread workout is never added to.
+      var finished = !exercisesRead ? undefined : await finishInterruptedStart(currentWorkout);
       if (!currentWorkout) return finished;     // removed, so the person can start the one they chose
       showActiveView();
     }
   }
 
+  var exercisesRead = true;       // false when the saved exercises could not be read
   async function loadExercisesForWorkout(workoutId) {
     var { data: wexs } = await withRepRangeRead(function(cols) {
       return supabaseClient.from('workout_exercises').select(cols)
         .eq('workout_id', workoutId).order('order_index');
     }, 'id, exercise_name, exercise_id, user_exercise_id, order_index, reps_low, reps_high, target_sets, workout_sets(*)',
        'id, exercise_name, exercise_id, user_exercise_id, order_index, workout_sets(*)');
+    exercisesRead = !!wexs;
     if (!wexs) return;
     exercises = wexs.map(function(we) {
       // The target saved when this exercise was added wins on resume (a swapped
@@ -2777,6 +2780,7 @@
 
   // ── Start workout ─────────────────────────────────────────────────
   async function startWorkout() {
+    if (programStarting()) return;
     var name = document.getElementById('workoutNameInput').value.trim();
     if (!name) { showToast('Give your workout a name.'); return; }
     // Manual sessions are 'optional' (no program_slug) so they never advance
@@ -4777,6 +4781,12 @@
   // What the pre-workout sheet confirmed for the one Start it makes: { lengthMin, setup, equipment,
   // signature }. Null at any other time.
   var todayChoice = null;
+  // One Start at a time on this page: a closed sheet may still be saving its workout.
+  function programStarting() {
+    if (typeof todayChoice === 'undefined' || !todayChoice) return false;
+    showToast('Your workout is still starting. One moment.');
+    return true;
+  }
 
   // Why a Start did not happen: shown inside the sheet that asked for it, else as a message on the page.
   function startProblem(message) {
@@ -4947,6 +4957,7 @@
       var pSets = (!home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
       var pw    = prec ? prec.recommendedWeight : null;
       for (var s = newEx.sets.length; s < pSets; s++) {
+        renewStart(workoutId);
         var { data: sd } = await supabaseClient
           .from('workout_sets')
           .insert({ workout_exercise_id: newEx.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
@@ -4964,7 +4975,7 @@
        • gone (app closed, or the removal failed too): the confirmed prescription kept on this phone finishes
          it the next time the workout opens, as long as nothing has been logged in it. */
   var START_LOST = 'We couldn’t save your workout. Check your connection and try again.';
-  var START_QUIET_MS = 5000;      // longer than one exercise takes to save
+  var START_QUIET_MS = 8000;      // longer than one set takes to save on a slow connection
   var halfStarted = null;         // id of a half-saved workout that could not be removed yet
   // `id` is NEW_START until the workout has one: the save can arrive while its answer is lost.
   var NEW_START = 'new';
@@ -4974,13 +4985,23 @@
   function startedList(id) {
     try { var r = JSON.parse(localStorage.getItem('wkt_rx_' + id)); return r && Array.isArray(r.list) ? r : null; } catch (e) { return null; }
   }
+  // Still saving: anyone else who opens this workout waits.
+  function renewStart(id) { var r = startedList(id); if (r) rememberStart(id, r.list); }
   function forgetStart(id) { try { localStorage.removeItem('wkt_rx_' + id); } catch (e) { /* no storage */ } }
-  // True once the half-saved workout is gone.
+  // Removes a half-saved workout: 'gone', or 'kept' when it has been finished or trained in since (from
+  // another tab or phone), or false when that could not be done now. Logged work is never removed.
   async function undoStart(id) {
-    var res;
-    try { res = await supabaseClient.from('workouts').delete().eq('id', id); } catch (e) { res = { error: e }; }
-    var gone = !!res && !res.error;
-    halfStarted = gone ? null : id;
+    var gone = false, used = false;
+    try {
+      var { data: w, error } = await supabaseClient.from('workouts')
+        .select('id, completed, workout_exercises(workout_sets(completed))').eq('id', id).maybeSingle();
+      used = !error && !!w && (w.completed || (w.workout_exercises || []).some(function (e) {
+        return (e.workout_sets || []).some(function (s) { return s.completed; });
+      }));
+      if (!error && !used) gone = !w || !(await supabaseClient.from('workouts').delete().eq('id', id).eq('completed', false)).error;
+    } catch (e) { gone = false; }
+    halfStarted = gone || used ? null : id;
+    if (used) forgetStart(id);
     if (gone) {
       forgetStart(id);
       ['start', 'prog', 'sess', 'len', 'setup', 'equip'].forEach(function (k) {
@@ -4989,7 +5010,7 @@
     }
     currentWorkout = null;
     exercises = [];
-    return gone;
+    return gone ? 'gone' : used ? 'kept' : false;
   }
   // Undefined, or false when a half-saved workout has to go and could not be removed.
   async function finishInterruptedStart(w) {
@@ -5004,23 +5025,27 @@
       }
     }
     if (!rx) return;
-    // Saved a moment ago: another tab, or the page this one replaced, may still be saving it.
-    var wait = START_QUIET_MS - (Date.now() - rx.at);
-    if (wait > 0) {
+    // Saved a moment ago: another tab, or the page this one replaced, may still be saving it. Each set
+    // renews the time, so this waits until that has really stopped, or finds that it finished.
+    var wait, waited = false;
+    while ((wait = START_QUIET_MS - (Date.now() - rx.at)) > 0) {
+      waited = true;
       await new Promise(function (done) { setTimeout(done, Math.min(wait, START_QUIET_MS)); });
-      await loadExercisesForWorkout(w.id);
       rx = startedList(w.id);
-      if (!rx) return;
+      if (!rx) break;
     }
+    if (waited) { await loadExercisesForWorkout(w.id); if (!exercisesRead) return; }
+    if (!rx) return;
     var list = rx.list;
     var touched = exercises.some(function (ex) {
       return completedSetCount(ex) > 0 || !list[ex.order_index] || list[ex.order_index].name !== ex.name;
     });
     // Trying again with a different length or equipment: the workout confirmed now is the one that starts.
     if (!touched && todayChoice && todayChoice.signature !== SessionSetup.signature(list)) {
-      return (await undoStart(w.id)) ? undefined : false;
+      return (await undoStart(w.id)) === 'gone' ? undefined : false;
     }
     for (var i = 0; !touched && i < list.length; i++) {
+      renewStart(w.id);
       var have = exercises.find(function (ex) { return ex.order_index === i; }) || null;
       if (!(await saveStartExercise(w.id, list[i], i, have, w.program_slug, !!w.template_id))) {
         showToast('Part of this workout hasn’t saved yet. Check your connection and open it again.');
@@ -5824,7 +5849,7 @@
 
   // The recommended workout opens the same pre-workout sheet as every other Start, right here.
   async function startRecommended(slug, key) {
-    if (todayChoice || !beginAction('sessionSetup')) return;   // one Start at a time
+    if (programStarting() || !beginAction('sessionSetup')) return;
     var btn = document.getElementById('recommendedStart');
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try {
@@ -6106,6 +6131,7 @@
   // only read here — it is preserved and reusable forever. template_id is stored
   // on the workout for provenance (future AI).
   async function startTemplateSession(templateId) {
+    if (programStarting()) return;
     // Same active-session guard as a program launch (Priority 5).
     await checkActiveWorkout();
     if (currentWorkout) {

@@ -141,7 +141,7 @@ const FN_NAMES = [
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
   'advanceProgramSession', 'readTodaySetupParam', 'prescribedStartRequired',
   'wlWithTracking', 'lengthAdjustedSession', 'todaysSession', 'loadProgressionSteps', 'saveStartExercise',
-  'rememberStart', 'forgetStart', 'undoStart', 'startProblem',
+  'rememberStart', 'forgetStart', 'undoStart', 'startProblem', 'startedList', 'renewStart',
 ];
 
 function makeSandbox(opts) {

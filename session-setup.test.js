@@ -50,7 +50,8 @@ test('numbers come from the workout: the optional walk is apart, unknown exercis
 
 test('the list shows each exercise as prescribed, and everything from data is escaped', () => {
   const html = SS.listHtml([row('Split <Squat>', 3, { notes: 'Reps are per leg.' }), row('Plank', 2, { reps_low: 30, reps_high: 45, tracking: 'time' }),
-    row('Knee Push-Up', 3, { stepped_from: 'Wall Push-Up' })]);
+    row('Knee Push-Up', 3, { stepped_from: 'Wall Push-Up' }), row('Split Squat', 3, { notes: '', per_side: true, stepped_from: 'Bodyweight Squat' })]);
+  assert.match(html, /Stepped up from Bodyweight Squat<\/small><\/span><span class="ss-rx">3 × 8–12<small>each side<\/small>/);
   assert.match(html, /Split &lt;Squat&gt;<\/span><span class="ss-rx">3 × 8–12<small>each leg<\/small>/);
   assert.match(html, /2 × 30–45 sec/);
   assert.match(html, /Stepped up from Wall Push-Up/);

@@ -190,7 +190,7 @@
 
   function listHtml(exercises) {
     return '<ol class="ss-list">' + exercises.map(function (e) {
-      var side = eachSide(e.notes);
+      var side = eachSide(e.notes) || (e.per_side ? 'each side' : '');   // a step-up has no notes of its own
       return '<li><span class="ss-ex">' + esc(e.name) + (e.stepped_from ? '<small>Stepped up from ' + esc(e.stepped_from) + '</small>' : '') + '</span>' +
         '<span class="ss-rx">' + esc(target(e)) + (side ? '<small>' + esc(side) + '</small>' : '') + '</span></li>';
     }).join('') + '</ol>';
@@ -378,7 +378,7 @@
     var t = ev.target.closest ? ev.target.closest('button') : null;
     if (!t || !S) return;
     var act = t.getAttribute('data-act');
-    if (act === 'close') { root.MMSheet.close(doc.getElementById(OVERLAY_ID)); return; }
+    if (act === 'close') { if (!S.starting) root.MMSheet.close(doc.getElementById(OVERLAY_ID)); return; }
     if (act === 'start') { start(); return; }
     if (act === 'details' || act === 'tools') {
       S[act] = !S[act];
