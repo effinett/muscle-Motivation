@@ -7,7 +7,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
 (Chrome) and WebKit 26.6 (Safari's engine, the Linux build). The owner checked the list at the bottom on a real iPhone.
 
-**Result: 84 pass, 4 outstanding, 0 fail.**
+**Result: 85 pass, 3 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -47,7 +47,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Design 2.0 colors | **Outstanding** | By decision: the app keeps its current colors until the shared rollout. The preview shows both. Owner's pick for the rollout: the Design 2.0 blacks with the app's current muscle red |
+| Design 2.0 colors | Pass | Live for the whole app since #244, exactly as the owner picked them: the Design 2.0 blacks with the app's muscle red. This page reads the shared tokens, so nothing here had to change |
 | Bebas Neue titles, Barlow text | Pass | Shared app styles |
 | Approved silver avatar unchanged | Pass | Same drawing, `body-map.js` |
 | No glow, clutter or excess red | Pass | Red marks the selection and the main button only |

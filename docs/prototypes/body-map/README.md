@@ -5,9 +5,8 @@ repository root. It runs the app's own files, so what you see is what the page d
 (`demo-data.js`), the frame (`prototype.css`) and the start-up (`preview.js`) are its own. `docs/` is never
 deployed. How the parts fit: [architecture](../../architecture.md).
 
-**App colors** are the app's current tokens and what ships. **Design 2.0 colors** is the preferred palette (its blacks with the
-app's brighter muscle red, chosen by the owner 2026-12-29),
-kept here for the later app-wide change. It is one block of token values in `prototype.css`.
+**App colors** are the app's shared tokens and what ships. **Design 2.0 colors** was the preferred palette (its blacks with the
+app's brighter muscle red, chosen by the owner 2026-12-29). #244 made it the app's own, so the two buttons now look the same.
 
 The selected label is a red tint with a red border (owner decision, 2026-12-29; solid red was the alternative).
 
