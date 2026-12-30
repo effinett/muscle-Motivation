@@ -4788,6 +4788,16 @@
     return true;
   }
 
+  // Two tabs cannot save a Start at the same time. The lock ends with the tab, however it closes.
+  async function oneStartPerBrowser(start) {
+    var locks = typeof navigator !== 'undefined' && navigator.locks;
+    if (!locks || typeof locks.request !== 'function') return start();
+    return locks.request('mm-program-start', { ifAvailable: true }, function (lock) {
+      if (lock) return start();
+      startProblem('A workout is already starting in another tab. Check that tab, or try again in a moment.');
+    });
+  }
+
   // Why a Start did not happen: shown inside the sheet that asked for it, else as a message on the page.
   function startProblem(message) {
     if (typeof todayChoice !== 'undefined' && todayChoice) todayChoice.problem = message;
@@ -4804,9 +4814,6 @@
       lengthMin = WorkoutDuration.lengthForSession(
         typeof usualWorkoutMinutes !== 'undefined' ? usualWorkoutMinutes : null, today ? today.lengthMin : parseInt(lenParam, 10));
     }
-
-    // A half-saved workout from a failed Start goes first: it may not be the one confirmed now.
-    if (today && halfStarted && !(await undoStart(halfStarted))) { startProblem(START_LOST); return; }
 
     // Authorization BEFORE any write. Nothing below this line may run for a
     // Program the user cannot currently open.
@@ -4828,7 +4835,7 @@
     if (currentWorkout) {
       if (!today || currentWorkout.program_slug !== programSlug || currentWorkout.session_key !== sessionKey) {
         showToast('You have an unfinished workout — finish or discard it before starting another.');
-      }
+      } else if (!today.finished) showToast(START_OTHER);
       return;
     }
 
@@ -4873,10 +4880,11 @@
         lengthMin: lengthMin });
       return;
     }
-    if (exList) rememberStart(NEW_START, exList, { program: programSlug, session: sessionKey, min: lenPlanned ? lengthMin : null });
+    var ownId = newWorkoutId();
+    if (exList) rememberStart(NEW_START, exList, { id: ownId.id, user: currentUser.id, min: lenPlanned ? lengthMin : null });
     var { data: workout, error } = await supabaseClient
       .from('workouts')
-      .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+      .insert({ ...ownId, user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
         session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}),
         ...(snap ? { prescription: snap } : {}) })
       .select().single();
@@ -4884,11 +4892,17 @@
     if (error && snap && prescriptionColumnMissing(error)) {
       ({ data: workout, error } = await supabaseClient
         .from('workouts')
-        .insert({ user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
+        .insert({ ...ownId, user_id: currentUser.id, name: workoutName, date: whLocalDate(), program_slug: programSlug,
           session_key: sessionKey, mode: mode, ...(home ? { template_id: choice.identity.routineId } : {}) })
         .select().single());
     }
-    if (error) { startProblem(START_LOST); return; }
+    if (error) {
+      // 23505: this very workout is there already; its first save arrived and the answer was lost.
+      if (error.code === '23505') { await checkActiveWorkout(); forgetStart(NEW_START); }
+      if (!currentWorkout) startProblem(START_LOST);
+      return;
+    }
+    if (exList && await gaveWay(workout)) return;
 
     currentWorkout = workout;
     exercises = [];
@@ -4910,13 +4924,15 @@
       if (lenPlanned) {
         try { localStorage.setItem('wkt_len_' + workout.id, String(lengthMin)); } catch (e) { /* optional cache */ }
       }
+      rememberStart(workout.id, exList);
+      forgetStart(NEW_START);
       for (var i = 0; i < exList.length; i++) {
-        rememberStart(workout.id, exList);
-        forgetStart(NEW_START);
         if (await saveStartExercise(workout.id, exList[i], i, null, programSlug, home)) continue;
         if (home) { showActiveView(); showToast('Workout only partly saved. Check your connection before continuing.'); return; }
-        await undoStart(workout.id);
-        startProblem(START_LOST);
+        var removed = await removeUntouchedStart(workout.id, (startedList(workout.id) || { list: exList }).list);
+        if (removed === 'gone') clearStart(workout.id);
+        currentWorkout = null; exercises = [];
+        startProblem(removed === 'gone' ? START_LOST : START_PART);
         return;
       }
       forgetStart(workout.id);
@@ -4936,9 +4952,14 @@
         var pids = exerciseIdentityColumns(ex.name, ex.exercise_id != null ? ex.exercise_id : null);
         var ptarget = savedTargetColumns(ex.reps_low, ex.reps_high, ex.sets);   // after step-ups and the length override
         var { data: we } = await insertWorkoutExercise(
-          { workout_id: workoutId, exercise_name: ex.name, order_index: i,
+          { ...ownRow(workoutId, i, 0), workout_id: workoutId, exercise_name: ex.name, order_index: i,
             exercise_id: pids.exercise_id, user_exercise_id: pids.user_exercise_id }, ptarget);
-        if (!we) return false;
+        var there = null;
+        if (!we) {      // it may be there already: a save that arrived late, or whose answer was lost
+          there = await savedRow('workout_exercises', ownRow(workoutId, i, 0).id, 'id, exercise_name, exercise_id, user_exercise_id, workout_sets(*)');
+          if (!there || there.exercise_name !== ex.name) return false;
+          we = there;
+        }
         newEx = { id: we.id, name: ex.name, exercise_id: we.exercise_id,
           customId: we.user_exercise_id != null ? we.user_exercise_id : null, order_index: i, last_perf: null, last_weight: null, last_reps: null, sets: [],
           history: [], reps_low: ex.reps_low, reps_high: ex.reps_high, target_sets: ex.sets,
@@ -4948,6 +4969,7 @@
           // context without the guidance helpers still logs normally.
           programGuidance: ((home && typeof readProgramGuidance === 'function') ||
             typeof programGuidanceEligible === 'function' && programGuidanceEligible(programSlug)) ? readProgramGuidance(ex) : null };
+        if (there) newEx.sets = (there.workout_sets || []).slice().sort(function (a, b) { return a.set_number - b.set_number; });
         await Promise.all([loadLastPerf(newEx), loadExerciseHistory(newEx)]);
         exercises.push(newEx);
       }
@@ -4957,13 +4979,16 @@
       var pSets = (!home && prec && prec.recommendedSets) ? prec.recommendedSets : ex.sets;
       var pw    = prec ? prec.recommendedWeight : null;
       for (var s = newEx.sets.length; s < pSets; s++) {
-        renewStart(workoutId);
+        renewStart(workoutId, i, pw);
+        var own = ownRow(workoutId, i, s + 1);
         var { data: sd } = await supabaseClient
           .from('workout_sets')
-          .insert({ workout_exercise_id: newEx.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
+          .insert({ ...own, workout_exercise_id: newEx.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false })
           .select().single();
+        if (sd) sd = { id: sd.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false };
+        else sd = await savedRow('workout_sets', own.id, '*');
         if (!sd) return false;
-        newEx.sets.push({ id: sd.id, set_number: s + 1, weight_lbs: pw, reps: null, completed: false });
+        newEx.sets.push(sd);
       }
       return true;
     } catch (e) { return false; }
@@ -4971,55 +4996,109 @@
 
   /* A Start is many small saves, so a lost connection or a closed app can stop it part-way. (p6_3 makes it
      one transaction; until it is applied, this keeps the confirmed workout whole.)
-       • still here: the half-saved workout is removed, nothing was logged in it, and the person can try again
-       • gone (app closed, or the removal failed too): the confirmed prescription kept on this phone finishes
-         it the next time the workout opens, as long as nothing has been logged in it. */
+       • The confirmed prescription is kept on this phone until every save is known to have arrived. The next
+         Start or the next open finishes it, as long as nothing has been logged in it.
+       • Every row has an id chosen here before it is sent. Sending it again, or a slow save arriving late,
+         meets the same row (23505) instead of adding a second one.
+       • It is removed only by removeUntouchedStart, below. No page code deletes it directly. */
   var START_LOST = 'We couldn’t save your workout. Check your connection and try again.';
+  var START_PART = 'Only part of your workout was saved. Check your connection, then start it again to finish saving it.';
+  var START_OTHER = 'This workout was already open, so we opened it. To choose another length, discard it first.';
   var START_QUIET_MS = 8000;      // longer than one set takes to save on a slow connection
-  var halfStarted = null;         // id of a half-saved workout that could not be removed yet
-  // `id` is NEW_START until the workout has one: the save can arrive while its answer is lost.
+  // `id` is NEW_START until the workout is known to be saved: the save can arrive while its answer is lost.
   var NEW_START = 'new';
+  var startPage = newStartKey();  // this page load: its own unfinished Start needs no waiting
+  var startsInMemory = {};        // for a phone that refuses storage
   function rememberStart(id, exList, what) {
-    try { localStorage.setItem('wkt_rx_' + id, JSON.stringify(Object.assign({ at: Date.now(), list: exList }, what))); } catch (e) { /* no storage */ }
+    var rec = Object.assign({ at: Date.now(), by: startPage, list: exList }, what);
+    try { localStorage.setItem('wkt_rx_' + id, JSON.stringify(rec)); delete startsInMemory[id]; } catch (e) { startsInMemory[id] = rec; }
   }
   function startedList(id) {
-    try { var r = JSON.parse(localStorage.getItem('wkt_rx_' + id)); return r && Array.isArray(r.list) ? r : null; } catch (e) { return null; }
+    try { var r = JSON.parse(localStorage.getItem('wkt_rx_' + id)); if (r && Array.isArray(r.list)) return r; } catch (e) { /* no storage */ }
+    return startsInMemory[id] || null;
   }
-  // Still saving: anyone else who opens this workout waits.
-  function renewStart(id) { var r = startedList(id); if (r) rememberStart(id, r.list); }
-  function forgetStart(id) { try { localStorage.removeItem('wkt_rx_' + id); } catch (e) { /* no storage */ } }
-  // Removes a half-saved workout: 'gone', or 'kept' when it has been finished or trained in since (from
-  // another tab or phone), or false when that could not be done now. Logged work is never removed.
-  async function undoStart(id) {
-    var gone = false, used = false;
-    try {
-      var { data: w, error } = await supabaseClient.from('workouts')
-        .select('id, completed, workout_exercises(workout_sets(completed))').eq('id', id).maybeSingle();
-      used = !error && !!w && (w.completed || (w.workout_exercises || []).some(function (e) {
-        return (e.workout_sets || []).some(function (s) { return s.completed; });
-      }));
-      if (!error && !used) gone = !w || !(await supabaseClient.from('workouts').delete().eq('id', id).eq('completed', false)).error;
-    } catch (e) { gone = false; }
-    halfStarted = gone || used ? null : id;
-    if (used) forgetStart(id);
-    if (gone) {
-      forgetStart(id);
-      ['start', 'prog', 'sess', 'len', 'setup', 'equip'].forEach(function (k) {
-        try { localStorage.removeItem('wkt_' + k + '_' + id); } catch (e) { /* no storage */ }
-      });
-    }
-    currentWorkout = null;
-    exercises = [];
-    return gone ? 'gone' : used ? 'kept' : false;
+  // Still saving: anyone else who opens this workout waits. `weight` is what this Start puts in that exercise.
+  function renewStart(id, i, weight) {
+    var r = startedList(id);
+    if (!r) return;
+    if (i != null && r.list[i]) r.list[i].start_weight = weight;
+    rememberStart(id, r.list);
   }
-  // Undefined, or false when a half-saved workout has to go and could not be removed.
+  function forgetStart(id) { delete startsInMemory[id]; try { localStorage.removeItem('wkt_rx_' + id); } catch (e) { /* no storage */ } }
+  function clearStart(id) {
+    forgetStart(id);
+    ['start', 'prog', 'sess', 'len', 'setup', 'equip'].forEach(function (k) {
+      try { localStorage.removeItem('wkt_' + k + '_' + id); } catch (e) { /* no storage */ }
+    });
+  }
+  // The id for the workout about to be saved: the one already sent when its answer is still missing, else a new
+  // one. {} when this browser cannot make one; the database then chooses, as before.
+  function newWorkoutId() {
+    var sent = startedList(NEW_START);
+    var id = sent && sent.id && sent.user === currentUser.id && Date.now() - sent.at < 12e4 ? sent.id : newStartKey();
+    return id ? { id: id } : {};
+  }
+  // The id of exercise `i` (n = 0) or its set `n`: the workout's own random part, then the position.
+  function ownRow(workoutId, i, n) {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(workoutId)) return {};
+    return { id: workoutId.slice(0, 24) + ('00000' + (i + 1).toString(16)).slice(-6) + ('00000' + n.toString(16)).slice(-6) };
+  }
+  async function savedRow(table, id, cols) {
+    if (!id) return null;
+    var { data } = await supabaseClient.from(table).select(cols).eq('id', id).maybeSingle();
+    return data || null;
+  }
+
+  /* Removes a half-saved workout, and only one that is exactly what this Start saved. workout_session
+     (workout-session.js) checks the revision and deletes in one transaction. The revision is read BEFORE the
+     rows: an earlier change on any device shows in the rows, a later one moves the revision and is refused.
+       'gone'     removed
+       'kept'     it stays: someone used or changed it, or this database cannot remove it safely
+       'unknown'  no clear answer. Nothing may be assumed, and an unreachable database is never "no guard". */
+  async function removeUntouchedStart(id, list) {
+    if (typeof WorkoutSession === 'undefined') return 'kept';
+    var st = await WorkoutSession.settle(supabaseClient);
+    if (st.state === 'absent') return 'kept';
+    if (st.state !== 'ok' || !st.active || st.active.id !== id) return 'unknown';
+    var w = null;
+    try { w = await savedRow('workouts', id, 'id, notes, completed, workout_exercises(exercise_name, exercise_id, order_index, notes, workout_sets(set_number, weight_lbs, reps, completed, notes))'); }
+    catch (e) { /* unknown */ }
+    if (!w || !Array.isArray(w.workout_exercises)) return 'unknown';
+    if (w.completed || w.notes || !w.workout_exercises.every(function (e) {
+      var p = list[e.order_index];
+      return p && p.name === e.exercise_name && !e.notes && (p.exercise_id == null || p.exercise_id === e.exercise_id) &&
+        (e.workout_sets || []).every(function (x) {
+          return !x.completed && x.reps == null && !x.notes && (p.start_weight === undefined || Number(x.weight_lbs) === Number(p.start_weight));
+        });
+    })) return 'kept';
+    var s = await WorkoutSession.act(supabaseClient, 'discard', id, st.active.rev);
+    return s === 'discarded' ? 'gone' : s === 'changed' ? 'kept' : 'unknown';
+  }
+
+  // Two phones can press Start in the same moment, each before the other's workout exists. The first one saved
+  // stays; the other is still empty here and gives way, where the database can remove it safely.
+  async function gaveWay(workout) {
+    var { data } = await supabaseClient.from('workouts').select('*').eq('user_id', currentUser.id).eq('completed', false)
+      .order('created_at', { ascending: false }).limit(5);
+    var earlier = (data || []).some(function (w) {
+      return w.id !== workout.id && !w.parked_at && (w.created_at < workout.created_at || (w.created_at === workout.created_at && w.id < workout.id));
+    });
+    if (!earlier || (await removeUntouchedStart(workout.id, [])) !== 'gone') return false;
+    forgetStart(NEW_START);
+    await checkActiveWorkout();
+    if (currentWorkout) showToast('This workout was just started on another device, so we opened that one.');
+    else startProblem(START_LOST);
+    return true;
+  }
+
+  // 'finished' when it completed one, false when it is not known whether the half-saved workout is still there.
   async function finishInterruptedStart(w) {
     var rx = startedList(w.id);
-    if (!rx && !exercises.length) {
+    if (!rx) {
       var sent = startedList(NEW_START);
-      if (sent && sent.program === w.program_slug && sent.session === w.session_key && Date.now() - sent.at < 864e5) {
+      if (sent && sent.id === w.id) {
         rx = sent;
-        rememberStart(w.id, sent.list, { at: sent.at });
+        rememberStart(w.id, sent.list, { at: sent.at, by: sent.by });
         forgetStart(NEW_START);
         if (sent.min) { try { localStorage.setItem('wkt_len_' + w.id, String(sent.min)); } catch (e) { /* optional cache */ } }
       }
@@ -5028,7 +5107,7 @@
     // Saved a moment ago: another tab, or the page this one replaced, may still be saving it. Each set
     // renews the time, so this waits until that has really stopped, or finds that it finished.
     var wait, waited = false;
-    while ((wait = START_QUIET_MS - (Date.now() - rx.at)) > 0) {
+    while (!(rx.by && rx.by === startPage) && (wait = START_QUIET_MS - (Date.now() - rx.at)) > 0) {
       waited = true;
       await new Promise(function (done) { setTimeout(done, Math.min(wait, START_QUIET_MS)); });
       rx = startedList(w.id);
@@ -5040,9 +5119,19 @@
     var touched = exercises.some(function (ex) {
       return completedSetCount(ex) > 0 || !list[ex.order_index] || list[ex.order_index].name !== ex.name;
     });
-    // Trying again with a different length or equipment: the workout confirmed now is the one that starts.
-    if (!touched && todayChoice && todayChoice.signature !== SessionSetup.signature(list)) {
-      return (await undoStart(w.id)) === 'gone' ? undefined : false;
+    // Trying again with a different length or equipment: the workout confirmed now is the one that starts,
+    // unless the first one cannot be removed safely. Then that one is finished, opened and explained.
+    var same = !todayChoice || todayChoice.signature === SessionSetup.signature(list);
+    if (!touched && !same) {
+      var removed = await removeUntouchedStart(w.id, list);
+      if (removed !== 'kept') {
+        if (removed === 'gone') clearStart(w.id);
+        currentWorkout = null; exercises = [];
+        return removed === 'gone' ? undefined : false;
+      }
+      await loadExercisesForWorkout(w.id);       // 'kept' can mean another phone has just changed it
+      if (!exercisesRead) return;
+      touched = exercises.some(function (ex) { return completedSetCount(ex) > 0; });
     }
     for (var i = 0; !touched && i < list.length; i++) {
       renewStart(w.id);
@@ -5054,6 +5143,11 @@
     }
     exercises.sort(function (a, b) { return a.order_index - b.order_index; });
     forgetStart(w.id);
+    if (touched) return;
+    if (todayChoice && same) todayChoice.finished = true;
+    // Training starts now, not when the first try was cut off. A database that times workouts keeps its own.
+    if (!w.last_activity_at) { try { localStorage.setItem('wkt_start_' + w.id, Date.now()); } catch (e) { /* no storage */ } }
+    return 'finished';
   }
 
   /* ── Pre-workout sheet (Training Experience 2.0) ─────────────────────────
@@ -5095,7 +5189,10 @@
     // The one builder behind the preview. Start builds with the same functions and compares the result.
     function resolve(min, setup, equipment) {
       var choice = pilot ? resolvePilot(Object.assign({}, pilot, { profile: profileForToday(pilot.profile, equipment) }), setup, min) : null;
-      if (choice && choice.status === 'blocked') return { status: 'blocked', message: choice.message, setup: setup };
+      if (choice && choice.status === 'blocked') {
+        var empty = setup === 'home' && Array.isArray(equipment) && !equipment.length;
+        return { status: 'blocked', setup: setup, message: empty ? 'Add the equipment you have today. This workout needs at least dumbbells.' : choice.message };
+      }
       if (choice && choice.status === 'variant') {
         return { status: 'ready', name: choice.name, result: choice.result, setup: choice.setup,
           note: choice.fit === 'standard' ? STANDARD_SESSION_NOTE : '' };
@@ -5132,7 +5229,9 @@
       resolve: resolve,
       onStart: async function (c) {
         var choice = todayChoice = { lengthMin: c.min || usualWorkoutMinutes, setup: c.setup, equipment: c.equipment, signature: c.signature };
-        try { await startProgramSession(programSlug, sessionKey, mode); } finally { todayChoice = null; }
+        try {
+          await oneStartPerBrowser(function () { return startProgramSession(programSlug, sessionKey, mode); });
+        } finally { todayChoice = null; }
         if (currentWorkout) { if (fromLink) SessionSetup.clearAddress(); return { ok: true }; }
         if (!choice.changed) return { message: choice.problem };
         var fresh = await loadProgramSession(programSlug, sessionKey);

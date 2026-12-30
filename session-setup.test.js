@@ -82,7 +82,8 @@ test('the sheet module never writes, fetches or reads the clock', () => {
 
 test('every Program Start reaches the sheet: the page has one opener per route and links never start by themselves', () => {
   assert.strictEqual((PAGE.match(/SessionSetup\.open\(/g) || []).length, 2, 'the link and the Train card');
-  assert.strictEqual((PAGE.match(/await startProgramSession\(/g) || []).length, 1, 'only the sheet starts a Program workout');
+  assert.strictEqual((PAGE.match(/(?<!async function )startProgramSession\(programSlug, sessionKey, mode\)/g) || []).length, 1, 'only the sheet starts a Program workout');
+  assert.match(PAGE, /oneStartPerBrowser\(function \(\) \{ return startProgramSession\(programSlug, sessionKey, mode\); \}\)/, 'one tab at a time');
   assert.doesNotMatch(PAGE, /onclick="startProgramSession/);
   // Other surfaces hand over by address, so they need no controls of their own.
   for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.html') || (n.endsWith('.js') && !n.endsWith('.test.js')))) {

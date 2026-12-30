@@ -96,6 +96,12 @@ class FakeDB {
   }
   now() { this.clock += 60000; return new Date(this.clock).toISOString(); }
   id() { return 'row-' + (++this.seq); }
+  // ON DELETE CASCADE, workout → exercises → sets.
+  cascade() {
+    const t = this.tables, has = (list, id) => list.some((r) => r.id === id);
+    t.workout_exercises = t.workout_exercises.filter((e) => has(t.workouts, e.workout_id));
+    t.workout_sets = t.workout_sets.filter((s) => has(t.workout_exercises, s.workout_exercise_id));
+  }
   unknownCol(table, keys) {
     const c = this.cols(table);
     return c ? keys.find((k) => !c.includes(k)) : undefined;
@@ -312,6 +318,10 @@ function makeClient(db) {
           }
           const chk = db.checkRow(table, row);
           if (chk) { db.errors.push(chk); return { data: null, error: chk }; }
+          // The primary key, as in the database.
+          if (BASE_COLS[table] && t.concat(made).some((o) => o.id === row.id)) {
+            return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "' + table + '_pkey"' } };
+          }
           made.push(row);
         }
         made.forEach((r) => t.push(r));
@@ -335,6 +345,7 @@ function makeClient(db) {
       }
       if (st.op === 'delete') {
         db.tables[table] = t.filter((r) => !rows.includes(r));
+        db.cascade();
         return { data: null, error: null };
       }
       for (let i = st.orders.length - 1; i >= 0; i--) {
@@ -411,6 +422,7 @@ function makePage(htmlFile, db) {
     MMSheet: { open() {}, close() {}, isOpen() { return false; } },   // deferred UI module
     lucide: { createIcons() {} }, supabase: { createClient: () => makeClient(db) },
     supabaseClient: makeClient(db),
+    crypto: require('node:crypto').webcrypto,
     __toasts: toasts, __elements: elements,
   };
   vm.createContext(ctx);
@@ -1041,9 +1053,10 @@ test('saved values always satisfy the migration CHECK', () => {
 const directWrites = (db) => db.calls.filter((c) => ['workouts', 'workout_exercises', 'workout_sets'].includes(c.table) && c.op === 'insert').length;
 const rpcCalls = (db) => db.calls.filter((c) => c.table === 'rpc:start_workout').length;
 const deployed = (o) => new FakeDB(Object.assign({ prescriptionColumn: true, startRpc: true }, o));
+const DAYS_OF = require('./benchmarks/muscle-gain-30.js').DAYS;
 function pilotPage(db, opts = {}) {
   const W = makePage('workout.html', db);
-  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[0];
+  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[opts.row || 0];
   const home = { id: a.variantId, program_routine_id: a.programRoutineId, setup: 'home',
     routine_id: a.routineId, slot_spec: a.slotSpec, length_plan: { ...a.lengthPlan, overToleranceSec: 0 },
     workout_templates: { id: a.routineId, visibility: 'published', is_platform: true, exercises: a.exercises, name: a.name } };
@@ -1181,6 +1194,51 @@ test('pilot uses authored experience and frequency overrides and blocks an uncer
 // checks as scheduled ones; an extra outside the weekly plan is labelled the
 // standard session; a session that cannot be built fails safely and names only
 // lengths that pass the same checks.
+test('Home/Gym, offline only: every home workout, kit, length and level fits or explains itself, and starts as shown', async () => {
+  const rows = require('./benchmarks/build-muscle-gain-home-phase5.js').rows();
+  const kits = require('./benchmarks/muscle-gain-home-matrix.js').combos();
+  const seen = { ready: 0, blocked: 0, started: 0, refused: 0 };
+  assert.equal(rows.length, 13);
+  for (let row = 0; row < rows.length; row++) for (const level of ['beginner', 'intermediate']) {
+    const key = rows[row].key, days = Object.entries(DAYS_OF).find(([, k]) => k.includes(key))[0];
+    const db = deployed(), W = pilotPage(db, { row, key, profile: { training_experience: level, training_days: Number(days) } });
+    const sheet = await W.prepareSessionSetup('muscle_gain', key, 'progression', false);
+    assert.equal(sheet.setups.map((s) => s.id).join(), 'gym,home', key);
+    for (const kit of kits) for (const min of [30, 45, 60, 90]) {
+      const r = sheet.resolve(min, 'home', kit), at = `${key} ${level} ${kit} @${min}`;
+      if (r.status === 'blocked') { seen.blocked++; assert.ok(r.message, at); continue; }
+      seen.ready++;
+      assert.equal(r.setup, 'home', at);
+      assert.ok(r.result.fits && W.WorkoutDuration.estimate(r.result.exercises, min, 'detailed') <= min * 60, at);
+      // One Start for each workout and length; the kit changes only which version it is.
+      if (kit !== kits[kits.length - 1]) continue;
+      for (const t of ['workouts', 'workout_exercises', 'workout_sets']) db.tables[t] = [];
+      vm.runInContext('currentWorkout = null; exercises = [];', W);
+      const out = await sheet.onStart({ min, setup: 'home', equipment: kit, signature: W.SessionSetup.signature(r.result.exercises) });
+      // Known gap, listed in docs/pre-workout-sheet/home-gym-readiness.md: p6_3 and workout-start.js accept targets up
+      // to 100, and the optional walk is stored in seconds. Until that is fixed the Start is refused and saves nothing.
+      if (r.result.exercises.some((e) => e.reps_high > 100)) {
+        assert.notEqual(out.ok, true, at + ': fixed? update the readiness record');
+        assert.equal(db.tables.workouts.length, 0, at);
+        seen.refused++;
+        continue;
+      }
+      assert.equal(out.ok, true, at + ' ' + out.message);
+      assert.equal(JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_name, e.target_sets, e.reps_low, e.reps_high])),
+        JSON.stringify(r.result.exercises.map((e) => [e.name, e.sets, e.reps_low, e.reps_high])), at);
+      seen.started++;
+    }
+    // Nothing at home today: refused with the way out, and putting the equipment back recovers.
+    const none = sheet.resolve(60, 'home', []);
+    assert.equal(none.status, 'blocked', key);
+    assert.match(none.message, /equipment|dumbbell/i, key);
+    assert.equal(sheet.resolve(60, 'home', kits[kits.length - 1]).status, 'ready', key);
+    assert.equal(sheet.resolve(60, 'gym', null).setup, 'gym', key);
+  }
+  assert.ok(seen.started === 96 && seen.refused === 8 && seen.ready > 1000 && !seen.blocked, JSON.stringify(seen));
+  if (process.env.SHOW) console.log(JSON.stringify(seen));
+});
+
 test('an optional session outside the weekly plan is the standard session, validated and labelled', async () => {
   const db = deployed();
   const W = pilotPage(db, { profile: { training_days: 4 }, search: '?length=60' });   // 4 days: upper/lower; full_a is an extra
@@ -1873,35 +1931,308 @@ test('sheet: a Program that changed while the sheet was open is shown again, not
   assert.equal(db.tables.workout_exercises[0].reps_high, W.session.exercises[0].reps_high);
 });
 
-test('sheet: a Start cut off part-way leaves nothing behind, and trying again starts it once', async () => {
-  for (const table of ['workouts', 'workout_exercises', 'workout_sets']) {
-    const db = new FakeDB();
-    const W = sheetPage(db);
-    const sheet = await W.show();
-    db.fail(table, 'insert', { message: 'Failed to fetch' }, table === 'workout_exercises' ? 3 : 1);   // that insert retries on older schemas
-    const out = await W.press(sheet, 45);
-    assert.notEqual(out.ok, true, table);
-    assert.equal(db.tables.workouts.length, 0, table);
-    assert.match(out.message, /couldn’t save your workout/);
-    db.faults = [];
-    const shown = sheet.resolve(30, null, null);
-    assert.equal((await W.press(sheet, 30)).ok, true, table);
-    assert.equal(db.tables.workouts.length, 1);
-    assert.deepEqual(savedRows({ tables: { ...db.tables, workout_exercises: db.tables.workout_exercises.filter((e) => e.workout_id === db.tables.workouts[0].id) } }), listed(shown.result));
+/* The database's guarded discard. Where workout-session.js is on the branch this is the real client over the
+   emulated workout_session; before that, a stand-in with the same contract: any change at all moves the revision. */
+const REAL_GUARD = fs.existsSync(path.join(ROOT, 'workout-session.js'));
+function withGuard(W, db) {
+  if (REAL_GUARD) { db.sessionRpc = true; return W; }
+  const mine = (id) => db.tables.workouts.find((w) => w.id === id);
+  const rev = (id) => { const p = db.project('workouts', mine(id), '*, workout_exercises(*, workout_sets(*))'); return JSON.stringify(p.row); };
+  W.WorkoutSession = {
+    settle: async () => {
+      if (db.offline || db.guardDown) return { state: 'failed' };
+      const w = db.tables.workouts.filter((x) => !x.completed && !x.parked_at).sort((x, y) => (x.created_at < y.created_at ? 1 : -1))[0];
+      return { state: 'ok', active: w ? { id: w.id, rev: rev(w.id) } : null, parked: [] };
+    },
+    act: async (client, action, id, r) => {
+      if (db.offline || db.guardDown) return 'failed';
+      if (!mine(id)) return 'not_found';
+      if (mine(id).completed) return 'finished';
+      if (rev(id) !== r) return 'changed';
+      db.tables.workouts = db.tables.workouts.filter((w) => w.id !== id); db.cascade();
+      return 'discarded';
+    },
+  };
+  return W;
+}
+// The next open of the app on the same phone, long after the save stopped (the wait has its own test).
+function reopened(W, db) {
+  const Y = sheetPage(db), get = W.localStorage.getItem;
+  Y.localStorage = { ...W.localStorage, getItem: (k) => { const v = get(k); return v && k.startsWith('wkt_rx_') ? JSON.stringify({ ...JSON.parse(v), at: 1 }) : v; } };
+  return Y;
+}
+const directDeletes = (db) => db.calls.filter((c) => c.op === 'delete').length;
+const lose = { message: 'Failed to fetch' };
+
+// A connection that dies at the n-th save. `arrived`: the database has that row, only the answer is lost.
+function cutAt(W, n, arrived) {
+  const from = W.supabaseClient.from.bind(W.supabaseClient);
+  let count = 0;
+  const line = { dead: false, saves: () => count };
+  W.supabaseClient.from = (t) => {
+    const q = from(t), then = q.then, insert = q.insert;
+    let isInsert = false;
+    q.insert = (p) => { isInsert = true; return insert.call(q, p); };
+    q.then = (ok, no) => {
+      if (line.dead) return Promise.resolve({ data: null, error: lose }).then(ok, no);
+      if (isInsert && ++count === n) { line.dead = true; if (arrived) then.call(q, () => {}, no); return Promise.resolve({ data: null, error: lose }).then(ok, no); }
+      return then.call(q, ok, no);
+    };
+    return q;
+  };
+  return line;
+}
+
+test('sheet: a Start cut off at any save, before or after it arrived, becomes exactly the confirmed workout', async () => {
+  const probe = sheetPage(new FakeDB());
+  const all = cutAt(probe, 0);
+  const shown = (await probe.show()).resolve(45, null, null);
+  await probe.press(await probe.show(), 45);
+  assert.ok(all.saves() > 12);
+  for (const guard of [false, true]) for (const arrived of [false, true]) for (let n = 1; n <= all.saves(); n++) {
+    const at = `save ${n}, arrived ${arrived}, guard ${guard}`;
+    // Tapping Start again on the same page.
+    const db = new FakeDB(), W = sheetPage(db);
+    if (guard) withGuard(W, db);
+    const sheet = await W.show(), line = cutAt(W, n, arrived);
+    assert.notEqual((await W.press(sheet, 45)).ok, true, at);
+    line.dead = false;
+    assert.equal((await W.press(sheet, 45)).ok, true, at);
+    assert.equal(db.tables.workouts.length, 1, at);
+    assert.deepEqual(savedRows(db), listed(shown.result), at);
+    assert.equal(db.tables.workout_exercises.length, shown.result.exercises.length, at);
+    assert.equal(directDeletes(db), 0, at);
+    // The app closed there instead: whatever was saved is finished by the next open, on the same phone.
+    const db2 = new FakeDB(), X = sheetPage(db2);
+    if (guard) withGuard(X, db2);
+    cutAt(X, n, arrived);
+    await X.press(await X.show(), 45);
+    const Y = reopened(X, db2);
+    if (guard) withGuard(Y, db2);
+    await Y.checkActiveWorkout();
+    if (n > 1 || arrived) {
+      assert.equal(db2.tables.workouts.length, 1, at);
+      assert.deepEqual(savedRows(db2), listed(shown.result), at + ', reopened');
+      assert.equal(Y.currentWorkout.id, db2.tables.workouts[0].id);
+    } else assert.equal(db2.tables.workouts.length, 0, at);
+    assert.equal(directDeletes(db2), 0, at);
   }
 });
 
-test('sheet: when the half-saved workout cannot be removed, the retry removes it first', async () => {
-  const db = new FakeDB();
-  const W = sheetPage(db);
+test('sheet: trying again with another length: replaced where the database can do it safely, otherwise the first one opens and says so', async () => {
+  const run = async (guard) => {
+    const db = new FakeDB(), W = sheetPage(db);
+    if (guard) withGuard(W, db);
+    const sheet = await W.show(), line = cutAt(W, 5, false);
+    const first = await W.press(sheet, 45);
+    assert.match(first.message, /Only part of your workout was saved/);
+    line.dead = false;
+    assert.equal((await W.press(sheet, 30)).ok, true);
+    assert.equal(db.tables.workouts.length, 1);
+    assert.equal(directDeletes(db), 0);
+    return { db, W, sheet };
+  };
+  const safe = await run(true);
+  assert.deepEqual(savedRows(safe.db), listed(safe.sheet.resolve(30, null, null).result));
+  assert.deepEqual(safe.W.__toasts, []);
+  const older = await run(false);
+  assert.deepEqual(savedRows(older.db), listed(older.sheet.resolve(45, null, null).result), 'whole, never a mix of the two');
+  assert.match(older.W.__toasts[0], /already open, so we opened it/);
+});
+
+test('sheet: a refused save removes the half-saved workout at once where that is safe', async () => {
+  const db = new FakeDB(), W = withGuard(sheetPage(db), db);
   const sheet = await W.show();
-  db.fail('workout_sets', 'insert', { message: 'offline' });
-  db.fail('workouts', 'delete', { message: 'offline' }, 2);
+  db.fail('workout_sets', 'insert', { code: '42501', message: 'refused' });
+  const out = await W.press(sheet, 45);
+  assert.match(out.message, /couldn’t save your workout/);
+  assert.equal(db.tables.workouts.length + db.tables.workout_exercises.length + db.tables.workout_sets.length, 0);
+  assert.equal(W.currentWorkout, null);
+});
+
+test('sheet: the cleanup never removes a workout that anyone has used or changed, at any moment', async () => {
+  const change = {
+    'a set logged': (db) => Object.assign(db.tables.workout_sets[0], { reps: 8, completed: true }),
+    'reps typed, not ticked': (db) => { db.tables.workout_sets[0].reps = 8; },
+    'a weight changed': (db) => { db.tables.workout_sets[0].weight_lbs = 95; },
+    'an exercise swapped': (db) => { db.tables.workout_exercises[0].exercise_name = 'Something Else'; },
+    'an exercise added': (db) => { db.tables.workout_exercises.push({ id: 'added', workout_id: db.tables.workouts[0].id, exercise_name: 'Curl', order_index: 40 }); },
+    'a note on an exercise': (db) => { db.tables.workout_exercises[0].notes = 'slow'; },
+    'finished': (db) => { db.tables.workouts[0].completed = true; },
+    'parked': (db) => { db.tables.workouts[0].parked_at = '2026-12-30T00:00:00Z'; },
+  };
+  for (const [what, edit] of Object.entries(change)) for (const when of ['before', 'between']) {
+    const db = new FakeDB(), W = withGuard(sheetPage(db), db);
+    const sheet = await W.show(), line = cutAt(W, 6, false);
+    await W.press(sheet, 45);
+    line.dead = false;
+    const w = db.tables.workouts[0], list = W.startedList(w.id).list;
+    const touch = () => { edit(db); if (REAL_GUARD) w.session_rev = (w.session_rev || 0) + 1; };
+    if (when === 'before') touch();
+    else {      // after the rows were read, before the discard reaches the database
+      const act = W.WorkoutSession.act;
+      W.WorkoutSession = { ...W.WorkoutSession, act: (...a) => { touch(); return act(...a); } };
+    }
+    assert.notEqual(await W.removeUntouchedStart(w.id, list), 'gone', what + ' ' + when);
+    assert.ok(db.tables.workouts.includes(w), what + ' ' + when);
+    assert.equal(directDeletes(db), 0);
+  }
+});
+
+test('sheet: an unreachable database is never read as one without the guard', async () => {
+  const db = new FakeDB(), W = withGuard(sheetPage(db), db);
+  const sheet = await W.show(), line = cutAt(W, 5, false);
   await W.press(sheet, 45);
-  await W.press(sheet, 45);
-  assert.equal(db.tables.workouts.length, 1, 'still there: nothing new is added beside it');
-  assert.equal((await W.press(sheet, 60)).ok, true);
+  line.dead = false;
+  const before = JSON.stringify(db.tables);
+  W.WorkoutSession = { ...W.WorkoutSession, settle: async () => ({ state: 'failed' }) };
+  const out = await W.press(sheet, 30);
+  assert.notEqual(out.ok, true);
+  assert.match(out.message, /couldn’t check for an unfinished workout/);
+  assert.equal(JSON.stringify(db.tables), before, 'nothing removed, nothing added');
+  assert.ok(W.startedList(db.tables.workouts[0].id), 'and it can still be finished');
+});
+
+test('sheet: a save that arrives late lands on the same row, never beside it', async () => {
+  const db = new FakeDB(), W = sheetPage(db);
+  const from = W.supabaseClient.from.bind(W.supabaseClient), late = [];
+  // Every fourth save fails for the page and reaches the database only later.
+  let n = 0;
+  W.supabaseClient.from = (t) => {
+    const q = from(t), insert = q.insert;
+    q.insert = (p) => {
+      if (++n % 4) return insert.call(q, p);
+      late.push([t, p]);
+      const lost = { select: () => lost, single: () => lost, then: (ok, no) => Promise.resolve({ data: null, error: lose }).then(ok, no) };
+      return lost;
+    };
+    return q;
+  };
+  const sheet = await W.show();
+  for (let i = 0; i < 30 && !W.currentWorkout; i++) await W.press(sheet, 45);
+  while (W.startedList(db.tables.workouts[0].id)) await W.checkActiveWorkout();
+  assert.ok(late.length > 3);
+  for (const [t, p] of late) await from(t).insert(p);
   assert.equal(db.tables.workouts.length, 1);
+  assert.deepEqual(savedRows(db), listed(sheet.resolve(45, null, null).result));
+});
+
+test('sheet: the first save turns up just as the retry is sent: still one workout', async () => {
+  const db = new FakeDB(), W = sheetPage(db);
+  const sheet = await W.show();
+  const from = W.supabaseClient.from.bind(W.supabaseClient);
+  let first = null;
+  W.supabaseClient.from = (t) => {
+    const q = from(t), insert = q.insert;
+    q.insert = (p) => {
+      if (t !== 'workouts') return insert.call(q, p);
+      if (first) { from(t).insert(first).then(() => {}); return insert.call(q, p); }
+      first = p;
+      const lost = { select: () => lost, single: () => lost, then: (ok, no) => Promise.resolve({ data: null, error: lose }).then(ok, no) };
+      return lost;
+    };
+    return q;
+  };
+  assert.notEqual((await W.press(sheet, 45)).ok, true);
+  assert.equal(db.tables.workouts.length, 0);
+  assert.equal((await W.press(sheet, 45)).ok, true);
+  assert.equal(db.tables.workouts.length, 1);
+  assert.deepEqual(savedRows(db), listed(sheet.resolve(45, null, null).result));
+});
+
+test('sheet: a Start that never arrived does not write into the same session started on another phone', async () => {
+  const db = new FakeDB(), W = sheetPage(db);
+  const line = cutAt(W, 1, false);
+  await W.press(await W.show(), 45);
+  line.dead = false;
+  db.tables.workouts.push({ id: 'theirs', user_id: USER, name: 'Session', completed: false, created_at: db.now(), program_slug: 'muscle_gain', session_key: 'full_a', mode: 'progression' });
+  const before = writeCount(db);
+  await W.checkActiveWorkout();
+  assert.equal(W.currentWorkout.id, 'theirs');
+  assert.equal(writeCount(db), before);
+});
+
+test('sheet: two pages finishing the same Start at once, after its marker ran out, add nothing twice', async () => {
+  const h = await halfSaved(1);
+  const Q = sheetPage(h.db);
+  Q.localStorage = h.P.localStorage;
+  await Promise.all([h.P.checkActiveWorkout(), Q.checkActiveWorkout()]);
+  await h.P.checkActiveWorkout();
+  assert.deepEqual(savedRows(h.db), h.whole);
+});
+
+test('sheet: two phones press Start in the same moment: one workout where the database can remove the empty one', async () => {
+  for (const guard of [true, false]) {
+    const db = new FakeDB(), A = sheetPage(db), B = sheetPage(db);
+    if (guard) { withGuard(A, db); withGuard(B, db); }
+    const [a, b] = [await A.show(), await B.show()];
+    // Both have checked; neither workout exists yet.
+    const out = await Promise.all([A.press(a, 45), B.press(b, 30)]);
+    assert.ok(out.every((o) => o.ok), 'both people see a workout');
+    assert.equal(directDeletes(db), 0);
+    if (guard) {
+      assert.equal(db.tables.workouts.length, 1);
+      assert.deepEqual(savedRows(db), listed(a.resolve(45, null, null).result), 'the first one, whole');
+      assert.equal(A.currentWorkout.id, B.currentWorkout.id);
+    } else assert.equal(db.tables.workouts.length, 2, 'the known limit until workout_session is applied: nothing is deleted to hide it');
+  }
+});
+
+test('sheet: a second tab cannot start while the first is saving; the lock ends with it', async () => {
+  const db = new FakeDB(), A = sheetPage(db), B = sheetPage(db);
+  let held = false;
+  const locks = { request: async (name, o, fn) => { if (held) return fn(null); held = true; try { return await fn({ name }); } finally { held = false; } } };
+  A.navigator.locks = B.navigator.locks = locks;
+  B.localStorage = A.localStorage;
+  const [a, b] = [await A.show(), await B.show()];
+  const [first, second] = await Promise.all([A.press(a, 45), B.press(b, 30)]);
+  assert.equal(first.ok, true);
+  assert.match(second.message, /already starting in another tab/);
+  assert.equal(db.tables.workouts.length, 1);
+  assert.equal((await B.press(b, 30)).ok, true, 'free again: the second tab opens the one workout');
+  assert.equal(db.tables.workouts.length, 1);
+});
+
+test('sheet: signed out in the middle of a Start, then signed in again: finished once, and never for someone else', async () => {
+  const db = new FakeDB(), W = sheetPage(db);
+  const sheet = await W.show();
+  const expired = { code: 'PGRST303', message: 'JWT expired' };
+  let n = 0;
+  const from = W.supabaseClient.from.bind(W.supabaseClient);
+  W.supabaseClient.from = (t) => { const q = from(t), then = q.then; q.then = (ok, no) => (++n > 9 ? Promise.resolve({ data: null, error: expired }).then(ok, no) : then.call(q, ok, no)); return q; };
+  assert.notEqual((await W.press(sheet, 45)).ok, true);
+  const back = reopened(W, db);
+  await back.checkActiveWorkout();
+  assert.equal(db.tables.workouts.length, 1);
+  assert.deepEqual(savedRows(db), listed(sheet.resolve(45, null, null).result));
+  // The unanswered id of one account is not reused by another on the same phone.
+  const other = sheetPage(new FakeDB()); other.localStorage = W.localStorage;
+  W.rememberStart('new', [], { id: '11111111-1111-4111-8111-111111111111', user: 'someone-else' });
+  assert.notEqual(other.newWorkoutId().id, '11111111-1111-4111-8111-111111111111');
+});
+
+test('sheet: no workout and no timer before Start; finishing a cut-off Start begins the timer then', async () => {
+  const db = new FakeDB(), W = sheetPage(db), keys = [];
+  const set = W.localStorage.setItem;
+  W.localStorage.setItem = (k, v) => { keys.push(k); set(k, v); };
+  const sheet = await W.show();
+  [30, 45, 60, 90].forEach((m) => sheet.resolve(m, null, null));
+  assert.equal(writeCount(db), 0);
+  assert.deepEqual(keys, []);
+  const line = cutAt(W, 6, false);
+  await W.press(sheet, 45);
+  const id = db.tables.workouts[0].id;
+  set('wkt_start_' + id, Date.now() - 3600e3);       // cut off an hour ago
+  line.dead = false;
+  await W.checkActiveWorkout();
+  if (!db.tables.workouts[0].last_activity_at) assert.ok(Date.now() - Number(W.localStorage.getItem('wkt_start_' + id)) < 5000);
+});
+
+test('sheet: no Start code deletes a workout directly', () => {
+  const page = read('workout.html');
+  const start = page.slice(page.indexOf('async function startProgramSession('), page.indexOf('async function atomicProgramStart('));
+  assert.ok(start.includes('removeUntouchedStart'));
+  assert.doesNotMatch(start, /\.delete\(/);
 });
 
 test('sheet: app closed in the middle of a Start: the next open finishes the confirmed workout, unless something was logged', async () => {
@@ -1933,9 +2264,11 @@ test('sheet: app closed in the middle of a Start: the next open finishes the con
 });
 
 test('sheet: the save arrived but its answer was lost: the retry gives exactly one workout, the one confirmed last', async () => {
-  for (const again of [45, 90]) {
+  // Another length needs the first workout removed, which only a database with the guard can do safely.
+  for (const [again, guard] of [[45, true], [90, true], [45, false]]) {
     const db = new FakeDB();
     const W = sheetPage(db);
+    if (guard) withGuard(W, db);
     const sheet = await W.show();
     const from = W.supabaseClient.from.bind(W.supabaseClient);
     let lose = true;

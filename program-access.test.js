@@ -108,6 +108,7 @@ function makeClient(opts) {
       select: () => api,
       eq: () => api,
       order: () => api,
+      limit: () => api,
       maybeSingle: async () => readFor(state),
       single: async () => readFor(state),
       then: (res) => res(readFor(state)),
@@ -141,7 +142,7 @@ const FN_NAMES = [
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
   'advanceProgramSession', 'readTodaySetupParam', 'prescribedStartRequired',
   'wlWithTracking', 'lengthAdjustedSession', 'todaysSession', 'loadProgressionSteps', 'saveStartExercise',
-  'rememberStart', 'forgetStart', 'undoStart', 'startProblem', 'startedList', 'renewStart',
+  'rememberStart', 'forgetStart', 'clearStart', 'removeUntouchedStart', 'newWorkoutId', 'newStartKey', 'ownRow', 'savedRow', 'gaveWay', 'startProblem', 'startedList', 'renewStart',
 ];
 
 function makeSandbox(opts) {
@@ -155,6 +156,7 @@ function makeSandbox(opts) {
     currentUser: o.noUser ? null : { id: 'user-1' },
     currentWorkout: o.activeWorkout || null,
     exercises: [],
+    startsInMemory: {}, startPage: 'page', // state of the interrupted-Start record
     ADAPTIVE_EQUIPMENT_GATE: false, // Phase 6 draft flag (off as shipped)
     // State owned by the real loadPurchaseRowsOnce(), fresh per sandbox.
     trainPurchaseRows: null,
