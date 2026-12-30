@@ -380,7 +380,7 @@ test('4.3.9-L: the no-fit state offers browsing, and browsing names no Program',
 test('4.3.9-L: Train applies the requested pane on load, through AppNav', () => {
   assert.ok(/AppNav\.resolveTrainPane\(window\.location\.search\)/.test(TRAIN_CODE),
     'Train must resolve its opening pane from the address via AppNav');
-  assert.ok(/showTrainPane\(AppNav\.resolveTrainPane/.test(TRAIN_CODE),
+  assert.ok(/var pane = AppNav\.resolveTrainPane\(window\.location\.search\);[\s\S]{0,120}showTrainPane\(pane\);/.test(TRAIN_CODE),
     'the resolved pane must be applied through the existing pane switcher, ' +
     'so the tab, the visible panel and aria-selected stay in step');
 });

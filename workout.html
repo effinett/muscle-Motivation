@@ -1188,6 +1188,7 @@
   <link rel="stylesheet" href="safe-area.css">
   <link rel="stylesheet" href="session-setup.css">
   <script src="mm-errors.js" defer></script>
+  <link rel="stylesheet" href="workout-bar.css">
 </head>
 <body>
 
@@ -1350,6 +1351,7 @@
 
     <!-- Active workout view -->
     <div id="activeView" style="display:none;">
+      <button type="button" class="mm-back" id="browseTrain" onclick="browseTrain()">Browse Train</button>
       <div class="workout-header">
         <div style="flex:1;min-width:0;">
           <input class="workout-name-edit" type="text" id="activeWorkoutName"
@@ -1624,6 +1626,7 @@
      the Program pages (session-open.js), so a preview is always built by the code that starts it. -->
 <script src="session-source.js"></script>
 <script src="start-handoff.js"></script>
+<script src="workout-bar.js"></script>
 <script src="rest-timer.js"></script>
 <!-- Shared exercise-intelligence core (Phase 4.2.1E) — powers the picker's
      normalization/alias/variant-aware search (Phase 4.2.1F). Load before the
@@ -1768,7 +1771,10 @@
         // ordinary navigation to workout.html is unchanged. showTrainPane keeps
         // the segmented control, the visible panel and aria-selected in step.
         if (typeof AppNav !== 'undefined' && AppNav.resolveTrainPane) {
-          paneReady = showTrainPane(AppNav.resolveTrainPane(window.location.search));
+          var pane = AppNav.resolveTrainPane(window.location.search);
+          // An address that names a tab asked to look around, also with a workout open (Back from a Program does).
+          // Every other way to Train opens the workout.
+          paneReady = currentWorkout && params.has('pane') ? browseTrain(pane) : showTrainPane(pane);
         }
 
         document.getElementById('authGate').style.display   = 'none';
@@ -1779,7 +1785,7 @@
           // Closing this sheet goes back to the page it was opened from, so no part of Train shows behind it.
           if (SessionSetup.canLeave()) document.getElementById('startView').style.display = 'none';
           SessionSetup.open(setupSheet);
-        } else if (!currentWorkout) {
+        } else if (!currentWorkout || browsing) {
           // Back, Forward and reload rebuild this page: same tab, same place in it, same sheet.
           Promise.resolve(paneReady).then(PageState.restoreScroll);
           var shown = SessionSetup.entry();
@@ -2775,7 +2781,7 @@
 
   // ── Start workout ─────────────────────────────────────────────────
   async function startWorkout() {
-    if (programStarting()) return;
+    if (programStarting() || keepOpenWorkout()) return;
     var name = document.getElementById('workoutNameInput').value.trim();
     if (!name) { showToast('Give your workout a name.'); return; }
     // Manual sessions are 'optional' (no program_slug) so they never advance
@@ -2791,7 +2797,45 @@
     showActiveView();
   }
 
+  /* ── Looking around during a workout ─────────────────────────────────
+     The workout stays open in this page: nothing is saved, reloaded or rebuilt, so sets, half-typed values and both
+     timers carry on. The bar (workout-bar.js) brings it back. Every Start here first asks `keepOpenWorkout()`. */
+  var browsing = false, workoutScroll = 0;
+  function browseTrain(pane) {
+    if (!currentWorkout) return;
+    workoutScroll = window.pageYOffset;
+    browsing = true;
+    document.getElementById('activeView').style.display = 'none';
+    showStartView();
+    registerActiveWorkoutDirty();
+    window.scrollTo(0, 0);
+    return chooseTrainPane(pane || 'today');
+  }
+  function resumeOpenWorkout() {
+    leaveBrowsing();
+    ['startView', 'builderView', 'reviewView'].forEach(function (id) { document.getElementById(id).style.display = 'none'; });
+    document.getElementById('activeView').style.display = 'block';
+    if (typeof AppNav !== 'undefined') AppNav.setView('active');
+    window.scrollTo(0, workoutScroll);
+    document.getElementById('browseTrain').focus({ preventScroll: true });
+  }
+  function leaveBrowsing() {
+    if (!browsing) return;
+    browsing = false;
+    WorkoutBar.hide();
+    PageState.setAddress('workout.html');
+    registerActiveWorkoutDirty();
+  }
+  // One workout at a time: with one open in this page, a Start shows it instead. → true when it did.
+  function keepOpenWorkout() {
+    if (!currentWorkout || currentWorkout.completed) return false;
+    if (browsing) resumeOpenWorkout();
+    showToast('You have an unfinished workout — finish or discard it before starting another.');
+    return true;
+  }
+
   function showActiveView() {
+    leaveBrowsing();
     document.getElementById('startView').style.display  = 'none';
     document.getElementById('activeView').style.display = 'block';
     // Live capture surface — suppress the primary nav (Phase 4.3.4 CP2).
@@ -2812,8 +2856,12 @@
   function registerActiveWorkoutDirty() {
     if (typeof MMDirty === 'undefined') return;
     MMDirty.register('activeWorkout', function () {
-      return !!(currentWorkout && !currentWorkout.completed);
+      // While browsing, everything a new page would need is already saved (sets, both timer starts). A set the
+      // server has not confirmed (#243) still holds the page.
+      return !!(currentWorkout && !currentWorkout.completed) &&
+        (!browsing || (typeof unsentSets !== 'undefined' && Object.keys(unsentSets).length > 0));
     }, 'a workout in progress');
+    if (typeof MMDirty.refresh === 'function') MMDirty.refresh();
   }
 
   // ── Rename workout ────────────────────────────────────────────────
@@ -5363,6 +5411,7 @@
                     name: (result.candidate && result.candidate.name) || '' };
     document.getElementById('startView').style.display = 'none';
     document.getElementById('reviewView').style.display = 'block';
+    if (browsing) WorkoutBar.hide();
     document.getElementById('reviewName').value = reviewState.name;
     document.getElementById('reviewSource').textContent =
       'From your logged workout on ' +
@@ -5508,7 +5557,8 @@
 
   // Every tab tap keeps the address in step, so Back, Forward and reload come back to the same tab.
   function chooseTrainPane(pane) {
-    PageState.setAddress(AppNav.trainPaneHref(pane));
+    // While browsing the tab is always named, so coming back does not open the workout instead.
+    PageState.setAddress(browsing ? 'workout.html?pane=' + pane : AppNav.trainPaneHref(pane));
     return showTrainPane(pane);
   }
 
@@ -5932,7 +5982,7 @@
   // The next-up workout. With its length chosen on the card it starts right here; anything else still to decide,
   // or to explain, goes to the same pre-workout sheet as every other Start.
   async function startRecommended(slug, key, min) {
-    if (programStarting() || !beginAction('sessionSetup')) return;
+    if (programStarting() || keepOpenWorkout() || !beginAction('sessionSetup')) return;
     var btn = document.getElementById('recommendedStart');
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try {
@@ -6018,6 +6068,7 @@
     reviewState = null;
     // Browse surface — the primary nav belongs here (Phase 4.3.4 CP2).
     if (typeof AppNav !== 'undefined') AppNav.setView('start');
+    if (browsing) WorkoutBar.show(currentWorkout, resumeOpenWorkout);
   }
 
   function showBuilderView() {
@@ -6026,6 +6077,7 @@
     document.getElementById('builderView').style.display = 'block';
     // Template editing is still a browse-level surface — nav stays.
     if (typeof AppNav !== 'undefined') AppNav.setView('builder');
+    if (browsing) WorkoutBar.hide();         // back with the builder's own Back or Save, so a draft is not lost
     document.getElementById('templateNameInput').value = editingTemplate.name || '';
     renderBuilderExercises();
     window.scrollTo(0, 0);
@@ -6226,7 +6278,7 @@
   // only read here — it is preserved and reusable forever. template_id is stored
   // on the workout for provenance (future AI).
   async function startTemplateSession(templateId) {
-    if (programStarting()) return;
+    if (programStarting() || keepOpenWorkout()) return;
     // Same active-session guard as a program launch (Priority 5).
     await checkActiveWorkout();
     if (currentWorkout) {

@@ -198,8 +198,13 @@ test('consumers: the primitive degrades silently when the contract is absent', (
 
 test('consumers: a live workout is dirty; a finished one is not', () => {
   const wk = read('workout.html');
-  assert.match(wk, /MMDirty\.register\('activeWorkout', function \(\) \{\s*\n\s*return !!\(currentWorkout && !currentWorkout\.completed\);/,
-    'a completed workout is never dirty');
+  const src = (wk.match(/MMDirty\.register\('activeWorkout', function \(\) (\{[\s\S]*?\n    \}), 'a workout in progress'\)/) || [])[1];
+  const dirty = (currentWorkout, browsing, unsentSets) => new Function('currentWorkout', 'browsing', 'unsentSets', src.slice(1, -1))(currentWorkout, browsing, unsentSets);
+  assert.strictEqual(dirty({ completed: false }, false), true, 'a live workout on screen');
+  assert.strictEqual(dirty({ completed: true }, false), false, 'a completed workout is never dirty');
+  assert.strictEqual(dirty(null, false), false);
+  assert.strictEqual(dirty({ completed: false }, true), false, 'looking around: everything is saved, so leaving asks nothing');
+  assert.strictEqual(dirty({ completed: false }, true, { s1: { reps: 8 } }), true, 'unless a set has not reached the server');
   assert.match(wk, /registerActiveWorkoutDirty\(\);/, 'registered when the live view opens');
 });
 
