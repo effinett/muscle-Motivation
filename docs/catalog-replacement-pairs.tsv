@@ -1,0 +1,831 @@
+source	candidate	tier	rank	suitability	score	differences	review_flags
+Barbell Curl	Preacher Curl	best	1	direct	77		
+Barbell Curl	Bicep Curl	best	2	direct	71		
+Barbell Curl	Band Bicep Curl	best	3	direct	67		BAND
+Barbell Curl	Cable Curl	best	4	direct	67		GUIDED-vs-FREE
+Barbell Curl	Reverse Curl	best	5	close	77	grip	
+Bicep Curl	Barbell Curl	best	1	direct	71		
+Bicep Curl	Preacher Curl	best	2	direct	71		
+Bicep Curl	Band Bicep Curl	best	3	direct	67		BAND
+Bicep Curl	Cable Curl	best	4	direct	67		GUIDED-vs-FREE
+Bicep Curl	Hammer Curl	best	5	close	77	grip	
+Cable Curl	Band Bicep Curl	best	1	direct	71		GUIDED-vs-FREE,BAND
+Cable Curl	Barbell Curl	best	2	direct	67		GUIDED-vs-FREE
+Cable Curl	Bicep Curl	best	3	direct	67		GUIDED-vs-FREE
+Cable Curl	Preacher Curl	best	4	direct	67		GUIDED-vs-FREE
+Cable Curl	Hammer Curl	best	5	close	67	grip	GUIDED-vs-FREE
+Hammer Curl	Bicep Curl	best	1	close	77	grip	
+Hammer Curl	Incline Dumbbell Curl	best	2	close	77	position,grip	POSITION
+Hammer Curl	Spider Curl	best	3	close	75	difficulty,grip	
+Hammer Curl	Barbell Curl	best	4	close	71	grip	
+Hammer Curl	Concentration Curl	best	5	close	71	laterality,grip	LATERALITY
+Seated Calf Raise	Donkey Calf Raise	best	1	close	77	position	POSITION
+Seated Calf Raise	Leg Press Calf Raise	best	2	close	77	position	POSITION
+Seated Calf Raise	Standing Calf Raise	best	3	close	77	position	POSITION
+Seated Calf Raise	Standing Dumbbell Calf Raise	best	4	close	67	position	POSITION,GUIDED-vs-FREE
+Seated Calf Raise	Standing Bodyweight Calf Raise	best	5	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Standing Calf Raise	Standing Dumbbell Calf Raise	best	1	direct	67		GUIDED-vs-FREE
+Standing Calf Raise	Donkey Calf Raise	best	2	close	77	position	POSITION
+Standing Calf Raise	Leg Press Calf Raise	best	3	close	77	position	POSITION
+Standing Calf Raise	Seated Calf Raise	best	4	close	77	position	POSITION
+Standing Calf Raise	Standing Bodyweight Calf Raise	best	5	close	62	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Incline Treadmill Walk	Brisk Walk	best	1	close	27		POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Crunches	Bicycle Crunch	best	1	direct	77		
+Crunches	Reverse Crunch	best	2	close	77	grip	
+Crunches	Cable Crunch	best	3	close	62	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Crunches	Lying Leg Raise	best	4	close	37		POSITION
+Crunches	Sit-Up	best	5	close	37		
+Dead Bug	Bird Dog	best	1	close	31		LATERALITY
+Hanging Knee Raise	Hanging Leg Raise	best	1	close	75	difficulty	
+Hanging Knee Raise	Lying Leg Raise	best	2	close	75	difficulty,position	POSITION
+Hanging Knee Raise	Bicycle Crunch	best	3	close	35		
+Hanging Knee Raise	Crunches	best	4	close	35		
+Hanging Knee Raise	Reverse Crunch	best	5	close	35		
+Lying Leg Raise	Hanging Knee Raise	best	1	close	75	difficulty,position	POSITION
+Lying Leg Raise	Bicycle Crunch	best	2	close	37		POSITION
+Lying Leg Raise	Crunches	best	3	close	37		POSITION
+Lying Leg Raise	Reverse Crunch	best	4	close	37		POSITION
+Lying Leg Raise	Sit-Up	best	5	close	37		POSITION
+Plank	Side Plank	best	1	close	71	laterality	LATERALITY
+Russian Twist	Cable Woodchopper	best	1	close	16		LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Cable Pull-Through	Kettlebell Swing	best	1	close	27		INTENT,GUIDED-vs-FREE
+Conventional Deadlift	Sumo Deadlift	best	1	direct	81		
+Conventional Deadlift	Stiff-Leg Deadlift	best	2	close	79	difficulty,emphasis	
+Conventional Deadlift	Trap Bar Deadlift	best	3	close	79	difficulty	
+Conventional Deadlift	Romanian Deadlift	best	4	close	77	difficulty,emphasis	
+Conventional Deadlift	Dumbbell Romanian Deadlift	best	5	close	69	difficulty,emphasis	DIFFICULTY-JUMP
+Hip Thrust	Smith Machine Hip Thrust	best	1	direct	67		GUIDED-vs-FREE
+Hip Thrust	Dumbbell Hip Thrust	best	2	close	69	difficulty	
+Hip Thrust	Machine Hip Thrust	best	3	close	65	difficulty	GUIDED-vs-FREE
+Hip Thrust	Glute Bridge	best	4	close	64	difficulty,resistance	LOAD-SOURCE
+Hip Thrust	Single-Leg Hip Thrust	best	5	close	60	laterality,resistance	LATERALITY,LOAD-SOURCE
+Leg Curl	Lying Leg Curl	best	1	close	77	position	POSITION
+Leg Curl	Seated Leg Curl	best	2	close	77	position	POSITION
+Leg Curl	Hamstring Walkout	best	3	close	62	resistance,emphasis	LOAD-SOURCE,GUIDED-vs-FREE
+Leg Curl	Slider Leg Curl	best	4	close	60	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Romanian Deadlift	Stiff-Leg Deadlift	best	1	direct	79		
+Romanian Deadlift	Trap Bar Deadlift	best	2	close	79	emphasis	
+Romanian Deadlift	Conventional Deadlift	best	3	close	77	difficulty,emphasis	
+Romanian Deadlift	Sumo Deadlift	best	4	close	77	difficulty,emphasis	
+Romanian Deadlift	Dumbbell Romanian Deadlift	best	5	close	71	difficulty	
+Seated Hip Abduction	Standing Hip Abduction	best	1	close	67	laterality,position	POSITION,LATERALITY,GUIDED-vs-FREE,BAND
+Single-Leg Hip Thrust	Single-Leg Glute Bridge	best	1	close	75	difficulty	
+Single-Leg Hip Thrust	Glute Bridge	best	2	close	69	laterality,difficulty	LATERALITY
+Single-Leg Hip Thrust	Hip Thrust	best	3	close	60	laterality,resistance	LATERALITY,LOAD-SOURCE
+Single-Leg Hip Thrust	Dumbbell Hip Thrust	best	4	close	58	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE
+Single-Leg Hip Thrust	Smith Machine Hip Thrust	best	5	close	56	laterality,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Standing Hip Abduction	Seated Hip Abduction	best	1	close	67	laterality,position	POSITION,LATERALITY,GUIDED-vs-FREE,BAND
+Trap Bar Deadlift	Stiff-Leg Deadlift	best	1	close	81	emphasis	
+Trap Bar Deadlift	Conventional Deadlift	best	2	close	79	difficulty	
+Trap Bar Deadlift	Romanian Deadlift	best	3	close	79	emphasis	
+Trap Bar Deadlift	Sumo Deadlift	best	4	close	79	difficulty	
+Trap Bar Deadlift	Dumbbell Romanian Deadlift	best	5	close	71	difficulty,emphasis	
+Barbell Row	T-Bar Row	best	1	direct	79		
+Barbell Row	Pendlay Row	best	2	close	77	difficulty	
+Barbell Row	Dumbbell Bent-Over Row	best	3	close	73	position	
+Barbell Row	Chest-Supported Dumbbell Row	best	4	close	71	difficulty	
+Barbell Row	Band Row	best	5	close	67	difficulty	BAND
+Barbell Row	Chin-Up	other	1	related	28		LOAD-SOURCE,PATTERN
+Barbell Row	Negative Chin-Up	other	2	related	28		LOAD-SOURCE,PATTERN
+Barbell Row	Assisted Pull-Up	other	3	related	27		GUIDED-vs-FREE,PATTERN
+Barbell Row	Band Lat Pulldown	other	4	related	27		BAND,PATTERN
+Dumbbell Row	Dumbbell Bent-Over Row	best	1	close	73	laterality,position	LATERALITY
+Dumbbell Row	Chest-Supported Dumbbell Row	best	2	close	71	laterality,difficulty	LATERALITY
+Dumbbell Row	Barbell Row	best	3	close	67	laterality	LATERALITY
+Dumbbell Row	Single-Arm Cable Row	best	4	close	67	difficulty	GUIDED-vs-FREE
+Dumbbell Row	T-Bar Row	best	5	close	67	laterality	LATERALITY
+Dumbbell Row	Single-Arm Lat Pulldown	other	1	related	27		GUIDED-vs-FREE,PATTERN
+Dumbbell Row	Chin-Up	other	2	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Dumbbell Row	Negative Chin-Up	other	3	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Dumbbell Row	Assisted Pull-Up	other	4	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Face Pull	Band Pull-Apart	other	1	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Face Pull	Reverse Pec Deck	other	2	related	33		PATTERN
+Face Pull	Rear Delt Fly	other	3	related	29		GUIDED-vs-FREE,PATTERN
+Machine Row	Chest-Supported Row	best	1	direct	79		
+Machine Row	Band Row	best	2	direct	73		GUIDED-vs-FREE,BAND
+Machine Row	Smith Machine Row	best	3	direct	73		
+Machine Row	Chest-Supported Dumbbell Row	best	4	direct	69		GUIDED-vs-FREE
+Machine Row	Seated Cable Row	best	5	close	73	position	POSITION
+Machine Row	Assisted Pull-Up	other	1	related	39		PATTERN
+Machine Row	Band Lat Pulldown	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Machine Row	Close-Grip Lat Pulldown	other	3	related	33		PATTERN
+Machine Row	Lat Pulldown	other	4	related	33		PATTERN
+Seated Cable Row	Band Row	best	1	close	73	position	POSITION,GUIDED-vs-FREE,BAND
+Seated Cable Row	Chest-Supported Row	best	2	close	73	position	POSITION
+Seated Cable Row	Machine Row	best	3	close	73	position	POSITION
+Seated Cable Row	Single-Arm Cable Row	best	4	close	73	laterality,position	POSITION,LATERALITY
+Seated Cable Row	Smith Machine Row	best	5	close	73	position	POSITION
+Seated Cable Row	Close-Grip Lat Pulldown	other	1	related	39		POSITION,PATTERN
+Seated Cable Row	Lat Pulldown	other	2	related	39		POSITION,PATTERN
+Seated Cable Row	Neutral-Grip Lat Pulldown	other	3	related	39		POSITION,PATTERN
+Seated Cable Row	Wide-Grip Lat Pulldown	other	4	related	39		POSITION,PATTERN
+Bench Press	Decline Bench Press	best	1	close	79	position	POSITION
+Bench Press	Incline Bench Press	best	2	close	79	position	POSITION
+Bench Press	Incline Dumbbell Press	best	3	close	73	position	POSITION
+Bench Press	Dumbbell Press	best	4	close	71	difficulty	
+Bench Press	Dumbbell Floor Press	best	5	close	71	difficulty,range_of_motion	POSITION
+Cable Fly	Pec Deck	best	1	direct	71		
+Cable Fly	Dumbbell Fly	best	2	direct	67		GUIDED-vs-FREE
+Dumbbell Press	Band Chest Press	best	1	direct	69		BAND
+Dumbbell Press	Machine Chest Press	best	2	direct	69		GUIDED-vs-FREE
+Dumbbell Press	Smith Machine Bench Press	best	3	direct	69		GUIDED-vs-FREE
+Dumbbell Press	Dumbbell Floor Press	best	4	close	79	range_of_motion	POSITION
+Dumbbell Press	Incline Dumbbell Press	best	5	close	77	difficulty,position	POSITION
+Incline Bench Press	Incline Dumbbell Press	best	1	direct	73		
+Incline Bench Press	Bench Press	best	2	close	79	position	POSITION
+Incline Bench Press	Decline Bench Press	best	3	close	79	position	POSITION
+Incline Bench Press	Dumbbell Press	best	4	close	71	difficulty,position	POSITION
+Incline Bench Press	Dumbbell Floor Press	best	5	close	71	difficulty,range_of_motion,position	POSITION
+Incline Dumbbell Press	Incline Bench Press	best	1	direct	73		
+Incline Dumbbell Press	Dumbbell Press	best	2	close	77	difficulty,position	POSITION
+Incline Dumbbell Press	Dumbbell Floor Press	best	3	close	77	difficulty,range_of_motion,position	POSITION
+Incline Dumbbell Press	Bench Press	best	4	close	73	position	POSITION
+Incline Dumbbell Press	Decline Bench Press	best	5	close	73	position	POSITION
+Push-Up	Incline Push-Up	best	1	close	79	position,leverage	POSITION
+Push-Up	Knee Push-Up	best	2	close	79	leverage	
+Push-Up	Decline Push-Up	best	3	close	77	difficulty,position,leverage	POSITION
+Push-Up	Wall Push-Up	best	4	close	39		
+Push-Up	Dumbbell Press	best	5	close	28		LOAD-SOURCE
+Barbell Back Squat	Front Squat	best	1	direct	79		
+Barbell Back Squat	Dumbbell Squat	best	2	close	71	difficulty	
+Barbell Back Squat	Goblet Squat	best	3	close	71	difficulty	
+Barbell Back Squat	Band Squat	best	4	close	67	difficulty	BAND
+Barbell Back Squat	Hack Squat	best	5	close	67	difficulty	GUIDED-vs-FREE
+Barbell Back Squat	Bulgarian Split Squat	other	1	related	27		LATERALITY,PATTERN
+Barbell Back Squat	Dumbbell Step-Up	other	2	related	27		LATERALITY,PATTERN
+Barbell Back Squat	Walking Lunge	other	3	related	27		LATERALITY,PATTERN
+Barbell Back Squat	Forward Lunge	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Bulgarian Split Squat	Dumbbell Step-Up	best	1	direct	79		
+Bulgarian Split Squat	Walking Lunge	best	2	direct	79		
+Bulgarian Split Squat	Forward Lunge	best	3	close	66	difficulty,resistance	LOAD-SOURCE
+Bulgarian Split Squat	Lateral Lunge	best	4	close	66	difficulty,resistance,emphasis	LOAD-SOURCE
+Bulgarian Split Squat	Reverse Lunge	best	5	close	66	difficulty,resistance,grip	LOAD-SOURCE
+Bulgarian Split Squat	Dumbbell Squat	other	1	related	31		LATERALITY,PATTERN
+Bulgarian Split Squat	Goblet Squat	other	2	related	31		LATERALITY,PATTERN
+Bulgarian Split Squat	Barbell Back Squat	other	3	related	27		LATERALITY,PATTERN
+Bulgarian Split Squat	Front Squat	other	4	related	27		LATERALITY,PATTERN
+Dumbbell Step-Up	Bulgarian Split Squat	best	1	direct	79		
+Dumbbell Step-Up	Walking Lunge	best	2	direct	79		
+Dumbbell Step-Up	Forward Lunge	best	3	close	66	difficulty,resistance	LOAD-SOURCE
+Dumbbell Step-Up	Lateral Lunge	best	4	close	66	difficulty,resistance,emphasis	LOAD-SOURCE
+Dumbbell Step-Up	Reverse Lunge	best	5	close	66	difficulty,resistance,grip	LOAD-SOURCE
+Dumbbell Step-Up	Dumbbell Squat	other	1	related	31		LATERALITY,PATTERN
+Dumbbell Step-Up	Goblet Squat	other	2	related	31		LATERALITY,PATTERN
+Dumbbell Step-Up	Barbell Back Squat	other	3	related	27		LATERALITY,PATTERN
+Dumbbell Step-Up	Front Squat	other	4	related	27		LATERALITY,PATTERN
+Goblet Squat	Dumbbell Squat	best	1	direct	79		
+Goblet Squat	Band Squat	best	2	direct	69		BAND
+Goblet Squat	Hack Squat	best	3	direct	69		GUIDED-vs-FREE
+Goblet Squat	Smith Machine Squat	best	4	direct	69		GUIDED-vs-FREE
+Goblet Squat	Barbell Back Squat	best	5	close	71	difficulty	
+Goblet Squat	Bulgarian Split Squat	other	1	related	31		LATERALITY,PATTERN
+Goblet Squat	Dumbbell Step-Up	other	2	related	31		LATERALITY,PATTERN
+Goblet Squat	Walking Lunge	other	3	related	31		LATERALITY,PATTERN
+Goblet Squat	Forward Lunge	other	4	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Leg Extension	Band Leg Extension	best	1	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Leg Press	Hack Squat	best	1	close	39		
+Leg Press	Band Squat	best	2	close	33		GUIDED-vs-FREE,BAND
+Leg Press	Smith Machine Squat	best	3	close	33		
+Leg Press	Dumbbell Squat	best	4	close	29		GUIDED-vs-FREE
+Leg Press	Goblet Squat	best	5	close	29		GUIDED-vs-FREE
+Leg Press	Bulgarian Split Squat	other	1	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Leg Press	Dumbbell Step-Up	other	2	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Leg Press	Walking Lunge	other	3	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Leg Press	Forward Lunge	other	4	related	18		LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE,PATTERN
+Reverse Lunge	Forward Lunge	best	1	close	79	grip	
+Reverse Lunge	Lateral Lunge	best	2	close	79	grip,emphasis	
+Reverse Lunge	Split Squat	best	3	close	79	grip	
+Reverse Lunge	Bulgarian Split Squat	best	4	close	66	difficulty,resistance,grip	LOAD-SOURCE
+Reverse Lunge	Dumbbell Step-Up	best	5	close	66	difficulty,resistance,grip	LOAD-SOURCE
+Reverse Lunge	Bodyweight Squat	other	1	related	33		LATERALITY,PATTERN
+Reverse Lunge	Dumbbell Squat	other	2	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Reverse Lunge	Goblet Squat	other	3	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Reverse Lunge	Barbell Back Squat	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Split Squat	Forward Lunge	best	1	direct	79		
+Split Squat	Lateral Lunge	best	2	close	79	emphasis	
+Split Squat	Reverse Lunge	best	3	close	79	grip	
+Split Squat	Bulgarian Split Squat	best	4	close	66	difficulty,resistance	LOAD-SOURCE
+Split Squat	Dumbbell Step-Up	best	5	close	66	difficulty,resistance	LOAD-SOURCE
+Split Squat	Bodyweight Squat	other	1	related	33		LATERALITY,PATTERN
+Split Squat	Dumbbell Squat	other	2	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Split Squat	Goblet Squat	other	3	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Split Squat	Barbell Back Squat	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Dips	Bench Dip	best	1	close	72	difficulty	
+Dips	Assisted Dip	best	2	close	62	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Dips	Close-Grip Bench Press	other	1	related	28		LOAD-SOURCE,PATTERN
+Overhead Tricep Extension	Band Triceps Extension	best	1	direct	67		BAND
+Overhead Tricep Extension	Rope Pushdown	best	2	direct	67		GUIDED-vs-FREE
+Overhead Tricep Extension	Tricep Pushdown	best	3	direct	67		GUIDED-vs-FREE
+Overhead Tricep Extension	Triceps Kickback	best	4	close	71	laterality	LATERALITY
+Overhead Tricep Extension	Skull Crusher	best	5	close	69	difficulty	
+Skull Crusher	Overhead Cable Triceps Extension	best	1	direct	67		GUIDED-vs-FREE
+Skull Crusher	Overhead Tricep Extension	best	2	close	69	difficulty	
+Skull Crusher	Band Triceps Extension	best	3	close	65	difficulty	BAND
+Skull Crusher	Rope Pushdown	best	4	close	65	difficulty	GUIDED-vs-FREE
+Skull Crusher	Tricep Pushdown	best	5	close	65	difficulty	GUIDED-vs-FREE
+Tricep Pushdown	Rope Pushdown	best	1	direct	77		
+Tricep Pushdown	Band Triceps Extension	best	2	direct	71		GUIDED-vs-FREE,BAND
+Tricep Pushdown	Overhead Tricep Extension	best	3	direct	67		GUIDED-vs-FREE
+Tricep Pushdown	Overhead Cable Triceps Extension	best	4	close	75	difficulty	
+Tricep Pushdown	Single-Arm Triceps Pushdown	best	5	close	71	laterality	LATERALITY
+Chin-Up	Pull-Up	best	1	close	77	difficulty	
+Chin-Up	Negative Chin-Up	best	2	close	74	leverage,emphasis	
+Chin-Up	Assisted Pull-Up	best	3	close	62	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Chin-Up	Band-Assisted Chin-Up	best	4	close	62	difficulty,resistance,leverage	LOAD-SOURCE,BAND
+Chin-Up	Band Lat Pulldown	best	5	close	22		LOAD-SOURCE,BAND
+Chin-Up	Inverted Row	other	1	related	32		PATTERN
+Chin-Up	Barbell Row	other	2	related	28		LOAD-SOURCE,PATTERN
+Chin-Up	Dumbbell Bent-Over Row	other	3	related	28		LOAD-SOURCE,PATTERN
+Chin-Up	T-Bar Row	other	4	related	28		LOAD-SOURCE,PATTERN
+Lat Pulldown	Band Lat Pulldown	best	1	direct	73		GUIDED-vs-FREE,BAND
+Lat Pulldown	Close-Grip Lat Pulldown	best	2	close	79	grip	
+Lat Pulldown	Neutral-Grip Lat Pulldown	best	3	close	79	grip	
+Lat Pulldown	Wide-Grip Lat Pulldown	best	4	close	79	grip	
+Lat Pulldown	Single-Arm Lat Pulldown	best	5	close	73	laterality	LATERALITY
+Lat Pulldown	Seated Cable Row	other	1	related	39		POSITION,PATTERN
+Lat Pulldown	Band Row	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Lat Pulldown	Chest-Supported Row	other	3	related	33		PATTERN
+Lat Pulldown	Machine Row	other	4	related	33		PATTERN
+Pull-Up	Chin-Up	best	1	close	77	difficulty	
+Pull-Up	Negative Chin-Up	best	2	close	72	difficulty,leverage,emphasis	
+Pull-Up	Assisted Pull-Up	best	3	close	60	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE,DIFFICULTY-JUMP
+Pull-Up	Band-Assisted Chin-Up	best	4	close	60	difficulty,resistance,leverage	LOAD-SOURCE,BAND,DIFFICULTY-JUMP
+Pull-Up	Band Lat Pulldown	best	5	close	20		LOAD-SOURCE,BAND,DIFFICULTY-JUMP
+Pull-Up	Inverted Row	other	1	related	30		PATTERN,DIFFICULTY-JUMP
+Pull-Up	Pendlay Row	other	2	related	28		LOAD-SOURCE,PATTERN
+Pull-Up	Barbell Row	other	3	related	26		LOAD-SOURCE,PATTERN
+Pull-Up	Dumbbell Bent-Over Row	other	4	related	26		LOAD-SOURCE,PATTERN
+Straight-Arm Pulldown	Cable Pullover	best	1	close	37		
+Straight-Arm Pulldown	Dumbbell Pullover	best	2	close	27		GUIDED-vs-FREE
+Straight-Arm Pulldown	Floor Dumbbell Pullover	best	3	close	27		POSITION,GUIDED-vs-FREE
+Dumbbell Shoulder Press	Machine Shoulder Press	best	1	direct	69		GUIDED-vs-FREE
+Dumbbell Shoulder Press	Smith Machine Shoulder Press	best	2	direct	69		GUIDED-vs-FREE
+Dumbbell Shoulder Press	Arnold Press	best	3	close	77	difficulty	
+Dumbbell Shoulder Press	Overhead Press	best	4	close	71	difficulty	
+Dumbbell Shoulder Press	Pike Push-Up	best	5	close	26		LOAD-SOURCE
+Lateral Raise	Band Lateral Raise	best	1	direct	67		BAND
+Lateral Raise	Machine Lateral Raise	best	2	direct	67		GUIDED-vs-FREE
+Lateral Raise	Cable Lateral Raise	best	3	close	61	laterality	LATERALITY,GUIDED-vs-FREE
+Overhead Press	Arnold Press	best	1	direct	73		
+Overhead Press	Dumbbell Shoulder Press	best	2	close	71	difficulty	
+Overhead Press	Machine Shoulder Press	best	3	close	67	difficulty	GUIDED-vs-FREE
+Overhead Press	Smith Machine Shoulder Press	best	4	close	67	difficulty	GUIDED-vs-FREE
+Overhead Press	Pike Push-Up	best	5	close	28		LOAD-SOURCE
+Front Squat	Barbell Back Squat	best	1	direct	79		
+Front Squat	Dumbbell Squat	best	2	close	71	difficulty	
+Front Squat	Goblet Squat	best	3	close	71	difficulty	
+Front Squat	Band Squat	best	4	close	67	difficulty	BAND
+Front Squat	Hack Squat	best	5	close	67	difficulty	GUIDED-vs-FREE
+Front Squat	Bulgarian Split Squat	other	1	related	27		LATERALITY,PATTERN
+Front Squat	Dumbbell Step-Up	other	2	related	27		LATERALITY,PATTERN
+Front Squat	Walking Lunge	other	3	related	27		LATERALITY,PATTERN
+Front Squat	Forward Lunge	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Smith Machine Squat	Band Squat	best	1	direct	73		GUIDED-vs-FREE,BAND
+Smith Machine Squat	Hack Squat	best	2	direct	73		
+Smith Machine Squat	Dumbbell Squat	best	3	direct	69		GUIDED-vs-FREE
+Smith Machine Squat	Goblet Squat	best	4	direct	69		GUIDED-vs-FREE
+Smith Machine Squat	Barbell Back Squat	best	5	close	67	difficulty	GUIDED-vs-FREE
+Smith Machine Squat	Bulgarian Split Squat	other	1	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Smith Machine Squat	Dumbbell Step-Up	other	2	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Smith Machine Squat	Walking Lunge	other	3	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Smith Machine Squat	Forward Lunge	other	4	related	18		LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE,PATTERN
+Hack Squat	Band Squat	best	1	direct	73		GUIDED-vs-FREE,BAND
+Hack Squat	Smith Machine Squat	best	2	direct	73		
+Hack Squat	Dumbbell Squat	best	3	direct	69		GUIDED-vs-FREE
+Hack Squat	Goblet Squat	best	4	direct	69		GUIDED-vs-FREE
+Hack Squat	Barbell Back Squat	best	5	close	67	difficulty	GUIDED-vs-FREE
+Hack Squat	Bulgarian Split Squat	other	1	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Hack Squat	Dumbbell Step-Up	other	2	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Hack Squat	Walking Lunge	other	3	related	21		LATERALITY,GUIDED-vs-FREE,PATTERN
+Hack Squat	Forward Lunge	other	4	related	18		LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE,PATTERN
+Dumbbell Squat	Goblet Squat	best	1	direct	79		
+Dumbbell Squat	Band Squat	best	2	direct	69		BAND
+Dumbbell Squat	Hack Squat	best	3	direct	69		GUIDED-vs-FREE
+Dumbbell Squat	Smith Machine Squat	best	4	direct	69		GUIDED-vs-FREE
+Dumbbell Squat	Barbell Back Squat	best	5	close	71	difficulty	
+Dumbbell Squat	Bulgarian Split Squat	other	1	related	31		LATERALITY,PATTERN
+Dumbbell Squat	Dumbbell Step-Up	other	2	related	31		LATERALITY,PATTERN
+Dumbbell Squat	Walking Lunge	other	3	related	31		LATERALITY,PATTERN
+Dumbbell Squat	Forward Lunge	other	4	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Bodyweight Squat	Dumbbell Squat	best	1	close	68	resistance	LOAD-SOURCE
+Bodyweight Squat	Goblet Squat	best	2	close	68	resistance	LOAD-SOURCE
+Bodyweight Squat	Barbell Back Squat	best	3	close	66	difficulty,resistance	LOAD-SOURCE
+Bodyweight Squat	Front Squat	best	4	close	66	difficulty,resistance	LOAD-SOURCE
+Bodyweight Squat	Band Squat	best	5	close	64	resistance	LOAD-SOURCE,BAND
+Bodyweight Squat	Forward Lunge	other	1	related	33		LATERALITY,PATTERN
+Bodyweight Squat	Lateral Lunge	other	2	related	33		LATERALITY,PATTERN
+Bodyweight Squat	Reverse Lunge	other	3	related	33		LATERALITY,PATTERN
+Bodyweight Squat	Split Squat	other	4	related	33		LATERALITY,PATTERN
+Walking Lunge	Bulgarian Split Squat	best	1	direct	79		
+Walking Lunge	Dumbbell Step-Up	best	2	direct	79		
+Walking Lunge	Forward Lunge	best	3	close	66	difficulty,resistance	LOAD-SOURCE
+Walking Lunge	Lateral Lunge	best	4	close	66	difficulty,resistance,emphasis	LOAD-SOURCE
+Walking Lunge	Reverse Lunge	best	5	close	66	difficulty,resistance,grip	LOAD-SOURCE
+Walking Lunge	Dumbbell Squat	other	1	related	31		LATERALITY,PATTERN
+Walking Lunge	Goblet Squat	other	2	related	31		LATERALITY,PATTERN
+Walking Lunge	Barbell Back Squat	other	3	related	27		LATERALITY,PATTERN
+Walking Lunge	Front Squat	other	4	related	27		LATERALITY,PATTERN
+Forward Lunge	Split Squat	best	1	direct	79		
+Forward Lunge	Lateral Lunge	best	2	close	79	emphasis	
+Forward Lunge	Reverse Lunge	best	3	close	79	grip	
+Forward Lunge	Bulgarian Split Squat	best	4	close	66	difficulty,resistance	LOAD-SOURCE
+Forward Lunge	Dumbbell Step-Up	best	5	close	66	difficulty,resistance	LOAD-SOURCE
+Forward Lunge	Bodyweight Squat	other	1	related	33		LATERALITY,PATTERN
+Forward Lunge	Dumbbell Squat	other	2	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Forward Lunge	Goblet Squat	other	3	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Forward Lunge	Barbell Back Squat	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Lateral Lunge	Forward Lunge	best	1	close	79	emphasis	
+Lateral Lunge	Reverse Lunge	best	2	close	79	grip,emphasis	
+Lateral Lunge	Split Squat	best	3	close	79	emphasis	
+Lateral Lunge	Bulgarian Split Squat	best	4	close	66	difficulty,resistance,emphasis	LOAD-SOURCE
+Lateral Lunge	Dumbbell Step-Up	best	5	close	66	difficulty,resistance,emphasis	LOAD-SOURCE
+Lateral Lunge	Bodyweight Squat	other	1	related	33		LATERALITY,PATTERN
+Lateral Lunge	Dumbbell Squat	other	2	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Lateral Lunge	Goblet Squat	other	3	related	22		LATERALITY,LOAD-SOURCE,PATTERN
+Lateral Lunge	Barbell Back Squat	other	4	related	20		LATERALITY,LOAD-SOURCE,PATTERN
+Pistol Squat	Bodyweight Squat	best	1	close	69	laterality,difficulty	LATERALITY,DIFFICULTY-JUMP
+Pistol Squat	Front Squat	best	2	close	62	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE
+Pistol Squat	Barbell Back Squat	best	3	close	60	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE
+Pistol Squat	Dumbbell Squat	best	4	close	58	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE,DIFFICULTY-JUMP
+Pistol Squat	Goblet Squat	best	5	close	58	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE,DIFFICULTY-JUMP
+Pistol Squat	Forward Lunge	other	1	related	35		PATTERN,DIFFICULTY-JUMP
+Pistol Squat	Lateral Lunge	other	2	related	35		PATTERN,DIFFICULTY-JUMP
+Pistol Squat	Reverse Lunge	other	3	related	35		PATTERN,DIFFICULTY-JUMP
+Pistol Squat	Split Squat	other	4	related	35		PATTERN,DIFFICULTY-JUMP
+Sumo Deadlift	Conventional Deadlift	best	1	direct	81		
+Sumo Deadlift	Stiff-Leg Deadlift	best	2	close	79	difficulty,emphasis	
+Sumo Deadlift	Trap Bar Deadlift	best	3	close	79	difficulty	
+Sumo Deadlift	Romanian Deadlift	best	4	close	77	difficulty,emphasis	
+Sumo Deadlift	Dumbbell Romanian Deadlift	best	5	close	69	difficulty,emphasis	DIFFICULTY-JUMP
+Stiff-Leg Deadlift	Romanian Deadlift	best	1	direct	79		
+Stiff-Leg Deadlift	Trap Bar Deadlift	best	2	close	81	emphasis	
+Stiff-Leg Deadlift	Conventional Deadlift	best	3	close	79	difficulty,emphasis	
+Stiff-Leg Deadlift	Sumo Deadlift	best	4	close	79	difficulty,emphasis	
+Stiff-Leg Deadlift	Dumbbell Romanian Deadlift	best	5	close	71	difficulty	
+Dumbbell Romanian Deadlift	Romanian Deadlift	best	1	close	71	difficulty	
+Dumbbell Romanian Deadlift	Single-Leg Romanian Deadlift	best	2	close	71	laterality,difficulty	LATERALITY
+Dumbbell Romanian Deadlift	Stiff-Leg Deadlift	best	3	close	71	difficulty	
+Dumbbell Romanian Deadlift	Trap Bar Deadlift	best	4	close	71	difficulty,emphasis	
+Dumbbell Romanian Deadlift	Good Morning	best	5	close	31		
+Single-Leg Romanian Deadlift	Dumbbell Romanian Deadlift	best	1	close	71	laterality,difficulty	LATERALITY
+Single-Leg Romanian Deadlift	Romanian Deadlift	best	2	close	67	laterality	LATERALITY
+Single-Leg Romanian Deadlift	Stiff-Leg Deadlift	best	3	close	67	laterality	LATERALITY
+Single-Leg Romanian Deadlift	Trap Bar Deadlift	best	4	close	67	laterality,emphasis	LATERALITY
+Single-Leg Romanian Deadlift	Conventional Deadlift	best	5	close	65	laterality,difficulty,emphasis	LATERALITY
+Good Morning	Stiff-Leg Deadlift	best	1	close	41		
+Good Morning	Trap Bar Deadlift	best	2	close	41		
+Good Morning	Conventional Deadlift	best	3	close	39		
+Good Morning	Romanian Deadlift	best	4	close	39		
+Good Morning	Sumo Deadlift	best	5	close	39		
+Back Extension	Dumbbell Romanian Deadlift	best	1	close	28		LOAD-SOURCE
+Back Extension	Good Morning	best	2	close	28		LOAD-SOURCE
+Back Extension	Stiff-Leg Deadlift	best	3	close	28		LOAD-SOURCE
+Back Extension	Trap Bar Deadlift	best	4	close	28		LOAD-SOURCE
+Back Extension	Romanian Deadlift	best	5	close	26		LOAD-SOURCE
+Kettlebell Swing	Cable Pull-Through	best	1	close	27		INTENT,GUIDED-vs-FREE
+Glute Bridge	Single-Leg Glute Bridge	best	1	close	73	laterality	LATERALITY
+Glute Bridge	Single-Leg Hip Thrust	best	2	close	69	laterality,difficulty	LATERALITY
+Glute Bridge	Dumbbell Hip Thrust	best	3	close	68	resistance	LOAD-SOURCE
+Glute Bridge	Hip Thrust	best	4	close	64	difficulty,resistance	LOAD-SOURCE
+Glute Bridge	Machine Hip Thrust	best	5	close	64	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Single-Leg Glute Bridge	Single-Leg Hip Thrust	best	1	close	75	difficulty	
+Single-Leg Glute Bridge	Glute Bridge	best	2	close	73	laterality	LATERALITY
+Single-Leg Glute Bridge	Dumbbell Hip Thrust	best	3	close	62	laterality,resistance	LATERALITY,LOAD-SOURCE
+Single-Leg Glute Bridge	Hip Thrust	best	4	close	58	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE
+Single-Leg Glute Bridge	Machine Hip Thrust	best	5	close	58	laterality,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Machine Hip Thrust	Dumbbell Hip Thrust	best	1	direct	69		GUIDED-vs-FREE
+Machine Hip Thrust	Smith Machine Hip Thrust	best	2	close	71	difficulty	
+Machine Hip Thrust	Hip Thrust	best	3	close	65	difficulty	GUIDED-vs-FREE
+Machine Hip Thrust	Glute Bridge	best	4	close	64	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Machine Hip Thrust	Single-Leg Glute Bridge	best	5	close	58	laterality,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Smith Machine Hip Thrust	Hip Thrust	best	1	direct	67		GUIDED-vs-FREE
+Smith Machine Hip Thrust	Machine Hip Thrust	best	2	close	71	difficulty	
+Smith Machine Hip Thrust	Dumbbell Hip Thrust	best	3	close	67	difficulty	GUIDED-vs-FREE
+Smith Machine Hip Thrust	Glute Bridge	best	4	close	62	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Smith Machine Hip Thrust	Single-Leg Glute Bridge	best	5	close	56	laterality,difficulty,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Seated Leg Curl	Leg Curl	best	1	close	77	position	POSITION
+Seated Leg Curl	Lying Leg Curl	best	2	close	77	position	POSITION
+Seated Leg Curl	Hamstring Walkout	best	3	close	62	resistance,position,emphasis	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Seated Leg Curl	Slider Leg Curl	best	4	close	60	difficulty,resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Lying Leg Curl	Leg Curl	best	1	close	77	position	POSITION
+Lying Leg Curl	Seated Leg Curl	best	2	close	77	position	POSITION
+Lying Leg Curl	Hamstring Walkout	best	3	close	62	resistance,position,emphasis	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Lying Leg Curl	Slider Leg Curl	best	4	close	60	difficulty,resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Machine Chest Press	Band Chest Press	best	1	direct	73		GUIDED-vs-FREE,BAND
+Machine Chest Press	Smith Machine Bench Press	best	2	direct	73		
+Machine Chest Press	Dumbbell Press	best	3	direct	69		GUIDED-vs-FREE
+Machine Chest Press	Dumbbell Floor Press	best	4	close	69	range_of_motion	POSITION,GUIDED-vs-FREE
+Machine Chest Press	Bench Press	best	5	close	67	difficulty	GUIDED-vs-FREE
+Smith Machine Bench Press	Band Chest Press	best	1	direct	73		GUIDED-vs-FREE,BAND
+Smith Machine Bench Press	Machine Chest Press	best	2	direct	73		
+Smith Machine Bench Press	Dumbbell Press	best	3	direct	69		GUIDED-vs-FREE
+Smith Machine Bench Press	Dumbbell Floor Press	best	4	close	69	range_of_motion	POSITION,GUIDED-vs-FREE
+Smith Machine Bench Press	Bench Press	best	5	close	67	difficulty	GUIDED-vs-FREE
+Decline Bench Press	Bench Press	best	1	close	79	position	POSITION
+Decline Bench Press	Incline Bench Press	best	2	close	79	position	POSITION
+Decline Bench Press	Incline Dumbbell Press	best	3	close	73	position	POSITION
+Decline Bench Press	Dumbbell Press	best	4	close	71	difficulty,position	POSITION
+Decline Bench Press	Dumbbell Floor Press	best	5	close	71	difficulty,range_of_motion,position	POSITION
+Dumbbell Fly	Cable Fly	best	1	direct	67		GUIDED-vs-FREE
+Dumbbell Fly	Pec Deck	best	2	direct	67		GUIDED-vs-FREE
+Pec Deck	Cable Fly	best	1	direct	71		
+Pec Deck	Dumbbell Fly	best	2	direct	67		GUIDED-vs-FREE
+Incline Push-Up	Knee Push-Up	best	1	close	79	position	POSITION
+Incline Push-Up	Push-Up	best	2	close	79	position,leverage	POSITION
+Incline Push-Up	Decline Push-Up	best	3	close	77	difficulty,position,leverage	POSITION
+Incline Push-Up	Wall Push-Up	best	4	close	39		POSITION
+Incline Push-Up	Dumbbell Press	best	5	close	28		POSITION,LOAD-SOURCE
+Knee Push-Up	Incline Push-Up	best	1	close	79	position	POSITION
+Knee Push-Up	Push-Up	best	2	close	79	leverage	
+Knee Push-Up	Decline Push-Up	best	3	close	77	difficulty,position,leverage	POSITION
+Knee Push-Up	Wall Push-Up	best	4	close	39		
+Knee Push-Up	Dumbbell Press	best	5	close	28		LOAD-SOURCE
+Decline Push-Up	Incline Push-Up	best	1	close	77	difficulty,position,leverage	POSITION
+Decline Push-Up	Knee Push-Up	best	2	close	77	difficulty,position,leverage	POSITION
+Decline Push-Up	Push-Up	best	3	close	77	difficulty,position,leverage	POSITION
+Decline Push-Up	Wall Push-Up	best	4	close	37		POSITION
+Decline Push-Up	Bench Press	best	5	close	28		POSITION,LOAD-SOURCE
+Close-Grip Bench Press	Close-Grip Push-Up	best	1	close	28		LOAD-SOURCE
+Close-Grip Bench Press	Dips	other	1	related	28		LOAD-SOURCE,PATTERN
+Close-Grip Bench Press	Assisted Dip	other	2	related	27		GUIDED-vs-FREE,PATTERN
+Close-Grip Bench Press	Bench Dip	other	3	related	26		LOAD-SOURCE,PATTERN
+Single-Arm Cable Row	Seated Cable Row	best	1	close	73	laterality,position	POSITION,LATERALITY
+Single-Arm Cable Row	Band Row	best	2	close	67	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Single-Arm Cable Row	Chest-Supported Row	best	3	close	67	laterality	LATERALITY
+Single-Arm Cable Row	Dumbbell Row	best	4	close	67	difficulty	GUIDED-vs-FREE
+Single-Arm Cable Row	Machine Row	best	5	close	67	laterality	LATERALITY
+Single-Arm Cable Row	Single-Arm Lat Pulldown	other	1	related	39		PATTERN
+Single-Arm Cable Row	Close-Grip Lat Pulldown	other	2	related	33		LATERALITY,PATTERN
+Single-Arm Cable Row	Lat Pulldown	other	3	related	33		LATERALITY,PATTERN
+Single-Arm Cable Row	Neutral-Grip Lat Pulldown	other	4	related	33		LATERALITY,PATTERN
+Chest-Supported Row	Machine Row	best	1	direct	79		
+Chest-Supported Row	Band Row	best	2	direct	73		GUIDED-vs-FREE,BAND
+Chest-Supported Row	Smith Machine Row	best	3	direct	73		
+Chest-Supported Row	Chest-Supported Dumbbell Row	best	4	direct	69		GUIDED-vs-FREE
+Chest-Supported Row	Seated Cable Row	best	5	close	73	position	POSITION
+Chest-Supported Row	Assisted Pull-Up	other	1	related	39		PATTERN
+Chest-Supported Row	Band Lat Pulldown	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Chest-Supported Row	Close-Grip Lat Pulldown	other	3	related	33		PATTERN
+Chest-Supported Row	Lat Pulldown	other	4	related	33		PATTERN
+Chest-Supported Dumbbell Row	Band Row	best	1	direct	69		BAND
+Chest-Supported Dumbbell Row	Chest-Supported Row	best	2	direct	69		GUIDED-vs-FREE
+Chest-Supported Dumbbell Row	Machine Row	best	3	direct	69		GUIDED-vs-FREE
+Chest-Supported Dumbbell Row	Smith Machine Row	best	4	direct	69		GUIDED-vs-FREE
+Chest-Supported Dumbbell Row	Dumbbell Bent-Over Row	best	5	close	77	difficulty,position	
+Chest-Supported Dumbbell Row	Assisted Pull-Up	other	1	related	29		GUIDED-vs-FREE,PATTERN
+Chest-Supported Dumbbell Row	Band Lat Pulldown	other	2	related	29		BAND,PATTERN
+Chest-Supported Dumbbell Row	Close-Grip Lat Pulldown	other	3	related	29		GUIDED-vs-FREE,PATTERN
+Chest-Supported Dumbbell Row	Lat Pulldown	other	4	related	29		GUIDED-vs-FREE,PATTERN
+T-Bar Row	Barbell Row	best	1	direct	79		
+T-Bar Row	Pendlay Row	best	2	close	77	difficulty	
+T-Bar Row	Dumbbell Bent-Over Row	best	3	close	73	position	
+T-Bar Row	Chest-Supported Dumbbell Row	best	4	close	71	difficulty	
+T-Bar Row	Band Row	best	5	close	67	difficulty	BAND
+T-Bar Row	Chin-Up	other	1	related	28		LOAD-SOURCE,PATTERN
+T-Bar Row	Negative Chin-Up	other	2	related	28		LOAD-SOURCE,PATTERN
+T-Bar Row	Assisted Pull-Up	other	3	related	27		GUIDED-vs-FREE,PATTERN
+T-Bar Row	Band Lat Pulldown	other	4	related	27		BAND,PATTERN
+Pendlay Row	Barbell Row	best	1	close	77	difficulty	
+Pendlay Row	T-Bar Row	best	2	close	77	difficulty	
+Pendlay Row	Dumbbell Bent-Over Row	best	3	close	71	difficulty,position	
+Pendlay Row	Chest-Supported Dumbbell Row	best	4	close	69	difficulty	DIFFICULTY-JUMP
+Pendlay Row	Band Row	best	5	close	65	difficulty	BAND,DIFFICULTY-JUMP
+Pendlay Row	Pull-Up	other	1	related	28		LOAD-SOURCE,PATTERN
+Pendlay Row	Chin-Up	other	2	related	26		LOAD-SOURCE,PATTERN
+Pendlay Row	Negative Chin-Up	other	3	related	26		LOAD-SOURCE,PATTERN
+Pendlay Row	Assisted Pull-Up	other	4	related	25		GUIDED-vs-FREE,PATTERN,DIFFICULTY-JUMP
+Inverted Row	Chest-Supported Dumbbell Row	best	1	close	68	resistance	LOAD-SOURCE
+Inverted Row	Barbell Row	best	2	close	66	difficulty,resistance	LOAD-SOURCE
+Inverted Row	Dumbbell Bent-Over Row	best	3	close	66	difficulty,resistance,position	LOAD-SOURCE
+Inverted Row	T-Bar Row	best	4	close	66	difficulty,resistance	LOAD-SOURCE
+Inverted Row	Band Row	best	5	close	64	resistance	LOAD-SOURCE,BAND
+Inverted Row	Negative Chin-Up	other	1	related	37		PATTERN
+Inverted Row	Chin-Up	other	2	related	32		PATTERN
+Inverted Row	Band-Assisted Chin-Up	other	3	related	29		LOAD-SOURCE,BAND,PATTERN
+Inverted Row	Assisted Pull-Up	other	4	related	24		LOAD-SOURCE,GUIDED-vs-FREE,PATTERN
+Smith Machine Row	Band Row	best	1	direct	73		GUIDED-vs-FREE,BAND
+Smith Machine Row	Chest-Supported Row	best	2	direct	73		
+Smith Machine Row	Machine Row	best	3	direct	73		
+Smith Machine Row	Chest-Supported Dumbbell Row	best	4	direct	69		GUIDED-vs-FREE
+Smith Machine Row	Seated Cable Row	best	5	close	73	position	POSITION
+Smith Machine Row	Assisted Pull-Up	other	1	related	33		PATTERN
+Smith Machine Row	Band Lat Pulldown	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Smith Machine Row	Close-Grip Lat Pulldown	other	3	related	33		PATTERN
+Smith Machine Row	Lat Pulldown	other	4	related	33		PATTERN
+Band Row	Chest-Supported Row	best	1	direct	73		GUIDED-vs-FREE,BAND
+Band Row	Machine Row	best	2	direct	73		GUIDED-vs-FREE,BAND
+Band Row	Smith Machine Row	best	3	direct	73		GUIDED-vs-FREE,BAND
+Band Row	Chest-Supported Dumbbell Row	best	4	direct	69		BAND
+Band Row	Seated Cable Row	best	5	close	73	position	POSITION,GUIDED-vs-FREE,BAND
+Band Row	Band Lat Pulldown	other	1	related	39		PATTERN
+Band Row	Band-Assisted Chin-Up	other	2	related	34		PATTERN
+Band Row	Assisted Pull-Up	other	3	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Band Row	Close-Grip Lat Pulldown	other	4	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Close-Grip Lat Pulldown	Lat Pulldown	best	1	close	79	grip	
+Close-Grip Lat Pulldown	Neutral-Grip Lat Pulldown	best	2	close	79	grip	
+Close-Grip Lat Pulldown	Wide-Grip Lat Pulldown	best	3	close	79	grip	
+Close-Grip Lat Pulldown	Band Lat Pulldown	best	4	close	73	grip	GUIDED-vs-FREE,BAND
+Close-Grip Lat Pulldown	Single-Arm Lat Pulldown	best	5	close	73	laterality,grip	LATERALITY
+Close-Grip Lat Pulldown	Seated Cable Row	other	1	related	39		POSITION,PATTERN
+Close-Grip Lat Pulldown	Band Row	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Close-Grip Lat Pulldown	Chest-Supported Row	other	3	related	33		PATTERN
+Close-Grip Lat Pulldown	Machine Row	other	4	related	33		PATTERN
+Wide-Grip Lat Pulldown	Close-Grip Lat Pulldown	best	1	close	79	grip	
+Wide-Grip Lat Pulldown	Lat Pulldown	best	2	close	79	grip	
+Wide-Grip Lat Pulldown	Neutral-Grip Lat Pulldown	best	3	close	79	grip	
+Wide-Grip Lat Pulldown	Band Lat Pulldown	best	4	close	73	grip	GUIDED-vs-FREE,BAND
+Wide-Grip Lat Pulldown	Single-Arm Lat Pulldown	best	5	close	73	laterality,grip	LATERALITY
+Wide-Grip Lat Pulldown	Seated Cable Row	other	1	related	39		POSITION,PATTERN
+Wide-Grip Lat Pulldown	Band Row	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Wide-Grip Lat Pulldown	Chest-Supported Row	other	3	related	33		PATTERN
+Wide-Grip Lat Pulldown	Machine Row	other	4	related	33		PATTERN
+Neutral-Grip Lat Pulldown	Close-Grip Lat Pulldown	best	1	close	79	grip	
+Neutral-Grip Lat Pulldown	Lat Pulldown	best	2	close	79	grip	
+Neutral-Grip Lat Pulldown	Wide-Grip Lat Pulldown	best	3	close	79	grip	
+Neutral-Grip Lat Pulldown	Band Lat Pulldown	best	4	close	73	grip	GUIDED-vs-FREE,BAND
+Neutral-Grip Lat Pulldown	Single-Arm Lat Pulldown	best	5	close	73	laterality,grip	LATERALITY
+Neutral-Grip Lat Pulldown	Seated Cable Row	other	1	related	39		POSITION,PATTERN
+Neutral-Grip Lat Pulldown	Band Row	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Neutral-Grip Lat Pulldown	Chest-Supported Row	other	3	related	33		PATTERN
+Neutral-Grip Lat Pulldown	Machine Row	other	4	related	33		PATTERN
+Single-Arm Lat Pulldown	Close-Grip Lat Pulldown	best	1	close	73	laterality,grip	LATERALITY
+Single-Arm Lat Pulldown	Lat Pulldown	best	2	close	73	laterality	LATERALITY
+Single-Arm Lat Pulldown	Neutral-Grip Lat Pulldown	best	3	close	73	laterality,grip	LATERALITY
+Single-Arm Lat Pulldown	Wide-Grip Lat Pulldown	best	4	close	73	laterality,grip	LATERALITY
+Single-Arm Lat Pulldown	Band Lat Pulldown	best	5	close	67	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Single-Arm Lat Pulldown	Single-Arm Cable Row	other	1	related	39		PATTERN
+Single-Arm Lat Pulldown	Seated Cable Row	other	2	related	33		POSITION,LATERALITY,PATTERN
+Single-Arm Lat Pulldown	Band Row	other	3	related	27		LATERALITY,GUIDED-vs-FREE,BAND,PATTERN
+Single-Arm Lat Pulldown	Chest-Supported Row	other	4	related	27		LATERALITY,PATTERN
+Assisted Pull-Up	Band-Assisted Chin-Up	best	1	close	68	leverage	GUIDED-vs-FREE,BAND
+Assisted Pull-Up	Chin-Up	best	2	close	62	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Assisted Pull-Up	Negative Chin-Up	best	3	close	62	difficulty,resistance,leverage,emphasis	LOAD-SOURCE,GUIDED-vs-FREE
+Assisted Pull-Up	Band Lat Pulldown	best	4	close	33		GUIDED-vs-FREE,BAND
+Assisted Pull-Up	Close-Grip Lat Pulldown	best	5	close	33		
+Assisted Pull-Up	Chest-Supported Row	other	1	related	39		PATTERN
+Assisted Pull-Up	Machine Row	other	2	related	39		PATTERN
+Assisted Pull-Up	Band Row	other	3	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Assisted Pull-Up	Seated Cable Row	other	4	related	33		POSITION,PATTERN
+Cable Pullover	Dumbbell Pullover	best	1	direct	69		GUIDED-vs-FREE
+Cable Pullover	Floor Dumbbell Pullover	best	2	close	69	range_of_motion	POSITION,GUIDED-vs-FREE
+Cable Pullover	Straight-Arm Pulldown	best	3	close	37		
+Machine Shoulder Press	Smith Machine Shoulder Press	best	1	direct	73		
+Machine Shoulder Press	Dumbbell Shoulder Press	best	2	direct	69		GUIDED-vs-FREE
+Machine Shoulder Press	Arnold Press	best	3	close	67	difficulty	GUIDED-vs-FREE
+Machine Shoulder Press	Overhead Press	best	4	close	67	difficulty	GUIDED-vs-FREE
+Machine Shoulder Press	Pike Push-Up	best	5	close	22		LOAD-SOURCE,GUIDED-vs-FREE
+Smith Machine Shoulder Press	Machine Shoulder Press	best	1	direct	73		
+Smith Machine Shoulder Press	Dumbbell Shoulder Press	best	2	direct	69		GUIDED-vs-FREE
+Smith Machine Shoulder Press	Arnold Press	best	3	close	67	difficulty	GUIDED-vs-FREE
+Smith Machine Shoulder Press	Overhead Press	best	4	close	67	difficulty	GUIDED-vs-FREE
+Smith Machine Shoulder Press	Pike Push-Up	best	5	close	22		LOAD-SOURCE,GUIDED-vs-FREE
+Arnold Press	Overhead Press	best	1	direct	73		
+Arnold Press	Dumbbell Shoulder Press	best	2	close	77	difficulty	
+Arnold Press	Machine Shoulder Press	best	3	close	67	difficulty	GUIDED-vs-FREE
+Arnold Press	Smith Machine Shoulder Press	best	4	close	67	difficulty	GUIDED-vs-FREE
+Arnold Press	Pike Push-Up	best	5	close	28		LOAD-SOURCE
+Cable Lateral Raise	Band Lateral Raise	best	1	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Cable Lateral Raise	Machine Lateral Raise	best	2	close	65	laterality	LATERALITY
+Cable Lateral Raise	Lateral Raise	best	3	close	61	laterality	LATERALITY,GUIDED-vs-FREE
+Machine Lateral Raise	Band Lateral Raise	best	1	direct	71		GUIDED-vs-FREE,BAND
+Machine Lateral Raise	Lateral Raise	best	2	direct	67		GUIDED-vs-FREE
+Machine Lateral Raise	Cable Lateral Raise	best	3	close	65	laterality	LATERALITY
+Rear Delt Fly	Band Pull-Apart	best	1	direct	69		BAND
+Rear Delt Fly	Reverse Pec Deck	best	2	close	69	grip	GUIDED-vs-FREE
+Rear Delt Fly	Face Pull	other	1	related	29		GUIDED-vs-FREE,PATTERN
+Reverse Pec Deck	Band Pull-Apart	best	1	close	73	grip	GUIDED-vs-FREE,BAND
+Reverse Pec Deck	Rear Delt Fly	best	2	close	69	grip	GUIDED-vs-FREE
+Reverse Pec Deck	Face Pull	other	1	related	33		PATTERN
+Barbell Shrug	Dumbbell Shrug	best	1	direct	71		
+Dumbbell Shrug	Barbell Shrug	best	1	direct	71		
+Preacher Curl	Barbell Curl	best	1	direct	77		
+Preacher Curl	Bicep Curl	best	2	direct	71		
+Preacher Curl	Band Bicep Curl	best	3	direct	67		BAND
+Preacher Curl	Cable Curl	best	4	direct	67		GUIDED-vs-FREE
+Preacher Curl	Reverse Curl	best	5	close	77	grip	
+Incline Dumbbell Curl	Bicep Curl	best	1	close	77	position	POSITION
+Incline Dumbbell Curl	Hammer Curl	best	2	close	77	position,grip	POSITION
+Incline Dumbbell Curl	Spider Curl	best	3	close	75	difficulty,position	POSITION
+Incline Dumbbell Curl	Barbell Curl	best	4	close	71	position	POSITION
+Incline Dumbbell Curl	Concentration Curl	best	5	close	71	laterality,position	POSITION,LATERALITY
+Concentration Curl	Bicep Curl	best	1	close	71	laterality	LATERALITY
+Concentration Curl	Hammer Curl	best	2	close	71	laterality,grip	LATERALITY
+Concentration Curl	Incline Dumbbell Curl	best	3	close	71	laterality,position	POSITION,LATERALITY
+Concentration Curl	Spider Curl	best	4	close	69	laterality,difficulty	LATERALITY
+Concentration Curl	Barbell Curl	best	5	close	65	laterality	LATERALITY
+Reverse Curl	Barbell Curl	best	1	close	77	grip	
+Reverse Curl	Preacher Curl	best	2	close	77	grip	
+Reverse Curl	Bicep Curl	best	3	close	71	grip	
+Reverse Curl	Hammer Curl	best	4	close	71	grip	
+Reverse Curl	Incline Dumbbell Curl	best	5	close	71	position,grip	POSITION
+Spider Curl	Bicep Curl	best	1	close	75	difficulty	
+Spider Curl	Hammer Curl	best	2	close	75	difficulty,grip	
+Spider Curl	Incline Dumbbell Curl	best	3	close	75	difficulty,position	POSITION
+Spider Curl	Barbell Curl	best	4	close	69	difficulty	
+Spider Curl	Concentration Curl	best	5	close	69	laterality,difficulty	LATERALITY
+Rope Pushdown	Tricep Pushdown	best	1	direct	77		
+Rope Pushdown	Band Triceps Extension	best	2	direct	71		GUIDED-vs-FREE,BAND
+Rope Pushdown	Overhead Tricep Extension	best	3	direct	67		GUIDED-vs-FREE
+Rope Pushdown	Overhead Cable Triceps Extension	best	4	close	75	difficulty	
+Rope Pushdown	Single-Arm Triceps Pushdown	best	5	close	71	laterality	LATERALITY
+Overhead Cable Triceps Extension	Skull Crusher	best	1	direct	67		GUIDED-vs-FREE
+Overhead Cable Triceps Extension	Rope Pushdown	best	2	close	75	difficulty	
+Overhead Cable Triceps Extension	Tricep Pushdown	best	3	close	75	difficulty	
+Overhead Cable Triceps Extension	Band Triceps Extension	best	4	close	69	difficulty	GUIDED-vs-FREE,BAND
+Overhead Cable Triceps Extension	Single-Arm Triceps Pushdown	best	5	close	69	laterality,difficulty	LATERALITY
+Single-Arm Triceps Pushdown	Triceps Kickback	best	1	direct	67		GUIDED-vs-FREE
+Single-Arm Triceps Pushdown	Rope Pushdown	best	2	close	71	laterality	LATERALITY
+Single-Arm Triceps Pushdown	Tricep Pushdown	best	3	close	71	laterality	LATERALITY
+Single-Arm Triceps Pushdown	Overhead Cable Triceps Extension	best	4	close	69	laterality,difficulty	LATERALITY
+Single-Arm Triceps Pushdown	Band Triceps Extension	best	5	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Assisted Dip	Bench Dip	best	1	close	64	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Assisted Dip	Dips	best	2	close	62	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Assisted Dip	Close-Grip Bench Press	other	1	related	27		GUIDED-vs-FREE,PATTERN
+Bench Dip	Dips	best	1	close	72	difficulty	
+Bench Dip	Assisted Dip	best	2	close	64	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Bench Dip	Close-Grip Bench Press	other	1	related	26		LOAD-SOURCE,PATTERN
+Triceps Kickback	Single-Arm Triceps Pushdown	best	1	direct	67		GUIDED-vs-FREE
+Triceps Kickback	Overhead Tricep Extension	best	2	close	71	laterality	LATERALITY
+Triceps Kickback	Skull Crusher	best	3	close	63	laterality,difficulty	LATERALITY
+Triceps Kickback	Band Triceps Extension	best	4	close	61	laterality	LATERALITY,BAND
+Triceps Kickback	Rope Pushdown	best	5	close	61	laterality	LATERALITY,GUIDED-vs-FREE
+Cable Crunch	Bicycle Crunch	best	1	close	62	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Cable Crunch	Crunches	best	2	close	62	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Cable Crunch	Reverse Crunch	best	3	close	62	resistance,grip	LOAD-SOURCE,GUIDED-vs-FREE
+Cable Crunch	Lying Leg Raise	best	4	close	22		POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Cable Crunch	Sit-Up	best	5	close	22		LOAD-SOURCE,GUIDED-vs-FREE
+Bicycle Crunch	Crunches	best	1	direct	77		
+Bicycle Crunch	Reverse Crunch	best	2	close	77	grip	
+Bicycle Crunch	Cable Crunch	best	3	close	62	resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Bicycle Crunch	Lying Leg Raise	best	4	close	37		POSITION
+Bicycle Crunch	Sit-Up	best	5	close	37		
+Reverse Crunch	Bicycle Crunch	best	1	close	77	grip	
+Reverse Crunch	Crunches	best	2	close	77	grip	
+Reverse Crunch	Cable Crunch	best	3	close	62	resistance,grip	LOAD-SOURCE,GUIDED-vs-FREE
+Reverse Crunch	Lying Leg Raise	best	4	close	37		POSITION
+Reverse Crunch	Sit-Up	best	5	close	37		
+Sit-Up	Bicycle Crunch	best	1	close	37		
+Sit-Up	Crunches	best	2	close	37		
+Sit-Up	Lying Leg Raise	best	3	close	37		POSITION
+Sit-Up	Reverse Crunch	best	4	close	37		
+Sit-Up	Hanging Knee Raise	best	5	close	35		
+Hanging Leg Raise	Hanging Knee Raise	best	1	close	75	difficulty	
+Hanging Leg Raise	Lying Leg Raise	best	2	close	73	difficulty,position	POSITION,DIFFICULTY-JUMP
+Hanging Leg Raise	Bicycle Crunch	best	3	close	33		DIFFICULTY-JUMP
+Hanging Leg Raise	Crunches	best	4	close	33		DIFFICULTY-JUMP
+Hanging Leg Raise	Reverse Crunch	best	5	close	33		DIFFICULTY-JUMP
+Side Plank	Plank	best	1	close	71	laterality	LATERALITY
+Ab Wheel Rollout	Dead Bug	best	1	close	33		DIFFICULTY-JUMP
+Ab Wheel Rollout	Bird Dog	best	2	close	27		LATERALITY,DIFFICULTY-JUMP
+Cable Woodchopper	Russian Twist	best	1	close	16		LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Leg Press Calf Raise	Donkey Calf Raise	best	1	direct	77		
+Leg Press Calf Raise	Seated Calf Raise	best	2	close	77	position	POSITION
+Leg Press Calf Raise	Standing Calf Raise	best	3	close	77	position	POSITION
+Leg Press Calf Raise	Standing Dumbbell Calf Raise	best	4	close	67	position	POSITION,GUIDED-vs-FREE
+Leg Press Calf Raise	Standing Bodyweight Calf Raise	best	5	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Donkey Calf Raise	Leg Press Calf Raise	best	1	direct	77		
+Donkey Calf Raise	Seated Calf Raise	best	2	close	77	position	POSITION
+Donkey Calf Raise	Standing Calf Raise	best	3	close	77	position	POSITION
+Donkey Calf Raise	Standing Dumbbell Calf Raise	best	4	close	67	position	POSITION,GUIDED-vs-FREE
+Donkey Calf Raise	Standing Bodyweight Calf Raise	best	5	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Band Chest Press	Machine Chest Press	best	1	direct	73		GUIDED-vs-FREE,BAND
+Band Chest Press	Smith Machine Bench Press	best	2	direct	73		GUIDED-vs-FREE,BAND
+Band Chest Press	Dumbbell Press	best	3	direct	69		BAND
+Band Chest Press	Dumbbell Floor Press	best	4	close	69	range_of_motion	POSITION,BAND
+Band Chest Press	Bench Press	best	5	close	67	difficulty	BAND
+Band Lateral Raise	Machine Lateral Raise	best	1	direct	71		GUIDED-vs-FREE,BAND
+Band Lateral Raise	Lateral Raise	best	2	direct	67		BAND
+Band Lateral Raise	Cable Lateral Raise	best	3	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Band Bicep Curl	Cable Curl	best	1	direct	71		GUIDED-vs-FREE,BAND
+Band Bicep Curl	Barbell Curl	best	2	direct	67		BAND
+Band Bicep Curl	Bicep Curl	best	3	direct	67		BAND
+Band Bicep Curl	Preacher Curl	best	4	direct	67		BAND
+Band Bicep Curl	Hammer Curl	best	5	close	67	grip	BAND
+Band Triceps Extension	Rope Pushdown	best	1	direct	71		GUIDED-vs-FREE,BAND
+Band Triceps Extension	Tricep Pushdown	best	2	direct	71		GUIDED-vs-FREE,BAND
+Band Triceps Extension	Overhead Tricep Extension	best	3	direct	67		BAND
+Band Triceps Extension	Overhead Cable Triceps Extension	best	4	close	69	difficulty	GUIDED-vs-FREE,BAND
+Band Triceps Extension	Single-Arm Triceps Pushdown	best	5	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Band Pull-Apart	Rear Delt Fly	best	1	direct	69		BAND
+Band Pull-Apart	Reverse Pec Deck	best	2	close	73	grip	GUIDED-vs-FREE,BAND
+Band Pull-Apart	Face Pull	other	1	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Band Squat	Hack Squat	best	1	direct	73		GUIDED-vs-FREE,BAND
+Band Squat	Smith Machine Squat	best	2	direct	73		GUIDED-vs-FREE,BAND
+Band Squat	Dumbbell Squat	best	3	direct	69		BAND
+Band Squat	Goblet Squat	best	4	direct	69		BAND
+Band Squat	Barbell Back Squat	best	5	close	67	difficulty	BAND
+Band Squat	Bulgarian Split Squat	other	1	related	21		LATERALITY,BAND,PATTERN
+Band Squat	Dumbbell Step-Up	other	2	related	21		LATERALITY,BAND,PATTERN
+Band Squat	Walking Lunge	other	3	related	21		LATERALITY,BAND,PATTERN
+Band Squat	Forward Lunge	other	4	related	18		LATERALITY,LOAD-SOURCE,BAND,PATTERN
+Pike Push-Up	Arnold Press	best	1	close	28		LOAD-SOURCE
+Pike Push-Up	Overhead Press	best	2	close	28		LOAD-SOURCE
+Pike Push-Up	Dumbbell Shoulder Press	best	3	close	26		LOAD-SOURCE
+Pike Push-Up	Machine Shoulder Press	best	4	close	22		LOAD-SOURCE,GUIDED-vs-FREE
+Pike Push-Up	Smith Machine Shoulder Press	best	5	close	22		LOAD-SOURCE,GUIDED-vs-FREE
+Bird Dog	Dead Bug	best	1	close	31		LATERALITY
+Wall Push-Up	Incline Push-Up	best	1	close	39		POSITION
+Wall Push-Up	Knee Push-Up	best	2	close	39		
+Wall Push-Up	Push-Up	best	3	close	39		
+Wall Push-Up	Decline Push-Up	best	4	close	37		POSITION
+Wall Push-Up	Dumbbell Press	best	5	close	28		LOAD-SOURCE
+Step Jack	Jumping Jack	best	1	close	81		
+Step Jack	High Knees	best	2	close	39		
+Step Jack	March in Place	best	3	close	39		
+Jumping Jack	Step Jack	best	1	close	81		
+Jumping Jack	High Knees	best	2	close	39		
+Jumping Jack	March in Place	best	3	close	39		
+March in Place	High Knees	best	1	close	41		
+March in Place	Jumping Jack	best	2	close	39		
+March in Place	Step Jack	best	3	close	39		
+High Knees	March in Place	best	1	close	41		
+High Knees	Jumping Jack	best	2	close	39		
+High Knees	Step Jack	best	3	close	39		
+Cat-Cow	Supine Spinal Twist	best	1	close	31		LATERALITY
+Quadruped Thoracic Rotation	Wall Slide	best	1	close	31		LATERALITY
+Wall Slide	Quadruped Thoracic Rotation	best	1	close	31		LATERALITY
+Supine Spinal Twist	Cat-Cow	best	1	close	31		LATERALITY
+Dumbbell Floor Press	Dumbbell Press	best	1	close	79	range_of_motion	POSITION
+Dumbbell Floor Press	Incline Dumbbell Press	best	2	close	77	difficulty,range_of_motion,position	POSITION
+Dumbbell Floor Press	Bench Press	best	3	close	71	difficulty,range_of_motion	POSITION
+Dumbbell Floor Press	Decline Bench Press	best	4	close	71	difficulty,range_of_motion,position	POSITION
+Dumbbell Floor Press	Incline Bench Press	best	5	close	71	difficulty,range_of_motion,position	POSITION
+Band Lat Pulldown	Lat Pulldown	best	1	direct	73		GUIDED-vs-FREE,BAND
+Band Lat Pulldown	Close-Grip Lat Pulldown	best	2	close	73	grip	GUIDED-vs-FREE,BAND
+Band Lat Pulldown	Neutral-Grip Lat Pulldown	best	3	close	73	grip	GUIDED-vs-FREE,BAND
+Band Lat Pulldown	Wide-Grip Lat Pulldown	best	4	close	73	grip	GUIDED-vs-FREE,BAND
+Band Lat Pulldown	Single-Arm Lat Pulldown	best	5	close	67	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Band Lat Pulldown	Band Row	other	1	related	39		PATTERN
+Band Lat Pulldown	Chest-Supported Row	other	2	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Band Lat Pulldown	Machine Row	other	3	related	33		GUIDED-vs-FREE,BAND,PATTERN
+Band Lat Pulldown	Seated Cable Row	other	4	related	33		POSITION,GUIDED-vs-FREE,BAND,PATTERN
+Dumbbell Pullover	Cable Pullover	best	1	direct	69		GUIDED-vs-FREE
+Dumbbell Pullover	Floor Dumbbell Pullover	best	2	close	79	range_of_motion	POSITION
+Dumbbell Pullover	Straight-Arm Pulldown	best	3	close	27		GUIDED-vs-FREE
+Slider Leg Curl	Hamstring Walkout	best	1	close	77	difficulty,emphasis	
+Slider Leg Curl	Leg Curl	best	2	close	60	difficulty,resistance	LOAD-SOURCE,GUIDED-vs-FREE
+Slider Leg Curl	Lying Leg Curl	best	3	close	60	difficulty,resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Slider Leg Curl	Seated Leg Curl	best	4	close	60	difficulty,resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Band Leg Extension	Leg Extension	best	1	close	65	laterality	LATERALITY,GUIDED-vs-FREE,BAND
+Standing Bodyweight Calf Raise	Single-Leg Bodyweight Calf Raise	best	1	close	71	laterality,position	POSITION,LATERALITY
+Standing Bodyweight Calf Raise	Standing Dumbbell Calf Raise	best	2	close	66	resistance	LOAD-SOURCE
+Standing Bodyweight Calf Raise	Donkey Calf Raise	best	3	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Standing Bodyweight Calf Raise	Leg Press Calf Raise	best	4	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Standing Bodyweight Calf Raise	Seated Calf Raise	best	5	close	62	resistance,position	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Single-Leg Bodyweight Calf Raise	Standing Bodyweight Calf Raise	best	1	close	71	laterality,position	POSITION,LATERALITY
+Single-Leg Bodyweight Calf Raise	Single-Leg Dumbbell Calf Raise	best	2	close	64	difficulty,resistance	LOAD-SOURCE
+Single-Leg Bodyweight Calf Raise	Standing Dumbbell Calf Raise	best	3	close	60	laterality,resistance,position	POSITION,LATERALITY,LOAD-SOURCE
+Single-Leg Bodyweight Calf Raise	Donkey Calf Raise	best	4	close	56	laterality,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Single-Leg Bodyweight Calf Raise	Leg Press Calf Raise	best	5	close	56	laterality,resistance	LATERALITY,LOAD-SOURCE,GUIDED-vs-FREE
+Standing Dumbbell Calf Raise	Standing Calf Raise	best	1	direct	67		GUIDED-vs-FREE
+Standing Dumbbell Calf Raise	Single-Leg Dumbbell Calf Raise	best	2	close	69	laterality,difficulty,position	POSITION,LATERALITY
+Standing Dumbbell Calf Raise	Donkey Calf Raise	best	3	close	67	position	POSITION,GUIDED-vs-FREE
+Standing Dumbbell Calf Raise	Leg Press Calf Raise	best	4	close	67	position	POSITION,GUIDED-vs-FREE
+Standing Dumbbell Calf Raise	Seated Calf Raise	best	5	close	67	position	POSITION,GUIDED-vs-FREE
+Single-Leg Dumbbell Calf Raise	Standing Dumbbell Calf Raise	best	1	close	69	laterality,difficulty,position	POSITION,LATERALITY
+Single-Leg Dumbbell Calf Raise	Single-Leg Bodyweight Calf Raise	best	2	close	64	difficulty,resistance	LOAD-SOURCE
+Single-Leg Dumbbell Calf Raise	Donkey Calf Raise	best	3	close	59	laterality,difficulty	LATERALITY,GUIDED-vs-FREE
+Single-Leg Dumbbell Calf Raise	Leg Press Calf Raise	best	4	close	59	laterality,difficulty	LATERALITY,GUIDED-vs-FREE
+Single-Leg Dumbbell Calf Raise	Seated Calf Raise	best	5	close	59	laterality,difficulty,position	POSITION,LATERALITY,GUIDED-vs-FREE
+Brisk Walk	Incline Treadmill Walk	best	1	close	27		POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Dumbbell Bent-Over Row	Chest-Supported Dumbbell Row	best	1	close	77	difficulty,position	
+Dumbbell Bent-Over Row	Barbell Row	best	2	close	73	position	
+Dumbbell Bent-Over Row	Dumbbell Row	best	3	close	73	laterality,position	LATERALITY
+Dumbbell Bent-Over Row	T-Bar Row	best	4	close	73	position	
+Dumbbell Bent-Over Row	Pendlay Row	best	5	close	71	difficulty,position	
+Dumbbell Bent-Over Row	Chin-Up	other	1	related	28		LOAD-SOURCE,PATTERN
+Dumbbell Bent-Over Row	Negative Chin-Up	other	2	related	28		LOAD-SOURCE,PATTERN
+Dumbbell Bent-Over Row	Assisted Pull-Up	other	3	related	27		GUIDED-vs-FREE,PATTERN
+Dumbbell Bent-Over Row	Band Lat Pulldown	other	4	related	27		BAND,PATTERN
+Floor Dumbbell Pullover	Dumbbell Pullover	best	1	close	79	range_of_motion	POSITION
+Floor Dumbbell Pullover	Cable Pullover	best	2	close	69	range_of_motion	POSITION,GUIDED-vs-FREE
+Floor Dumbbell Pullover	Straight-Arm Pulldown	best	3	close	27		POSITION,GUIDED-vs-FREE
+Dumbbell Hip Thrust	Machine Hip Thrust	best	1	direct	69		GUIDED-vs-FREE
+Dumbbell Hip Thrust	Hip Thrust	best	2	close	69	difficulty	
+Dumbbell Hip Thrust	Glute Bridge	best	3	close	68	resistance	LOAD-SOURCE
+Dumbbell Hip Thrust	Smith Machine Hip Thrust	best	4	close	67	difficulty	GUIDED-vs-FREE
+Dumbbell Hip Thrust	Single-Leg Glute Bridge	best	5	close	62	laterality,resistance	LATERALITY,LOAD-SOURCE
+Hamstring Walkout	Slider Leg Curl	best	1	close	77	difficulty,emphasis	
+Hamstring Walkout	Leg Curl	best	2	close	62	resistance,emphasis	LOAD-SOURCE,GUIDED-vs-FREE
+Hamstring Walkout	Lying Leg Curl	best	3	close	62	resistance,position,emphasis	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Hamstring Walkout	Seated Leg Curl	best	4	close	62	resistance,position,emphasis	POSITION,LOAD-SOURCE,GUIDED-vs-FREE
+Band-Assisted Chin-Up	Assisted Pull-Up	best	1	close	68	leverage	GUIDED-vs-FREE,BAND
+Band-Assisted Chin-Up	Negative Chin-Up	best	2	close	67	difficulty,resistance,emphasis	LOAD-SOURCE,BAND
+Band-Assisted Chin-Up	Chin-Up	best	3	close	62	difficulty,resistance,leverage	LOAD-SOURCE,BAND
+Band-Assisted Chin-Up	Band Lat Pulldown	best	4	close	34		
+Band-Assisted Chin-Up	Close-Grip Lat Pulldown	best	5	close	28		GUIDED-vs-FREE,BAND
+Band-Assisted Chin-Up	Band Row	other	1	related	34		PATTERN
+Band-Assisted Chin-Up	Inverted Row	other	2	related	29		LOAD-SOURCE,BAND,PATTERN
+Band-Assisted Chin-Up	Chest-Supported Row	other	3	related	28		GUIDED-vs-FREE,BAND,PATTERN
+Band-Assisted Chin-Up	Machine Row	other	4	related	28		GUIDED-vs-FREE,BAND,PATTERN
+Negative Chin-Up	Chin-Up	best	1	close	74	leverage,emphasis	
+Negative Chin-Up	Pull-Up	best	2	close	72	difficulty,leverage,emphasis	
+Negative Chin-Up	Band-Assisted Chin-Up	best	3	close	67	difficulty,resistance,emphasis	LOAD-SOURCE,BAND
+Negative Chin-Up	Assisted Pull-Up	best	4	close	62	difficulty,resistance,leverage,emphasis	LOAD-SOURCE,GUIDED-vs-FREE
+Negative Chin-Up	Band Lat Pulldown	best	5	close	22		LOAD-SOURCE,BAND
+Negative Chin-Up	Inverted Row	other	1	related	37		PATTERN
+Negative Chin-Up	Barbell Row	other	2	related	28		LOAD-SOURCE,PATTERN
+Negative Chin-Up	Dumbbell Bent-Over Row	other	3	related	28		LOAD-SOURCE,PATTERN
+Negative Chin-Up	T-Bar Row	other	4	related	28		LOAD-SOURCE,PATTERN
+Close-Grip Push-Up	Close-Grip Bench Press	best	1	close	28		LOAD-SOURCE
+(no suggestion)	90/90 Hip Rotation; Box Jump; Cable Kickback; Diaphragmatic Breathing; Farmer Carry; Front Raise; Hip Adduction; Kneeling Hip Flexor Stretch; Mountain Climber; Pike Lean; Standing Ankle Rock; Superman; Supine Hamstring Stretch; Treadmill Run; Upright Row; Wall Sit						
