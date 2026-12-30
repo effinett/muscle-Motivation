@@ -24,7 +24,7 @@ Code fixes go to the PR that owns them, never here.
 | Database, PostgreSQL 16 | 474 pass, 0 fail: `workout_session` 106, `p6_3` 137, length plans 31, Routine access 94, `p6_1` 61, `p6_2` 45 |
 | Page navigation, Chromium | 66 of 66. The same 66 pass on merge 2, without #251 |
 | Browsing, Chromium | 29 of 29 |
-| Start flows, Chromium | 26 of 26, including offline, two tabs and an interrupted Start |
+| Start flows, Chromium | 26 of 26, including offline and an interrupted Start |
 | Tests kept | Every test in `main`, #243, #246 and #251 is here, except 13 that #246 replaced with its own and 12 that `main` had already replaced (#241) |
 | Not run on this commit | WebKit, PostgreSQL 17, a real iPhone |
 
