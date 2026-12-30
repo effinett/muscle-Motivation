@@ -9,12 +9,13 @@ Checked 2026-12-30: `main` is `a42172d`, already in this branch. Production's mi
 
 | Step | What | Before it |
 |---|---|---|
-| 1 | Merge **#243** (automatic closure) | Merge `main` into it (conflicts in two files since #241), then its second review and a green `verify` |
+| 1 | Merge **#243** (automatic closure) | Merge `main` into it (three small conflicts; a tested resolution is in a comment on #243), then its second review and a green `verify` |
 | 2 | Apply `workout_session_inactivity.sql` | #243 live. Its test passes on PostgreSQL 17 |
 | 3 | Apply `training_2_gym_length_versions.sql` | Nothing. The app live today ignores it |
-| 4 | Merge **#246** | Merge `main` into it using the resolution below, a green `verify`, and the [iPhone retest](iphone-qa.md#round-2-short-retest) |
+| 4 | Merge **#246** | Merge `main` into it using the resolution below, a green `verify`, the [iPhone retest](iphone-qa.md#round-2-short-retest) and the [independent verification](independent-verification.md) |
 | 5 | Apply `training_2_length_plans_live.sql` | #246 live, then part B of the iPhone checklist |
 | 6 | Close **#181** | Steps 3 to 5 checked live. Until then it stays open |
+| Later, optional | Merge **#251** (browsing during a workout) | #243 and #246 in `main`, its base changed to `main`, and its own iPhone check. No database change |
 | Later | `training_2_length_plans_drafts.sql` | When those Programs are released |
 | Later | `training_2_home_both_sides_plans.sql`, `p6_1`, then `p6_3` | Home/Gym activation only. The home plans before publishing the home workouts |
 
@@ -47,10 +48,10 @@ moment can create two workouts, and changing the length after a cut-off Start op
 | Combination | Unit tests | Page checks |
 |---|---|---|
 | #243 + #246 | 4,499 pass, 0 fail, 14 skipped | 66 of 66 in Chromium and in WebKit |
-| #243 + #246 + `claude/active-workout-browsing` | 4,505 pass, 0 fail, 14 skipped | 66 of 66 and 25 of 25 in Chromium and in WebKit |
+| #243 + #246 + #251, with point 11 done | 4,506 pass, 0 fail, 14 skipped | 66 of 66 and 29 of 29 in Chromium. WebKit passed 66 and 25 before #251's last change and point 11, and was not rerun |
 
-The database files have not changed since their own tests on PostgreSQL 16 and 17: `workout_session` (106), `p6_3` (137), the length plans (31)
-and Routine access (94). Point 11 was not part of these merges. The older copy on `test/integration-243-246` is out of date.
+On all three together, PostgreSQL 16 passes `workout_session` (106), `p6_3` (137), the length plans (31), Routine access (94), `p6_1` (61) and `p6_2` (45).
+The files have not changed since they also passed on PostgreSQL 17. The older copy on `test/integration-243-246` is out of date.
 
 No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
 
