@@ -9,35 +9,54 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const AC = require('./app-config.js');
 
-const REF = 'qaqaqaqaqaqaqaqaqaqa', HOST = 'muscle-motivation-qa.vercel.app';
+const REF = 'qaqaqaqaqaqaqaqaqaqa', HOST = 'muscle-motivation-qa.pages.dev';
 const overlay = (o) => JSON.stringify(Object.assign({ environment: 'qa', supabaseUrl: 'https://' + REF + '.supabase.co', supabaseAnonKey: 'sb_publishable_example',
   analyticsEndpoint: null, paymentsEnabled: false, aiEnabled: false, banner: 'QA PREVIEW · synthetic data only', hosts: [HOST] }, o));
-const git = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter((f) => /^(api|scripts)\/|^[^/]+\.(html|js|json)$|^\.vercelignore$/.test(f) && !/\.test\.js$/.test(f));
+const git = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter((f) => /^(api|scripts|icons)\/|^[^/]+\.(html|js|json|css|png|ico|webmanifest)$/.test(f) && !/\.test\.js$/.test(f));
 function site(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-build-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   git.filter((f) => fs.existsSync(f)).forEach((f) => { fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true }); fs.copyFileSync(f, path.join(dir, f)); });
   execFileSync(process.execPath, [path.join(dir, 'scripts/qa-branch.js'), HOST, REF]);
+  execFileSync('git', ['init', '-q'], { cwd: dir }); execFileSync('git', ['add', '-A'], { cwd: dir });
   return dir;
 }
-const build = (dir, env) => { try { execFileSync(process.execPath, [path.join(dir, 'scripts/qa-build.js')], { env, stdio: 'pipe' }); return fs.existsSync(path.join(dir, 'app-config.qa.js')) ? 'qa' : 'not connected'; }
-  catch (e) { return 'failed'; } };
+let n = 0;
+const build = (dir, env) => { const out = path.join(dir, '.git', 'out' + (++n));
+  try { execFileSync(process.execPath, [path.join(dir, 'scripts/qa-build.js'), out], { env: { PATH: process.env.PATH, ...env }, stdio: 'pipe' }); return out; }
+  catch (e) { assert.ok(!fs.existsSync(out), 'a refused build writes nothing'); return 'failed'; } };
 
-test('QA site: builds only with a complete, credential-free QA setup', { skip: AC.QA_HOSTS.length > 0 && 'this is the qa branch' }, (t) => {
+test('QA site: builds only with a complete, credential-free QA setup', { skip: AC.QA_HOSTS.length > 0 && 'this is the qa branch' }, async (t) => {
   const dir = site(t), good = { MM_ENVIRONMENT: 'qa', MM_QA_OVERLAY: overlay() };
-  assert.equal(build(dir, {}), 'not connected');
+  assert.equal(build(dir, {}), 'failed');
+  assert.equal(build(dir, { MM_ENVIRONMENT: 'qa' }), 'failed', 'no overlay');
   assert.equal(build(dir, { MM_QA_OVERLAY: overlay() }), 'failed', 'identity missing');
   for (const k of ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL', 'STRIPE_SECRET_KEY', 'ANTHROPIC_API_KEY', 'USDA_API_KEY']) {
     assert.equal(build(dir, { ...good, [k]: 'x' }), 'failed', k);
   }
   assert.equal(build(dir, { ...good, MM_QA_OVERLAY: overlay({ supabaseUrl: AC.PRODUCTION.supabaseUrl }) }), 'failed', 'production database');
   assert.equal(build(dir, { ...good, MM_QA_OVERLAY: overlay({ hosts: ['www.musclemotivation.fit'] }) }), 'failed', 'production host');
-  assert.equal(build(dir, { ...good, MM_QA_OVERLAY: overlay({ hosts: ['other.vercel.app'] }) }), 'failed', 'unreviewed host');
-  assert.equal(build(dir, good), 'qa');
-  const v = JSON.parse(fs.readFileSync(path.join(dir, 'vercel.json'))), now = JSON.parse(fs.readFileSync('vercel.json'));
-  assert.deepEqual(v.headers.filter((h) => !h.has), now.headers, 'headers everywhere else are unchanged');
-  assert.ok(!JSON.stringify(v.headers.filter((h) => h.has)).includes(AC.PRODUCTION_REF));
-  assert.deepEqual(fs.readFileSync(path.join(dir, 'calculator.html')), fs.readFileSync('calculator.html'));
+  assert.equal(build(dir, { ...good, MM_QA_OVERLAY: overlay({ hosts: ['other.pages.dev'] }) }), 'failed', 'unreviewed host');
+  const out = build(dir, good), has = (f) => fs.existsSync(path.join(out, f));
+  assert.ok(has('workout.html') && has('app-config.qa.js') && has('_worker.js'));
+  assert.ok(!['api', 'docs', 'scripts', 'supabase', 'checkout.html', 'package.json', 'app-config.test.js'].some(has));
+  assert.deepEqual(fs.readFileSync(path.join(out, 'calculator.html')), fs.readFileSync('calculator.html'));
+
+  // The worker, over a stand-in that behaves as Cloudflare Pages does with .html addresses.
+  fs.copyFileSync(path.join(out, '_worker.js'), path.join(out, 'w.mjs'));
+  const w = (await import(path.join(out, 'w.mjs'))).default, asked = [];
+  const env = { ASSETS: { fetch: async (r) => { const p = new URL(r.url).pathname; asked.push(p); return /\.html$/.test(p) ? new Response(null, { status: 308 }) : new Response('file ' + p); } } };
+  const get = (p, o) => w.fetch(new Request('https://' + HOST + p, o), env);
+  const page = await get('/workout.html?program=muscle_gain');
+  assert.deepEqual([page.status, await page.text()], [200, 'file /workout']);
+  const csp = page.headers.get('content-security-policy');
+  assert.ok(csp.includes(REF) && !csp.includes(AC.PRODUCTION_REF) && !/stripe/.test(csp) && /frame-ancestors 'none'/.test(csp));
+  assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(await (await get('/')).text(), 'file /');
+  assert.match((await get('/manifest.webmanifest')).headers.get('content-type'), /^application\/manifest\+json/);
+  const before = asked.length;
+  assert.deepEqual([(await get('/api/checkout', { method: 'POST' })).status, (await get('/checkout.html')).status, (await get('/_worker.js')).status, (await get('/nothing')).status], [503, 404, 404, 404]);
+  assert.equal(asked.length, before, 'none of those reached a file');
 });
 
 test('QA database: only synthetic people, and it refuses a database in use', () => {

@@ -209,8 +209,8 @@ function checkRepository(repo) {
   });
   out.push({ id: 'repo.pages_use_boundary', ok: unguarded.length === 0,
     detail: 'every page that loads supabase.js must load app-config.js first: ' + unguarded.join(', ') });
-  out.push({ id: 'repo.qa_hosts_reviewed', ok: AC.QA_HOSTS.every((h) => AC.PRODUCTION_HOSTS.indexOf(h) === -1 && /\.vercel\.app$/.test(h)),
-    detail: 'QA_HOSTS may list only reviewed *.vercel.app hosts, never a production host' });
+  out.push({ id: 'repo.qa_hosts_reviewed', ok: AC.QA_HOSTS.every((h) => AC.PRODUCTION_HOSTS.indexOf(h) === -1 && /\.(vercel\.app|pages\.dev)$/.test(h)),
+    detail: 'QA_HOSTS may list only reviewed *.vercel.app or *.pages.dev hosts, never a production host' });
   return out;
 }
 
