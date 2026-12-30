@@ -14,7 +14,7 @@
  *   timerStart(active, now)     → the start time that makes the page's timer show training time without idle gaps.
  *   onReturn(document, fn)      → runs fn each time the page is shown again.
  *   sameSession(active, want)   → is the open workout the one being started? Then it is simply resumed.
- *   isNetworkError(error)       → the request never got an answer (retry later), not a refusal.
+ *   isRetryable(error)          → no answer, or a temporary failure (send it again), not a refusal.
  *
  * Pure apart from the injected client. Browser: WorkoutSession. Node: module.exports.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -45,7 +45,13 @@
     return STATUSES.indexOf(s) >= 0 ? s : 'failed';
   }
 
-  function isNetworkError(error) { return !!error && !error.code; }
+  // No answer, the database or connection was unavailable, or the sign-in needs refreshing: the same write can
+  // still succeed. Anything else is a refusal, and repeating it would block Finish forever.
+  function isRetryable(error) {
+    if (!error) return false;
+    var code = error.code == null ? '' : String(error.code);
+    return code === '' || /^PGRST(00[0-3]|30[0-3])$/.test(code) || /^(08|53|57P|40001|40P01)/.test(code);
+  }
 
   function timerStart(active, now) {
     if (!active) return null;
@@ -75,7 +81,7 @@
     return (parked[0].name || 'Your workout') + ' saved as incomplete. Resume it any time in Train.';
   }
 
-  var api = { ENABLED: ENABLED, settle: settle, act: act, isNetworkError: isNetworkError, timerStart: timerStart,
+  var api = { ENABLED: ENABLED, settle: settle, act: act, isRetryable: isRetryable, timerStart: timerStart,
     onReturn: onReturn, sameSession: sameSession, setsText: setsText, parkedToast: parkedToast };
   root.WorkoutSession = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

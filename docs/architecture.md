@@ -1007,8 +1007,8 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - **Client:** Home, Train and every Start call `settle` first. `null` (RPC absent, offline, error) keeps the earlier
   behavior. Save and Discard carry the activity time that was shown; if it moved, nothing is written (`changed`).
   Nothing is deleted automatically. A legacy workout (no activity time) is always asked about, never parked by itself.
-- **Unsent sets:** `writeSet` in `workout.html` keeps a set that got no answer in page memory, resends it on reconnect
-  and on return, and blocks Save and Finish until it is sent. It does not survive closing the page (§10.19 owns that).
+- **Unsent sets:** `writeSet` in `workout.html` queues every set edit in page memory, sends one at a time, resends on reconnect
+  and on return, and blocks Save, Finish and leaving until all are answered. It does not survive closing the page (§10.19 owns that).
 - Any new reader of open workouts must exclude `parked_at`. Tests: `workout-session.test.js`, `rep-range-flow.test.js`
   (`auto-close:`), `benchmarks/test-workout-session.sh` (real PostgreSQL).
 

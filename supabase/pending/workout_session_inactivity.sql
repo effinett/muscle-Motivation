@@ -13,7 +13,7 @@
 --      The first two default to now() / 0 for NEW rows only. CHECK: a parked workout is never completed.
 --   2. Trigger workout_session_tick on workout_sets and workout_exercises. Meaningful = a set added, removed or
 --      ticked, its reps or weight changed, an exercise added, removed or swapped. Renumbering, notes and
---      renames do not count. It writes at most every 15 seconds, and never on a finished or parked workout:
+--      renames do not count. It writes once per transaction, and never on a finished or parked workout:
 --      a late sync from another device keeps its sets without reopening the workout.
 --   3. Trigger workout_session_finish on workouts. When a workout becomes completed it clears parked_at and sets
 --      duration_minutes from active_seconds, so a workout left open for two days is not saved as 48 hours.
@@ -91,7 +91,7 @@ BEGIN
              ELSE w.active_seconds END,
            last_activity_at = now()
      WHERE w.id = wid AND NOT w.completed AND w.parked_at IS NULL
-       AND (w.last_activity_at IS NULL OR w.last_activity_at < now() - interval '15 seconds');
+       AND (w.last_activity_at IS NULL OR w.last_activity_at < now());
     RETURN NULL;
   END
   $f$;

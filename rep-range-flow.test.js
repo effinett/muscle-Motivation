@@ -1891,6 +1891,43 @@ test('auto-close: offline, sets wait on the page; Save and Finish refuse until t
   const n = db.calls.length; await W.flushUnsentSets(); assert.equal(db.calls.length, n, 'nothing left to send');
 });
 
+test('auto-close: a workout finished elsewhere never costs this page its unsent sets', async () => {
+  for (const door of ['saveSessionIncomplete', 'resumeSession', 'recheckSession']) {
+    const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 5);
+    const W = sessionPage(db); await W.checkActiveWorkout();
+    const s = W.exercises[0].sets[1];
+    db.fail('workout_sets', 'update', { code: '', message: 'Failed to fetch' });
+    await W.updateSet(s.id, 0, 1, 'reps', '10');
+    w.completed = true; vm.runInContext('sessionCheckedAt = 0;', W);
+    db.fail('workout_sets', 'update', { code: '', message: 'Failed to fetch' });
+    W.location.href = 'here';
+    await W[door]();
+    assert.equal(W.location.href, 'here', door + ' stays while a set is unsent');
+    await W.leaveSession();
+    assert.equal(db.tables.workout_sets.find((x) => x.id === s.id).reps, 10, door);
+    assert.equal(W.location.href, 'workout.html');
+  }
+});
+
+test('auto-close: an expired sign-in keeps the set queued; edits are sent in order', async () => {
+  const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  const s = W.exercises[0].sets[1];
+  db.fail('workout_sets', 'update', { code: 'PGRST301', message: 'JWT expired' });
+  assert.equal(await W.writeSet(s.id, { reps: 8 }), false);
+  await Promise.all([W.writeSet(s.id, { reps: 9 }), W.writeSet(s.id, { reps: 10 }), W.writeSet(s.id, { reps: 11, completed: true })]);
+  const row = db.tables.workout_sets.find((x) => x.id === s.id);
+  assert.deepEqual([row.reps, row.completed], [11, true]);
+});
+
+test('discard: a workout finished on another device is not deleted by an old page', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  w.completed = true; await W.discardWorkout();
+  assert.equal(db.tables.workouts.length, 1);
+  assert.match(read('app.html'), /delete\(\)\.eq\('id', inProgressId\)\.eq\('completed', false\)/);
+});
+
 test('auto-close: a refused write is not queued forever, so Finish is never blocked by it', async () => {
   const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0);
   const W = sessionPage(db); await W.checkActiveWorkout();

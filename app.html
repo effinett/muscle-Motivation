@@ -916,7 +916,7 @@
   async function discardSession() {
     if (!inProgressId) return;
     if (!confirm('Discard this unfinished session? This cannot be undone.')) return;
-    var res = await supabaseClient.from('workouts').delete().eq('id', inProgressId);
+    var res = await supabaseClient.from('workouts').delete().eq('id', inProgressId).eq('completed', false);
     if (res.error) { showToast('Error discarding — try again.'); return; }
     inProgressId = null;
     showToast('Session discarded.');

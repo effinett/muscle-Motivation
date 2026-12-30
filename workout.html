@@ -2262,7 +2262,9 @@
     askAboutSession(next);
     return true;
   }
-  function leaveSession() {
+  // Never leaves while a set is unsent, unless its workout was discarded.
+  async function leaveSession() {
+    if (!(await flushUnsentSets())) { showToast(SESSION_FAIL); return; }
     var next = sessionAsk && sessionAsk.next;
     if (timerInterval) clearInterval(timerInterval);
     stopRest();
@@ -2292,8 +2294,8 @@
         await checkActiveWorkout();
         return;
       }
-      if (action === 'discard') unsentSets = {};
-      leaveSession();     // saved, discarded, finished elsewhere or already gone: this page is out of date
+      if (s === 'discarded') unsentSets = {};
+      await leaveSession();     // saved, discarded, finished elsewhere or already gone: this page is out of date
     } finally { endAction('session'); }
   }
   function saveSessionIncomplete() { return endSession('save'); }
@@ -2304,7 +2306,7 @@
     if (!a || !a.offer) return;
     // Restarts the idle clock. Offline it can wait: the next set does the same.
     var s = await WorkoutSession.act(supabaseClient, 'resume', a.id);
-    if (s === 'finished' || s === 'not_found') { showToast('This workout was already closed on another device.'); leaveSession(); }
+    if (s === 'finished' || s === 'not_found') { showToast('This workout was already closed on another device.'); await leaveSession(); }
   }
   function openSessionDiscard() {
     sessionDiscard = true;
@@ -2333,43 +2335,47 @@
     if (st.active && st.active.id === currentWorkout.id) { if (st.active.offer) askAboutSession(null); return; }
     showToast(WorkoutSession.parkedToast(st.parked) || 'This workout was updated on another device.');
     sessionAsk = null;
-    leaveSession();
+    await leaveSession();
   }
 
   // ── Sets the server has not confirmed ──────────────────────────────
-  // A set entered with no connection used to be dropped silently. It now waits in memory and is sent again
-  // on reconnect, on return, and before Save or Finish. It does not survive closing the page: that needs the
-  // offline workout store (roadmap §10.19).
+  // Every set edit is queued in page memory before it is sent and leaves the queue only once the server
+  // answers. One sender runs at a time, so an older value can never overwrite a newer one. Unanswered edits are
+  // sent again on reconnect, on return, and before Save, Finish or leaving. They do not survive closing the
+  // page: that needs the offline workout store (roadmap §10.19).
   var unsentSets = {};
-  var flushing = null;
-  async function writeSet(setId, update) {
-    var body = Object.assign({}, unsentSets[setId], update);
-    var res;
-    try { res = await supabaseClient.from('workout_sets').update(body).eq('id', setId); }
-    catch (e) { res = { error: { message: String(e && e.message || e), code: '' } }; }
-    var error = res && res.error;
-    if (error && (typeof WorkoutSession === 'undefined' || WorkoutSession.isNetworkError(error))) {
-      if (!Object.keys(unsentSets).length) showToast('You’re offline. Keep this page open and your sets will save when you reconnect.');
-      unsentSets[setId] = Object.assign({}, unsentSets[setId], update);
-      return false;
-    }
-    // Drop only what was sent; a newer edit made meanwhile stays queued.
-    var left = unsentSets[setId];
-    if (left) {
-      Object.keys(body).forEach(function (k) { if (left[k] === body[k]) delete left[k]; });
-      if (!Object.keys(left).length) delete unsentSets[setId];
-    }
-    return true;
+  var setSender = Promise.resolve(true);
+  var unsentTold = false;
+  function writeSet(setId, update) {
+    unsentSets[setId] = Object.assign({}, unsentSets[setId], update);
+    return flushUnsentSets();
   }
   function flushUnsentSets() {
-    if (!flushing) {
-      flushing = (async function () {
-        var ids = Object.keys(unsentSets);
-        for (var i = 0; i < ids.length; i++) if (!(await writeSet(ids[i], {}))) return false;
-        return true;
-      })().finally(function () { flushing = null; });
+    setSender = setSender.then(sendUnsentSets, sendUnsentSets);
+    return setSender;
+  }
+  async function sendUnsentSets() {
+    for (var id; (id = Object.keys(unsentSets)[0]);) {
+      var body = Object.assign({}, unsentSets[id]);
+      var res;
+      try { res = await supabaseClient.from('workout_sets').update(body).eq('id', id); }
+      catch (e) { res = { error: { message: String(e && e.message || e), code: '' } }; }
+      var error = res && res.error;
+      if (error && (typeof WorkoutSession === 'undefined' || WorkoutSession.isRetryable(error))) {
+        if (!unsentTold) showToast('A set hasn’t saved yet. Keep this page open and we’ll keep trying.');
+        unsentTold = true;
+        return false;
+      }
+      if (error) showToast('Error saving a set. Check it and enter it again.');
+      // Drop only what was answered; an edit made meanwhile stays queued.
+      var left = unsentSets[id];
+      if (left) {
+        Object.keys(body).forEach(function (k) { if (left[k] === body[k]) delete left[k]; });
+        if (!Object.keys(left).length) delete unsentSets[id];
+      }
     }
-    return flushing;
+    unsentTold = false;
+    return true;
   }
 
   async function loadExercisesForWorkout(workoutId) {
@@ -4839,7 +4845,7 @@
 
   async function discardWorkout() {
     if (sessionDiscard) return endSession('discard');
-    var { error } = await supabaseClient.from('workouts').delete().eq('id', currentWorkout.id);
+    var { error } = await supabaseClient.from('workouts').delete().eq('id', currentWorkout.id).eq('completed', false);
     if (error) { showToast('Error discarding — try again.'); return; }
     if (timerInterval) clearInterval(timerInterval);
     stopRest();

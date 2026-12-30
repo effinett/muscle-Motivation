@@ -141,6 +141,13 @@ has "D3 a chosen Discard" "$(call $A discard $(id 8) "$(seen 8)")" '"discarded"'
 expect "D3 removes the workout and its rows" "$($P -c "select (select count(*) from public.workouts where id='$(id 8)')::text||(select count(*) from public.workout_exercises where workout_id='$(id 8)')||(select count(*) from public.workout_sets where workout_exercise_id='$(id 8)')")" 000
 has "D4 again: gone" "$(call $A discard $(id 8) now\(\))" '"not_found"'
 
+start 14 $A 2 1; OLD=$(w 14 last_activity_at); as $A "update public.workout_sets set reps = 4 where workout_exercise_id = '$(id 14)' and set_number = 2" >/dev/null
+has "D5 a set logged seconds ago is enough to refuse a stale Discard" "$(call $A discard $(id 14) "'$OLD'")" '"changed"'
+call $A save $(id 14) "$(seen 14)" >/dev/null
+SETS_ALL=$($P -c "select count(*) from public.workout_sets"); $P -c "update public.workouts set last_activity_at = last_activity_at - interval '90 days' where not completed" >/dev/null
+call $A settle >/dev/null; call $B settle >/dev/null
+expect "D6 settling after 90 days deletes no workout set" "$($P -c "select count(*) from public.workout_sets")" "$SETS_ALL"
+
 # ── Owners and roles ──
 start 9 $B 2 1; idle 9 "20 hours"
 call $A settle >/dev/null; expect "A1 A's settle never touches B's workout" "$(w 9 'parked_at is null')" t

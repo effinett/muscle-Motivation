@@ -255,6 +255,20 @@ expect "S11 a stale key for a finished workout → existing + completed (the cli
 OUT=$(as authenticated $A "$(call "$(payload $K3)")")
 expect "S11 a fresh key after finishing → created" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "created"'
 
+# ── A workout parked as incomplete (auto-close, 2026-12-29) never blocks a Start, and is never replaced ──
+K7=0a000000-0000-4000-8000-000000000007; K8=0a000000-0000-4000-8000-000000000008
+$P -c "update public.workouts set completed = true where user_id = '$A' and not completed" >/dev/null
+OUT=$(as_commit authenticated $A "$(call "$(payload $K7)")"); WID7=$(echo "$OUT" | sed -n 's/.*"workout_id": "\([^"]*\)".*/\1/p')
+expect "S11b a retry of an open Start says parked: false" "$(as authenticated $A "$(call "$(payload $K7)")" | grep -o '"parked": [a-z]*')" '"parked": false'
+P7=$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by s.id)) from public.workout_sets s join public.workout_exercises e on e.id = s.workout_exercise_id where e.workout_id = '$WID7'")
+as_commit authenticated $A "select public.workout_session('save', '$WID7', (select last_activity_at from public.workouts where id = '$WID7'))" >/dev/null
+OUT=$(as authenticated $A "$(call "$(payload $K7)")"); expect "S11b its key now answers existing, parked, not completed" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"\|"parked": [a-z]*\|"completed": [a-z]*' | sort | tr '\n' '|')" '"completed": false|"parked": true|"status": "existing"|'
+r=$(as authenticated $A "insert into public.workouts (user_id, name) values ('$A', 'Old client') returning name"); expect "S11b an old client can start beside it" "$r" "Old client"
+OUT=$(as_commit authenticated $A "$(call "$(payload $K8)")"); expect "S11b a new Start is created beside it" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "created"'
+expect "S11b the parked workout and its sets are untouched" "$($P -c "select (parked_at is not null)||':'||completed from public.workouts where id = '$WID7'")|$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by s.id)) from public.workout_sets s join public.workout_exercises e on e.id = s.workout_exercise_id where e.workout_id = '$WID7'")" "true:false|$P7"
+OUT=$(as authenticated $A "select public.workout_session('resume', '$WID7')"); expect "S11b and cannot reopen while the new one is open" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "active_exists"'
+$P -c "update public.workouts set completed = true where start_key in ('$K7', '$K8')" >/dev/null
+
 # ── start_key is server evidence: never set or changed outside start_workout, by any role ──
 r=$(as authenticated $A "insert into public.workouts (user_id, start_key) values ('$A', '0b000000-0000-4000-8000-000000000001')"); echo "$r" | grep -q "set only by public.start_workout" && pass "S12 a direct insert cannot claim a start_key" || fail "S12 direct: $r"
 r=$(as service_role $A "insert into public.workouts (user_id, start_key) values ('$A', '0b000000-0000-4000-8000-000000000001')"); echo "$r" | grep -q "set only by public.start_workout" && pass "S12 neither can the service role" || fail "S12 service: $r"
