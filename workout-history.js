@@ -199,7 +199,7 @@ async function loadIncomplete(targetId) {
   var el = document.getElementById(targetId);
   if (!el) return;
   var res = await supabaseClient.from('workouts')
-    .select('id, name, date, duration_minutes, workout_exercises(id, exercise_name, order_index, workout_sets(id, set_number, weight_lbs, reps, completed))')
+    .select('id, name, date, duration_minutes, session_rev, workout_exercises(id, exercise_name, order_index, workout_sets(id, set_number, weight_lbs, reps, completed))')
     .eq('user_id', currentUser.id).eq('completed', false).not('parked_at', 'is', null)
     .order('created_at', { ascending: false });
   var rows = (res && !res.error && res.data) || [];
@@ -229,17 +229,17 @@ function incompleteMarkup(rows) {
       '<div class="history-exlist">' + (list || '<div class="history-sub">No sets logged.</div>') + '</div>' +
       '<div class="history-delete">' +
         '<a class="btn-edit-history" style="text-decoration:none;" onclick="event.stopPropagation()" href="workout.html?resume=' + encodeURIComponent(w.id) + '">Resume</a>' +
-        '<button class="btn-del-history" onclick="event.stopPropagation();discardIncomplete(\'' + esc(w.id) + '\')">Discard</button>' +
+        '<button class="btn-del-history" onclick="event.stopPropagation();discardIncomplete(\'' + esc(w.id) + '\',' + Number(w.session_rev) + ')">Discard</button>' +
       '</div></div>';
   }).join('');
 }
 
-async function discardIncomplete(id) {
+async function discardIncomplete(id, rev) {
   if (!confirm('Discard this incomplete workout and its sets? This cannot be undone.')) return;
-  // Only while it is still incomplete: another device may have finished it.
-  var { error } = await supabaseClient.from('workouts').delete().eq('id', id).eq('completed', false).not('parked_at', 'is', null);
-  if (error) { showToast('Error discarding — try again.'); return; }
-  showToast('Workout discarded.');
+  // Only the workout exactly as listed: resumed, finished or given a late set since, it is kept.
+  var s = await WorkoutSession.act(supabaseClient, 'discard', id, rev);
+  if (s === 'failed') { showToast('Error discarding — try again.'); return; }
+  showToast(s === 'discarded' ? 'Workout discarded.' : 'This workout changed on another device, so it was not discarded.');
   await loadIncomplete('incompleteList');
 }
 

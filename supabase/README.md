@@ -31,8 +31,8 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
 - `pending/workout_session_inactivity.sql` (+ `_recovery.sql`) — **draft, not applied** (workout auto-close, roadmap
-  §10.20). Adds nullable `workouts.last_activity_at`, `active_seconds` and `parked_at` (existing rows stay NULL), activity
-  triggers on `workout_sets` and `workout_exercises`, a finish trigger on `workouts`, and `public.workout_session`
+  §10.20). Adds nullable `workouts.last_activity_at`, `active_seconds` and `parked_at` (existing rows stay NULL) and
+  `session_rev` (0), activity triggers on `workout_sets` and `workout_exercises`, finish and delete guards on `workouts`, and `public.workout_session`
   (SECURITY INVOKER, `authenticated` only). Apply it **before** p6_3, which now reads `parked_at`. The app works before and
   after it. Recovery refuses while a workout is parked or p6_3 is present. Tested on disposable PostgreSQL 16 by
   `benchmarks/test-workout-session.sh`; production runs 17, so rerun on 17 before approval. Owner approval only.

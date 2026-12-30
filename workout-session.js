@@ -6,9 +6,13 @@
  * Discard; 12 idle hours → the workout is parked (kept as incomplete, resumable). A parked workout keeps
  * completed = false, so nothing that gives credit ever reads it.
  *
- *   settle(client)              → { active, parked } or null. null = the RPC is not deployed, the device is
- *                                 offline or the call failed: the page then behaves exactly as before.
- *   act(client, action, id, seen) → status: 'resumed' | 'saved' | 'discarded' | 'changed' | 'finished' |
+ *   settle(client)              → { state: 'ok', active, parked } · { state: 'absent' } the RPC is not deployed ·
+ *                                 { state: 'failed' } anything else: offline, sign-in, server or unreadable answer.
+ *   findOpen(client, userId)    → settle, then the open workout row. { state, row, active, parked }:
+ *                                 'ok' (a parked workout is never the row, even when settle failed) · 'legacy' only
+ *                                 when the database itself says parked_at does not exist: the earlier behavior ·
+ *                                 'error' = unknown: open nothing, start nothing, say so.
+ *   act(client, action, id, rev) → rev = the session_rev the person was shown; status: 'resumed' | 'saved' | 'discarded' | 'changed' | 'finished' |
  *                                 'not_found' | 'active_exists' | 'failed'. 'failed' = nothing is known to have
  *                                 changed: tell the person, never assume.
  *   timerStart(active, now)     → the start time that makes the page's timer show training time without idle gaps.
@@ -21,8 +25,6 @@
 (function (root) {
   'use strict';
 
-  // Turns the whole feature off in the app without touching the database.
-  var ENABLED = true;
   var STATUSES = ['resumed', 'saved', 'discarded', 'changed', 'finished', 'not_found', 'active_exists'];
 
   async function call(client, args) {
@@ -31,16 +33,53 @@
   }
 
   async function settle(client) {
-    if (!api.ENABLED || !client || typeof client.rpc !== 'function') return null;
     var res = await call(client, { p_action: 'settle' });
-    var d = res && !res.error && res.data;
-    if (!d || d.status !== 'ok' || !Array.isArray(d.parked)) return null;
-    return { active: d.active && typeof d.active.id === 'string' ? d.active : null, parked: d.parked };
+    var error = res && res.error;
+    if (error) {
+      var absent = (error.code === 'PGRST202' || error.code === '42883') && /workout_session/.test(String(error.message));
+      return { state: absent ? 'absent' : 'failed' };
+    }
+    var d = res && res.data, a = d && d.active;
+    if (!d || d.status !== 'ok' || !Array.isArray(d.parked) ||
+        !(a === null || a && typeof a.id === 'string' && Number.isInteger(a.rev))) return { state: 'failed' };
+    return { state: 'ok', active: a, parked: d.parked };
   }
 
-  async function act(client, action, id, seen) {
+  // What the page can show about an open workout from its row alone, when settle did not answer. The database
+  // still decides every action, so the device clock is only used to ask, never to close anything.
+  function fromRow(row, now) {
+    if (!Number.isInteger(row.session_rev)) return null;
+    var last = Date.parse(row.last_activity_at || row.created_at);
+    var idle = Math.max(0, Math.round((now - last) / 1000)) || 0;
+    return { id: row.id, name: row.name, rev: row.session_rev, tracked: row.last_activity_at != null, offer: idle >= 3 * 3600,
+      idle_seconds: idle, active_seconds: row.active_seconds, program_slug: row.program_slug, session_key: row.session_key,
+      template_id: row.template_id, sets_done: null, sets_total: null };
+  }
+
+  async function findOpen(client, userId) {
+    var st = await settle(client);
+    function read(all) {
+      var q = client.from('workouts').select('*').eq('user_id', userId).eq('completed', false);
+      if (!all) q = q.is('parked_at', null);
+      return q.order('created_at', { ascending: false }).limit(1).maybeSingle();
+    }
+    async function attempt(all) { try { return await read(all); } catch (e) { return { data: null, error: { message: String(e), code: '' } }; } }
+    var parked = st.state === 'ok' ? st.parked : [];
+    var res = await attempt(false);
+    // The missing column, not a failed call, is what proves the migration is not there.
+    if (res.error && /^(42703|PGRST204)$/.test(String(res.error.code)) && /parked_at/.test(String(res.error.message))) {
+      res = await attempt(true);
+      return res.error ? { state: 'error', row: null, active: null, parked: [] } : { state: 'legacy', row: res.data || null, active: null, parked: [] };
+    }
+    if (res.error) return { state: 'error', row: null, active: null, parked: parked };
+    var row = res.data || null;
+    var active = !row ? null : st.state === 'ok' && st.active && st.active.id === row.id ? st.active : fromRow(row, Date.now());
+    return { state: 'ok', row: row, active: active, parked: parked };
+  }
+
+  async function act(client, action, id, rev) {
     if (!id) return 'failed';
-    var res = await call(client, { p_action: action, p_workout: id, p_seen: seen == null ? null : seen });
+    var res = await call(client, { p_action: action, p_workout: id, p_rev: Number.isInteger(rev) ? rev : null });
     var s = res && !res.error && res.data && res.data.status;
     return STATUSES.indexOf(s) >= 0 ? s : 'failed';
   }
@@ -71,6 +110,7 @@
   }
 
   function setsText(done, total) {
+    if (done == null) return '';
     if (!done) return 'No sets logged yet';
     return total ? done + ' of ' + total + ' sets logged' : done + (done === 1 ? ' set logged' : ' sets logged');
   }
@@ -81,7 +121,10 @@
     return (parked[0].name || 'Your workout') + ' saved as incomplete. Resume it any time in Train.';
   }
 
-  var api = { ENABLED: ENABLED, settle: settle, act: act, isRetryable: isRetryable, timerStart: timerStart,
+  // The answer to Finish on a workout another device saved as incomplete.
+  function isParkedError(error) { return !!error && error.code === '55000' && /resume it before finishing/.test(String(error.message)); }
+
+  var api = { settle: settle, findOpen: findOpen, act: act, isParkedError: isParkedError, isRetryable: isRetryable, timerStart: timerStart,
     onReturn: onReturn, sameSession: sameSession, setsText: setsText, parkedToast: parkedToast };
   root.WorkoutSession = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

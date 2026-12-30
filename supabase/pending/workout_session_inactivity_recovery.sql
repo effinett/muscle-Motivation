@@ -15,14 +15,16 @@ BEGIN
   LOCK TABLE public.workouts IN ACCESS EXCLUSIVE MODE;
   SELECT count(*) INTO v_n FROM public.workouts WHERE parked_at IS NOT NULL;
   IF v_n <> 0 THEN RAISE EXCEPTION 'workout_session recovery refused: % workouts are parked.', v_n; END IF;
-  DROP FUNCTION public.workout_session(text, uuid, timestamptz);
+  DROP FUNCTION public.workout_session(text, uuid, integer);
   DROP TRIGGER workout_sets_session_tick ON public.workout_sets;
   DROP TRIGGER workout_exercises_session_tick ON public.workout_exercises;
   DROP TRIGGER workouts_session_finish ON public.workouts;
+  DROP TRIGGER workouts_session_keep ON public.workouts;
   DROP FUNCTION mm_private.workout_session_tick();
   DROP FUNCTION mm_private.workout_session_finish();
+  DROP FUNCTION mm_private.workout_session_keep();
   ALTER TABLE public.workouts DROP CONSTRAINT workouts_parked_not_completed, DROP CONSTRAINT workouts_active_seconds_check,
-    DROP COLUMN last_activity_at, DROP COLUMN active_seconds, DROP COLUMN parked_at;
+    DROP COLUMN last_activity_at, DROP COLUMN active_seconds, DROP COLUMN parked_at, DROP COLUMN session_rev;
   RAISE NOTICE 'workout_session recovery: removed.';
 END
 $rec$;

@@ -53,16 +53,16 @@ start() { as "$2" "insert into public.workouts (id, user_id, name, mode, program
 idle() { $P -c "update public.workouts set created_at = created_at - interval '$2', last_activity_at = last_activity_at - interval '$2' where id = '$(id $1)'" >/dev/null; }
 w() { $P -c "select $2 from public.workouts where id = '$(id $1)'"; }
 call() { as "$1" "select public.workout_session('$2'${3:+, '$3'}${4:+, $4})"; }
-seen() { echo "(select last_activity_at from public.workouts where id = '$(id $1)')"; }
+seen() { echo "(select session_rev from public.workouts where id = '$(id $1)')"; }
 sets() { $P -c "select count(*)||':'||count(*) filter (where completed) from public.workout_sets where workout_exercise_id = '$(id $1)'"; }
-close_all() { $P -c "update public.workouts set completed = true where not completed" >/dev/null; }
+close_all() { $P -c "update public.workouts set parked_at = null where parked_at is not null" -c "update public.workouts set completed = true where not completed" >/dev/null; }
 
 # ── Legacy rows exist before the migration ──
 start 1 $A 4 3; $P -c "update public.workouts set created_at = now() - interval '5 days' where id = '$(id 1)'" >/dev/null
 start 2 $B 2 2; $P -c "update public.workouts set completed = true, duration_minutes = 41 where id = '$(id 2)'" >/dev/null
 BEFORE=$($P -c "select md5(string_agg(concat_ws('|', id, date, duration_minutes, completed, created_at, updated_at), ',' order by id)) from public.workouts")
 out=$(run "$MIG"); has "M1 applies" "$out" "workout_session FRESH"
-expect "M1 historical rows unchanged, all new columns NULL" "$($P -c "select md5(string_agg(concat_ws('|', id, date, duration_minutes, completed, created_at, updated_at), ',' order by id)) from public.workouts")|$($P -c "select count(*) from public.workouts where last_activity_at is not null or active_seconds is not null or parked_at is not null")" "$BEFORE|0"
+expect "M1 historical rows unchanged, new columns NULL and revision 0" "$($P -c "select md5(string_agg(concat_ws('|', id, date, duration_minutes, completed, created_at, updated_at), ',' order by id)) from public.workouts")|$($P -c "select count(*) from public.workouts where last_activity_at is not null or active_seconds is not null or parked_at is not null or session_rev <> 0")" "$BEFORE|0"
 has "M2 a second run changes nothing" "$(run "$MIG")" "REPLAY"
 $P -c "alter table public.workout_sets disable trigger workout_sets_session_tick" >/dev/null
 has "M3 a disabled trigger is reported, not certified" "$(run "$MIG")" "partial state"
@@ -124,14 +124,19 @@ has "R5 then the parked one resumes" "$(call $A resume $(id 4))" '"resumed"'
 as $A "update public.workouts set completed = true where id = '$(id 4)'" >/dev/null
 expect "R5 and finishes as a normal workout with its real time" "$(w 4 "completed||':'||(parked_at is null)||':'||duration_minutes")" "true:true:300"
 has "R6 a finished workout cannot be resumed, saved or discarded" "$(call $A resume $(id 4))$(call $A save $(id 4))$(call $A discard $(id 4))" '{"status": "finished"}{"status": "finished"}{"status": "finished"}'
-as $A "update public.workouts set completed = true, duration_minutes = 5000 where id = '$(id 7)'" >/dev/null
-expect "R7 an old page finishing a parked workout: finished once, not parked, real time" "$(w 7 "completed||':'||(parked_at is null)||':'||duration_minutes")" "true:true:0"
+for q in "completed = true, duration_minutes = 5000" "completed = true, parked_at = null"; do
+  has "R7 an old page cannot finish a parked workout ($q)" "$(as $A "update public.workouts set $q where id = '$(id 7)' and not completed")" "resume it before finishing"
+done
+has "R7 nor can the server role" "$(as $A "update public.workouts set completed = true where id = '$(id 7)'" service_role)" "resume it before finishing"
+expect "R7 it is still parked, incomplete, sets kept" "$(w 7 "completed||':'||(parked_at is not null)")|$(sets 7)" "false:true|2:1"
+call $A resume $(id 7) >/dev/null; as $A "update public.workouts set completed = true where id = '$(id 7)'" >/dev/null
+expect "R7 after an explicit Resume it finishes" "$(w 7 "completed||':'||(parked_at is null)")" "true:true"
 r=$($P -c "update public.workouts set parked_at = now() where id = '$(id 7)'" 2>&1); has "R8 finished and parked at once is impossible" "$r" "workouts_parked_not_completed"
 as $A "update public.workout_sets set reps = 12 where workout_exercise_id = '$(id 4)'" >/dev/null
 expect "R9 editing history changes no time" "$(w 4 "duration_minutes||':'||(parked_at is null)")" "300:true"
 
 # ── Stale choices and discard ──
-start 8 $A 3 2; idle 8 "4 hours"; OLD=$(w 8 last_activity_at)
+start 8 $A 3 2; idle 8 "4 hours"; OLD=$(w 8 session_rev)
 as $A "update public.workout_sets set reps = 5, completed = true where workout_exercise_id = '$(id 8)' and set_number = 3" >/dev/null
 has "D1 Save is refused when another device just logged a set" "$(call $A save $(id 8) "'$OLD'")" '"changed"'
 has "D1 so is Discard" "$(call $A discard $(id 8) "'$OLD'")" '"changed"'
@@ -139,14 +144,27 @@ expect "D1 still open, every set kept" "$(w 8 'parked_at is null')|$(sets 8)" "t
 has "D2 Discard with no 'seen' never deletes a tracked workout" "$(call $A discard $(id 8))" '"changed"'
 has "D3 a chosen Discard" "$(call $A discard $(id 8) "$(seen 8)")" '"discarded"'
 expect "D3 removes the workout and its rows" "$($P -c "select (select count(*) from public.workouts where id='$(id 8)')::text||(select count(*) from public.workout_exercises where workout_id='$(id 8)')||(select count(*) from public.workout_sets where workout_exercise_id='$(id 8)')")" 000
-has "D4 again: gone" "$(call $A discard $(id 8) now\(\))" '"not_found"'
+has "D4 again: gone" "$(call $A discard $(id 8) 1)" '"not_found"'
 
-start 14 $A 2 1; OLD=$(w 14 last_activity_at); as $A "update public.workout_sets set reps = 4 where workout_exercise_id = '$(id 14)' and set_number = 2" >/dev/null
+start 14 $A 2 1; OLD=$(w 14 session_rev); as $A "update public.workout_sets set reps = 4 where workout_exercise_id = '$(id 14)' and set_number = 2" >/dev/null
 has "D5 a set logged seconds ago is enough to refuse a stale Discard" "$(call $A discard $(id 14) "'$OLD'")" '"changed"'
 call $A save $(id 14) "$(seen 14)" >/dev/null
 SETS_ALL=$($P -c "select count(*) from public.workout_sets"); $P -c "update public.workouts set last_activity_at = last_activity_at - interval '90 days' where not completed" >/dev/null
 call $A settle >/dev/null; call $B settle >/dev/null
 expect "D6 settling after 90 days deletes no workout set" "$($P -c "select count(*) from public.workout_sets")" "$SETS_ALL"
+
+# A parked workout: a late set is kept and still protects it from a stale Discard
+OLD=$(w 14 session_rev); as $A "update public.workout_sets set reps = 6, completed = true where workout_exercise_id = '$(id 14)' and set_number = 2" >/dev/null
+has "D7 a late set in a parked workout refuses a stale Discard from the list" "$(call $A discard $(id 14) $OLD)" '"changed"'
+expect "D7 the set is kept, still parked" "$(sets 14)|$(w 14 'parked_at is not null')" "2:2|t"
+has "D8 a direct DELETE of a parked workout is refused (old page)" "$(as $A "delete from public.workouts where id = '$(id 14)' and not completed")" "only through workout_session"
+has "D9 the person's own Discard still works" "$(call $A discard $(id 14) "$(seen 14)")" '"discarded"'
+start 15 $A 2 1; OLD=$(w 15 session_rev); call $A save $(id 15) $OLD >/dev/null
+has "D10 parked meanwhile: a stale Discard is refused" "$(call $A discard $(id 15) $OLD)" '"changed"'
+call $A resume $(id 15) >/dev/null; has "D10 resumed meanwhile: refused too" "$(call $A discard $(id 15) $((OLD+1)))" '"changed"'
+$P -c "update public.workouts set last_activity_at = null, active_seconds = null, created_at = now() - interval '9 days', session_rev = 0 where id = '$(id 15)'" >/dev/null
+as $A "update public.workout_sets set reps = 9 where workout_exercise_id = '$(id 15)' and set_number = 2" >/dev/null
+has "D11 a legacy workout is protected the same way" "$(call $A discard $(id 15) 0)" '"changed"'; close_all
 
 # ── Owners and roles ──
 start 9 $B 2 1; idle 9 "20 hours"
@@ -171,15 +189,42 @@ r=$(call $A settle); idle 11 "13 hours"; idle 12 "13 hours"; call $A settle >/de
 expect "C3 two workouts opened by two devices are both kept, neither hidden" "$($P -c "select count(*) from public.workouts where parked_at is not null and id in ('$(id 11)', '$(id 12)')")" 2
 ( call $A resume $(id 11) > "$WORK/r1" ) & ( call $A resume $(id 12) > "$WORK/r2" ) & wait
 expect "C4 two devices resume different ones: exactly one opens" "$(cat "$WORK/r1" "$WORK/r2" | grep -c resumed)|$($P -c "select count(*) from public.workouts where user_id='$A' and not completed and parked_at is null")" "1|1"
-( as $A "update public.workouts set completed = true where id = '$(id 11)' and not completed returning 'finished'" > "$WORK/f1" ) & ( as $A "update public.workouts set completed = true where id = '$(id 11)' and not completed returning 'finished'" > "$WORK/f2" ) & wait
+Q="update public.workouts set completed = true where parked_at is null and not completed returning 'finished'"; ( as $A "$Q" > "$WORK/f1" ) & ( as $A "$Q" > "$WORK/f2" ) & wait
 expect "C5 two devices finish: one wins, so records and the Program run once" "$(cat "$WORK/f1" "$WORK/f2" | grep -c finished)" 1
 
+# Each pair races for real: the first transaction is held open while the second one runs.
+hold() { ( $P -c "begin; set local role authenticated; $(CLAIMS $A); $1; select pg_sleep(1); commit;" > "$WORK/h1" 2>&1 ) & sleep 0.35; as $A "$2" > "$WORK/h2" 2>&1; wait; H1=$(cat "$WORK/h1"); H2=$(cat "$WORK/h2"); }
+SET() { echo "update public.workout_sets set reps = 7, completed = true where workout_exercise_id = '$(id $1)' and set_number = 2"; }
+RPC() { echo "select public.workout_session('$1', '$(id $2)', ${3:-null})"; }
+FIN() { echo "update public.workouts set completed = true where id = '$(id $1)' and not completed returning 'finished'"; }
+n=20; fresh() { close_all; n=$((n+1)); start $n $A 3 1; V=$(w $n session_rev); }
+fresh; hold "$(SET $n)" "$(RPC discard $n $V)"; has "C6 Discard waits for a set being saved, then refuses" "$H2" '"changed"'; expect "C6 set kept" "$(sets $n)" 3:2
+fresh; hold "insert into public.workout_sets (workout_exercise_id, set_number, reps, completed) values ('$(id $n)', 4, 5, true)" "$(RPC discard $n $V)"; has "C6b the same for a set being added" "$H2" '"changed"'; expect "C6b set kept" "$(sets $n)" 4:2
+fresh; hold "$(SET $n)" "$(RPC save $n $V)"; has "C7 Save waits for a set being saved, then refuses" "$H2" '"changed"'; expect "C7 set kept, still open" "$(sets $n)|$(w $n 'parked_at is null')" "3:2|t"
+fresh; hold "$(RPC save $n $V)" "$(SET $n)"; expect "C8 a set arriving during Save lands in the parked workout" "$(sets $n)|$(w $n 'parked_at is not null')" "3:2|t"
+fresh; hold "$(RPC discard $n $V)" "$(SET $n) returning id"; expect "C9 a set arriving during a chosen Discard reports no row" "$($P -c "select count(*) from public.workouts where id='$(id $n)'")|$(echo "$H2" | grep -c "$(id $n)")" "0|0"
+fresh; hold "$(RPC save $n $V)" "$(FIN $n)"; has "C10 Finish during Save is refused" "$H2" "resume it before finishing"; expect "C10 parked, not completed" "$(w $n "completed||':'||(parked_at is not null)")" "false:true"
+fresh; hold "$(FIN $n)" "$(RPC save $n $V)"; has "C11 Save during Finish: finished stays finished" "$H2" '"finished"'; expect "C11" "$(w $n "completed||':'||(parked_at is null)")" "true:true"
+fresh; hold "$(FIN $n)" "$(RPC discard $n $V)"; has "C12 Discard during Finish deletes nothing" "$H2" '"finished"'; expect "C12 sets kept" "$(sets $n)" 3:1
+fresh; hold "$(RPC discard $n $V)" "$(FIN $n)"; expect "C13 Finish during a chosen Discard finishes nothing" "$(echo "$H2" | grep -c finished)" 0
+fresh; call $A save $(id $n) $V >/dev/null; V=$(w $n session_rev)
+hold "$(RPC resume $n)" "$(RPC discard $n $V)"; has "C14 Discard during Resume is refused" "$H2" '"changed"'; expect "C14 open again, sets kept" "$(w $n 'parked_at is null')|$(sets $n)" "t|3:1"
+fresh; call $A save $(id $n) $V >/dev/null
+hold "$(RPC resume $n)" "$(FIN $n)"; expect "C15 Finish after a Resume on another device goes through once" "$(echo "$H2" | grep -c finished)|$(w $n completed)" "1|t"
+fresh; for i in 1 2 3 4 5 6; do ( as $A "$(SET $n)" >/dev/null ) & ( as $A "$(RPC discard $n $V)" > "$WORK/m$i" ) & ( as $A "$(RPC save $n $V)" >> "$WORK/m$i" ) & done; wait
+expect "C16 a crowd of set, Save and Discard: no deadlock, and a consistent end" "$(cat "$WORK"/m? | grep -ci deadlock)|$($P -c "select count(*) from public.workout_sets s left join public.workout_exercises e on e.id = s.workout_exercise_id where e.id is null")" "0|0"
+start 62 $A 2 1; as $A "delete from public.workouts where id = '$(id 62)'" >/dev/null
+expect "B1 the current app's Discard of an open workout still works after the migration" "$($P -c "select count(*) from public.workouts where id = '$(id 62)'")" 0
+start 60 $A 2 1; as $A "$(FIN 60)" >/dev/null; as $A "update public.workout_sets set reps = 11 where workout_exercise_id = '$(id 60)' and set_number = 1" >/dev/null
+expect "W1 a write to a finished workout changes that set only: not its time, revision or state" "$(w 60 "completed||':'||(parked_at is null)||':'||session_rev")" "true:true:$(w 60 session_rev)"
+
 # ── A person deleted, recovery ──
-start 13 $B 2 1; $P -c "delete from auth.users where id = '$B'" >/dev/null 2>&1; expect "X1 deleting an account still removes its workouts" "$?|$($P -c "select count(*) from public.workouts where user_id='$B'")" "0|0"
+start 13 $B 2 1; call $B save $(id 13) "$(seen 13)" >/dev/null; $P -c "delete from auth.users where id = '$B'" >/dev/null 2>&1; expect "X1 deleting an account still removes its workouts, parked ones too" "$?|$($P -c "select count(*) from public.workouts where user_id='$B'")" "0|0"
+start 61 $A 2 1; call $A save $(id 61) "$(seen 61)" >/dev/null
 has "X2 recovery refuses while workouts are parked" "$(run "$REC")" "recovery refused"
 close_all; K=$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by id)) from public.workout_sets s")
 has "X3 recovery removes everything" "$(run "$REC")" "recovery: removed"
-expect "X3 columns, functions and triggers gone; sets untouched" "$($P -c "select (select count(*) from information_schema.columns where table_name='workouts' and column_name in ('parked_at','active_seconds','last_activity_at'))::text||(select count(*) from pg_proc where proname like 'workout_session%')||(select count(*) from pg_trigger where tgname like '%session%' and not tgisinternal)")|$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by id)) from public.workout_sets s")" "000|$K"
+expect "X3 columns, functions and triggers gone; sets untouched" "$($P -c "select (select count(*) from information_schema.columns where table_name='workouts' and column_name in ('parked_at','active_seconds','last_activity_at','session_rev'))::text||(select count(*) from pg_proc where proname like 'workout_session%')||(select count(*) from pg_trigger where tgname like '%session%' and not tgisinternal)")|$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by id)) from public.workout_sets s")" "000|$K"
 has "X4 recovery twice is a no-op" "$(run "$REC")" "already absent"
 has "X5 it can be applied again" "$(run "$MIG")" "FRESH"
 [ $FAIL = 0 ] && echo "ALL PASS ($N checks)" || { echo "FAILED"; exit 1; }
