@@ -514,6 +514,14 @@
         .replace(/\b(push|pull) downs?\b/g, '$1down')
         .replace(/\bpressups?\b/g, 'push up')
         .replace(/\b(pull|chin|push)ups?\b/g, '$1 up');
+      // Search phrases only. Never use these substitutions for past sets.
+      query = query.replace(/^side (?:delt|deltoid|shoulder) raises?$/, 'lateral raise')
+        .replace(/^(?:calf|calve|calves) extensions?$/, 'calf raise')
+        .replace(/^(?:mts|hammer strength) rows?$/, 'machine row')
+        .replace(/^triceps? press machine$/, 'tricep pushdown')
+        .replace(/^ez (?:bar )?curls?$/, 'barbell curl')
+        .replace(/^supine press$/, 'bench press')
+        .replace(/^(?:hammer strength |mts )*(?:ab|abdominal) (?:machine|crunch)(?:es)?(?: \d+)?$/, 'crunches');
       var tokens = uniq(query.split(' ').flatMap(function (raw) {
         if (raw === 'pres') { corrected = true; return ['press']; }
         var parts = pickerWords(raw);
@@ -535,7 +543,9 @@
       function sameWords(p) { return p.length === tokens.length && covers(p); }
       function rank(r) {
         var d = descriptions.get(r);
+        if (query === 'crunches' && r.raw.name === 'Crunches') return 10;
         if (!tokens.length || !tokens.every(function (t) { return d.all.has(t); })) return null;
+        if (tokens.length === 1 && tokens[0] === 'bench' && r.raw.name === 'Bench Press') return 1;
         if (tokens.length === 1 && !corrected && tokens[0] !== 'back') return 0;
         var score = 0;
         if (d.phrases.some(sameWords)) score += 6;

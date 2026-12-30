@@ -81,3 +81,14 @@ test('confirming a suggestion re-counts linked history once and leaves workout r
   assert.equal(stats.analyze(history(), 'glutes', 90, date).assisting, 1);
   assert.deepEqual(workouts, snapshot);
 });
+
+test('broad gym wording surfaces plausible alternatives without creating an identity', () => {
+  for (const [query, expected] of [
+    ['side deltoid raise', 'Lateral Raise'], ['calf extensions', 'Standing Calf Raise'],
+    ['MTS rows', 'Machine Row'], ['ab machine 42', 'Crunches'], ['bench', 'Bench Press']
+  ]) {
+    const result = index.search(query);
+    assert.equal(result.results[0].name, expected, query);
+    assert.equal(result.resolution.canonicalExerciseId, null, query);
+  }
+});
