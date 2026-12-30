@@ -1,0 +1,21 @@
+/* The open-workout bar (workout-bar.js). Above page content and the navigation, below every sheet (190 and up). */
+.mm-workout-bar {
+  position: fixed; left: 0; right: 0; bottom: var(--mm-bottom-clearance, 0px); z-index: 121;
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box;
+  min-height: 60px; padding: 8px max(16px, calc((100vw - 648px) / 2));
+  background: var(--mm-surface-raised); border-top: 2px solid var(--mm-accent);
+  color: var(--mm-text); text-decoration: none; font-family: 'Barlow', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.mm-wb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mm-wb-label { font-size: 12px; font-weight: 600; color: var(--mm-text-secondary); }
+.mm-wb-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-wb-time { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mm-wb-go {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px;
+  background: var(--mm-accent); color: var(--mm-accent-contrast); font-weight: 700; font-size: 14px;
+}
+.mm-workout-bar:focus-visible { outline: 2px solid var(--mm-text); outline-offset: -4px; }
+/* Room for it, so the last thing on the page is never covered. */
+.mm-has-workout-bar::after { content: ''; display: block; height: 68px; }
+.mm-has-workout-bar .rest-dock { bottom: calc(var(--mm-bottom-clearance, 0px) + 72px); }

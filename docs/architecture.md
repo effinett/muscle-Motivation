@@ -797,6 +797,15 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `p6_3` replaces all of this with one transaction, for the Starts that use it.
 - Tests: `session-setup.test.js`, `preview-navigation.test.js`, the `sheet:` tests in `rep-range-flow.test.js`, `today-setup.test.js`.
 
+### Open-workout bar — `workout-bar.js`, `workout-bar.css`
+
+- Shows the workout in progress (name, time, Resume) while the person looks around: on Train through `browseTrain()`, on the Program pages and
+  Workout History through `watch(client)`. Reads only. Record: `docs/active-workout-browsing.md`.
+- Browsing on Train hides `#activeView` in the same document, so in-memory sets and timers are untouched, and names the tab in the address
+  (`?pane=`). An address that names a tab browses; every other way to Train opens the workout.
+- **Browse Train** (`openTrainBrowsing()`) first empties #243's queue of unsent sets, and stays on the workout when it cannot. Requires #243 in `main` first.
+- **Every new Start on Train must call `keepOpenWorkout()` first.** Tests: `workout-bar.test.js`.
+
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 
 - Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
