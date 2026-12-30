@@ -175,6 +175,7 @@
   <link rel="stylesheet" href="app-shell.css">
   <link rel="stylesheet" href="safe-area.css">
   <script src="mm-errors.js" defer></script>
+  <link rel="stylesheet" href="workout-bar.css">
 </head>
 <body>
 
@@ -196,6 +197,7 @@
     <h1 class="page-title">Workout History</h1>
     <div class="page-sub">Every completed session — tap any workout to see exercises, sets, and weights.</div>
 
+    <div id="incompleteList"></div>
     <div class="section-label">All Workouts</div>
     <div id="historyList">
       <div class="empty-state">Loading…</div>
@@ -213,6 +215,10 @@
 <script src="app-config.qa.js"></script>
 <script src="app-config.js"></script>
 <script src="supabase.js"></script>
+<script src="workout-session.js"></script>
+<!-- An open workout stays one tap away while looking around. Reads only. -->
+<script src="workout-bar.js"></script>
+<script>if (typeof supabaseClient !== 'undefined' && supabaseClient) WorkoutBar.watch(supabaseClient);</script>
 <script src="schedules.js"></script>
 <script src="program-catalog.js"></script>
 <!-- Set-value sanitization for history edits (Phase 4.2.1J). -->
@@ -237,6 +243,7 @@
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
 
+        await loadIncomplete('incompleteList');
         // Full chronological list (no limit). Independent of any unfinished
         // session — this page only ever reads completed workouts.
         await loadHistory({

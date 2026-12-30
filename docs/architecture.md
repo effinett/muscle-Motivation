@@ -797,6 +797,15 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `p6_3` replaces all of this with one transaction, for the Starts that use it.
 - Tests: `session-setup.test.js`, `preview-navigation.test.js`, the `sheet:` tests in `rep-range-flow.test.js`, `today-setup.test.js`.
 
+### Open-workout bar — `workout-bar.js`, `workout-bar.css`
+
+- Shows the workout in progress (name, time, Resume) while the person looks around: on Train through `browseTrain()`, on the Program pages and
+  Workout History through `watch(client)`. Reads only. Record: `docs/active-workout-browsing.md`.
+- Browsing on Train hides `#activeView` in the same document, so in-memory sets and timers are untouched, and names the tab in the address
+  (`?pane=`). An address that names a tab browses; every other way to Train opens the workout.
+- **Browse Train** (`openTrainBrowsing()`) first empties #243's queue of unsent sets, and stays on the workout when it cannot. Requires #243 in `main` first.
+- **Every new Start on Train must call `keepOpenWorkout()` first.** Tests: `workout-bar.test.js`.
+
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
 
 - Pure (no DOM, fetch, DB or clock). Browser global `ProgramVariants`; Node via guarded `module.exports`.
@@ -1044,6 +1053,30 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Lease fencing (round 4): unique run id + rising epoch, renewed before each send, checked in the same transaction before every post-round-trip write and before release; acks must name the `opId`; `confirmedRevision` never decreases (`docs/offline-persistence-prototype.md` §3a).
 - Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
   Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
+
+### Unfinished-workout lifecycle — `workout-session.js` (inert until its migration is applied; roadmap §10.20, 2026-12-29)
+
+- **Owner:** the database, `public.workout_session(action, workout, rev)` (`supabase/pending/workout_session_inactivity.sql`,
+  pending). It holds both thresholds on the server clock: 3 idle hours → offer Resume / Save / Discard; 12 → *park*.
+  Idle is measured from `workouts.last_activity_at`, moved by set and exercise changes only.
+- **Parked = incomplete:** `parked_at` set and `completed` still **false** (CHECK). History, weekly count, streak,
+  records, progression, plateau and the beginner ramp all read `completed = true`, so none can credit it. No share of
+  sets done changes that. `ramp-exposure.js` is untouched. Only Finish completes a workout, and the database refuses to
+  complete a parked one until it is resumed.
+- **Discard and Save** carry the `session_rev` that was shown. It moves with every set or exercise change, park and
+  resume, also on a parked workout. If it moved, nothing is written (`changed`). Every Discard of an unfinished workout
+  uses it; the direct delete remains only for a database without the migration, and an old page's direct delete of a
+  parked workout is refused. Nothing is deleted automatically. Legacy workouts are always asked about, never auto-parked.
+- **Finding the open workout:** `findOpen`. Only the missing `parked_at` column proves an older database (earlier behavior).
+  When settle fails, the row is still read with `parked_at IS NULL`; when that fails too, nothing is opened or started.
+- **Duration:** `active_seconds` skips gaps of 3 hours or more. A trigger writes `duration_minutes` from it at Finish.
+- **Late writes:** a set may still arrive in a parked or finished workout (another device was offline). It is kept,
+  earns nothing by itself and changes no state or time. Last write wins per set; conflict detection belongs to §10.19.
+- **Unsent sets:** `writeSet` in `workout.html` queues every edit in page memory. It leaves the queue only when the server
+  returns that row. Refused or missing sets are shown (Try Again / Remove) and never retried by themselves. Save, Finish
+  and leaving wait. The queue does not survive closing the page (§10.19 owns that).
+- Any new reader of open workouts must exclude `parked_at`. Tests: `workout-session.test.js`, `rep-range-flow.test.js`
+  (`auto-close:`, `unsaved sets:`, `discard:`, `finish:`, `open workout:`), `benchmarks/test-workout-session.sh`.
 
 ### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
 

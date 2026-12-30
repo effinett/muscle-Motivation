@@ -109,8 +109,9 @@ test('classify: every answer the database or the network can give', () => {
   const W = 'bbbbbbbb-0000-4000-8000-000000000001';
   assert.deepEqual(WS.classify({ data: { status: 'created', workout_id: W, exercises: [{ id: 'e1', set_ids: ['s1', 's2'] }], sets: 2 } }),
     { kind: 'created', workoutId: W, exercises: [{ id: 'e1', setIds: ['s1', 's2'] }] });
-  assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: false } }), { kind: 'existing', workoutId: W, completed: false });
-  assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: true } }), { kind: 'existing', workoutId: W, completed: true });
+  assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: false } }), { kind: 'existing', workoutId: W, completed: false, parked: false });
+  assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: true } }), { kind: 'existing', workoutId: W, completed: true, parked: false });
+  assert.deepEqual(WS.classify({ data: { status: 'existing', workout_id: W, completed: false, parked: true } }), { kind: 'existing', workoutId: W, completed: false, parked: true }, 'saved as incomplete');
   assert.deepEqual(WS.classify({ data: { status: 'active_exists', workout_id: W } }), { kind: 'active_exists', workoutId: W });
   assert.deepEqual(WS.classify({ data: { status: 'key_conflict', workout_id: W } }), { kind: 'key_conflict', workoutId: W });
   assert.equal(WS.classify({ error: { code: 'PGRST202', message: 'Could not find the function public.start_workout(p) in the schema cache' } }).kind, 'unavailable');
@@ -171,5 +172,5 @@ test('the module and the RPC agree on limits and field names', () => {
   const writes = start.match(/WorkoutStart\.remember\(/g) || [];
   assert.ok(writes.length >= 2);
   assert.equal((start.match(/!WorkoutStart\.remember\(/g) || []).length, writes.length, 'no unchecked remember()');
-  assert.match(start, /if \(out\.kind === 'existing' && out\.completed\) \{[\s\S]{0,600}confirm\(START_DONE_ASK\)/);
+  assert.match(start, /if \(out\.kind === 'existing' && \(out\.completed \|\| out\.parked\)\) \{[\s\S]{0,600}confirm\(out\.parked \? START_PARKED_ASK : START_DONE_ASK\)/);
 });

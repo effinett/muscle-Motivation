@@ -15,6 +15,7 @@ PEND=$REPO/supabase/pending
 P61=$PEND/phase_439h_p6_1_workouts_prescription.sql
 MIG=$PEND/phase_439h_p6_3_atomic_workout_start.sql
 REC=$PEND/phase_439h_p6_3_atomic_workout_start_recovery.sql
+SESSION=$PEND/workout_session_inactivity.sql   # workouts.parked_at, which p6_3 reads (2026-12-29)
 SCHEMA=$REPO/supabase/schema/current-schema.sql
 BIN=${PGBIN:-$(dirname "$(command -v initdb || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}
 WORK=$(mktemp -d); PORT=${PGPORT_TEST:-55463}
@@ -100,6 +101,8 @@ echo "== files"; sha256sum "$P61" "$MIG" "$REC" | sed "s|$REPO/||"
 # ── Order and partial-state guards ──
 refuse "S0 without p6_1 (workouts.prescription)" "$MIG" "apply p6_1 (workouts.prescription) first"
 out=$(run "$P61"); echo "$out" | grep -q "p6_1 FRESH" && ! echo "$out" | grep -q ERROR && pass "S0 p6_1 applies first" || fail "S0 p6_1: $out"
+refuse "S0 without workout_session_inactivity (workouts.parked_at)" "$MIG" "apply workout_session_inactivity"
+out=$(run "$SESSION"); echo "$out" | grep -q "workout_session FRESH" && ! echo "$out" | grep -q ERROR && pass "S0 workout_session_inactivity applies" || fail "S0 session: $out"
 $P -c "CREATE FUNCTION public.start_workout(p jsonb) RETURNS jsonb LANGUAGE sql AS 'select p'" >/dev/null
 refuse "S1 partial state (start_workout without the column)" "$MIG" "partial state"
 $P -c "DROP FUNCTION public.start_workout(jsonb)" >/dev/null
@@ -254,6 +257,20 @@ OUT=$(as authenticated $A "$(call "$(payload $K2)")")
 expect "S11 a stale key for a finished workout → existing + completed (the client then uses a new key)" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')|$(echo "$OUT" | grep -o '"completed": [a-z]*')" '"status": "existing"|"completed": true'
 OUT=$(as authenticated $A "$(call "$(payload $K3)")")
 expect "S11 a fresh key after finishing → created" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "created"'
+
+# ── A workout parked as incomplete (auto-close, 2026-12-29) never blocks a Start, and is never replaced ──
+K7=0a000000-0000-4000-8000-000000000007; K8=0a000000-0000-4000-8000-000000000008
+$P -c "update public.workouts set completed = true where user_id = '$A' and not completed" >/dev/null
+OUT=$(as_commit authenticated $A "$(call "$(payload $K7)")"); WID7=$(echo "$OUT" | sed -n 's/.*"workout_id": "\([^"]*\)".*/\1/p')
+expect "S11b a retry of an open Start says parked: false" "$(as authenticated $A "$(call "$(payload $K7)")" | grep -o '"parked": [a-z]*')" '"parked": false'
+P7=$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by s.id)) from public.workout_sets s join public.workout_exercises e on e.id = s.workout_exercise_id where e.workout_id = '$WID7'")
+as_commit authenticated $A "select public.workout_session('save', '$WID7', (select session_rev from public.workouts where id = '$WID7'))" >/dev/null
+OUT=$(as authenticated $A "$(call "$(payload $K7)")"); expect "S11b its key now answers existing, parked, not completed" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"\|"parked": [a-z]*\|"completed": [a-z]*' | sort | tr '\n' '|')" '"completed": false|"parked": true|"status": "existing"|'
+r=$(as authenticated $A "insert into public.workouts (user_id, name) values ('$A', 'Old client') returning name"); expect "S11b an old client can start beside it" "$r" "Old client"
+OUT=$(as_commit authenticated $A "$(call "$(payload $K8)")"); expect "S11b a new Start is created beside it" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "created"'
+expect "S11b the parked workout and its sets are untouched" "$($P -c "select (parked_at is not null)||':'||completed from public.workouts where id = '$WID7'")|$($P -c "select md5(string_agg(row_to_json(s)::text, ',' order by s.id)) from public.workout_sets s join public.workout_exercises e on e.id = s.workout_exercise_id where e.workout_id = '$WID7'")" "true:false|$P7"
+OUT=$(as authenticated $A "select public.workout_session('resume', '$WID7')"); expect "S11b and cannot reopen while the new one is open" "$(echo "$OUT" | grep -o '"status": "[a-z_]*"')" '"status": "active_exists"'
+$P -c "update public.workouts set parked_at = null where start_key = '$K7'" -c "update public.workouts set completed = true where start_key in ('$K7', '$K8')" >/dev/null
 
 # ── start_key is server evidence: never set or changed outside start_workout, by any role ──
 r=$(as authenticated $A "insert into public.workouts (user_id, start_key) values ('$A', '0b000000-0000-4000-8000-000000000001')"); echo "$r" | grep -q "set only by public.start_workout" && pass "S12 a direct insert cannot claim a start_key" || fail "S12 direct: $r"

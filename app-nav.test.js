@@ -275,7 +275,8 @@ test('participation: workout.html syncs its view state to the nav', () => {
     'showBuilderView keeps the nav');
   // Guarded so the page still works if the module fails to load.
   const calls = html.match(/typeof AppNav !== 'undefined'\) AppNav\.setView/g) || [];
-  assert.strictEqual(calls.length, 3, 'every setView call is guarded');
+  assert.strictEqual(calls.length, 4, 'every setView call is guarded');
+  assert.strictEqual((html.match(/AppNav\.setView\(/g) || []).length, 4);
 });
 
 test('participation: calculator.html is untouched (CLAUDE.md §3)', () => {
@@ -362,9 +363,10 @@ test('back control: one shared primitive, and the legacy pill is gone', () => {
 
 test('back control: every equivalent app-shell control uses it', () => {
   const wk = read('workout.html');
-  // Both of workout.html's in-app back controls — the header Home fallback and
-  // the Build Workout control — now render as the same component.
-  assert.strictEqual((wk.match(/class="mm-back"/g) || []).length, 2);
+  // workout.html's in-app back controls — the header Home fallback, the Build Workout control and
+  // Browse Train on an open workout — render as the same component.
+  assert.strictEqual((wk.match(/class="mm-back"/g) || []).length, 3);
+  assert.match(wk, /<button type="button" class="mm-back" id="browseTrain" onclick="openTrainBrowsing\(\)">Browse Train<\/button>/);
   assert.match(wk, /<a class="mm-back" href="app\.html">Dashboard<\/a>/);
   assert.match(wk, /<button type="button" class="mm-back" onclick="cancelBuilder\(\)">Back<\/button>/);
   // No page-specific duplicate of the same treatment survives on a shell page.

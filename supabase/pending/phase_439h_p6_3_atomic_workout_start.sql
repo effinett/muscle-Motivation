@@ -1,5 +1,7 @@
 -- phase_439h_p6_3_atomic_workout_start  (PENDING — not applied; hand-written proposal, PR #203)
 -- Roadmap 4.3.9H phase 6, owner round 4 (2026-12-17): one transaction for the whole workout Start.
+-- Revised 2026-12-29 (workout auto-close): a parked, incomplete workout (workouts.parked_at) never blocks a Start,
+-- and a reused key says whether its workout is parked. Requires workout_session_inactivity.
 -- Owner approval is required for this file on its own: prepare, do not apply. Requires p6_1
 -- (workouts.prescription and its immutability trigger), which requires p5_1 (mm_private).
 --
@@ -51,8 +53,8 @@
 DO $mig$
 DECLARE
   v_type text; v_null text; v_def text; v_n int;
-  c_guard_md5 CONSTANT text := 'ccd3c6dabbd5d91f8a2589d65b1de82a';
-  c_start_md5 CONSTANT text := 'caed5a6a3be5e2cebe77ed5429d17e35';
+  c_guard_md5 CONSTANT text := '085e0cf5ac4b2f01ce2d69f6a0e87d07';
+  c_start_md5 CONSTANT text := '3a3dd297bd965042b1205c25ff44c8cc';
   c_pair_def CONSTANT text := 'CHECK ((((start_key IS NULL) = (start_digest IS NULL)) AND ((start_digest IS NULL) OR (start_digest ~ ''^[0-9a-f]{32}$''::text))))';
   v_has_col boolean; v_has_con boolean; v_has_trg boolean; v_has_guard boolean; v_has_start boolean;
 BEGIN
@@ -62,6 +64,9 @@ BEGIN
   IF to_regprocedure('mm_private.workout_prescription_immutable()') IS NULL OR NOT EXISTS (
        SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'workouts' AND column_name = 'prescription') THEN
     RAISE EXCEPTION 'p6_3 aborted: apply p6_1 (workouts.prescription) first.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'workouts' AND column_name = 'parked_at') THEN
+    RAISE EXCEPTION 'p6_3 aborted: apply workout_session_inactivity (workouts.parked_at) first.';
   END IF;
 
   v_has_col := EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'workouts' AND column_name IN ('start_key', 'start_digest'));
@@ -93,7 +98,7 @@ BEGIN
           END IF;
           IF NOT coalesce(NEW.completed, false) AND EXISTS (
                SELECT 1 FROM public.workouts o
-                WHERE o.user_id = NEW.user_id AND NOT o.completed AND o.start_key IS NOT NULL) THEN
+                WHERE o.user_id = NEW.user_id AND NOT o.completed AND o.parked_at IS NULL AND o.start_key IS NOT NULL) THEN
             RAISE EXCEPTION 'an unfinished workout started atomically exists: resume it instead'
               USING ERRCODE = '55000';
           END IF;
@@ -113,7 +118,7 @@ BEGIN
     DECLARE
       c_uuid CONSTANT text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
       uid uuid := auth.uid();
-      k uuid; w jsonb; ex jsonb; st jsonb; it jsonb; pres jsonb; dig text; f text; v jsonb;
+      found_parked boolean; k uuid; w jsonb; ex jsonb; st jsonb; it jsonb; pres jsonb; dig text; f text; v jsonb;
       i int; j int; n numeric; d date; wid uuid; weid uuid; found_id uuid; found_dig text; found_done boolean;
       out_ex jsonb := '[]'::jsonb; set_ids jsonb; sid uuid; n_sets int := 0;
     BEGIN
@@ -220,14 +225,14 @@ BEGIN
       -- One Start at a time per person, across every device and tab (the insert trigger takes it too).
       PERFORM pg_advisory_xact_lock(hashtextextended('mm.start_workout:' || uid::text, 0));
 
-      SELECT id, completed, start_digest INTO found_id, found_done, found_dig FROM public.workouts WHERE user_id = uid AND start_key = k;
+      SELECT id, completed, start_digest, parked_at IS NOT NULL INTO found_id, found_done, found_dig, found_parked FROM public.workouts WHERE user_id = uid AND start_key = k;
       IF found_id IS NOT NULL THEN
         IF found_dig IS DISTINCT FROM dig THEN
           RETURN jsonb_build_object('status', 'key_conflict', 'workout_id', found_id);
         END IF;
-        RETURN jsonb_build_object('status', 'existing', 'workout_id', found_id, 'completed', found_done);
+        RETURN jsonb_build_object('status', 'existing', 'workout_id', found_id, 'completed', found_done, 'parked', found_parked);
       END IF;
-      SELECT id INTO found_id FROM public.workouts WHERE user_id = uid AND NOT completed ORDER BY created_at DESC LIMIT 1;
+      SELECT id INTO found_id FROM public.workouts WHERE user_id = uid AND NOT completed AND parked_at IS NULL ORDER BY created_at DESC LIMIT 1;
       IF found_id IS NOT NULL THEN RETURN jsonb_build_object('status', 'active_exists', 'workout_id', found_id); END IF;
 
       PERFORM set_config('mm.start_workout', 'on', true);

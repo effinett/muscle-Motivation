@@ -138,7 +138,7 @@ test('the ← Programs link goes back when Programs is where the person came fro
 
 test('Train keeps its tab in the address and never adds a history entry for it', () => {
   const page = read('workout.html');
-  assert.match(page, /function chooseTrainPane\(pane\) \{\s*PageState\.setAddress\(AppNav\.trainPaneHref\(pane\)\);/);
+  assert.match(page, /function chooseTrainPane\(pane\) \{[\s\S]{0,140}?PageState\.setAddress\([^\n]*AppNav\.trainPaneHref\(pane\)\);/);
   for (const t of ['today', 'workouts', 'programs']) assert.ok(page.includes(`onclick="chooseTrainPane('${t}')"`), t);
   assert.doesNotMatch(page, /pushState/);
   assert.match(page, /Promise\.resolve\(paneReady\)\.then\(PageState\.restoreScroll\)/, 'after the tab is drawn, not after a delay');

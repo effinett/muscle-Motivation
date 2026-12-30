@@ -23,7 +23,8 @@
  *     RPC accepts, or null when it cannot be sent whole (never a partial list).
  *   classify({ data, error }) — one of:
  *     created        { workoutId, exercises: [{ id, setIds }] }
- *     existing       { workoutId, completed }  this key already made a workout (completed: it
+ *     existing       { workoutId, completed, parked }  this key already made a workout (parked: saved as
+ *                                             incomplete, so it is treated like a finished one; completed: it
  *                                             was finished since; a new Start needs the person's
  *                                             explicit choice, never an automatic fresh key)
  *     key_conflict   { workoutId }             this key made a DIFFERENT request: nothing written
@@ -194,7 +195,7 @@
     if (!data || typeof data !== 'object' || typeof data.workout_id !== 'string' || data.workout_id === '') {
       return { kind: 'transient' };
     }
-    if (data.status === 'existing') return { kind: 'existing', workoutId: data.workout_id, completed: data.completed === true };
+    if (data.status === 'existing') return { kind: 'existing', workoutId: data.workout_id, completed: data.completed === true, parked: data.parked === true };
     if (data.status === 'key_conflict') return { kind: 'key_conflict', workoutId: data.workout_id };
     if (data.status === 'active_exists') return { kind: 'active_exists', workoutId: data.workout_id };
     if (data.status === 'created' && Array.isArray(data.exercises)) {
