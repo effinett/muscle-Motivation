@@ -739,10 +739,16 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - `lengthForSession(usual, today)` — today's choice applies to one session; default 60.
 - `evaluateWeek(sessions, lengthMin)` — per-session results plus gaps (`essentials_do_not_fit`,
   `dropped_for_week`).
-- `opts.strict` (used by the app since 2026-12-30): never over the chosen length, whatever the plan's tolerance.
+- `opts.strict` (how the app builds every Program workout): never over the chosen length, and always the detailed timing model.
+  `opts.catalog(id)` gives it catalog rows, so work a plan adds is timed like the workout's own.
+- **One timing model.** `withCatalog(row, catalogRow)` attaches what the timer needs (timed, one-sided, alternating) and
+  `bothSides(row)` decides whether a set is done on both sides: the prescription's words first, then the catalog's flag. The sheet,
+  Train, Start and the tests all use these. The stored Home/Gym workouts are timed from their own rows and are not yet corrected
+  (`docs/pre-workout-sheet/home-gym-readiness.md`).
   Accessories lose sets first (never below 2), then main lifts down to their floor, then one set below it.
   If that is not enough the result is `fits: false`.
-- `plan.atLength` replaces parts of a plan for one length only (used by the pending `training_2_muscle_gain_30.sql`).
+- `plan.versions` writes a length out: which exercises, in order, and how many sets (pending `training_2_gym_length_versions.sql`).
+  Read only with `opts.strict`; the never-over rule still applies to it, and an app that does not know it ignores it.
 - `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
   prescription's words.
 - **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`
@@ -755,14 +761,16 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 
 ### Pre-workout sheet — `session-setup.js`, `session-setup.css` (Training Experience 2.0, QA-01)
 
-- The one place a Program workout is adjusted before it starts. `workout.html` opens it for every Program Start.
-  No other surface has its own controls. Record: `docs/pre-workout-sheet/README.md`.
+- Home, Program pages and links open it for every Program Start. Train's next-up card has the length buttons inline and starts
+  directly; it opens the sheet only when a place or equipment is still to choose. Record: `docs/pre-workout-sheet/README.md`.
 - Pure layer (Node-tested): `lengthOptions`, `defaultLength`, `summarize`, `compare`, `signature` and the markup.
   DOM layer on `MMSheet`: `open(cfg)`. Choices are buttons, never form fields, so MMDirty never sees unsaved work.
 - **Invariants.** It writes nothing, reads no network, storage or clock, and builds no prescription: the page gives
   it `resolve(length, setup, equipment)`. A length is offered only if the built workout fits and differs from a
   shorter one. Only `onStart` leads to a write. Today's choices never reach the profile.
-- **Page side.** `prepareSessionSetup` checks for an open workout and for access before opening, and fails closed.
+- **Page side.** `sessionSetup()` is the one source of lengths, preview (`resolve`) and Start (`onStart`) for both the sheet and the
+  Train card, which hold no builder or Start of their own. `prepareSessionSetup` checks for an open workout and for access before
+  opening the sheet, and fails closed. `startProgramSession` checks both again for every Start, from either place.
   An open workout is shown directly. `todayChoice` carries the confirmed choice into `startProgramSession`, which
   refuses to save if the rebuilt workout's `signature` differs from the one shown.
 - **Interrupted Start (direct path).** `wkt_rx_<workout id>` (or `wkt_rx_new` until there is an id) keeps the

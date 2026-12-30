@@ -8,7 +8,7 @@ Nothing here is approved or applied. Each merge, database change and rollback ne
 |---|---|---|
 | 1 | Merge **#243** (automatic closure) | Its second review. Merge `main` into it (conflicts in two files since #241) |
 | 2 | Apply `workout_session_inactivity.sql` | #243 live. Rerun its test on PostgreSQL 17 |
-| 3 | Apply `training_2_muscle_gain_30.sql` | Decision 2. Safe with the old app, which ignores it |
+| 3 | Apply `training_2_gym_length_versions.sql` | Your approval of the workouts. The app live today ignores it |
 | 4 | Merge **#246** | Its review. Merge `main` into it using the resolution below, then a green `verify` |
 | 5 | Apply `training_2_length_plans_live.sql` | #246 live |
 | Later | `training_2_length_plans_drafts.sql` | When those Programs are released |
@@ -37,14 +37,14 @@ No existing test is removed or loosened by this. #243's own tests pass unchanged
 |---|---|
 | #246 | Revert its merge. Started workouts stay as they are. If step 5 was applied, also run `training_2_length_plans_live_recovery.sql`, because the older app would underestimate those lengths |
 | Step 5 | `training_2_length_plans_live_recovery.sql`. The four Programs go back to one length |
-| Step 3 | `training_2_muscle_gain_30_recovery.sql` |
+| Step 3 | `training_2_gym_length_versions_recovery.sql`. Only needed to change the workouts; the older app ignores them |
 | Step 2 | `workout_session_inactivity_recovery.sql`. It refuses while a workout is parked or `p6_3` is present |
 
 Undo database steps in reverse order. Every recovery stops without changes if the data is not as expected.
 
 ## After release
 
-1. Start one workout from Home, Train and a Program page. Each opens the sheet first.
+1. Start one workout from Home and a Program page (sheet first) and one from Train (straight to the workout).
 2. Check the workout matches the list shown, and its time is within the length.
 3. In the database, look for people with more than one open workout, and for open Program workouts with no exercises. Expect none new.
 4. Watch the error log for a day for failed workout saves.
@@ -56,6 +56,7 @@ Needs a real iPhone, installed from the Home Screen. About 10 minutes.
 
 | # | Do this | Expect |
 |---|---|---|
+| 0 | On Train, tap 30, 45, 60 and 90, then Start | The text under the buttons changes at once. Start goes straight to that workout |
 | 1 | Tap Start Workout on Home | The sheet slides up. Nothing is hidden by the notch or home bar |
 | 2 | Scroll the exercise list, then drag the sheet down | The list scrolls, the page behind does not. The sheet closes and nothing started |
 | 3 | Start, then swipe the app away within a second. Reopen it | One workout, with every exercise |

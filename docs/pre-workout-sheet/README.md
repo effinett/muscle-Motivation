@@ -3,15 +3,17 @@
 **Status (2026-12-30):** built, not merged. The four lengths work today for Muscle Gain, the 90-Day Fat Loss
 Blueprint and Glute Builder. The other Programs need two pending migrations. Home/Gym stays switched off.
 
-One bottom sheet opens before every Program workout. It asks how long you have, where you are (when there is a
+One bottom sheet opens before every Program workout started from Home, a Program page or a link. Train keeps its length
+buttons under Start and goes straight to the workout. It asks how long you have, where you are (when there is a
 real choice), and shows exactly what will start. Nothing is created or timed until **Start Workout**.
 
 | Read | For |
 |---|---|
 | [program-coverage.md](program-coverage.md) | Every Program at every weekly frequency and length (generated) |
-| [muscle-gain-30.md](muscle-gain-30.md) | The five 30-minute Muscle Gain workouts: before, after, weekly volume (generated) |
+| [gym-lengths.md](gym-lengths.md) | Muscle Gain, Fat Loss and Glute Builder: every corrected workout and weekly volume (generated) |
 | [release.md](release.md) | Merge and database order, rollback, checks after release, iPhone checklist |
 | [home-gym-readiness.md](home-gym-readiness.md) | What stands between Home/Gym and switching it on |
+| `9-train-before-after.png` | Train's length buttons: live today, removed, restored |
 | `1-` to `8-*.png` | The sheet at all four lengths, the exercise list, a small iPhone, and Home/Gym |
 
 ## Why Home Strength had no length choice
@@ -34,7 +36,7 @@ Every Program Start already went to `workout.html?program=&session=&mode=`, so a
 | Where | Before | Now |
 |---|---|---|
 | Home, Start Workout | Started at once, usual length | Sheet |
-| Train, Today (recommended) | Length buttons on the card | Sheet, opened in place. The buttons are gone |
+| Train, Today (recommended) | Length buttons on the card | The same buttons, then straight to the workout. The sheet opens only if a place or equipment is still to choose |
 | Train, Programs, then a Program page | Started at once, usual length | Sheet |
 | Another workout from a Program page | Started at once, usual length | Sheet, and says it is an extra workout |
 | A direct link or saved address | Started at once | Sheet. Never starts by itself |
@@ -78,9 +80,8 @@ answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the bett
   Equipment-free Programs stay equipment-free.
 - **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional easy
   walk. These Programs keep to four sets an exercise, and the sheet shows the walk separately.
-- **Known gap, needs a decision:** the three older gym Programs use the original timer, which counts one side of one-sided
-  exercises. With both sides counted, 102 of their 144 versions run past the length chosen, by up to 17 minutes. Numbers are in
-  [program-coverage.md](program-coverage.md).
+- **Honest times:** one timing model everywhere, counting both sides of one-sided exercises. In the three older gym Programs,
+  108 of the 144 versions live today run past the length chosen, by up to 15 minutes. Here none do, in any Program.
 
 ## Database updates needed (not applied)
 
@@ -92,16 +93,15 @@ answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the bett
 Both stop without changing anything if a workout differs from the reviewed version, and both have a recovery file.
 Apply them **after** this version of the app is live: the older app does not count both sides of an exercise.
 
-`training_2_muscle_gain_30.sql` keeps main lifts whole at 30 minutes (decision 2). It is safe before or after the app update.
+`training_2_gym_length_versions.sql` keeps main lifts whole in the three older gym Programs (decision 2). The app live today ignores
+it, so apply it **before** this version goes live.
 
 ## Decisions for the owner
 
 1. **Apply the live length update.** Without it, Home Strength shows one length and says so.
-2. **Muscle Gain at 30 minutes.** Approve `training_2_muscle_gain_30.sql`. Every main lift keeps today's sets inside 30 minutes.
-   Three workouts lose one two-set accessory instead. Without it, the strict limit takes a set from a main lift in all five.
-3. **One-sided timing in the three older gym Programs.** Recommended: count both sides, as the other six Programs do, after a
-   week-by-week review like the one for 30 minutes. Until then their estimates are too low.
-4. **Home/Gym.** Stays off. See [home-gym-readiness.md](home-gym-readiness.md).
+2. **Corrected lengths for the three gym Programs.** Approve `training_2_gym_length_versions.sql`. Main lifts keep today's sets in
+   142 of 144 versions. Without it the app still never runs over, but takes main-lift sets in 32 places.
+3. **Home/Gym.** Stays off. See [home-gym-readiness.md](home-gym-readiness.md).
 
 ## Checking it
 
