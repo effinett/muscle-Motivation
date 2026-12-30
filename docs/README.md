@@ -38,6 +38,7 @@ scope and protected commitments. Use §4 for current gates and §13 for sequenci
 | [progress-2-acceptance.md](progress-2-acceptance.md) | Progress 2.0 requirements, each pass or outstanding | `body-*.js`, `weight-history.html` |
 | [progress-2-release-plan.md](progress-2-release-plan.md) | Progress 2.0 release order and rollback | `supabase/pending/` |
 | [progression-spec.md](progression-spec.md) | Progressive-overload rules | `progression.js` |
+| [active-workout-browsing.md](active-workout-browsing.md) | Looking around during a workout, and Resume (draft) | `workout-bar.js`, `workout.html` |
 | [pre-workout-sheet/](pre-workout-sheet/README.md) | Pre-workout sheet: entry points, Program coverage, screenshots | `session-setup.js`, `workout.html` |
 
 ## Historical SQL (reference only — never re-run)
