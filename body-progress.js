@@ -244,10 +244,27 @@
 
     // Sets that reach no group because nothing says what the exercise trains.
     function uncounted() {
+      var preview = '';
+      if (log.data && global.ExerciseMuscleMatch && global.ExerciseIntelligence && T.matched) {
+        var active = !!log.data.match;
+        var matches = active ? T.matched(log.history, 0, today()) : [];
+        if (active || T.unmapped(log.history, 0, today()).length) {
+          preview = '<div class="bp-more"><button type="button" class="bp-btn" id="bpPreviewMatches" aria-pressed="' + active + '">' +
+            (active ? 'End match preview' : 'Preview exercise matches') + '</button>';
+          if (active) {
+            var count = matches.reduce(function (sum, e) { return sum + e.sets; }, 0);
+            preview += '<p role="status">Preview includes ' + plural(count, 'matched set') + ' across all dates. Your log is unchanged.</p>';
+            if (count) preview += more('matches', 'Matched exercises', '<ul class="bp-rows">' + matches.map(function (e) {
+              return '<li><span>' + esc(e.name) + '<small>' + esc(e.matched.like) + ' · ' + plural(e.sets, 'set') + '</small></span></li>';
+            }).join('') + '</ul>');
+          }
+          preview += '</div>';
+        }
+      }
       var list = T.unmapped(log.history, 0, today());
-      if (!list.length) return '';
+      if (!list.length) return preview;
       var sets = list.reduce(function (n, e) { return n + e.sets; }, 0);
-      return '<div class="bp-more bp-more--last">' + more('uncounted', 'Not counted yet (' + plural(sets, 'set') + ')',
+      return preview + '<div class="bp-more bp-more--last">' + more('uncounted', 'Not counted yet (' + plural(sets, 'set') + ')',
         '<p>These exercises have no muscle on record, so their sets are in no total and no graph.</p><ul class="bp-rows">' + list.map(function (e) {
           return '<li><span>' + esc(e.name) + '<small>' + plural(e.sets, 'set') + ', last on ' + on(e.last) + '</small></span>' +
             (e.customId && log.canClassify ? '<button type="button" class="bp-btn is-small" data-classify="' + esc(e.customId) + '" aria-label="Choose muscles for ' + esc(e.name) + '">Choose</button>'
@@ -295,7 +312,7 @@
       $('bpPeriod').querySelector('select').value = s.period;
       var away = c && !c.at[s.view], turn = $('bpTurn');
       turn.hidden = !away; $('bpCaption').hidden = !!away;
-      $('bpCaption').textContent = training ? 'Finished working sets, ' + periodDates() : 'Your latest entry for each region';
+      $('bpCaption').textContent = training ? (log.data && log.data.match ? 'Match preview · ' : '') + 'Finished working sets, ' + periodDates() : 'Your latest entry for each region';
       if (away) turn.innerHTML = icon('turn', 16) + 'Show ' + lower(c) + (c.home === 'back' ? ' from behind' : ' from the front');
       avatar.set({ mode: s.mode, view: s.view, selected: key(), side: c && c.sides && !training && tape.extended ? sideOf(c) : null, values: values() });
       var active = document.activeElement, focus = active && panel.contains(active) ? focusPath(active) : null;
@@ -362,6 +379,16 @@
       if ('retry' in b.dataset) return s.mode === 'training' ? loadTraining() : loadLogs();
       if (b.dataset.edit) return openLog({ region: key(), row: rowById(b.dataset.edit) });
       if (b.dataset.del) return askClear(rowById(b.dataset.del));
+      if (b.id === 'bpPreviewMatches') {
+        log.data.match = log.data.match ? null : global.ExerciseMuscleMatch.create(log.data.catalog);
+        log.history = T.prepare(log.data);
+        cache = {};
+        render(true);
+        var toggle = $('bpPreviewMatches');
+        if (toggle) toggle.focus({ preventScroll: true });
+        announce();
+        return;
+      }
       if (b.dataset.classify) return openMuscles(b.dataset.classify);
       if (b.dataset.lift) {
         s.lift[key()] = b.dataset.lift; s.metric = 'strength'; render(true);

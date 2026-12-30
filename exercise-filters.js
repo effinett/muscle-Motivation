@@ -393,9 +393,9 @@
 
     if (hasQuery && index && typeof index.search === 'function') {
       // Ranked canonical matches from the shared resolver, then eligibility
-      // filter (order preserved). Pull a generous slice pre-filter so filtering
+      // filter (order preserved). Rank the full catalog so filtering
       // never starves the list below `limit`.
-      var s = index.search(query, { limit: Math.max(limit * 3, 60) });
+      var s = index.search(query, { limit: records.length || limit, preference: input.preference });
       resolution = s.resolution || null;
       s.results.forEach(function (r) {
         var ex = r.exercise || null;

@@ -181,7 +181,7 @@
             .eq('user_id', userId).eq('completed', true).order('date', { ascending: false }).order('id');
         }, WORKOUT_PAGE),
         all(function (count) {
-          return client.from('exercises').select('id, name, primary_muscle, secondary_muscles, movement_pattern, tracking_type, is_assisted', count ? { count: 'exact' } : undefined).order('id');
+          return client.from('exercises').select('id, name, primary_muscle, secondary_muscles, movement_pattern, tracking_type, is_assisted, aliases, equipment', count ? { count: 'exact' } : undefined).order('id');
         }, PAGE),
         customs(', ' + G.CUSTOM_COLUMNS).then(function (rows) { return { rows: rows, extended: true }; }, function (e) {
           if (!missingColumn(e)) throw e;

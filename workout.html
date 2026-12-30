@@ -811,8 +811,16 @@
     .picker-search:focus { border-color: var(--red); }
     /* Focus must be perceivable without relying on the border colour alone. */
     .picker-search:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
-    /* Custom "+ Add" lives in a fixed zone under the search, above the scroll
-       list — so it stays visible while the keyboard is open and the list scrolls. */
+    /* Keep custom creation reachable above the keyboard, after the results. */
+    #muscleReview { padding: 12px; margin-bottom: 12px; background: var(--surface-1); border-radius: 12px; }
+    #muscleReview summary, #muscleReview label, #muscleReview button, #duplicateOptions button {
+      min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+    #muscleReview summary { padding: 12px 0; font-weight: 600; }
+    #muscleReview label { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-2); }
+    #muscleReview small, #duplicateOptions, #muscleReview p { display: block; color: var(--text-muted); font-size: 14px; }
+    #muscleReview button, #duplicateOptions button { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; }
+    #muscleReview button:disabled { color: var(--text-muted); }
+    #duplicateOptions { max-height: 25vh; overflow: auto; }
     .picker-add-row { flex-shrink: 0; }
     .picker-add-row:empty { display: none; }
     .picker-add-row .picker-item { border-bottom: 1px solid var(--border-2); }
@@ -1031,7 +1039,7 @@
     #customEditModal .modal-sub { margin-bottom: 16px; }
     #customEditModal .modal-error { color: var(--red); min-height: 22px; margin: 12px 0 8px; }
     #customEditMuscles { margin-top: 16px; }
-    .picker-add-muscles { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-bottom: 1px solid var(--border-2);
+    #pickerAddRow .picker-item { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-bottom: 1px solid var(--border-2);
       color: var(--text-muted); font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
     .modal-box {
       background: var(--surface-1); border: 1px solid var(--border-2);
@@ -1450,12 +1458,12 @@
     <!-- Active-filter chips (removable). aria-live so screen readers announce
          when the active filter set changes. -->
     <div class="picker-active-filters" id="pickerActiveFilters" aria-live="polite"></div>
-    <div class="picker-add-row" id="pickerAddRow"></div>
     <!-- .mm-sheet-scroll is BEHAVIOURAL, not cosmetic: it contains overscroll
          so a flick at the end of the list cannot chain to the workout behind
          it, and it is the marker mm-sheet.js reads to tell a mid-list scroll
          apart from a dismissal drag (Phase 4.3.5D). -->
     <div class="picker-list mm-sheet-scroll" id="pickerList"></div>
+    <div class="picker-add-row" id="pickerAddRow"></div>
     <button class="btn-picker-close" onclick="closePicker()">Cancel</button>
   </div>
 </div>
@@ -1552,9 +1560,10 @@
     <div class="modal-title" id="customEditTitle">Edit Exercise</div>
     <div class="modal-sub" id="customEditSub"></div>
     <div class="field-group" style="margin-bottom:8px;">
-      <input class="field-input" type="text" id="customEditInput" maxlength="60"
+      <input class="field-input" type="text" id="customEditInput" oninput="showDuplicateOptions(this.value)" maxlength="60"
         placeholder="Exercise name" aria-label="Exercise name" onkeydown="if(event.key==='Enter')submitCustomEdit()">
     </div>
+    <div id="duplicateOptions"></div>
     <div id="customEditMuscles"></div>
     <div class="modal-sub modal-error" id="customEditError" role="alert"></div>
     <div class="modal-actions">
@@ -1687,6 +1696,7 @@
   // Phase 4.2.1F). Built once per library load; the picker's search consumes it so
   // normalization/alias/variant identity lives in ONE place, never re-derived here.
   var exerciseIndex   = null;
+  var pickerEquipment = null;
   // Active discovery filters for the picker (Phase 4.2.1I): split/movement/
   // equipment. Session-scoped to a single selection: reset each time the picker
   // opens (openPicker/openTemplatePicker), preserved while it stays open. Never
@@ -1715,6 +1725,10 @@
           return;
         }
         if (ADAPTIVE_EQUIPMENT_GATE === true && profile.id === currentUser.id) sessionProfile = profile;
+        if (typeof ProgramVariants !== 'undefined' && Array.isArray(profile.equipment)) {
+          var inventory = ProgramVariants.normalizeInventory(profile.equipment);
+          if (!inventory.fullGym && inventory.items.length) pickerEquipment = ProgramVariants.equipmentCandidateFilter('home', inventory);
+        }
         var defaultName;
         if (profile && profile.training_split) {
           var day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
@@ -1795,7 +1809,6 @@
       merged.push({ id: e.id, name: e.name, category: e.category || 'Custom', equipment: null, user_created: true });
     });
     exerciseLibrary = merged;
-    renderCustomManager();
     // Build the shared resolver index over the GLOBAL catalog only (the controlled
     // 57-exercise surface with real exercises.id + metadata). User customs have no
     // aliases/metadata and their id targets user_exercises, not the exercises FK —
@@ -1806,6 +1819,7 @@
       exerciseIndex = (typeof ExerciseIntelligence !== 'undefined' && globalEx.length)
         ? ExerciseIntelligence.createExerciseIndex(globalEx) : null;
     } catch (e) { exerciseIndex = null; }
+    renderCustomManager();
   }
 
   // Resolve a name to a stable GLOBAL library exercise id (exercises.id) so we
@@ -1996,7 +2010,11 @@
       var { data: created, error } = await supabaseClient.from('user_exercises')
         .insert(Object.assign({ user_id: currentUser.id, name: intent.display }, muscles))
         .select(customColumns()).single();
-      if (created) { upsertLocalCustom(created); return; }
+      if (created) {
+        upsertLocalCustom(created);
+        if (typeof searchCounts !== 'undefined') searchCounts.created++;
+        return;
+      }
       // Unique-violation from a concurrent create/restore — reconcile by reloading.
       if (error) await loadExerciseLibrary();
     } catch (e) {
@@ -2011,6 +2029,86 @@
   // resolver index — every decision runs through the metadata-free shared core.
   var editingCustomId = null;
   var pendingCustomAction = null;
+
+  // Only compute suggestions on demand. Never change an exercise's identity.
+  function reviewMuscles() {
+    var box = document.getElementById('muscleReview');
+    if (!box || !box.open || box.dataset.ready || !exerciseIndex) return;
+    var rows = box.querySelector('.review-rows');
+    var choices = [];
+    var active = ExerciseCustom.partitionCustoms(customExercises, customLifecycleCtx().canonicalSet).active;
+    active.forEach(function (c) {
+      var match = MuscleGroups.suggestMuscles(c, exerciseIndex);
+      if (!match) return;
+      var label = document.createElement('label');
+      var check = document.createElement('input');
+      check.type = 'checkbox';
+      var description = document.createElement('span');
+      description.textContent = c.name;
+      var detail = document.createElement('small');
+      detail.textContent = match.name + ' · ' + MuscleGroups.describe(match.patch);
+      description.appendChild(detail);
+      label.append(check, description);
+      rows.appendChild(label);
+      choices.push({ id: c.id, name: c.name, patch: match.patch, check: check });
+    });
+    box.dataset.ready = 'true';
+    var save = box.querySelector('button');
+    var status = box.querySelector('[role=status]');
+    if (!choices.length) status.textContent = 'No close matches. Edit an exercise below to choose its muscles.';
+    function refresh() {
+      var n = choices.filter(function (c) { return c.check.checked; }).length;
+      save.disabled = !n;
+      save.textContent = n ? 'Apply to selected (' + n + ')' : 'Select matches to apply';
+    }
+    rows.onchange = refresh;
+    refresh();
+    save.onclick = async function () {
+      var selected = choices.filter(function (c) { return c.check.checked; });
+      if (!selected.length || save.disabled) return;
+      save.disabled = true;
+      choices.forEach(function (c) { c.check.disabled = true; });
+      var saved = 0, userId = currentUser.id;
+      for (var item of selected) {
+        status.textContent = 'Saving ' + (saved + 1) + ' of ' + selected.length + '…';
+        try {
+          if (currentUser.id !== userId) break;
+          var result = await supabaseClient.from('user_exercises')
+            .update(Object.assign({ updated_at: new Date().toISOString() }, item.patch))
+            .eq('user_id', userId).eq('id', item.id).eq('name', item.name)
+            .is('archived_at', null).is('muscle_kind', null).select(customColumns()).single();
+          if (result.error || !result.data) break;
+          var row = customExercises.find(function (c) { return c.id === item.id; });
+          if (row) Object.assign(row, result.data);
+          saved++;
+        } catch (e) { break; }
+      }
+      renderCustomManager();
+      showToast('Saved ' + saved + ' of ' + selected.length + '.' +
+        (saved < selected.length ? ' Refresh before trying again.' : ' View your updated totals in Progress.'));
+    };
+  }
+
+  function showDuplicateOptions(name) {
+    var el = document.getElementById('duplicateOptions');
+    el.replaceChildren();
+    if (editingCustomId || !exerciseIndex || typeof ExerciseFilters === 'undefined' || !name.trim() || pickerGateActive()) return;
+    var matches = ExerciseFilters.runDiscovery({ index: exerciseIndex, filters: pickerFilters, query: name, limit: 3 }).rows.filter(function (r) {
+      return !['partial', 'related', 'prefix'].includes(r.matchType);
+    });
+    if (!matches.length) return;
+    el.textContent = 'Already in the library? Tap to use instead.';
+    matches.forEach(function (r) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = r.name;
+      button.onclick = function () {
+        closeCustomEditModal();
+        selectExercise(r.name, r.id);
+      };
+      el.appendChild(button);
+    });
+  }
 
   function renderCustomManager() {
     var el = document.getElementById('customExerciseList');
@@ -2033,6 +2131,11 @@
     }
 
     var rows = [];
+    if (customMuscles && exerciseIndex && typeof ExerciseCustom !== 'undefined' && typeof MuscleGroups.suggestMuscles === 'function' && part.active.some(function (c) { return !c.muscle_kind; })) {
+      rows.push('<details id="muscleReview" ontoggle="reviewMuscles()"><summary>Review muscle suggestions</summary>' +
+        '<p>Choose matches to count past and future sets. Your exercise names and workout logs stay the same.</p>' +
+        '<div class="review-rows"></div><button type="button" disabled>Apply selected</button><p role="status"></p></details>');
+    }
     part.active.forEach(function(c){ rows.push(customRowHtml(c, false)); });
     if (showArchivedCustoms) part.archived.forEach(function(c){ rows.push(customRowHtml(c, true)); });
     el.innerHTML = rows.length ? rows.join('')
@@ -2068,6 +2171,7 @@
     document.getElementById('customEditError').textContent = '';
     var el = document.getElementById('customEditMuscles');
     el.innerHTML = '';
+    if (typeof exerciseIndex !== 'undefined') showDuplicateOptions(c.name);
     customMusclePicker = customMuscles ? MusclePicker.mount(el, { value: c }) : null;
     MMSheet.open(document.getElementById('customEditModal'), {
       initialFocus: c.id ? '#customEditInput' : '#customEditMuscles select',
@@ -3015,7 +3119,7 @@
         loadPickerPrefs().then(function () {
           // Only repaint if the picker is still open and still unsearched.
           if (!MMSheet.isOpen(document.getElementById('pickerModal'))) return;
-          filterPicker(document.getElementById('pickerSearch').value);
+          if (!document.getElementById('pickerSearch').value) filterPicker('');
         });
       }
     }
@@ -3948,6 +4052,7 @@
 
   function filterPicker(query) {
     var q = (query || '').trim();
+    if (!q && typeof searchDelay !== 'undefined') clearTimeout(searchDelay);
     var qKey = q.toLowerCase();
     var rows = [];
     var shownNames = {}; // lowercased names already listed (dedupe + add-row check)
@@ -3964,7 +4069,14 @@
       // eligibility; ranking order within the eligible set is unchanged, and no
       // auto-selection happens (the user still taps a row).
       var activeCustoms = exerciseLibrary.filter(function(e) { return e.user_created; });
+      var recent = new Set((recentUsages || []).map(function (u) { return u.exerciseId; }));
       var disc = ExerciseFilters.runDiscovery({
+        preference: function (ex) {
+          var favorite = typeof ExercisePrefs !== 'undefined' && typeof favoriteIndex !== 'undefined' &&
+            ExercisePrefs.isFavorited(favoriteIndex, { exerciseId: ex.id, name: ex.name });
+          return (favorite ? 2 : 0) + (recent.has(ex.id) ? 1 : 0) +
+            (typeof pickerEquipment === 'function' && pickerEquipment(ex) ? 4 : 0);
+        },
         index: exerciseIndex, customs: activeCustoms, query: query, filters: pickerFilters, limit: 40,
         equipmentFree: gateOpts.equipmentFree === true,
         candidateFilter: gateOpts.candidateFilter
@@ -3982,7 +4094,10 @@
         var rez = disc.resolution;
         var noExact = rez && (rez.matchType === 'unresolved' || rez.reason === 'variant_not_in_catalog');
         if (noExact && rows.length) hint = 'No exact match for “' + esc(q) + '” — closest options:';
-        recordSearchGap(query, rez);
+        if (disc.rows.length && ['spelling', 'description'].includes(disc.rows[0].matchType)) {
+          hint = disc.rows[0].matchType === 'spelling' ? 'Possible spelling match' : 'Suggested matches';
+        }
+        recordSearchGap(query, rez, disc);
       }
       if (!rows.length) emptyHtml = pickerEmptyHtml(q);
     } else {
@@ -3998,21 +4113,14 @@
       });
     }
 
-    // The custom "+ Add" option renders in its own fixed zone — directly under
-    // the search input and above the scroll list — so it stays tappable while the
-    // keyboard is open and the result list scrolls independently. Creating is
-    // always offered (even with filters active) since it's an explicit action,
-    // not a filtered search result.
+    // Keep the session gate authoritative even when search finds no results.
     var addRow = '';
     // An equipment-free session never offers to create a custom: it carries no
     // equipment metadata, so it could not be proven equipment-free.
     if (q && !gateActive && !shownNames[qKey] && !exerciseLibrary.find(function(e) { return e.name.toLowerCase() === qKey; })) {
-      addRow = '<button type="button" class="picker-item" data-name="' + esc(q) + '" data-id="" onclick="selectExercise(this.dataset.name, this.dataset.id)">' +
-        '<div class="picker-item-text"><div class="picker-item-name">+ Add “' + esc(q) + '”</div>' +
-        '<div class="picker-item-cat">Custom exercise</div></div>' +
-        '<span class="picker-item-plus"><i data-lucide="plus" style="width:16px;height:16px;"></i></span>' +
-        '</button>' + (customMuscles
-          ? '<button type="button" class="picker-add-muscles" data-name="' + esc(q) + '" onclick="openCustomNew(this.dataset.name)">Add and choose its muscles</button>' : '');
+      var createAction = typeof ExerciseCustom === 'undefined' ? 'selectExercise(this.dataset.name, this.dataset.id)' : 'openCustomNew(this.dataset.name)';
+      addRow = '<button type="button" class="picker-item" data-id="" data-name="' + esc(q) +
+        '" onclick="' + createAction + '">Can’t find it? Create custom exercise</button>';
     }
     document.getElementById('pickerAddRow').innerHTML = addRow;
     // Phase 4.3.6J — shortcuts sit ABOVE the browse list only while the query is
@@ -4026,7 +4134,7 @@
     var pickerList = document.getElementById('pickerList');
     pickerList.innerHTML = rows.length
       ? listHtml
-      : (addRow ? shortcuts : (shortcuts || emptyHtml || '<div class="empty-state">No exercises found.</div>'));
+      : (shortcuts || emptyHtml || '<div class="empty-state">No exercises found.</div>');
     // A new result set always starts at the top. Without this the list kept
     // the scroll offset from the last pick, so on the next open (or a new
     // search) the best match sat above the fold and looked missing.
@@ -4153,25 +4261,26 @@
     lucide.createIcons();
   }
 
-  // Search-gap instrumentation (Phase 4.2.1F) — records queries the shared
-  // resolver could not confidently place, to drive the next catalog-expansion
-  // phase (4.2.1G) from REAL misses instead of guesses. Session-only + in-memory
-  // (no network, no storage, not tied to identity); console output on dev hosts
-  // only. Inspect during a session with `exerciseSearchGaps()`.
-  var searchGaps = [];
-  function recordSearchGap(query, resolution) {
-    if (!resolution || resolution.matchType !== 'unresolved') return;
-    var norm = (resolution.normalizedQuery || '').trim();
-    if (!norm) return;
-    var hit = searchGaps.find(function(g) { return g.query === norm; });
-    if (hit) { hit.count++; return; }
-    if (searchGaps.length < 200) searchGaps.push({ query: norm, reason: resolution.reason || 'no_match', count: 1 });
-    var host = location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1' || /\.vercel\.app$/.test(host)) {
-      console.debug('[exercise-search-gap]', norm, '(' + (resolution.reason || 'no_match') + ')');
-    }
+  // Count settled searches once. Only aggregates live in this tab, no typed
+  // text, user IDs, storage, console logging or analytics requests.
+  var searchCounts = { searches: 0, spelling: 0, noResults: 0, weakOnly: 0, created: 0, suggested: {} };
+  var searchDelay;
+  function recordSearchGap(query, resolution, discovery) {
+    clearTimeout(searchDelay);
+    var first = discovery.rows[0];
+    var type = first && first.matchType;
+    var catalogId = type === 'spelling' && first.id;
+    searchDelay = setTimeout(function () {
+      searchCounts.searches++;
+      if (!first) searchCounts.noResults++;
+      if (type === 'partial' || type === 'related') searchCounts.weakOnly++;
+      if (catalogId) {
+        searchCounts.spelling++;
+        searchCounts.suggested[catalogId] = (searchCounts.suggested[catalogId] || 0) + 1;
+      }
+    }, 600);
   }
-  window.exerciseSearchGaps = function() { return searchGaps.slice(); };
+  window.exerciseSearchStats = function () { return JSON.parse(JSON.stringify(searchCounts)); };
 
   // `pickedId` is the canonical exercises.id the picker resolved (from the shared
   // index — always a real global id, empty for a custom/free add). Preferred over

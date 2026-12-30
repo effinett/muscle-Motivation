@@ -141,7 +141,7 @@
     var out = [];
     s.split(' ').forEach(function (t) {
       if (!t) return;
-      var expanded = TOKEN_ABBR[t] || t;
+      var expanded = Object.prototype.hasOwnProperty.call(TOKEN_ABBR, t) ? TOKEN_ABBR[t] : t;
       expanded.split(' ').forEach(function (x) { if (x) out.push(singularizeToken(x)); });
     });
     return out;
@@ -465,12 +465,114 @@
     return { id: rec.id, name: rec.name, family: rec.family, equipment: rec.equipmentNorm };
   }
 
+  // Picker only. Never feed spelling suggestions to resolve(), IDs or swaps.
+  var PICKER_WORDS = new Map(Object.entries({
+    sitting: 'seated', siting: 'seated', pec: 'chest', delt: 'shoulder',
+    quadricep: 'quad', hammy: 'hamstring', ham: 'hamstring',
+    gluteus: 'glute', butt: 'glute', calf: 'calve', abs: 'core',
+    pressup: 'push up', chinup: 'chin up', tri: 'tricep', bi: 'bicep',
+    flye: 'fly', hammie: 'hamstring', hammies: 'hamstring', latraise: 'lateral raise',
+    military: 'overhead', skullcrusher: 'skull crusher', ups: 'up',
+    dumbel: 'dumbbell', dumbell: 'dumbbell', sitted: 'seated', flys: 'fly'
+  }));
+  function pickerWords(text) {
+    return exTokens(text).flatMap(function (t) {
+      return (PICKER_WORDS.get(t) || t).split(' ');
+    });
+  }
+
+  // One insertion, deletion, substitution or adjacent transposition.
+  function nearWord(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    if (a.length < b.length) return nearWord(b, a);
+    var i = 0;
+    while (i < b.length && a[i] === b[i]) i++;
+    if (a.length !== b.length) return a.slice(i + 1) === b.slice(i);
+    return a.slice(i + 1) === b.slice(i + 1) ||
+      (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  }
+
+  function pickerIndex(records) {
+    var words = new Map(), descriptions = new Map();
+    records.forEach(function (r) {
+      var ex = r.raw;
+      var meta = pickerWords([ex.primary_muscle, ex.category, ex.equipment, ex.movement_pattern].join(' '));
+      var phrases = r.strings.map(function (str) { return pickerWords(str.raw); });
+      var all = new Set(meta.concat(phrases.flat()));
+      all.forEach(function (w) { words.set(w, [w]); });
+      phrases.forEach(function (p) {
+        for (var i = 1; i < p.length; i++) {
+          var compound = p[i - 1] + p[i];
+          if (!words.has(compound)) words.set(compound, p.slice(i - 1, i + 1));
+        }
+      });
+      descriptions.set(r, { all: all, phrases: phrases, meta: meta });
+    });
+    return function (query) {
+      var corrected = false;
+      query = query.replace(/\bdead lifts?\b/g, 'deadlift')
+        .replace(/\b(push|pull) downs?\b/g, '$1down')
+        .replace(/\bpressups?\b/g, 'push up')
+        .replace(/\b(pull|chin|push)ups?\b/g, '$1 up');
+      // Search phrases only. Never use these substitutions for past sets.
+      query = query.replace(/^side (?:delt|deltoid|shoulder) raises?$/, 'lateral raise')
+        .replace(/^(?:calf|calve|calves) extensions?$/, 'calf raise')
+        .replace(/^(?:mts|hammer strength) rows?$/, 'machine row')
+        .replace(/^triceps? press machine$/, 'tricep pushdown')
+        .replace(/^ez (?:bar )?curls?$/, 'barbell curl')
+        .replace(/^supine press$/, 'bench press')
+        .replace(/^(?:hammer strength |mts )*(?:ab|abdominal) (?:machine|crunch)(?:es)?(?: \d+)?$/, 'crunches');
+      var tokens = uniq(query.split(' ').flatMap(function (raw) {
+        if (raw === 'pres') { corrected = true; return ['press']; }
+        var parts = pickerWords(raw);
+        if (parts.length !== 1) return parts;
+        var word = parts[0];
+        if (words.has(word)) return words.get(word);
+        if (word.length < 4 || word.length > 32) return [word];
+        var candidate;
+        for (var key of words.keys()) {
+          if (key.length < 4 || !(nearWord(raw, key) || nearWord(word, key))) continue;
+          if (candidate) return [word]; // ambiguous spelling
+          candidate = key;
+        }
+        if (!candidate) return [word];
+        corrected = true;
+        return words.get(candidate);
+      }));
+      function covers(p) { return tokens.every(function (t) { return p.includes(t); }); }
+      function sameWords(p) { return p.length === tokens.length && covers(p); }
+      function rank(r) {
+        var d = descriptions.get(r);
+        if (query === 'crunches' && r.raw.name === 'Crunches') return 10;
+        if (!tokens.length || !tokens.every(function (t) { return d.all.has(t); })) return null;
+        if (tokens.length === 1 && tokens[0] === 'bench' && r.raw.name === 'Bench Press') return 1;
+        if (tokens.length === 1 && !corrected && tokens[0] !== 'back') return 0;
+        var score = 0;
+        if (d.phrases.some(sameWords)) score += 6;
+        if (sameWords(d.phrases[0])) score += 10;
+        if (d.phrases.some(covers)) score += 4;
+        if (covers(d.phrases[0])) score += 2;
+        if (tokens.some(function (t) { return d.meta.includes(t); })) score += 1;
+        if (d.phrases[0].every(function (t) { return tokens.includes(t); })) score += 3;
+        // Incline alone is ambiguous. Prefer presses unless an explicit lift was typed.
+        if (tokens.includes('incline') && tokens.every(function (t) {
+          return ['incline', 'chest', 'dumbbell', 'barbell', 'bench'].includes(t);
+        }) && d.phrases[0].includes('press')) score += 8;
+        if (tokens.length === 1 && tokens[0] === 'back' && r.region !== 'back' && r.region !== 'lower back') score -= 8;
+        return score;
+      }
+      return { rank: rank, corrected: corrected, full: function (r) {
+        return descriptions.get(r).phrases.some(sameWords);
+      } };
+    };
+  }
+
   function createExerciseIndex(catalog) {
     var records = [];
-    var byId = {};
-    var exactByName = {};   // normName -> rec
-    var exactByAlias = {};  // normAlias -> [rec]
-    var byLookupKey = {};   // key -> [{rec, via:'name'|'alias', alias}]
+    var byId = Object.create(null);
+    var exactByName = Object.create(null);   // normName -> rec
+    var exactByAlias = Object.create(null);  // normAlias -> [rec]
+    var byLookupKey = Object.create(null);   // key -> [{rec, via:'name'|'alias', alias}]
 
     (Array.isArray(catalog) ? catalog : []).forEach(function (ex) {
       if (!ex || !ex.id || !ex.name) return;
@@ -617,6 +719,7 @@
     // { query, normalizedQuery, results[], resolution }, where `resolution` is the
     // full resolve() verdict so a consumer can tell a confident single answer from
     // a family/ambiguous/variant_not_in_catalog list without re-deriving it.
+    var picker;
     function search(query, opts) {
       opts = opts || {};
       var limit = opts.limit != null ? opts.limit : 25;
@@ -625,14 +728,32 @@
       var keyQ = buildExerciseLookupKey(query);
       var qToks = uniq(exTokens(query));
       var qm = classifyMods(qToks);
+      var intent = null;
+      if (normQ.length <= 100) {
+        if (!picker) picker = pickerIndex(records);
+        intent = picker(normQ);
+      }
       var scored = [];
       for (var i = 0; i < records.length; i++) {
         var a = assessSearch(records[i], normQ, keyQ, qToks, qm);
-        if (a) scored.push(a);
+        var score = intent && intent.rank(records[i]);
+        if (score != null && (!a || a.tier > 4)) {
+          a = mkSearch(records[i], 8, {});
+          a.suggestion = intent.corrected ? 'spelling' : 'description';
+          a.full = intent.full(records[i]);
+        }
+        if (!a) continue;
+        a.score = score;
+        a.priority = a.tier < 4 ? a.tier : score != null ? 4 : a.tier + 1;
+        a.preference = opts.preference ? opts.preference(records[i].raw) : 0;
+        scored.push(a);
       }
       scored.sort(function (a, b) {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        if (a.priority === 4 && a.score !== b.score) return b.score - a.score;
         var c = cmpSearchTuple(a, b);
         if (c !== 0) return c;
+        if (a.priority >= 4 && a.preference !== b.preference) return b.preference - a.preference;
         return a.rec.normName < b.rec.normName ? -1 : (a.rec.normName > b.rec.normName ? 1 : 0);
       });
       var results = scored.slice(0, limit).map(function (a) {
@@ -642,7 +763,8 @@
           exercise: a.rec.raw,
           family: a.rec.family,
           equipment: a.rec.equipmentNorm,
-          matchType: SEARCH_TIER_NAME[a.tier],
+          matchType: a.suggestion || SEARCH_TIER_NAME[a.tier],
+          fullSuggestion: !!a.full,
           matchedAlias: a.matchedAlias || null,
           unrequestedHardModifier: a.unreqHard > 0,
           missingRequestedModifier: a.missingReqHard > 0
