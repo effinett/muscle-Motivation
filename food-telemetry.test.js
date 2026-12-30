@@ -226,6 +226,6 @@ test('Quick Log reports one outcome per item, chooser taps and hand searches', (
 
   const page = fs.readFileSync(path.join(__dirname, 'nutrition.html'), 'utf8');
   assert.match(page, /aiItems = await nuAiResolveMealItems\([^)]*\);\s*nuAiOutcomeTelemetry\(aiItems\);/);
-  assert.match(page, /nuAiChoiceTelemetry\(it, ci\);\s*try \{\s*aiItems\[i\] = await nuAiResolveChoice/);
-  assert.match(page, /nuAiManualTelemetry\(it\);\s*aiItems\.splice\(i, 1\);/);
+  assert.match(page, /if \(!photoReview\) nuAiChoiceTelemetry\(it, ci\);\s*try \{\s*var resolved = await nuAiResolveChoice\(it, ci\);\s*var position = aiItems\.indexOf\(it\);\s*if \(position === -1\) return;\s*aiItems\[position\] = resolved;/);
+  assert.match(page, /if \(!photoReview\) nuAiManualTelemetry\(it\);\s*aiItems\.splice\(i, 1\);/);
 });

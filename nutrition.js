@@ -432,7 +432,11 @@ async function nuSaveLogViaBoundary(userId, entry) {
     }
   }
   var token = null;
-  try { var s = await supabaseClient.auth.getSession(); token = s.data.session.access_token; } catch (e) { token = null; }
+  try {
+    var session = (await supabaseClient.auth.getSession()).data.session;
+    if (session && session.user && session.user.id === userId) token = session.access_token;
+  } catch (e) { token = null; }
+  if (!token) return { error: new Error('Check your account before saving.') };
   var out = null;
   try {
     var r = await fetch('/api/nutrition-write', { method: 'POST',
@@ -3195,10 +3199,11 @@ async function nuPersistCorrection(ev) {
 // Log every CONFIRMED item into `meal` on `date`. Rebuilds the same src shape
 // nuSave passes for a hand-picked USDA food (see nuLogSavedMeal), so nuSaveLog
 // stamps identity + provenance identically. Returns the number logged.
-async function nuAiLogItems(items, meal, date) {
+async function nuAiLogItems(items, meal, date, reviewOwner) {
   var s = await supabaseClient.auth.getSession();
   var uid = s.data.session && s.data.session.user && s.data.session.user.id;
   if (!uid) throw new Error('Not authenticated');
+  if (reviewOwner !== undefined && uid !== reviewOwner) throw new Error('Meal review expired.');
   if ((items || []).some(function (it) {
     return !it.unmatched && !it.needsChoice && !it.needsClarification && nuQuarantined(it.food);
   })) throw new Error(nuQuarantineMessage());
