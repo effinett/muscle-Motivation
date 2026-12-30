@@ -280,14 +280,14 @@ function wlChartSVG(logs, opts) {
 
   function axisText(x, y, text, anchor) {
     return '<text x="' + x + '" y="' + y + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') +
-      ' style="fill:var(--mm-text-secondary,#B8B3B4)" font-size="' + labelSize +
+      ' style="fill:var(--mm-text-secondary,#B6B6B8)" font-size="' + labelSize +
       '" font-family="Barlow,sans-serif">' + text + '</text>';
   }
   if (axis) {
     var last = pts.length - 1;
     var guide = function (v) {
       return '<line x1="' + left + '" x2="' + (left + plotW) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) +
-        '" style="stroke:var(--mm-line-strong,#443C3D)" stroke-dasharray="4 6"/>' +
+        '" style="stroke:var(--mm-line-strong,#3A3A3A)" stroke-dasharray="4 6"/>' +
         axisText(w, (Y(v) + labelSize * 0.35).toFixed(1), (+v).toFixed(1), 'end');
     };
     // A flat series has one value to name, not three.

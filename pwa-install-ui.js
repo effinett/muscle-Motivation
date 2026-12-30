@@ -689,7 +689,7 @@
 
   // ── Styles ──────────────────────────────────────────────────────────────────
   // Brand: near-black card (#181818) on a dim scrim, red primary (#B1121B),
-  // light text (#F7F5F2), Barlow. Mobile = bottom sheet lifted above bottom
+  // light text (#F2F2F2), Barlow. Mobile = bottom sheet lifted above bottom
   // controls (--mm-install-offset) + safe-area; desktop (≥600px) = compact
   // lower-right card, max-width 380px. Fluid width, no horizontal overflow, and
   // scrolls internally on very short viewports.
@@ -700,34 +700,34 @@
     '.mm-install-surface{position:relative;box-sizing:border-box;width:100%;max-width:100%;',
     'max-height:calc(100vh - 24px);overflow-y:auto;',
     'margin:0 12px calc(var(--mm-install-offset, 12px) + env(safe-area-inset-bottom, 0px)) 12px;',
-    'background:#181818;color:#F7F5F2;border:1px solid #2A2A2A;',
+    'background:var(--mm-surface-raised,#161616);color:var(--mm-text,#F2F2F2);border:1px solid #2A2A2A;',
     'border-radius:16px;padding:20px 18px;',
     'box-shadow:0 -8px 32px rgba(0,0,0,.5);',
     "font-family:'Barlow',system-ui,-apple-system,sans-serif;}",
     '@media (min-width:600px){.mm-install-backdrop{align-items:flex-end;justify-content:flex-end;}',
     '.mm-install-surface{max-width:380px;margin:0 24px calc(var(--mm-install-offset, 24px) + env(safe-area-inset-bottom, 0px)) 0;}}',
     '.mm-install-close{position:absolute;top:8px;right:8px;width:36px;height:36px;line-height:1;',
-    'font-size:22px;background:transparent;color:#B8B3B4;border:0;border-radius:8px;cursor:pointer;}',
-    '.mm-install-close:hover{color:#F7F5F2;}',
+    'font-size:22px;background:transparent;color:var(--mm-text-secondary,#B6B6B8);border:0;border-radius:8px;cursor:pointer;}',
+    '.mm-install-close:hover{color:var(--mm-text,#F2F2F2);}',
     ".mm-install-heading{margin:0 32px 8px 0;font-family:'Bebas Neue',system-ui,sans-serif;",
-    'font-weight:400;font-size:24px;letter-spacing:.01em;line-height:1.05;color:#F7F5F2;}',
+    'font-weight:400;font-size:24px;letter-spacing:.01em;line-height:1.05;color:var(--mm-text,#F2F2F2);}',
     '.mm-install-heading:focus{outline:2px solid #B1121B;outline-offset:3px;}',
-    '.mm-install-body{margin:0 0 14px 0;font-size:14px;line-height:1.4;color:#B8B3B4;}',
-    '.mm-install-passive{margin:0 0 14px 0;font-size:13px;line-height:1.4;color:#B8B3B4;}',
+    '.mm-install-body{margin:0 0 14px 0;font-size:14px;line-height:1.4;color:var(--mm-text-secondary,#B6B6B8);}',
+    '.mm-install-passive{margin:0 0 14px 0;font-size:13px;line-height:1.4;color:var(--mm-text-secondary,#B6B6B8);}',
     '.mm-install-steps{list-style:none;margin:0 0 16px 0;padding:0;display:flex;flex-direction:column;gap:10px;}',
-    '.mm-install-step{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.35;color:#F7F5F2;}',
+    '.mm-install-step{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.35;color:var(--mm-text,#F2F2F2);}',
     '.mm-install-step-num{flex:0 0 auto;width:22px;height:22px;border-radius:50%;',
-    'background:#B1121B;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;}',
+    'background:var(--mm-accent,#B1121B);color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;}',
     '.mm-install-step-text{min-width:0;}',
-    '.mm-install-status{min-height:0;font-size:13px;color:#B8B3B4;}',
+    '.mm-install-status{min-height:0;font-size:13px;color:var(--mm-text-secondary,#B6B6B8);}',
     '.mm-install-status:empty{display:none;}',
     '.mm-install-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}',
     '.mm-install-btn{flex:1 1 auto;min-width:120px;min-height:44px;font:inherit;font-weight:700;',
     'text-transform:uppercase;letter-spacing:.02em;border-radius:10px;padding:11px 16px;cursor:pointer;border:1px solid transparent;}',
-    '.mm-install-btn-primary{background:#B1121B;color:#fff;}',
+    '.mm-install-btn-primary{background:var(--mm-accent,#B1121B);color:#fff;}',
     '.mm-install-btn-primary:hover{background:#D11D27;}',
     '.mm-install-btn-primary[disabled]{opacity:.6;cursor:default;}',
-    '.mm-install-btn-ghost{background:transparent;color:#F7F5F2;border-color:#2A2A2A;}',
+    '.mm-install-btn-ghost{background:transparent;color:var(--mm-text,#F2F2F2);border-color:var(--mm-line,#262626);}',
     '.mm-install-btn:focus-visible,.mm-install-close:focus-visible{outline:2px solid #B1121B;outline-offset:2px;}',
     '@media (max-width:360px){.mm-install-actions{flex-direction:column;}.mm-install-btn{width:100%;}}'
   ].join('');
