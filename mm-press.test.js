@@ -159,3 +159,12 @@ test('press: every primary app page loads it once', () => {
     assert.strictEqual((read(page).match(/<script src="mm-press\.js" defer><\/script>/g) || []).length, 1, page);
   }
 });
+
+test('no pressable fades a filter: with the press animation that can crash the page in WebKit', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const f of fs.readdirSync(__dirname).filter((n) => /\.(css|html)$/.test(n))) {
+    const text = fs.readFileSync(path.join(__dirname, f), 'utf8');
+    if (f !== 'app-shell.css' && !text.includes('mm-press.js')) continue;
+    assert.doesNotMatch(text, /transition:[^;}]*(\bfilter\b|\ball\b)/, f);
+  }
+});
