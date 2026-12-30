@@ -178,12 +178,17 @@ function extractFn(src, name) {
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const WORKOUT = read('workout.html');
 
+const CATALOG_ROWS = new Map(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG.map((e) => [e.id, e]));
+const catalog = (id) => CATALOG_ROWS.get(id);
+// What the app builds: never over, one timing model, catalog facts attached.
+const app = (rows, plan, len) => W.build(rows, plan, len, { strict: true, catalog });
+
 function trainSandbox(extra) {
   const store = {};
   const sb = Object.assign({
     WorkoutDuration: W, console,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-    trackingTypeForExercise: (e) => (e.exercise_id === ID.plank ? 'time' : 'weight_reps'),
+    catalogRowForExercise: (e) => CATALOG_ROWS.get(e.exercise_id) || null,
     esc: (v) => String(v), document: { getElementById: () => null },
     window: { location: { href: '' } },
     BodyweightProgression: require('./bodyweight-progression.js'),
@@ -198,45 +203,60 @@ test('Train builds the stored session toward the chosen length; a session withou
   const { sb } = trainSandbox();
   const sess = { exercises: SESSIONS.upper_a, lengthPlan: PLANS.upper_a };
   const r30 = sb.lengthAdjustedSession(sess, 30);
-  assert.ok(r30.planned && r30.estimateMin <= 32);
-  assert.deepStrictEqual(r30.exercises.map((e) => e.exercise_id), W.build(SESSIONS.upper_a, PLANS.upper_a, 30).exercises.map((e) => e.exercise_id));
+  assert.ok(r30.planned && r30.estimateSec <= 1800);
+  assert.deepEqual(r30.exercises.map((e) => [e.exercise_id, e.sets]), app(SESSIONS.upper_a, PLANS.upper_a, 30).exercises.map((e) => [e.exercise_id, e.sets]));
   const none = sb.lengthAdjustedSession({ exercises: SESSIONS.upper_a, lengthPlan: null }, 30);
   assert.strictEqual(none.planned, false);
   assert.strictEqual(none.exercises, SESSIONS.upper_a, 'no plan → the stored prescription, untouched');
 });
 
-test('Train never runs longer than the chosen length, even where the stored plan allows 2 min over', () => {
+test('no gym Program ever runs longer than the chosen length, timed by hand, with the stored plans or the proposed versions', () => {
+  // The arithmetic written out again here, so the engine is not checked against itself.
+  const alternating = ['Dead Bug', 'Walking Lunge'];
+  const hand = (rows, len) => rows.reduce((t, e) => {
+    const c = catalog(e.exercise_id), timed = c.tracking_type === 'time' || c.tracking_type === 'distance';
+    const both = /per (leg|arm|side)/i.test(e.notes || '') || c.is_unilateral || e.name === 'Dead Bug';
+    const reps = 3.5 * (e.reps_low + e.reps_high) / 2, one = timed ? e.reps_high : 10 + reps;
+    const set = !both ? one : alternating.includes(e.name) ? 10 + 2 * reps : 2 * one + 10;
+    return t + Math.round(e.sets * set + (e.sets - 1) * e.rest_sec + 75);
+  }, { 30: 300, 45: 360, 60: 420, 90: 480 }[len]);
+  const G = require('./benchmarks/gym-length-versions.js');
   const { sb } = trainSandbox();
-  let tightened = 0;
-  for (const key of KEYS) for (const len of W.LENGTHS) {
-    const stored = W.build(SESSIONS[key], PLANS[key], len);
-    const r = sb.lengthAdjustedSession({ exercises: SESSIONS[key], lengthPlan: PLANS[key] }, len);
-    assert.ok(r.fits && r.estimateSec <= len * 60, `${key} @${len}: ${(r.estimateSec / 60).toFixed(1)} min`);
-    // Same exercises in the same order; a session that already fits is untouched.
-    assert.deepStrictEqual(r.exercises.map((e) => e.exercise_id), stored.exercises.map((e) => e.exercise_id), `${key} @${len}`);
-    const fewer = stored.exercises.reduce((n, e, i) => n + e.sets - r.exercises[i].sets, 0);
-    if (stored.estimateSec <= len * 60) assert.strictEqual(fewer, 0, `${key} @${len} already fits`);
-    else { tightened++; assert.ok(fewer >= 1 && fewer <= 2, `${key} @${len}: ${fewer} sets`); }
-    for (const e of r.exercises) assert.ok(e.sets >= Math.min(2, stored.exercises.find((o) => o.exercise_id === e.exercise_id).sets));
-  }
-  assert.ok(tightened > 0, 'the rule is exercised');
+  let over = 0, n = 0;
+  G.each((slug, key, len) => {
+    const { exercises, plan } = require('./benchmarks/program-sessions.js').PROGRAMS[slug].sessions[key], at = `${slug}/${key} @${len}`;
+    n++;
+    if (hand(W.build(exercises, plan, len).exercises, len) > len * 60) over++;
+    for (const lengthPlan of [plan, G.planFor(slug, key)]) {
+      const r = sb.lengthAdjustedSession({ exercises, lengthPlan }, len);
+      assert.strictEqual(hand(r.exercises, len), r.estimateSec, at);
+      assert.ok(r.fits && r.estimateSec <= len * 60, at);
+      assert.ok(r.exercises.every((e) => e.optional || e.sets >= 2), at);
+    }
+  });
+  assert.deepStrictEqual([over, n], [108, 144], 'what is live today, timed by hand');
 });
 
 test('strict: accessories give way before main lifts, changes are listed once, and an impossible length is flagged', () => {
   const row = (id, sets) => ({ name: id, exercise_id: id, sets, reps_low: 8, reps_high: 12, rest_sec: 90 });
   const plan = { essential: ['a'], minSets: { a: 3 } };
-  // 300 + a 510 + b 375 + c 240 + d 375 = 1800 s would fit; one more set does not.
   const r = W.build([row('a', 4), row('b', 3), row('c', 2), row('d', 3)], plan, 30, { strict: true });
   assert.ok(r.estimateSec <= 1800 && r.exercises.find((e) => e.name === 'a').sets === 4, 'the main lift keeps its sets');
   assert.strictEqual(new Set(r.changes.map((c) => c.name)).size, r.changes.length);
   const none = W.build(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((n) => row(n, 2)), { essential: [] }, 30, { strict: true });
   assert.strictEqual(none.fits, false, 'never below 2 sets, so it says it does not fit');
-  assert.deepStrictEqual(W.build(SESSIONS.upper_a, PLANS.upper_a, 60, { strict: true }), W.build(SESSIONS.upper_a, PLANS.upper_a, 60));
 });
 
-test('only the pre-workout sheet chooses today\'s length: the Train card has no length controls of its own', () => {
-  assert.doesNotMatch(WORKOUT, /len-chip|pickWorkoutLength|lengthPickerHtml|renderLengthPreview|chosenWorkoutMinutes/);
-  assert.match(extractFn(WORKOUT, 'startRecommended'), /prepareSessionSetup\(slug, key, 'progression', false\)/);
+test('Train\'s length buttons and the sheet share one setup and one Start', () => {
+  const start = extractFn(WORKOUT, 'startRecommended'), card = extractFn(WORKOUT, 'startFromCard');
+  assert.match(start, /c\.setup\.setups\.length < 2\) \{ await startFromCard\(c, btn\); return; \}/);
+  assert.match(start, /prepareSessionSetup\(slug, key, 'progression', false\)/, 'anything still to decide goes to the sheet');
+  assert.match(card, /c\.setup\.onStart\(/);
+  assert.match(extractFn(WORKOUT, 'prepareSessionSetup'), /return sessionSetup\(/);
+  assert.match(extractFn(WORKOUT, 'cardChoice'), /trainCard\.setup\.resolve\(min, null, null\)/);
+  for (const fn of ['setTrainCard', 'pickWorkoutLength', 'renderTrainCard', 'lengthPreviewHtml', 'startFromCard', 'startRecommended']) {
+    assert.doesNotMatch(extractFn(WORKOUT, fn), /supabaseClient|localStorage|WorkoutDuration|startProgramSession/, fn + ' has no path of its own');
+  }
 });
 
 test('a resumed workout reads back its own length; anything else is ignored', () => {
@@ -701,14 +721,14 @@ test('glute_builder: the Train preview and the started workout build the same or
     for (const len of W.LENGTHS) {
       const sess = { exercises: GB.SESSIONS[key], lengthPlan: GB.PLANS[key] };
       const preview = sb.lengthAdjustedSession(sess, len);   // what the preview renders
-      const direct = W.build(GB.SESSIONS[key], GB.PLANS[key], len);
-      assert.deepStrictEqual(preview.exercises.map((e) => e.exercise_id), direct.exercises.map((e) => e.exercise_id), `${key} @${len}`);
+      const direct = app(GB.SESSIONS[key], GB.PLANS[key], len);
+      assert.deepEqual(preview.exercises.map((e) => e.exercise_id), direct.exercises.map((e) => e.exercise_id), `${key} @${len}`);
       assert.strictEqual(preview.estimateMin, direct.estimateMin);
     }
   }
   // The sheet and startProgramSession both build with todaysSession, in order (order_index: i).
   assert.match(extractFn(WORKOUT, 'startProgramSession'), /todaysSession\(sessData, lengthMin,/);
-  assert.match(extractFn(WORKOUT, 'prepareSessionSetup'), /todaysSession\(sess, min, steps\)/);
+  assert.match(extractFn(WORKOUT, 'sessionSetup'), /todaysSession\(sess, min, steps\)/);
 });
 
 /* ── Glute Builder volume review (owner review 2026-11-30) ────────────────── */
@@ -767,10 +787,10 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   assert.strictEqual(r.exercises[r.exercises.length - 1].optional, true);
   assert.strictEqual(directSets(GB.SESSIONS.glute_pump), 12, '12 direct glute sets as written');
   const { html } = previewFor({ sess: GB.SESSIONS.glute_pump, plan: GB.PLANS.glute_pump, chosen: 90 });
-  assert.match(html, /<strong>74<\/strong>/);
+  assert.match(html, /<strong>90<\/strong>/, 'both sides counted, the walk takes what is left');
   // Owner decision 2026-12-01: the estimate already says it; no extra sentence.
   assert.doesNotMatch(html, /shorter than|lighter day/);
-  assert.match(html, /optional 15 min easy walk/);
+  assert.match(html, /optional 12 min easy walk/);
 });
 
 /* ── Pre-workout preview: the summary first, the list on request ─────────── */
@@ -802,7 +822,7 @@ test('the usual length is marked only when one was saved; without one the sheet 
   const options = W.LENGTHS.map((min) => ({ min, ok: true, reason: null }));
   assert.match(SS.lengthHtml(options, 45, 45), /aria-label="45 minutes, your usual length"/);
   assert.doesNotMatch(SS.lengthHtml(options, 60, null), /usual/i);
-  assert.match(extractFn(WORKOUT, 'prepareSessionSetup'), /usualHref: hasUsualLength \? null : 'profile\.html\?edit=length'/);
+  assert.match(extractFn(WORKOUT, 'sessionSetup'), /usualHref: hasUsualLength \? null : 'profile\.html\?edit=length'/);
 });
 
 /* ── Applied Glute Builder migration stays tied to the reviewed fixture ───── */
@@ -857,35 +877,71 @@ test('detailed estimate: a tempo exercise (sec_per_rep) is timed by its own rep 
 
 /* ── Muscle Gain at 30 minutes (proposal, pending) ──────────────────────── */
 
-test('Muscle Gain at 30: the proposal keeps three sets of every main lift, inside 30 minutes, and changes no other length', () => {
-  const M = require('./benchmarks/muscle-gain-30.js');
-  for (const key of M.KEYS) {
-    const live = M.VERSIONS.live(key, 30), now = M.VERSIONS.proposed(key, 30);
-    assert.ok(now.fits && now.estimateSec <= 1800, key);
-    assert.ok(M.bothSides(now.exercises, 30) <= 1800, key + ' also fits with both sides counted');
-    for (const id of PLANS[key].essential) {
-      const before = live.exercises.find((e) => e.exercise_id === id), after = now.exercises.find((e) => e.exercise_id === id);
-      assert.strictEqual(after.sets, before.sets, key + ' keeps ' + before.name);
+test('gym versions: main lifts keep today\'s sets, nothing is new, heavier, reordered or rested less', () => {
+  const G = require('./benchmarks/gym-length-versions.js');
+  assert.deepStrictEqual(G.overruns('proposed').over, 0);
+  assert.deepStrictEqual(G.mainLosses('proposed').map((l) => l.join(' ')), ['fat_loss_blueprint full_b 30 Split Squat 3 2', 'fat_loss_blueprint full_b 30 Dead Bug 3 2']);
+  G.each((slug, key, len, plan) => {
+    const at = `${slug}/${key} @${len}`, a = G.BUILD.today(slug, key, len), b = G.BUILD.proposed(slug, key, len);
+    const s = require('./benchmarks/program-sessions.js').PROGRAMS[slug].sessions[key], own = s.exercises.concat(plan.add.map((x) => x.exercise).filter(Boolean));
+    assert.ok(G.lifting(b) <= G.lifting(a), at + ' never adds lifting');
+    if (G.seconds(a.exercises, len) <= len * 60) assert.deepStrictEqual(b.exercises.map((e) => [e.name, e.sets]), a.exercises.map((e) => [e.name, e.sets]), at + ' already fits');
+    for (const id of plan.essential) assert.ok(G.setsOf(b, id) >= (plan.minSets[id] || 3), at + ' floors');
+    for (const e of b.exercises) {
+      const row = own.find((o) => o.exercise_id === e.exercise_id);
+      for (const f of ['name', 'reps_low', 'rest_sec', 'notes']) assert.strictEqual(e[f], row[f], at);
+      if (!e.optional) assert.strictEqual(e.reps_high, row.reps_high, at);
+      assert.ok(e.sets <= Math.max(G.setsOf(a, e.exercise_id), 2), at + ' ' + e.name);
     }
-    for (const e of now.exercises) {
-      const orig = SESSIONS[key].find((o) => o.exercise_id === e.exercise_id);
-      for (const f of ['reps_low', 'reps_high', 'rest_sec']) assert.strictEqual(e[f], orig[f], key + ' ' + e.name);
-      assert.ok(e.sets >= 2, key + ' ' + e.name);
-    }
-    for (const len of [45, 60, 90]) assert.deepStrictEqual(M.VERSIONS.proposed(key, len), M.VERSIONS.fallback(key, len), key + ' @' + len);
-  }
-  for (const days of DAYS) {
-    const main = (v) => Object.keys(M.week(days, v).patterns).filter((p) => /squat|hinge|lunge|push|pull/.test(p)).sort();
-    assert.deepStrictEqual(main('proposed'), main('live'), days + ' days keep every main movement');
-  }
-  for (const [f, text] of Object.entries(M.FILES)) assert.strictEqual(fs.readFileSync(f, 'utf8'), text, 'run: node benchmarks/muscle-gain-30.js');
+    const order = own.map((o) => o.exercise_id), seen = b.exercises.filter((e) => !e.optional).map((e) => order.indexOf(e.exercise_id));
+    assert.deepStrictEqual(seen.slice().sort((x, y) => x - y), seen, at + ' order');
+    const walk = b.exercises.findIndex((e) => e.optional);
+    if (slug === 'fat_loss_blueprint') { assert.strictEqual(walk > -1, len >= 60, at); if (walk > -1) assert.ok(b.exercises[walk].reps_high >= 480); }
+    if (slug === 'glute_builder' && len < 90) assert.strictEqual(walk, -1, at);
+    if (walk > -1) assert.strictEqual(walk, b.exercises.length - 1, at);
+  });
 });
 
-test('a length-only entry never touches the plan or another length', () => {
-  const plan = { essential: [], trim: [], atLength: { 30: { overToleranceSec: 0 } } }, copy = JSON.stringify(plan);
-  const rows = [{ name: 'a', sets: 4, reps_low: 8, reps_high: 12, rest_sec: 90 }];
-  assert.deepStrictEqual(W.build(rows, plan, 45), W.build(rows, { essential: [], trim: [] }, 45));
-  W.build(rows, plan, 30);
+test('gym versions: every week keeps its main movements and core at 45, and no muscle gets another hard day in a row', () => {
+  const G = require('./benchmarks/gym-length-versions.js');
+  for (const slug of Object.keys(G.DAYS)) for (const days of DAYS) for (const len of W.LENGTHS) {
+    const a = G.week(slug, days, len, 'today'), b = G.week(slug, days, len, 'proposed'), at = `${slug} ${days} days @${len}`;
+    const main = (w) => Object.keys(w.patterns).filter((p) => /squat|hinge|lunge|push|pull/.test(p)).sort();
+    assert.deepStrictEqual(main(b), main(a), at);
+    if (len >= 45) assert.ok(b.muscles.Core.direct > 0, at + ' core');
+    if (a.muscles.Calves.direct) assert.ok(b.muscles.Calves.direct > 0, at + ' calves');
+    for (const g of Object.keys(b.recovery.backToBack)) assert.ok(b.recovery.backToBack[g] <= a.recovery.backToBack[g], at + ' ' + g);
+  }
+  for (const [f, text] of Object.entries(G.FILES)) assert.strictEqual(fs.readFileSync(f, 'utf8'), text, 'run: node benchmarks/gym-length-versions.js');
+});
+
+test('one-sided work: the words decide, then the catalog; alternating work is not set up twice; totals count once', () => {
+  const one = (o) => W.estimate([Object.assign({ name: 'x', exercise_id: 'x', sets: 1, reps_low: 10, reps_high: 10, rest_sec: 60, notes: '' }, o)], 60, 'detailed') - W.MODEL.warmupSec[60] - 75;
+  assert.strictEqual(one({}), 45);
+  assert.strictEqual(one({ notes: 'Per leg. Control the descent.' }), 100);
+  assert.strictEqual(one({ one_sided: true }), 100);
+  assert.strictEqual(one({ one_sided: true, notes: 'Reps are total, not per side.' }), 45);
+  assert.strictEqual(one({ one_sided: true, alternating: true }), 80);
+  assert.strictEqual(one({ tracking: 'time', notes: 'Hold time in seconds, per side.' }), 30);
+  assert.strictEqual(one({ per_side: false, notes: 'Per leg.' }), 45, 'a row that says so itself');
+  const by = (name) => [...CATALOG_ROWS.values()].find((e) => e.name === name);
+  const facts = (name) => { const c = by(name), r = W.withCatalog({ exercise_id: c.id, notes: '' }, c); return [!!r.tracking, W.bothSides(r), !!r.alternating]; };
+  assert.deepStrictEqual(facts('Dead Bug'), [false, true, true]);
+  assert.deepStrictEqual(facts('Walking Lunge'), [false, true, true]);
+  assert.deepStrictEqual(facts('Farmer Carry'), [true, false, false], 'prescribed in seconds, both hands');
+  assert.deepStrictEqual(facts('Suitcase Carry'), [true, true, false]);
+  assert.deepStrictEqual(facts('Side Plank'), [true, true, false]);
+  assert.deepStrictEqual(facts('Bench Press'), [false, false, false]);
+  // Every one-sided catalog exercise counts both sides, and nothing else does.
+  for (const c of CATALOG_ROWS.values()) assert.strictEqual(W.bothSides(W.withCatalog({ exercise_id: c.id }, c)), c.is_unilateral || c.name === 'Dead Bug', c.name);
+});
+
+test('versions: written-out lengths need the app\'s strict build, ignore unknown rows and never change the plan', () => {
+  const row = (id, sets) => ({ name: id, exercise_id: id, sets, reps_low: 8, reps_high: 12, rest_sec: 90 });
+  const plan = { essential: ['a'], add: [{ exercise: row('c', 3) }], versions: { 30: [['a', 3], ['c', 2], ['gone', 3]] } }, copy = JSON.stringify(plan), rows = [row('a', 4), row('b', 3)];
+  assert.deepStrictEqual(W.build(rows, plan, 30, { strict: true }).exercises.map((e) => [e.name, e.sets]), [['a', 3], ['c', 2]]);
+  assert.deepStrictEqual(W.build(rows, plan, 30), W.build(rows, { essential: ['a'], add: plan.add }, 30), 'an app that does not know them');
+  assert.strictEqual(W.build(Array(5).fill(0).map((_, i) => row('r' + i, 5)), { versions: { 30: [0, 1, 2, 3, 4].map((i) => ['r' + i, 5]) } }, 30, { strict: true }).estimateSec <= 1800, true, 'a wrong version still never runs over');
   assert.strictEqual(JSON.stringify(plan), copy);
 });
 

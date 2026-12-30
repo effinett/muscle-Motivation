@@ -218,6 +218,12 @@
       out.minSets = {};
       Object.keys(plan.minSets).forEach(function (ref) { out.minSets[moved(ref)] = plan.minSets[ref]; });
     }
+    if (plan.versions) {
+      out.versions = {};
+      Object.keys(plan.versions).forEach(function (len) {
+        out.versions[len] = plan.versions[len].map(function (v) { return [moved(v[0]), v[1]]; });
+      });
+    }
     ['trim', 'add'].forEach(function (k) {
       if (!plan[k]) return;
       out[k] = plan[k].map(function (step) {

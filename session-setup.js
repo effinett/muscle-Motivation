@@ -190,7 +190,7 @@
 
   function listHtml(exercises) {
     return '<ol class="ss-list">' + exercises.map(function (e) {
-      var side = eachSide(e.notes) || (e.per_side ? 'each side' : '');   // a step-up has no notes of its own
+      var side = eachSide(e.notes) || (WD && WD.bothSides(e) ? 'each side' : '');
       return '<li><span class="ss-ex">' + esc(e.name) + (e.stepped_from ? '<small>Stepped up from ' + esc(e.stepped_from) + '</small>' : '') + '</span>' +
         '<span class="ss-rx">' + esc(target(e)) + (side ? '<small>' + esc(side) + '</small>' : '') + '</span></li>';
     }).join('') + '</ol>';

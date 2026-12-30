@@ -497,6 +497,23 @@
       }
     }
     /* Phase 4.3.9G — workout length chips and preview on Train's next-up card. */
+    .len-row { display: flex; gap: 8px; margin-top: -2px; }
+    .len-chip { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--border-2);
+      background: var(--surface-1); color: var(--text); font: 700 13px 'Barlow', sans-serif; cursor: pointer; }
+    .len-chip.is-on { background: var(--red); border-color: var(--red); color: #fff; }
+    .len-preview { margin-top: 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+    .len-preview .len-est { color: var(--text); font-weight: 700; }
+    .len-preview ul { margin: 6px 0 0; padding-left: 18px; }
+    .len-preview a { color: var(--text); }
+    .len-preview .len-note { margin-top: 2px; }
+    .len-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 2px 0 -6px;
+      padding: 0; background: none; border: 0; color: var(--text-2, #B8B8B8); cursor: pointer;
+      font-family: 'Barlow', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .len-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+    .len-details[hidden] { display: none; }
+    .len-chip[aria-disabled="true"] { color: var(--text-muted); text-decoration: line-through; cursor: default; }
+    .len-chip:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+    .len-alert { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
     .btn-tpl-start {
       padding: 9px 16px; background: var(--red); border: none; border-radius: 7px;
       color: #fff; font-family: 'Bebas Neue', sans-serif; font-size: 16px;
@@ -2764,7 +2781,7 @@
 
   function wlWithTracking(list) {
     return (list || []).map(function (e) {
-      return trackingTypeForExercise(e) === 'time' ? Object.assign({}, e, { tracking: 'time' }) : e;
+      return WorkoutDuration.withCatalog(e, catalogRowForExercise(e));
     });
   }
 
@@ -2773,13 +2790,12 @@
     if (!sess || typeof WorkoutDuration === 'undefined') return null;
     var list = wlWithTracking(sess.exercises);
     if (!sess.lengthPlan) {
-      var sec = WorkoutDuration.estimate(list.map(function (e) {
-        return WorkoutDuration.sideWord(e.notes) ? Object.assign({ per_side: true }, e) : e;
-      }), 60, 'detailed');
+      var sec = WorkoutDuration.estimate(list, 60, 'detailed');
       return { exercises: sess.exercises, changes: [], fits: true, planned: false, estimateSec: sec, estimateMin: Math.round(sec / 60) };
     }
     // strict: never longer than the length the person chose.
-    var r = WorkoutDuration.build(list, sess.lengthPlan, minutes, { strict: true });
+    var r = WorkoutDuration.build(list, sess.lengthPlan, minutes, { strict: true,
+      catalog: function (id) { return catalogRowForExercise({ exercise_id: id }); } });
     r.planned = true;
     return r;
   }
@@ -5234,6 +5250,12 @@
       return null;
     }
 
+    return sessionSetup(programSlug, sessionKey, mode, auth.session, fromLink);
+  }
+
+  /* One Program workout, ready to be adjusted and started. The sheet and Train's next-up card both work from this
+     and nothing else: the same lengths, the same builder, the same Start with all its checks. Reads only. */
+  async function sessionSetup(programSlug, sessionKey, mode, session, fromLink) {
     var sess, steps, pilot;
     async function load(session) {
       sess = session;
@@ -5241,7 +5263,7 @@
         ADAPTIVE_EQUIPMENT_GATE === true ? pilotInputs(programSlug, sessionKey, sess) : null]);
       steps = got[0]; pilot = got[1];
     }
-    await load(auth.session);
+    await load(session);
 
     // The one builder behind the preview. Start builds with the same functions and compares the result.
     function resolve(min, setup, equipment) {
@@ -5870,7 +5892,12 @@
     // The Routine's own name is the label (Phase 4.3.9B CP4e-2), read through
     // the same Program-scoped session loader the launch uses.
     var sess = await loadProgramSession(slug, key);
+    trainCard = null;
     renderRecommended(slug, key, sess && sess.session_name);
+    if (sess && typeof SessionSetup !== 'undefined') {
+      try { setTrainCard(slug, key, await sessionSetup(slug, key, 'progression', sess, false)); }
+      catch (e) { /* no buttons: Start opens the sheet, which says what is wrong */ }
+    }
     return true;
   }
 
@@ -5993,23 +6020,113 @@
     document.getElementById('recommendedWrap').innerHTML =
       '<div class="tpl-card">' +
         '<div class="tpl-info">' +
-          '<div class="tpl-name">' + esc(sname) + '</div>' +
+          '<div class="tpl-name" id="recommendedName">' + esc(sname) + '</div>' +
           '<div class="tpl-sub">' + esc(pname) + ' · Next up</div>' +
         '</div>' +
         '<div class="tpl-actions">' +
           '<button id="recommendedStart" class="btn-tpl-start" onclick="startRecommended(\'' + esc(slug) + '\',\'' + esc(key) + '\')">Start</button>' +
         '</div>' +
-      '</div>';
+      '</div><div id="recommendedLength"></div>';
     document.getElementById('recommendedSection').style.display = '';
   }
 
-  // The recommended workout opens the same pre-workout sheet as every other Start, right here.
+  /* ── Train's length buttons (owner decision 2026-12-29) ─────────────────
+     Under Start on the next-up card: pick a length, see what it is, tap Start. No second screen. Everything they
+     show and start comes from sessionSetup(), like the sheet. When today also needs a place or equipment
+     (Home/Gym), Start opens the sheet on the chosen length instead of asking it all here. */
+  var trainCard = null;          // { slug, key, setup, options, min, choice }
+  var lenDetailsOpen = false;    // stays the way the person left it while they compare
+  function setTrainCard(slug, key, setup, min) {
+    trainCard = { slug: slug, key: key, setup: setup, options: null, min: null, choice: null };
+    if (setup.lengths) {
+      trainCard.options = SessionSetup.lengthOptions(cardChoice, setup.lengths);
+      trainCard.min = SessionSetup.defaultLength(trainCard.options, min || setup.preferred).min;
+    }
+    trainCard.choice = cardChoice(trainCard.min == null ? setup.preferred : trainCard.min);
+    renderTrainCard();
+  }
+  function cardChoice(min) { return trainCard.setup.resolve(min, null, null); }
+  function pickWorkoutLength(min) {
+    var o = trainCard && trainCard.options && trainCard.options.filter(function (x) { return x.min === min; })[0];
+    if (!o || !o.ok || trainCard.starting) return;
+    trainCard.min = min;
+    trainCard.choice = cardChoice(min);
+    // The buttons stay in place, so focus and the scroll position do too.
+    document.querySelectorAll('#recommendedLength .len-chip').forEach(function (b) {
+      var on = b.getAttribute('data-min') === String(min);
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    cardMessage('');
+    document.getElementById('lenPreview').innerHTML = lengthPreviewHtml(trainCard);
+  }
+  function toggleLenDetails() {
+    lenDetailsOpen = !lenDetailsOpen;
+    var t = document.querySelector('#recommendedLength .len-toggle'), list = document.getElementById('lenDetails');
+    if (!t || !list) return;
+    t.setAttribute('aria-expanded', String(lenDetailsOpen));
+    t.textContent = lenDetailsOpen ? 'Hide exercises' : 'See exercises';
+    list.hidden = !lenDetailsOpen;
+  }
+  function renderTrainCard() {
+    var c = trainCard, el = document.getElementById('recommendedLength');
+    if (!el || !c) return;
+    // One length only (its plan is not stored yet): the card is as it always was for such a workout.
+    if (!c.options) { el.innerHTML = ''; return; }
+    var why = c.options.filter(function (o) { return !o.ok; }).map(function (o) { return o.reason; });
+    el.innerHTML = '<div class="len-row" role="group" aria-label="Workout length">' +
+      c.options.map(function (o) {
+        var on = o.min === c.min;
+        return '<button type="button" class="len-chip' + (on ? ' is-on' : '') + '" data-min="' + o.min + '" aria-pressed="' + on + '"' +
+          (o.ok ? '' : ' aria-disabled="true"') + ' onclick="pickWorkoutLength(' + o.min + ')">' + o.min + ' min</button>';
+      }).join('') + '</div>' +
+      '<div class="len-alert" id="lenAlert" role="alert" hidden></div>' +
+      '<div class="len-preview" id="lenPreview" aria-live="polite">' + lengthPreviewHtml(c) + '</div>' +
+      why.filter(function (r, i) { return why.indexOf(r) === i; }).map(function (r) { return '<div class="len-preview">' + esc(r) + '</div>'; }).join('');
+  }
+  function lengthPreviewHtml(c) {
+    if (!c.choice || c.choice.status !== 'ready') return esc((c.choice && c.choice.message) || 'We couldn’t load this workout. Please try again.');
+    var r = c.choice.result, main = r.exercises.filter(function (e) { return !e.optional; }).length, usual = c.setup.usual;
+    var tag = usual == null ? ' · <a href="profile.html?edit=length">Set your usual length</a>' : c.min === usual ? ' · your usual length' : ' · today only';
+    return '<div><span class="len-est">About ' + r.estimateMin + ' min</span> · ' + main + (main === 1 ? ' exercise' : ' exercises') + tag + '</div>' +
+      (r.optionalMin > 0 ? '<div class="len-note">Lifting about ' + r.liftingMin + ' min · optional walk about ' + r.optionalMin +
+        ' min — skip it and finish whenever you like.</div>' : '') +
+      '<button type="button" class="len-toggle" aria-expanded="' + lenDetailsOpen + '" aria-controls="lenDetails" onclick="toggleLenDetails()">' +
+        (lenDetailsOpen ? 'Hide exercises' : 'See exercises') + '</button>' +
+      '<div class="len-details" id="lenDetails"' + (lenDetailsOpen ? '' : ' hidden') + '><ul>' + r.exercises.map(function (e) {
+        return '<li>' + esc(e.name) + ' · ' + (e.optional ? 'optional' : e.sets + (e.sets === 1 ? ' set' : ' sets')) + '</li>';
+      }).join('') + '</ul></div>';
+  }
+  function cardMessage(text) {
+    var el = document.getElementById('lenAlert');
+    if (!el) { if (text) showToast(text); return; }
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+  // Starts exactly what the card shows, through the sheet's own Start.
+  async function startFromCard(c, btn) {
+    c.starting = true;
+    btn.textContent = 'Starting…';
+    cardMessage('');
+    try {
+      var out = await c.setup.onStart({ min: c.min, setup: c.choice.setup, equipment: null, signature: SessionSetup.signature(c.choice.result.exercises) });
+      if (out && out.ok) return;
+      if (out && out.refresh) setTrainCard(c.slug, c.key, c.setup, c.min);     // the Program changed: show it first
+      cardMessage((out && out.message) || 'We couldn’t start this workout. Please try again.');
+    } finally { c.starting = false; btn.textContent = 'Start'; }
+  }
+
+  // The next-up workout. With its length chosen on the card it starts right here; anything else still to decide,
+  // or to explain, goes to the same pre-workout sheet as every other Start.
   async function startRecommended(slug, key) {
     if (programStarting() || !beginAction('sessionSetup')) return;
     var btn = document.getElementById('recommendedStart');
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try {
+      var c = trainCard && trainCard.slug === slug && trainCard.key === key ? trainCard : null;
+      if (c && btn && c.min != null && c.choice && c.choice.status === 'ready' && c.setup.setups.length < 2) { await startFromCard(c, btn); return; }
       var sheet = await prepareSessionSetup(slug, key, 'progression', false);
+      if (sheet && c && c.min != null) sheet.preferred = c.min;
       if (btn) btn.disabled = false;           // before opening, so focus can come back to it
       if (sheet) { if (btn) btn.focus({ preventScroll: true }); SessionSetup.open(sheet); }
     } catch (e) {

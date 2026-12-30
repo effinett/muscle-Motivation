@@ -1053,7 +1053,7 @@ test('saved values always satisfy the migration CHECK', () => {
 const directWrites = (db) => db.calls.filter((c) => ['workouts', 'workout_exercises', 'workout_sets'].includes(c.table) && c.op === 'insert').length;
 const rpcCalls = (db) => db.calls.filter((c) => c.table === 'rpc:start_workout').length;
 const deployed = (o) => new FakeDB(Object.assign({ prescriptionColumn: true, startRpc: true }, o));
-const DAYS_OF = require('./benchmarks/muscle-gain-30.js').DAYS;
+const DAYS_OF = require('./benchmarks/gym-length-versions.js').DAYS.muscle_gain;
 function pilotPage(db, opts = {}) {
   const W = makePage('workout.html', db);
   const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[opts.row || 0];
@@ -2226,6 +2226,127 @@ test('sheet: no workout and no timer before Start; finishing a cut-off Start beg
   line.dead = false;
   await W.checkActiveWorkout();
   if (!db.tables.workouts[0].last_activity_at) assert.ok(Date.now() - Number(W.localStorage.getItem('wkt_start_' + id)) < 5000);
+});
+
+/* ── Train's length buttons: the same Start, with nothing skipped ───────── */
+
+// The next-up card with real elements where the card needs them.
+async function trainPage(db, opts = {}) {
+  const W = sheetPage(db, opts);
+  const at = {};
+  const el = (id) => at[id] || (at[id] = { id, innerHTML: '', textContent: '', hidden: false, disabled: false, style: {}, attrs: {}, focus() {},
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } });
+  const get = W.document.getElementById;
+  W.document.getElementById = (id) => (/^(recommended|len)/.test(id) ? el(id) : get(id));
+  W.resolveProgramAccess = () => ({ allowed: true });
+  W.loadPurchaseRowsOnce = async () => [];
+  W.sheets = [];
+  W.SessionSetup = { ...W.SessionSetup, open: (cfg) => { W.sheets.push(cfg); return true; } };
+  const slug = opts.slug || 'muscle_gain', from = W.supabaseClient.from.bind(W.supabaseClient);
+  W.supabaseClient.from = (t) => {
+    if (t !== 'user_programs') return from(t);
+    const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { schedule_keys: [opts.key || 'full_a'], current_index: 0 } }) };
+    return q;
+  };
+  W.PROGRAM_SCHEDULES = { ...W.PROGRAM_SCHEDULES, [slug]: W.PROGRAM_SCHEDULES[slug] || {} };
+  await W.renderActiveProgramSession({ active_program: slug, training_days: 3 });
+  W.card = at;
+  W.tap = () => W.startRecommended(slug, opts.key || 'full_a');
+  W.chosen = () => { const c = vm.runInContext('trainCard', W); return c && c.choice.result; };
+  return W;
+}
+
+test('Train: four buttons, the usual length first, a new preview at once, nothing written until Start', async () => {
+  const db = new FakeDB(), W = await trainPage(db, { usual: 45 });
+  const html = () => W.card.recommendedLength.innerHTML;
+  assert.equal((html().match(/class="len-chip/g) || []).length, 4);
+  assert.match(html(), /is-on" data-min="45" aria-pressed="true"/);
+  assert.match(html(), /About 44 min<\/span> · 4 exercises · your usual length/);
+  W.pickWorkoutLength(30);
+  assert.match(W.card.lenPreview.innerHTML, /About 29 min<\/span> · 3 exercises · today only/);
+  assert.match(W.card.lenPreview.innerHTML, /Barbell Row · 3 sets/);
+  assert.equal(writeCount(db), 0);
+  assert.equal(W.localStorage.getItem('wkt_rx_new'), null);
+  const shown = W.chosen();
+  await W.tap();
+  assert.equal(W.sheets.length, 0, 'no second screen');
+  assert.equal(db.tables.workouts.length, 1);
+  assert.deepEqual(savedRows(db), listed(shown));
+  assert.equal(W.storedWorkoutLength(db.tables.workouts[0].id), 30);
+  assert.ok(!db.calls.some((c) => c.table === 'profiles'), 'the usual length is not touched');
+  assert.match((await trainPage(new FakeDB(), { usual: 45 })).card.recommendedLength.innerHTML, /data-min="45" aria-pressed="true"/);
+});
+
+test('Train: every Program workout at every length starts exactly as the card shows it', async () => {
+  let n = 0;
+  for (const [slug, program] of Object.entries(CURRENT)) for (const [key, s] of Object.entries(program.sessions)) {
+    const plan = s.plan || (NEW_PLANS.PLANS[slug] || {})[key];
+    if (!plan) continue;
+    for (const min of [30, 45, 60, 90]) {
+      const db = new FakeDB(), W = await trainPage(db, { slug, key, session: { session_name: key, programRoutineId: 'pr', exercises: s.exercises, lengthPlan: plan } });
+      W.pickWorkoutLength(min);
+      const c = vm.runInContext('trainCard', W);
+      if (key === 'mobility_recovery' && min === 90) { assert.notEqual(c.min, 90, 'a length that is not real cannot be picked'); continue; }
+      assert.equal(c.min, min);
+      assert.ok(c.choice.result.estimateSec <= min * 60, `${slug}/${key} @${min}`);
+      await W.tap();
+      assert.deepEqual(savedRows(db), listed(c.choice.result), `${slug}/${key} @${min}`);
+      n++;
+    }
+  }
+  assert.ok(n > 200, String(n));
+});
+
+test('Train: the buttons skip no check: access, open workout, unknown answer, a changed Program, a second tab, a double tap', async () => {
+  const none = (db, W, text) => { assert.equal(writeCount(db), 0); assert.match(W.card.lenAlert.textContent, text); };
+  { const db = new FakeDB(), W = await trainPage(db); W.access = { allowed: false, reason: 'no_access' }; await W.tap(); assert.equal(writeCount(db), 0); assert.ok(W.card.lenAlert.textContent); }
+  { const db = new FakeDB(), W = await trainPage(db); db.fail('workouts', 'select', { message: 'offline' }); await W.tap(); none(db, W, /couldn’t check for an unfinished workout/); }
+  { // someone else's Start got there first: that workout opens
+    const db = new FakeDB(), W = await trainPage(db);
+    db.tables.workouts.push({ id: 'theirs', user_id: USER, name: 'Other', completed: false, created_at: db.now(), program_slug: 'muscle_gain', session_key: 'full_b', mode: 'progression' });
+    await W.tap(); assert.equal(writeCount(db), 0); assert.equal(W.currentWorkout.id, 'theirs'); }
+  { const db = new FakeDB(), W = await trainPage(db);
+    W.session = { ...W.session, exercises: W.session.exercises.map((e, i) => (i ? e : { ...e, reps_high: e.reps_high + 1 })) };
+    W.pickWorkoutLength(45);
+    await W.tap(); none(db, W, /just updated/);
+    assert.equal(vm.runInContext('trainCard', W).min, 45, 'the length stays');
+    await W.tap(); assert.deepEqual(savedRows(db), listed(W.chosen())); }
+  { const db = new FakeDB(), W = await trainPage(db); W.navigator.locks = { request: async (n, o, fn) => fn(null) }; await W.tap(); none(db, W, /another tab/); }
+  { const db = new FakeDB(), W = await trainPage(db); await Promise.all([W.tap(), W.tap(), W.tap()]); assert.equal(db.tables.workouts.length, 1); }
+});
+
+test('Train: cut off mid-Start, the card says so, and Start again finishes the one workout', async () => {
+  for (const guard of [false, true]) for (const arrived of [false, true]) for (const n of [1, 2, 6, 14]) {
+    const db = new FakeDB(), W = await trainPage(db);
+    if (guard) withGuard(W, db);
+    W.pickWorkoutLength(45);
+    const shown = W.chosen(), line = cutAt(W, n, arrived), at = `save ${n} ${arrived} ${guard}`;
+    await W.tap();
+    assert.match(W.card.lenAlert.textContent, /Check your connection/, at);
+    line.dead = false;
+    await W.tap();
+    assert.equal(db.tables.workouts.length, 1, at);
+    assert.deepEqual(savedRows(db), listed(shown), at);
+    assert.equal(directDeletes(db), 0, at);
+  }
+});
+
+test('Train: a place or equipment still to choose, or no setup yet, goes to the sheet on the chosen length', async () => {
+  const db = new FakeDB(), W = await trainPage(db);
+  W.pickWorkoutLength(30);
+  vm.runInContext("trainCard.setup.setups = [{ id: 'gym' }, { id: 'home' }]", W);
+  await W.tap();
+  assert.equal(W.sheets.length, 1);
+  assert.equal(W.sheets[0].preferred, 30);
+  assert.equal(writeCount(db), 0);
+  vm.runInContext('trainCard = null', W);
+  await W.tap();
+  assert.equal(W.sheets.length, 2);
+  // A workout whose lengths are not stored yet keeps the plain card, and the sheet explains.
+  const one = await trainPage(new FakeDB(), { slug: 'home_strength' });
+  assert.equal(one.card.recommendedLength.innerHTML, '');
+  await one.tap();
+  assert.equal(one.sheets.length, 1);
 });
 
 test('sheet: no Start code deletes a workout directly', () => {
