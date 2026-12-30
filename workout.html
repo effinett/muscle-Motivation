@@ -2909,7 +2909,8 @@
       localStorage.setItem(key, new Date(currentWorkout.created_at).getTime());
     }
     timerInterval = setInterval(function() {
-      var elapsed = Math.floor((Date.now() - parseInt(localStorage.getItem(key))) / 1000);
+      // A phone clock behind the server's would count up from below zero.
+      var elapsed = Math.max(0, Math.floor((Date.now() - parseInt(localStorage.getItem(key))) / 1000));
       var m = Math.floor(elapsed / 60), s = elapsed % 60;
       document.getElementById('timerDisplay').textContent = m + ':' + String(s).padStart(2, '0');
     }, 1000);

@@ -2485,3 +2485,16 @@ test('sheet: while a workout is being saved, no other Start on the page can run'
   assert.equal(W.currentWorkout.name.startsWith('Session'), true);
   assert.equal(W.__toasts.length, 2);
 });
+
+test('workout timer: a phone clock behind the server shows 0:00, never a negative time', () => {
+  const W = makePage('workout.html', new FakeDB()), timer = { textContent: '' };
+  let tick, clock = Date.parse('2026-12-30T10:00:00Z');
+  W.setInterval = (fn) => { tick = fn; return 1; };
+  W.document.getElementById = () => timer;
+  W.at = () => clock;
+  vm.runInContext('Date.now = at; currentWorkout = { id: "w", created_at: "2026-12-30T10:01:30Z" }; startTimer();', W);
+  tick();
+  assert.equal(timer.textContent, '0:00');
+  clock += 95000; tick();
+  assert.equal(timer.textContent, '0:05');
+});

@@ -135,6 +135,11 @@
   .ss-numbers strong { font-size: 30px; }
   .ss-time strong { font-size: 46px; }
 }
+/* A phone zoomed in to 150% or more: the time gets its own line, so no number runs off the card. */
+@media (max-width: 290px) {
+  .ss-numbers { grid-template-columns: 1fr 1fr; }
+  .ss-time { grid-column: 1 / -1; }
+}
 /* Short screens and landscape: the numbers stay visible without scrolling past the header. */
 @media (max-height: 480px) {
   .ss-sheet { max-height: 100%; }
