@@ -24,7 +24,8 @@ const vm = require('node:vm');
 const Progression = require('./progression.js');
 const ExerciseFilters = require('./exercise-filters.js');
 
-const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
+// The page and the shared session code it loads.
+const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8') + fs.readFileSync(path.join(__dirname, 'session-source.js'), 'utf8');
 const COMPLETE = fs.readFileSync(path.join(__dirname, 'workout-complete.html'), 'utf8');
 
 function extractFn(src, name) {

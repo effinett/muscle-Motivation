@@ -168,7 +168,7 @@ test('scope: entitlement stayed out of Routine privacy', () => {
 });
 
 test('scope: Program prescriptions come from canonical Routines (CP8b)', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   assert.ok(!src.includes("from('program_workouts')"), 'legacy is no longer read');
   assert.match(src, /from\('program_routines'\)/, 'the relationship is the source');
 });

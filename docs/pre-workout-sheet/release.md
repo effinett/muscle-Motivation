@@ -12,7 +12,7 @@ Checked 2026-12-30: `main` is `a42172d`, already in this branch. Production's mi
 | 1 | Merge **#243** (automatic closure) | Merge `main` into it (conflicts in two files since #241), then its second review and a green `verify` |
 | 2 | Apply `workout_session_inactivity.sql` | #243 live. Its test passes on PostgreSQL 17 |
 | 3 | Apply `training_2_gym_length_versions.sql` | Nothing. The app live today ignores it |
-| 4 | Merge **#246** | Merge `main` into it using the resolution below, a green `verify`, and part A of the iPhone checklist |
+| 4 | Merge **#246** | Merge `main` into it using the resolution below, a green `verify`, and the [iPhone retest](iphone-qa.md#round-2-short-retest) |
 | 5 | Apply `training_2_length_plans_live.sql` | #246 live, then part B of the iPhone checklist |
 | 6 | Close **#181** | Steps 3 to 5 checked live. Until then it stays open |
 | Later | `training_2_length_plans_drafts.sql` | When those Programs are released |
@@ -43,6 +43,12 @@ and WebKit, and 66 more WebKit checks. The older copy on
 
 No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
 
+10. Startup now calls `openProgramLink` instead of `prepareSessionSetup`, and the sheet can hand over a confirmed Start. #243's checks inside
+   `startProgramSession` and `prepareSessionSetup` still cover both. If `offerBeforeStart` puts a question on screen for a handed-over
+   Start, `openProgramLink` must return null.
+11. Home and the Program pages need `workout-session.js` too, before `session-open.js`. Without it, a workout saved as incomplete counts as open there,
+   and the tap goes to `workout.html`, which handles it: safe, only less smooth.
+
 ## Rollback
 
 | Undo | How |
@@ -69,7 +75,7 @@ Undo database steps in reverse order. Every recovery stops without changes if th
 | Playwright WebKit 26.6 on Linux, 2026-12-30: 92 checks | The pages work in the browser engine that Safari is built on, at iPhone sizes | Anything about Safari itself or a real iPhone |
 | Safari | **Not tested.** Apple's Safari does not run on Linux | |
 | The hosted QA site, 2026-12-30, WebKit 26.6 and Chromium | Real sign-in, saving, finishing and recovery against a real Supabase database; all 68 published workouts open and none is over its length; accounts cannot read each other or give themselves access; no page connects to the live database (measured at network level) | Safari, a real iPhone, or the live database |
-| A real iPhone | **Not tested.** The checklist below is the only proof | |
+| A real iPhone, 2026-12-30, QA site at `98125bf` | 28 length estimates match; a logged set and an interrupted Start came back. Two navigation faults found | The fixes for those faults. See [iphone-qa.md](iphone-qa.md) |
 
 PostgreSQL 17.12 (production runs 17.6): every pending file for this release was applied, applied twice, applied to changed data (it
 refuses), and rolled back. All passed.
@@ -78,6 +84,8 @@ refuses), and rolled back. All passed.
 Offline food tests cover the same ranking rules. This release changes no food code, so they add no risk to it.
 
 ## iPhone checklist
+
+**Round 1 is done. Next is the [short retest](iphone-qa.md#round-2-short-retest), not this full list.** Line by line status: [iphone-qa.md](iphone-qa.md).
 
 About 20 minutes. Release only if every line passes. If one fails, note the number and take a screenshot.
 

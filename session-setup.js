@@ -2,13 +2,15 @@
  * Muscle Motivation — Pre-workout sheet (Training Experience 2.0)
  *
  * The ONE place a Program workout is adjusted before it starts: how long, where, what with, and
- * exactly what that means. workout.html opens it for every Program Start (Home, Train, Program
- * pages, links); no other surface has its own controls.
+ * exactly what that means. Every Program Start opens it on the page the person is already on: Home and
+ * the Program pages through session-open.js, Train and links through workout.html. No other surface has
+ * its own controls, and only workout.html starts a workout.
  *
  * What it owns
  *   • which lengths can honestly be offered, and why one cannot
  *   • the preview: time, exercises, working sets, muscles, equipment, the full list
  *   • the sheet's markup, keyboard behaviour and Start button states
+ *   • its place in history: Back closes it, Forward shows it again
  * What it never does
  *   • write anything, read the network or the clock, or build a prescription itself. The page
  *     hands it `resolve(length, setup, equipment)`; what that returns is what is shown, and the
@@ -96,19 +98,6 @@
     return order.slice().sort(function (a, b) { return sets[b] - sets[a] || order.indexOf(a) - order.indexOf(b); }).slice(0, max || 4);
   }
 
-  var EQUIPMENT = { Barbell: 'barbell', Dumbbell: 'dumbbells', Cable: 'cable machine', Machine: 'machines', Band: 'resistance bands',
-    Smith: 'Smith machine', Kettlebell: 'kettlebell' };
-  // Equipment today's list uses (catalog facts), in the order it is met.
-  function equipmentNeeded(exercises, equipmentOf) {
-    var out = [];
-    (exercises || []).forEach(function (e) {
-      if (e.optional) return;
-      var q = EQUIPMENT[equipmentOf ? equipmentOf(e) : ''];
-      if (q && out.indexOf(q) < 0) out.push(q);
-    });
-    return out;
-  }
-
   function summarize(result, facts) {
     var f = facts || {};
     var main = result.exercises.filter(function (e) { return !e.optional; });
@@ -118,7 +107,7 @@
       exercises: main.length,
       sets: main.reduce(function (n, e) { return n + e.sets; }, 0),
       muscles: targetMuscles(result.exercises, f.primaryOf),
-      equipment: equipmentNeeded(result.exercises, f.equipmentOf),
+      equipment: f.gearOf ? f.gearOf(main) : [],
       optional: extra ? { name: extra.name, minutes: Math.round(extra.reps_high / 60) } : null
     };
   }
@@ -138,6 +127,9 @@
     }
     return bits.length ? 'Compared with your usual ' + usualMin + ' min: ' + listOf(bits) + '.' : '';
   }
+
+  // The walk is called what the workout calls it: "Brisk Walk" → "brisk walk". Never an "easy walk" beside it.
+  function walkName(name) { return String(name || 'walk').toLowerCase(); }
 
   function target(e) {
     if (e.optional) return Math.round(e.reps_high / 60) + ' min, optional';
@@ -184,7 +176,7 @@
         '<p class="ss-stat"><strong>' + sum.sets + '</strong><span>working ' + (sum.sets === 1 ? 'set' : 'sets') + '</span></p>' +
       '</div>' +
       (sum.muscles.length ? '<p class="ss-muscles">' + sum.muscles.map(esc).join(' <i aria-hidden="true">·</i> ') + '</p>' : '') +
-      (sum.optional ? '<p class="ss-line">Includes an optional ' + sum.optional.minutes + ' min easy walk at the end. Skip it any time.</p>' : '') +
+      (sum.optional ? '<p class="ss-line">Ends with an optional ' + sum.optional.minutes + ' min ' + esc(walkName(sum.optional.name)) + ', at a pace you can still talk at. Skip it any time.</p>' : '') +
       (extra ? '<p class="ss-line">' + esc(extra) + '</p>' : '');
   }
 
@@ -214,7 +206,12 @@
    *   equipment             optional { groups: [{ label, items: [{ id, label }] }], selected: [ids] }
    *   notes                 plain lines about this Start (an extra workout, for example)
    *   resolve(min, setup, equipment) → { status:'ready', name, result, setup, note } | { status:'blocked', message }
-   *   primaryOf(e), equipmentOf(e)   catalog facts
+   *   primaryOf(e)          catalog fact
+   *   gearOf(list)          the equipment a list uses, in words (ExerciseRequirements.gearFor)
+   *   problem               why the Start that was just tried did not happen
+   *   shownLength           set by the sheet: the length on screen, for a page that opens it again
+   *   address               optional: what Back, Forward and reload need to show this sheet again. Gives the sheet
+   *                         its own history entry
    *   onStart({ min, setup, equipment, name, result, signature }) → Promise<{ ok } | { refresh, message }>
    *   onClose(reason)       the person left without starting ('failed', with the message: closed while a Start was failing) */
   function open(cfg) {
@@ -245,8 +242,11 @@
       '<div class="ss-foot"><p class="ss-today">Today only — your usual settings stay the same.</p>' +
         '<button type="button" class="ss-start" data-act="start"><span>Start Workout</span></button></div></div>';
     settle(cfg.preferred, true);
+    if (cfg.problem) showProblem(cfg.problem);
+    if (cfg.address) addEntry(cfg.address);
     root.MMSheet.open(el, { panel: '.ss-sheet', variant: 'sheet', initialFocus: '#ss-title', onClose: function (reason) {
       var s = S; S = null;
+      if (reason !== 'history') dropEntry();
       if (s && !s.started && !s.starting && typeof s.cfg.onClose === 'function') s.cfg.onClose(reason);
     } });
     return true;
@@ -280,7 +280,7 @@
     drawLength(); drawPlace(); drawPreview();
   }
 
-  function facts() { return { primaryOf: S.cfg.primaryOf, equipmentOf: S.cfg.equipmentOf }; }
+  function facts() { return { primaryOf: S.cfg.primaryOf, gearOf: S.cfg.gearOf }; }
 
   function drawLength() {
     var el = $('[data-part="length"]');
@@ -322,6 +322,7 @@
     title.textContent = (ready && c.name) || S.cfg.title;
     var box = $('[data-part="preview"]'), toggle = $('[data-act="details"]'), fold = $('[data-part="details"]'), start = $('[data-act="start"]');
     start.disabled = !ready || S.starting;
+    S.cfg.shownLength = S.min;
     box.parentNode.hidden = !ready;
     // Why there is no workout sits by the Start button, where it is always on screen.
     if (!ready) { showProblem(c.message || 'We couldn’t build this workout. Please try again.'); return; }
@@ -350,6 +351,7 @@
       S.min = min; S.notice = '';
       S.choice = build(min);
       mark('length', id);
+      keepLength(min);
       var n = $('.ss-notice'); if (n) n.remove();
       drawPreview();
     } else if (group === 'place') {
@@ -458,25 +460,77 @@
     p.textContent = message;
   }
 
+  /* ── The sheet in history ────────────────────────────────────────────────
+   * A sheet with an address gets one history entry on top of the page it opened on. Back (also the iOS edge
+   * swipe) removes the sheet and shows that page; closing the sheet any other way takes the entry away again.
+   * Forward, or a reload while it is open, shows the same workout at the same length (`onReturn`). */
+  var goingBack = null;        // { done, promise } while our own history.back() is on its way
+  var onReturn = null;
+  function entry() { try { return (root.history.state && root.history.state.mmPreview) || null; } catch (e) { return null; } }
+  function setEntry(address, push) {
+    var state = Object.assign({}, root.history.state, { mmPreview: address });
+    if (!address) delete state.mmPreview;
+    try { root.history[push ? 'pushState' : 'replaceState'](state, ''); } catch (e) { /* the sheet works without it */ }
+  }
+  function addEntry(address) { setEntry(address, !entry()); }     // reopened by Forward or a reload: already there
+  function keepLength(min) { var a = entry(); if (a) setEntry(Object.assign({}, a, { min: min }), false); }
+  function dropEntry() {
+    if (!entry() || goingBack || leaving) return;
+    goingBack = {};
+    goingBack.promise = new Promise(function (done) { goingBack.done = done; });
+    root.history.back();
+  }
+  // Opening waits for an entry that is still being taken away, so a quick close and reopen keeps one entry.
+  function settled() { return goingBack ? goingBack.promise : Promise.resolve(); }
+  function closeForHistory() {
+    if (!S) return;
+    S.starting = false;
+    root.MMSheet.close(doc.getElementById(OVERLAY_ID), 'history');
+  }
+  function onPop() {
+    if (goingBack) { var g = goingBack; goingBack = null; g.done(); return; }
+    if (S && !entry()) closeForHistory();
+    else if (!S && entry() && onReturn) onReturn(entry());
+  }
+  // Leaves for another page. The sheet's entry is replaced, so Back from there is the page under the sheet.
+  var leaving = false;
+  function leaveFor(url) {
+    leaving = true;
+    root.location[entry() ? 'replace' : 'assign'](url);
+  }
+  if (doc && root.addEventListener) {
+    root.addEventListener('popstate', onPop);
+    root.addEventListener('pageshow', function (ev) {      // restored whole after a Start left this page
+      if (!ev.persisted) return;
+      leaving = false;
+      if (goingBack) { var g = goingBack; goingBack = null; g.done(); }
+      if (S && !entry()) closeForHistory();
+    });
+  }
+
   /* The address of a sheet opened by a link (?program=&session=). Once the sheet is over, a reload must
    * not open it again; closing it without starting goes back to the screen the person came from. */
   var PAGE = 'workout.html';
-  function clearAddress() { try { root.history.replaceState(null, '', PAGE); } catch (e) { /* address unchanged */ } }
+  function clearAddress() { try { root.history.replaceState(root.history.state, '', PAGE); } catch (e) { /* address unchanged */ } }
   function cameFromApp(referrer, origin) {
     try {
       var from = new URL(referrer);
       return from.origin === origin && !/\/workout(\.html)?$/.test(from.pathname);
     } catch (e) { return false; }
   }
+  function canLeave() { return cameFromApp(doc.referrer, root.location.origin) && root.history.length > 1; }
   function leave() {
-    if (cameFromApp(doc.referrer, root.location.origin) && root.history.length > 1) root.history.back();
-    else clearAddress();
+    if (!canLeave()) { clearAddress(); return false; }
+    root.history.back();
+    return true;
   }
 
   var api = { LENGTHS: LENGTHS, signature: signature, lengthOptions: lengthOptions, defaultLength: defaultLength,
-    muscleLabel: muscleLabel, targetMuscles: targetMuscles, equipmentNeeded: equipmentNeeded, summarize: summarize, compare: compare,
+    muscleLabel: muscleLabel, targetMuscles: targetMuscles, summarize: summarize, compare: compare, walkName: walkName,
     target: target, eachSide: eachSide, lengthHtml: lengthHtml, previewHtml: previewHtml, listHtml: listHtml, choiceHtml: choiceHtml,
-    clearAddress: clearAddress, cameFromApp: cameFromApp, leave: leave, open: open, isOpen: function () { return !!S; } };
+    clearAddress: clearAddress, cameFromApp: cameFromApp, canLeave: canLeave, leave: leave, open: open,
+    isOpen: function () { return !!S; }, entry: entry, dropAddress: function () { setEntry(null, false); }, settled: settled,
+    onReturn: function (fn) { onReturn = fn; }, leaveFor: leaveFor };
   root.SessionSetup = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -176,11 +176,11 @@ const path = require('node:path');
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 test('workout.html applies accepted step-ups when a Program session is built, without touching the Routine', () => {
-  const W = read('workout.html');
+  const W = read('workout.html') + read('session-source.js');
   assert.match(W, /<script src="progression\.js"><\/script>\n<script src="bodyweight-progression\.js"><\/script>/);
   const start = W.slice(W.indexOf('async function startProgramSession'));
   assert.match(start.slice(0, 5000), /todaysSession\(sessData, lengthMin, await loadProgressionSteps\(programSlug\)\)/);
-  const build = W.slice(W.indexOf('function todaysSession('), W.indexOf('function storedWorkoutLength('));
+  const build = W.slice(W.indexOf('function todaysSession('), W.indexOf('async function programSessionSettings('));
   assert.match(build, /exercises: BodyweightProgression\.applySteps\(sess\.exercises, steps\)/);
   assert.match(build, /lengthPlan: BodyweightProgression\.applyStepsToPlan\(sess\.lengthPlan, steps\)/);
   assert.match(W, /\.from\('user_exercise_progressions'\)[\s\S]{0,200}\.eq\('program_slug', programSlug\)/);

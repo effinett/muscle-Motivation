@@ -25,7 +25,8 @@ const { resolveProgramAccess } = require('./entitlement-core.js');
 const { pcBySlug, pcNormalizeCatalog } = require('./program-catalog.js');
 const { rtNormalizeExercises } = require('./routine-core.js');
 
-const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
+// The page and the shared session code it loads.
+const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8') + fs.readFileSync(path.join(__dirname, 'session-source.js'), 'utf8');
 
 function extractFn(src, name) {
   let start = src.indexOf('function ' + name + '(');

@@ -41,8 +41,9 @@ test('numbers come from the workout: the optional walk is apart, unknown exercis
   const walk = row('Walk', 1, { optional: true, reps_low: 600, reps_high: 600, tracking: 'time' });
   const list = [row('Bench', 4), row('Row', 3), row('Mystery', 3), row('Fly', 2), walk];
   const muscles = { Bench: 'Chest', Row: 'Lats', Fly: 'Upper Chest', Walk: 'Cardio' };
-  const s = SS.summarize({ exercises: list, estimateMin: 44 }, { primaryOf: (e) => muscles[e.name], equipmentOf: (e) => (e.name === 'Bench' ? 'Barbell' : null) });
-  assert.deepStrictEqual(s, { minutes: 44, exercises: 4, sets: 12, muscles: ['Chest', 'Back'], equipment: ['barbell'], optional: { name: 'Walk', minutes: 10 } });
+  const s = SS.summarize({ exercises: list, estimateMin: 44 }, { primaryOf: (e) => muscles[e.name], gearOf: (l) => l.map((e) => e.name) });
+  assert.ok(!s.equipment.includes('Walk'), 'equipment is for the workout itself');
+  assert.deepStrictEqual(s, { minutes: 44, exercises: 4, sets: 12, muscles: ['Chest', 'Back'], equipment: ['Bench', 'Row', 'Mystery', 'Fly'], optional: { name: 'Walk', minutes: 10 } });
   const usual = SS.summarize({ exercises: [row('Bench', 4), row('Row', 4)], estimateMin: 60 });
   assert.strictEqual(SS.compare(s, usual, 60), 'Compared with your usual 60 min: 2 more exercises, 4 more sets and an optional walk.');
   assert.strictEqual(SS.compare(usual, usual, 60), '');
