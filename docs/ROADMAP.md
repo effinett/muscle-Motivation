@@ -865,7 +865,7 @@ decides, not us. It need not enumerate every input method.
 
 One phase identity, two ordered stages. Schedules the protected 4.3.6K.1 and 4.3.6K.2 content.
 
-**Launch status review · 2026-12-29.** This checkpoint records delivery evidence. Phase order,
+**Launch status review · 2026-12-30.** This checkpoint records delivery evidence. Phase order,
 activation gates and protected commitments remain unchanged.
 
 - **Recommendation coverage.** Treat the original catalog description below as the starting point.
@@ -873,10 +873,10 @@ activation gates and protected commitments remain unchanged.
   The advanced day-split migration is recorded in #217. Its presence does not activate the schedule
   mapping from #143. Review #221 separately. Do not replay historical SQL.
 - **Training and recovery.** #212–214 merged substitution ranking, progression and equipment work.
-  #219 merged a synthetic offline prototype. #233 extends it. The remaining test is to log sets
+  #219 merged a synthetic offline prototype. #233 extends it. Before sign-off, wire durable storage and test it. Log sets
   offline, close the installed app, reopen it and reconnect without loss, duplication or attribution
   to the wrong exercise. #243 addresses abandoned sessions separately. Verify duration changes
-  from the workout chooser, timer recovery and incomplete-session credit on the combined build.
+  from the #246 workout chooser, timer recovery and incomplete-session credit on the combined build.
 - **Coach and food.** #242 at 3f9a81a includes the heads of #226, #227, #229 and #230.
   Review their photo scope, confirmation flow, membership checks, history and budget controls
   together. The draft reports simulated tests only for Coach and photo analysis. Require evidence
@@ -887,8 +887,10 @@ activation gates and protected commitments remain unchanged.
   Verify actual media and text fallback before G7.
 - **Launch checks.** #218 supplies a QA preflight. Confirm an isolated environment exists before
   integration tests. Carry §10.13 into 4.5-I alongside membership lifecycle, security and recovery.
-  Coordinate the final walkthrough with the deployed Home, Progress and palette changes
-  (#234, #235, #240, #244). Validate #238 separately for lead consent, delivery and setup recovery.
+  Include merged Progress 2.0 (#241) in the walkthrough alongside #234, #235, #240 and #244.
+  Track measurement migration records in #247 separately from the proposed matcher (#248).
+  Check #238 against the privacy and consent gate proposed in #249, including delivery and
+  setup recovery. A successful build alone cannot establish consent.
 
 ### 4.3.9-L — Recommendation Catalog Coverage
 
@@ -971,13 +973,15 @@ question and ignoring the answer is not acceptable in a paid personalization pro
   - **Pilot evidence · 2026-12-29.** Phases 0–3 completed. Preserve the conditions in
     `docs/adaptive-programs-phase4-conditions.md`, including ability checks at every experience
     level and the 13-workout baseline. The selected duration is a ceiling (2026-12-06).
-    The existing gym plans' two-minute tolerance remains a separate review (#181).
+    Check Muscle Gain overruns (#181) against #246 before retiring the earlier review.
     #217 brought in approved revision 4 and short-week engineering and recorded the applied
     p5_1 through p5_4 migrations. #203 merged Phase 6 preview, Start and Resume with activation off.
     Before activation, verify current migration history for p6_1, p6_3 and catalog Release 4.
     The recorded order is p6_1 before p6_3. If adopting #243, its inactivity migration also
     precedes p6_3. Check #232 volume findings, ability loading, beginner ramp and device recovery
-    before certifying the pilot. No migration or activation is authorized by this record.
+    before certifying the pilot. Use #215 for device scenarios, including interrupted Start and
+    cross-device recovery. Its earlier pending-file list predates #217. Check current history
+    before any SQL decision. No migration or activation is authorized by this record.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.
