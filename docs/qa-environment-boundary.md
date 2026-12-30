@@ -1,8 +1,9 @@
 # QA environment boundary and preflight (roadmap 4.5-I, owner rounds 3 and 4, 2026-12-17)
 
-> **Status: repository and synthetic tests only.** No QA project, Vercel project, deployment, environment
-> variable, credential, account or permission was created or changed. Every step marked **Owner** below
-> needs its own approval. Production behaviour on the production hosts is unchanged: `app-config.test.js`
+> **Status (2026-12-30): a browser-only QA site exists.** https://muscle-motivation-qa.pages.dev (Cloudflare Pages,
+> free plan) is built from branch `qa`, which is never merged. It uses the MM-QA Supabase project, made-up accounts
+> and no server credential; its `/api/` addresses always answer 503. The Vercel QA project and the server half described
+> below were not created. Every step marked **Owner** below needs its own approval. Production behaviour on the production hosts is unchanged: `app-config.test.js`
 > and `benchmarks/qa-boundary-browser.js` pin it.
 
 This replaces the "one QA-only commit that edits the hard-coded values" step in
@@ -27,7 +28,8 @@ files; it edits no value in any shared file.
 edited) it connects **only on the two production hosts**, with the same values (pinned by test), and is
 disabled everywhere else. `analytics-core.js` does the same: without `MMAppConfig` it sends only from a
 production host. The `preconnect` hints in seven page heads name the production host; they open a
-connection but send no request and no credential, so they are left as they are.
+connection but send no request and no credential, so they are left as they are here. The QA build points them
+at the QA database and refuses to build if any page still names the live one.
 
 **Server.** Each API route decides its own environment from its own variables (`api/_environment.js`), so a
 page cannot talk a route into anything. The first statement of every route is `allowRoute(res, <capability>)`:

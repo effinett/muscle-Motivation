@@ -3,7 +3,7 @@
 Nothing here has been merged or applied. The workouts and lengths in steps 3 and 5 were approved on 2026-12-30. Each merge, database
 change and rollback still needs Effi's go-ahead when it happens. Merging to `main` deploys.
 
-Checked 2026-12-30: `main` is `7ecc3a7`, already in this branch. Production's migration list has none of the files below.
+Checked 2026-12-30: `main` is `a42172d`, already in this branch. Production's migration list has none of the files below.
 
 ## Recommended order
 
@@ -68,6 +68,7 @@ Undo database steps in reverse order. Every recovery stops without changes if th
 |---|---|---|
 | Playwright WebKit 26.6 on Linux, 2026-12-30: 92 checks | The pages work in the browser engine that Safari is built on, at iPhone sizes | Anything about Safari itself or a real iPhone |
 | Safari | **Not tested.** Apple's Safari does not run on Linux | |
+| The hosted QA site, 2026-12-30, WebKit 26.6 and Chromium | Real sign-in, saving, finishing and recovery against a real Supabase database; all 68 published workouts open and none is over its length; accounts cannot read each other or give themselves access; no page connects to the live database (measured at network level) | Safari, a real iPhone, or the live database |
 | A real iPhone | **Not tested.** The checklist below is the only proof | |
 
 PostgreSQL 17.12 (production runs 17.6): every pending file for this release was applied, applied twice, applied to changed data (it
@@ -87,12 +88,11 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
   a safeguard (`docs/qa-environment-boundary.md`), not a fault. Never point a preview at the live database.
 - The QA site has its own database with made-up accounts and every published Program. It must show the red strip "QA PREVIEW · SYNTHETIC DATA
   ONLY". If the strip is missing, or says NOT CONNECTED, stop.
-- **The QA database is ready (2026-12-30); the QA website does not exist yet.** The database (MM-QA) has every published Program. The site built
-  from branch `qa` was checked against it in Chromium: sign-in, all 68 workouts, saving, finishing and recovery. Branch `qa` is never merged. The
-  website's hosting still needs Effi's decision.
-- Sign in with the QA test account. Open the site in Safari, tap Share, then **Add to Home Screen**. Use the new icon from then on.
-- Not available in QA: food search, AI, payments, Google sign-in, Program guide text, offline reopening. Part B covers the live app.
-- After each step that starts a workout, discard it.
+- **QA site: https://muscle-motivation-qa.pages.dev** (Cloudflare Pages, free plan), built from branch `qa` at `98125bf`, which holds this PR's
+  app code at `9a5afb1`. Branch `qa` is never merged. If app code changes here, rebuild and upload the QA site before testing.
+- In Safari, open the QA site and sign in with the QA test account. Tap Share, then **Add to Home Screen**. Use the new icon from then on, and sign in again if it asks.
+- Not available in QA: checkout, food search, AI, payments, Google sign-in, Program guide text, offline reopening. Part B covers the live app.
+- After each step that starts a workout, discard it: **Finish**, **Discard this workout**, **Discard**.
 
 ### Part A. Before merging #246
 
@@ -115,15 +115,16 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
 | 15 | Turn on VoiceOver. Open the sheet and swipe through it | It reads the title, each length, which one is selected, and Start. It never reads the page behind |
 | 16 | Turn the phone sideways with the sheet open | You can scroll to everything, and Start is reachable |
 | 17 | Look for Home or Gym choices | None, in any Program |
+| 18 | Open one workout in each of the seven Programs, at 30, 45, 60 and 90. Do not start them | Minutes are never above the button. A length a workout does not have is greyed out with a reason |
 
 ### Part B. On the live app, after step 5
 
 | # | Do this | Pass |
 |---|---|---|
-| 18 | Open the app from its usual icon, close it fully, reopen it | Train has the length buttons under Start |
-| 19 | Repeat 2, 3, 6 and 7 | As above |
-| 20 | Open Home Strength (or another Program from step 5) at all four lengths | All four are offered, each within its time |
-| 21 | Start on the iPhone, then open Train on another device with the same account | The same workout opens |
-| 22 | Do one full workout at 45 minutes, warm-up and rest included, and note the real time | Write it down. It shows how close the estimate is |
+| 19 | Open the app from its usual icon, close it fully, reopen it | Train has the length buttons under Start |
+| 20 | Repeat 2, 3, 6 and 7 | As above |
+| 21 | Open Home Strength (or another Program from step 5) at all four lengths | All four are offered, each within its time |
+| 22 | Start on the iPhone, then open Train on another device with the same account | The same workout opens |
+| 23 | Do one full workout at 45 minutes, warm-up and rest included, and note the real time | Write it down. It shows how close the estimate is |
 
 **Record:** date · iPhone model · iOS version · commit tested · lines failed · tested by.
