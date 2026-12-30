@@ -865,6 +865,31 @@ decides, not us. It need not enumerate every input method.
 
 One phase identity, two ordered stages. Schedules the protected 4.3.6K.1 and 4.3.6K.2 content.
 
+**Launch status review · 2026-12-29.** This checkpoint records delivery evidence. Phase order,
+activation gates and protected commitments remain unchanged.
+
+- **Recommendation coverage.** Treat the original catalog description below as the starting point.
+  Recheck current recommendations and “See other options” against G1–G3 before claiming closure.
+  The advanced day-split migration is recorded in #217. Its presence does not activate the schedule
+  mapping from #143. Review #221 separately. Do not replay historical SQL.
+- **Training and recovery.** #212–214 merged substitution ranking, progression and equipment work.
+  #219 merged a synthetic offline prototype. #233 extends it. The remaining test is to log sets
+  offline, close the installed app, reopen it and reconnect without loss, duplication or attribution
+  to the wrong exercise. #243 addresses abandoned sessions separately. Verify duration changes
+  from the workout chooser, timer recovery and incomplete-session credit on the combined build.
+- **Coach and food.** #242 at 3f9a81a includes the heads of #226, #227, #229 and #230.
+  Review their photo scope, confirmation flow, membership checks, history and budget controls
+  together. The draft reports simulated tests only for Coach and photo analysis. Require evidence
+  from the model comparison and real meals, privacy and professional review, server enforcement
+  and device checks before treating either as operational.
+- **Exercise demos.** #224 reports 130 candidate matches for 130 program exercises. Refresh usage,
+  inspect motion and verify paid-app rights before procurement. #225 has an empty playback manifest.
+  Verify actual media and text fallback before G7.
+- **Launch checks.** #218 supplies a QA preflight. Confirm an isolated environment exists before
+  integration tests. Carry §10.13 into 4.5-I alongside membership lifecycle, security and recovery.
+  Coordinate the final walkthrough with the deployed Home, Progress and palette changes
+  (#234, #235, #240, #244). Validate #238 separately for lead consent, delivery and setup recovery.
+
 ### 4.3.9-L — Recommendation Catalog Coverage
 
 **Classification: launch-blocking, parallel content track.** Gated by G1, G2, and G3 (§4).
@@ -938,11 +963,21 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 approved in principle with conditions 2026-12-06, `docs/adaptive-programs-phase4-conditions.md`: ability gating at every experience level before activation; duration tolerance under review against the never-over principle; the 13 workouts are the baseline, with targeted optimization allowed after catalog release 3. Option B decided 2026-12-06: never over the selected length, the standard for all future Programs; revision 4 proposal `docs/adaptive-programs-phase4-rev4-proposal.md` awaiting approval; ability gating at every level implemented in the engine; a separate review of the live gym Muscle Gain plans' 2-minute tolerance is scheduled, with no change until approved; phase 5 p5_1/p5_2 prepared for individual approval and p5_3 for security review, `docs/adaptive-programs-phase5-approval.md`; p5_4 held for the revised workouts).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02, pilot in progress).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
   phases: `docs/adaptive-programs-plan.md`.
+  - **Pilot evidence · 2026-12-29.** Phases 0–3 completed. Preserve the conditions in
+    `docs/adaptive-programs-phase4-conditions.md`, including ability checks at every experience
+    level and the 13-workout baseline. The selected duration is a ceiling (2026-12-06).
+    The existing gym plans' two-minute tolerance remains a separate review (#181).
+    #217 brought in approved revision 4 and short-week engineering and recorded the applied
+    p5_1 through p5_4 migrations. #203 merged Phase 6 preview, Start and Resume with activation off.
+    Before activation, verify current migration history for p6_1, p6_3 and catalog Release 4.
+    The recorded order is p6_1 before p6_3. If adopting #243, its inactivity migration also
+    precedes p6_3. Check #232 volume findings, ability loading, beginner ramp and device recovery
+    before certifying the pilot. No migration or activation is authorized by this record.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.
