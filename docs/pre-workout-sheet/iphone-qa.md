@@ -67,7 +67,7 @@ anywhere in the repository or its pull requests, so none is marked as a final pa
 
 ## Round 2: short retest
 
-About 8 minutes, on the new QA site. Only what changed. **Do not repeat the 28 lengths.** Update the Home Screen app first: close it fully and open it
+About 8 minutes, on the new QA site. The red strip must say **build 3 · cd32e3e**. Only what changed. **Do not repeat the 28 lengths.** Update the Home Screen app first: close it fully and open it
 again. Discard after each start: **Finish**, **Discard this workout**, **Discard**.
 
 | # | Do this | Pass |
@@ -85,6 +85,7 @@ again. Discard after each start: **Finish**, **Discard this workout**, **Discard
 | R11 | Do R1 once in Safari and once from the Home Screen icon | Same in both |
 | R12 | VoiceOver on: open and close the sheet on a Program | It reads the sheet only, then returns to Start Workout |
 | R13 | Open Advanced Muscle, Upper A at 90 | "You'll use" lists a bench and a pull-up bar. The walk has the same name in the summary and the list |
+| R14 | On every page above, look at the red strip | It never covers a button, a title or the sheet |
 
 **Record:** date · iPhone model · iOS version · build shown on the QA site · Safari or icon · lines failed.
 
