@@ -87,6 +87,13 @@
     return isFinite(n) ? n : fallback;
   }
 
+  /* 'arm' | 'leg' | 'side' when a prescription's notes say each set is done on both sides, else ''.
+   * Stored Program prescriptions say it only in words ("Reps are per leg."). */
+  function sideWord(notes) {
+    var m = /\bper (arm|leg|side)\b/i.exec(notes || '');
+    return m && !/not per side/i.test(notes) ? m[1].toLowerCase() : '';
+  }
+
   function isTimed(ex) { return ex && ex.tracking === 'time'; }
 
   function isDetailed(model) { return model === 'detailed'; }
@@ -141,8 +148,15 @@
    *   durationModel: 'detailed'      optional; see DETAILED
    *   perSide:   [ref, …]            optional; each set is done on both sides
    *                                  (counted by the detailed model only)
-   * } */
-  function build(exercises, plan, lengthMin) {
+   * }
+   * opts.strict: never longer than the chosen length, even for a plan that
+   * allows 2 min over. The plan's own order runs first; then, only if the
+   * session is still over, single sets come off: accessories first (last
+   * listed first, never below 2), then main lifts with more sets than their
+   * floor, and last of all one set from a main lift at its floor (last listed
+   * first, never below 2). Exercises are never removed here. If that is not
+   * enough, `fits` is false and the length is not offered. */
+  function build(exercises, plan, lengthMin, opts) {
     if (!isLength(lengthMin)) throw new Error('length must be one of ' + LENGTHS.join(', '));
     plan = plan || {};
     var essential = (plan.essential || []).slice();
@@ -171,6 +185,18 @@
     }
     var model = plan.durationModel;
     function now() { return estimate(out, lengthMin, model); }
+
+    // One line per exercise, against what the session prescribes today.
+    function noteReduction(ex) {
+      for (var c = 0; c < changes.length; c++) {
+        if (changes[c].name !== ex.name || changes[c].to == null) continue;
+        changes[c].to = ex.sets;
+        if (changes[c].from === ex.sets) changes.splice(c, 1);
+        else changes[c].action = ex.sets > changes[c].from ? 'sets_added' : 'sets_reduced';
+        return;
+      }
+      changes.push({ action: 'sets_reduced', name: ex.name, from: ex.sets + 1, to: ex.sets });
+    }
 
     if (now() > targetSec + overSec) {
       (plan.trim || []).forEach(function (step) {
@@ -222,6 +248,25 @@
           changes.push({ action: 'sets_added', name: out[k].name, from: from, to: out[k].sets });
         }
       });
+    }
+
+    if (opts && opts.strict === true && overSec > 0) {
+      overSec = 0;
+      for (var over = now() > targetSec; over;) {
+        var pick = -1;
+        for (var a = out.length - 1; a >= 0 && pick < 0; a--) {
+          if (!isEssential(out[a]) && out[a].sets > 2) pick = a;
+        }
+        out.forEach(function (ex, b) {
+          if (pick >= 0 && !isEssential(out[pick])) return;
+          if (isEssential(ex) && ex.sets > floorFor(ex) && (pick < 0 || ex.sets > out[pick].sets)) pick = b;
+        });
+        for (var m = out.length - 1; m >= 0 && pick < 0; m--) if (out[m].sets > 2) pick = m;
+        if (pick < 0) break;
+        out[pick].sets -= 1;
+        noteReduction(out[pick]);
+        over = now() > targetSec;
+      }
     }
 
     // An optional block (the easy walk) always finishes the workout: time is
@@ -292,7 +337,7 @@
   var api = {
     VERSION: VERSION, LENGTHS: LENGTHS, DEFAULT_LENGTH: DEFAULT_LENGTH, MODEL: MODEL, DETAILED: DETAILED,
     OVER_TOLERANCE_SEC: OVER_TOLERANCE_SEC, UNDER_TOLERANCE_SEC: UNDER_TOLERANCE_SEC,
-    isLength: isLength, estimate: estimate, build: build,
+    isLength: isLength, sideWord: sideWord, estimate: estimate, build: build,
     lengthForSession: lengthForSession, evaluateWeek: evaluateWeek
   };
   root.WorkoutDuration = api;

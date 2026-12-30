@@ -17,10 +17,10 @@
 'use strict';
 const { PROGRAMS } = require('./program-sessions.js');
 const { EXERCISE_CATALOG } = require('./exercise-fixtures.js');
+const { sideWord } = require('../workout-duration.js');
 
 const catalog = new Map(EXERCISE_CATALOG.map((e) => [e.id, e]));
-const PER_SIDE = /\bper (arm|leg|side)\b/i;
-const isPerSide = (notes) => PER_SIDE.test(notes || '') && !/not per side/i.test(notes || '');
+const isPerSide = (notes) => !!sideWord(notes);
 
 const walk = (name, id, lo, hi, notes) => ({ name, exercise_id: id, sets: 1, reps_low: lo, reps_high: hi, rest_sec: 0, notes, tracking: 'time' });
 const OUTDOOR = ['Brisk Walk', '445751b6-cf79-4253-ae21-92fbb71b1d57'];
@@ -40,8 +40,8 @@ const WALKS = {
 const RULES = {
   home_strength: { walk: 'home', sessions: {
     full_a: {
-      keep: { 'Goblet Squat': 3, 'Dumbbell Romanian Deadlift': 2, 'Push-Up': 3, 'Dumbbell Row': 2 },
-      trim: ['Plank', 'Dumbbell Shoulder Press', ['Dumbbell Row', 2], ['Dumbbell Romanian Deadlift', 2]],
+      keep: { 'Goblet Squat': 3, 'Dumbbell Romanian Deadlift': 2, 'Push-Up': 2, 'Dumbbell Row': 2, 'Dumbbell Shoulder Press': 2 },
+      trim: ['Plank', ['Dumbbell Row', 2], ['Dumbbell Romanian Deadlift', 2], ['Push-Up', 2]],
       add: [[45, 'Plank', 3], [60, 'Dumbbell Shoulder Press', 3], [60, 'Goblet Squat', 4], [60, 'Dumbbell Romanian Deadlift', 4],
         [60, 'Bicep Curl', 2], [60, 'Overhead Tricep Extension', 2], [90, 'Dumbbell Row', 4], [90, 'Push-Up', 4], [90, 'walk']] },
     full_b: {
