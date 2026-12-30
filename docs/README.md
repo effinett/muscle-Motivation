@@ -34,6 +34,7 @@ scope and protected commitments. Use §4 for current gates and §13 for sequenci
 | [exercise-intelligence-architecture.md](exercise-intelligence-architecture.md) | Exercise taxonomy + resolution design | `exercise-core.js` |
 | [exercise-intelligence-foundation.md](exercise-intelligence-foundation.md) | Shipped exercise-core reference (Phase 4.2.1E/F) | `exercise-core.js`, workout picker |
 | [exercise-muscle-audit.md](exercise-muscle-audit.md) | Muscle labels: audit and unapplied proposals | `muscle-groups.js`, exercise catalog |
+| [uncounted-sets-proposal.md](uncounted-sets-proposal.md) | Muscles for old and custom exercises from their names: proposal, not in use | `exercise-muscle-match.js`, `training-stats.js` |
 | [program-and-muscle-coverage.md](program-and-muscle-coverage.md) | What each Program trains, gaps, and the forearm and neck proposal | Program sessions, exercise catalog |
 | [progress-2-acceptance.md](progress-2-acceptance.md) | Progress 2.0 requirements, each pass or outstanding | `body-*.js`, `weight-history.html` |
 | [progress-2-release-plan.md](progress-2-release-plan.md) | Progress 2.0 release order and rollback | `supabase/pending/` |

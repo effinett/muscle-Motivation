@@ -1188,6 +1188,7 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
 | `body-measures.js` | Columns, units, series and changes for one measurement |
 | `muscle-groups.js` | The one map from catalog words to the twelve groups, and what a custom exercise may be |
 | `training-stats.js` | Sets, volume, frequency, strength and records for one group |
+| `exercise-muscle-match.js` | **Not in use.** What an unclassified exercise trains, from its name ([proposal](uncounted-sets-proposal.md)) |
 | `body-store.js` | Every read and write |
 | `body-chart.js`, `body-progress.js` + `.css` | The graph; the panel, logging and sheets |
 | `muscle-picker.js` + `.css` | The muscle control, shared with the Train page |

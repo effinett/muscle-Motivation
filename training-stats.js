@@ -39,9 +39,13 @@
   /* Which exercise a logged row is. Its own id decides. A row from before ids
    * were stored has only a name, so an identical name decides: the catalog
    * first, then the person's own (one in use before an archived one), the same
-   * rule as ExerciseLog.sameLoggedExercise. Aliases and near matches are not
-   * used: that would be a guess. */
-  function index(catalog, customs) {
+   * rule as ExerciseLog.sameLoggedExercise.
+   *
+   * What that exercise trains, if nobody has said, may come from its name, but only
+   * with a `matcher` (exercise-muscle-match.js; no page passes one yet): first the
+   * person's own choice for an exercise of theirs with the identical name, then
+   * the catalog. The key stays what it was, so no two histories are joined. */
+  function index(catalog, customs, matcher) {
     var byId = {}, byName = {}, custom = {}, customName = {};
     (catalog || []).forEach(function (r) {
       byId[r.id] = { key: String(r.id), meta: G.fromCatalog(r) };
@@ -51,16 +55,42 @@
       var e = custom[r.id] = { key: 'c:' + r.id, customId: r.id, name: r.name, meta: G.fromCustom(r) }, n = normalize(r.name);
       if (!customName[n] || !r.archived_at) customName[n] = e;
     });
-    return function (row) {
+    function identify(row) {
       if (row.exercise_id != null) return byId[row.exercise_id] || null;
       if (row.user_exercise_id != null) return custom[row.user_exercise_id] || null;
       var n = normalize(row.exercise_name);
       return n ? byName[n] || customName[n] || null : null;
+    }
+    if (!matcher) return identify;
+
+    var said = {}, inferred = {};                                // what the person chose, by name; null = they chose differently
+    (customs || []).forEach(function (r) {
+      var c = custom[r.id].meta, n = normalize(r.name);
+      if (c) said[n] = n in said && (!said[n] || same(said[n]) !== same(c)) ? null : c;
+    });
+    function same(m) { return JSON.stringify([m.kind, m.primary, m.secondary.slice().sort()]); }
+    function infer(name) {
+      var n = normalize(name), m;
+      if (!n) return null;
+      if (n in said) return said[n] && { meta: Object.assign({}, said[n], { name: name, roles: undefined }), via: 'own', like: name };
+      m = matcher(name);
+      return m.status === 'sure' ? { meta: matcher.meta(name, m.row), via: m.via, like: m.row.name } : null;
+    }
+    return function (row) {
+      var hit = identify(row);
+      // An id nobody knows any more stays reported: its name may have been reused.
+      if (hit ? hit.meta : row.exercise_id != null || row.user_exercise_id != null) return hit;
+      var name = hit ? hit.name : row.exercise_name, key = hit ? hit.key : 'n:' + normalize(name);
+      if (!(key in inferred)) {
+        var i = infer(name);
+        inferred[key] = i ? { key: key, customId: hit && hit.customId, name: name, meta: i.meta, matched: { via: i.via, like: i.like } } : hit;
+      }
+      return inferred[key];
     };
   }
 
   function prepare(data) {
-    var find = index(data.catalog, data.customs), sessions = [], metas = {};
+    var find = index(data.catalog, data.customs, data.match), sessions = [], metas = {};
     (data.workouts || []).forEach(function (w) {
       if (w.completed !== true || !w.date) return;
       var items = [];
@@ -71,7 +101,7 @@
         var key = hit ? hit.key : 'n:' + (normalize(row.exercise_name) || row.id);
         if (meta) metas[key] = meta;
         items.push({ key: key, meta: meta, name: meta ? meta.name : (hit && hit.name) || row.exercise_name || 'Unnamed exercise',
-          customId: (hit && hit.customId) || null, sets: sets });
+          customId: (hit && hit.customId) || null, matched: (hit && hit.matched) || null, sets: sets });
       });
       sessions.push({ id: w.id, date: w.date, day: dayNumber(w.date), name: w.name || 'Workout', items: items });
     });
@@ -153,13 +183,19 @@
 
   /* Exercises whose sets reach no group because nothing says what they train.
    * customId set: the person can choose. Not set: the log has only a name. */
-  function unmapped(history, days, today) {
+  function unmapped(history, days, today) { return listed(history, days, today, function (it) { return !it.meta; }); }
+
+  /* Exercises counted because of their name, so a page can always say which ones
+   * and let the person correct them. `matched`: { via: 'own'|'name'|'alias', like }. */
+  function matched(history, days, today) { return listed(history, days, today, function (it) { return !!it.matched; }); }
+
+  function listed(history, days, today, which) {
     var end = dayNumber(today), from = fromDay(days, end), out = {};
     history.sessions.forEach(function (w) {
       if (w.day > end || w.day < from) return;
       w.items.forEach(function (it) {
-        if (it.meta) return;
-        var e = out[it.key] || (out[it.key] = { key: it.key, name: it.name, customId: it.customId, sets: 0, last: null });
+        if (!which(it)) return;
+        var e = out[it.key] || (out[it.key] = { key: it.key, name: it.name, customId: it.customId, matched: it.matched, sets: 0, last: null });
         e.sets += it.sets.length;
         e.last = w.date;
       });
@@ -236,7 +272,7 @@
     return top;
   }
 
-  var api = { prepare: prepare, workingSets: workingSets, strengthKind: strengthKind, analyze: analyze, unmapped: unmapped, weekStart: weekStart,
+  var api = { prepare: prepare, workingSets: workingSets, strengthKind: strengthKind, analyze: analyze, unmapped: unmapped, matched: matched, weekStart: weekStart,
     setsOf: setsOf, weekly: weekly, strength: strength, record: record };
   if (node) module.exports = api;
   else global.TrainingStats = api;
