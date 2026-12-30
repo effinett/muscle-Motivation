@@ -20,10 +20,22 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authentic
 node "$ROOT/scripts/qa-seed.js" "$W/seed" >/dev/null; chown -R postgres "$W/seed"
 [ "$("$BIN/postgres" --version | grep -oE '[0-9]+' | head -1)" -lt 17 ] && sed -i 's/\bMAINTAIN, //g' "$W"/seed/01-*.sql
 run() { P -1 -f "$W/seed/$1" | grep -E "ERROR" | head -1; }
-ok "structure applies" "$(run 01-structure.sql)" ""
-ok "catalog applies" "$(run 02-catalog.sql)" ""
-ok "gym lengths apply" "$(run 03-gym-lengths.sql)" ""
-ok "other lengths apply" "$(run 04-other-lengths.sql)" ""
+# The files go in through the temporary loader, called as a visitor calls it over the web.
+node -e "
+const L = require('$ROOT/scripts/qa-loader.js'), fs = require('fs'); let sql = L.loaderSql();
+L.LOAD.forEach((f) => { const now = fs.readFileSync('$W/seed/' + f, 'utf8'); sql = sql.replace(L.sha(L.body(f)), L.sha(now));
+  fs.writeFileSync('$W/seed/call-' + f, 'SET ROLE anon; SELECT qa_seed_load(\$qaseed\$' + now + '\$qaseed\$);'); });
+fs.writeFileSync('$W/seed/loader.sql', sql);"
+ok "the loader installs" "$(run loader.sql)" ""
+call() { P -f "$W/seed/call-$1" | grep -oE "step [0-9] of 4 done|ERROR: .*" | head -1; }
+ok "the loader refuses any other SQL" "$(P -c "SET ROLE anon; SELECT qa_seed_load('select 1')" | grep -c 'not one of the reviewed files')" "1"
+ok "the loader refuses a step out of order" "$(call 02-catalog.sql | grep -c 'is not next')" "1"
+ok "structure applies" "$(call 01-structure.sql)" "step 1 of 4 done"
+ok "structure cannot run twice" "$(call 01-structure.sql | grep -c 'is not next')" "1"
+ok "catalog applies" "$(call 02-catalog.sql)" "step 2 of 4 done"
+ok "gym lengths apply" "$(call 03-gym-lengths.sql)" "step 3 of 4 done"
+ok "other lengths apply" "$(call 04-other-lengths.sql)" "step 4 of 4 done"
+ok "the loader is gone" "$(P -c "select count(*) from pg_proc where proname = 'qa_seed_load'")" "0"
 A=11111111-0000-4000-8000-000000000001; B=11111111-0000-4000-8000-000000000002; C=11111111-0000-4000-8000-000000000003
 P -c "INSERT INTO auth.users (id, email) VALUES ('$A','iphone@example.invalid'), ('$B','checker@example.invalid'), ('$C','other@example.invalid')"
 ok "tester accounts get ready" "$(run 05-tester.sql)" ""
