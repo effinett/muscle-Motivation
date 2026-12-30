@@ -29,6 +29,13 @@ moment can create two workouts, and changing the length after a cut-off Start op
 7. `rep-range-flow.test.js`: keep both test sets. #243's emulated discard also calls `cascade()`.
 8. `nutrition-boundary-inventory.test.js`: list all three reviewed calls. `supabase/README.md`: keep both entries.
 
+9. `phase_439h_p6_3_atomic_workout_start.sql` conflicts only in its two fingerprints: both changes to the function merge cleanly. Use
+   `c_guard_md5` `085e0cf5ac4b2f01ce2d69f6a0e87d07` and `c_start_md5` `3a3dd297bd965042b1205c25ff44c8cc`.
+
+**Tested 2026-12-30** on a throwaway merge of #243 at `5971572` with this branch: every unit test, the database tests for
+`workout_session` (106), `p6_3` (137), the length plans (31) and Routine access (94), and 26 Chromium flows. The older copy on
+`test/integration-243-246` does not have the changes in point 9.
+
 No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
 
 ## Rollback

@@ -29,7 +29,8 @@ Missing Program data from a staged rollout. It is not a regression.
   the usual length straight away, for every Program.
 - Home/Gym was hidden because the adaptive pilot is off (`ADAPTIVE_EQUIPMENT_GATE = false`).
 
-This comes from the code, the applied migrations and the design records. The live database was not read.
+This comes from the code, the applied migrations and the design records. Production's migration list was read on 2026-12-30: none of
+the pending training migrations is applied. Its rows were not read.
 
 ## Entry points
 
@@ -82,6 +83,8 @@ answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the bett
   Equipment-free Programs stay equipment-free.
 - **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional easy
   walk. These Programs keep to four sets an exercise, and the sheet shows the walk separately.
+- **The walk limit is only a sanity check.** Walks run 8 to 30 minutes, are optional and are never at 30 minutes. The limit of one hour
+  exists so that a one-step Start accepts them.
 - **Honest times:** one timing model everywhere, counting both sides of one-sided exercises. In the three older gym Programs,
   108 of the 144 versions live today run past the length chosen, by up to 15 minutes. Here none do, in any Program.
 
