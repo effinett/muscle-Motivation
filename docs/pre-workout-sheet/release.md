@@ -36,18 +36,23 @@ moment can create two workouts, and changing the length after a cut-off Start op
 9. `phase_439h_p6_3_atomic_workout_start.sql` conflicts only in its two fingerprints: both changes to the function merge cleanly. Use
    `c_guard_md5` `085e0cf5ac4b2f01ce2d69f6a0e87d07` and `c_start_md5` `3a3dd297bd965042b1205c25ff44c8cc`.
 
-**Tested 2026-12-30** on a throwaway merge of #243 at `5971572` with this branch: every unit test, the database tests for
-`workout_session` (106), `p6_3` (137), the length plans (31) and Routine access (94) on PostgreSQL 16 and 17, 26 flows in both Chromium
-and WebKit, and 66 more WebKit checks. The older copy on
-`test/integration-243-246` does not have the changes in point 9.
-
-No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
-
 10. Startup now calls `openProgramLink` instead of `prepareSessionSetup`, and the sheet can hand over a confirmed Start. #243's checks inside
    `startProgramSession` and `prepareSessionSetup` still cover both. If `offerBeforeStart` puts a question on screen for a handed-over
-   Start, `openProgramLink` must return null.
+   Start, `openProgramLink` returns null without opening the sheet, because #243 keeps `currentWorkout` set while it asks. Keep it that way.
 11. Home and the Program pages need `workout-session.js` too, before `session-open.js`. Without it, a workout saved as incomplete counts as open there,
    and the tap goes to `workout.html`, which handles it: safe, only less smooth.
+
+**Tested 2026-12-30** on throwaway merges with #243 at `5971572`, with the page navigation and crash fixes:
+
+| Combination | Unit tests | Page checks |
+|---|---|---|
+| #243 + #246 | 4,499 pass, 0 fail, 14 skipped | 66 of 66 in Chromium and in WebKit |
+| #243 + #246 + `claude/active-workout-browsing` | 4,505 pass, 0 fail, 14 skipped | 66 of 66 and 25 of 25 in Chromium and in WebKit |
+
+The database files have not changed since their own tests on PostgreSQL 16 and 17: `workout_session` (106), `p6_3` (137), the length plans (31)
+and Routine access (94). Point 11 was not part of these merges. The older copy on `test/integration-243-246` is out of date.
+
+No existing test is removed or loosened by this. #243's own tests pass unchanged on the combined version.
 
 ## Rollback
 
@@ -94,10 +99,10 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
 - An iPhone on its normal iOS version. Write down the model and version.
 - **Part A runs on the QA site, not on this PR's preview.** Previews are deliberately cut off from every database ("NOT CONNECTED"). That is
   a safeguard (`docs/qa-environment-boundary.md`), not a fault. Never point a preview at the live database.
-- The QA site has its own database with made-up accounts and every published Program. It must show the red strip "QA PREVIEW · SYNTHETIC DATA
-  ONLY". If the strip is missing, or says NOT CONNECTED, stop.
-- **QA site: https://muscle-motivation-qa.pages.dev** (Cloudflare Pages, free plan), built from branch `qa` at `98125bf`, which holds this PR's
-  app code at `9a5afb1`. Branch `qa` is never merged. If app code changes here, rebuild and upload the QA site before testing.
+- The QA site has its own database with made-up accounts and every published Program. It must show the red strip "QA · SYNTHETIC DATA ·
+  BUILD 3 · CD32E3E". If the strip is missing, shows another build, or says NOT CONNECTED, stop.
+- **QA site: https://muscle-motivation-qa.pages.dev** (Cloudflare Pages, free plan), built from branch `qa`. Build 3 is `cd32e3e`, which holds this
+  PR's app code at `2f41ecf`. It is live there only after its ZIP is uploaded. Branch `qa` is never merged. If app code changes here, rebuild and upload the QA site before testing.
 - In Safari, open the QA site and sign in with the QA test account. Tap Share, then **Add to Home Screen**. Use the new icon from then on, and sign in again if it asks.
 - Not available in QA: checkout, food search, AI, payments, Google sign-in, Program guide text, offline reopening. Part B covers the live app.
 - After each step that starts a workout, discard it: **Finish**, **Discard this workout**, **Discard**.
