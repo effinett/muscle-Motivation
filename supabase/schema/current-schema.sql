@@ -10,6 +10,25 @@ SET check_function_bodies = false;
 SET client_min_messages = warning;
 
 -- ── Functions ──────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.delete_measurement_log(p_id uuid, p_seen jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+    DECLARE v_row public.measurement_logs%ROWTYPE;
+    BEGIN
+      SELECT * INTO v_row FROM public.measurement_logs m WHERE m.id = p_id AND m.user_id = (SELECT auth.uid()) FOR UPDATE;
+      IF NOT FOUND THEN RETURN 'missing'; END IF;
+      IF v_row.note IS DISTINCT FROM p_seen ->> 'note'
+         OR (SELECT bool_or(v.value::float8 IS DISTINCT FROM (p_seen ->> v.key)::float8) FROM jsonb_each_text(to_jsonb(v_row)) v WHERE right(v.key, 3) = '_in') THEN
+        RETURN 'changed';
+      END IF;
+      PERFORM set_config('app.delete_measurement_log', p_id::text, true);
+      DELETE FROM public.measurement_logs m WHERE m.id = p_id;
+      PERFORM set_config('app.delete_measurement_log', '', true);
+      RETURN 'deleted';
+    END $function$;
+
 CREATE OR REPLACE FUNCTION public.enforce_fav_custom_owner()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -85,6 +104,22 @@ begin
   return new;
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.keep_unseen_measurements()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+    BEGIN
+      IF current_user <> 'authenticated' OR current_setting('app.delete_measurement_log', true) = OLD.id::text
+         OR COALESCE(OLD.forearm_in, OLD.calf_in, OLD.arm_left_in, OLD.arm_right_in, OLD.forearm_left_in, OLD.forearm_right_in,
+                     OLD.thigh_left_in, OLD.thigh_right_in, OLD.calf_left_in, OLD.calf_right_in) IS NULL THEN
+        RETURN OLD;
+      END IF;
+      UPDATE public.measurement_logs SET waist_in = NULL, neck_in = NULL, shoulders_in = NULL, chest_in = NULL, hips_in = NULL,
+             arm_in = NULL, thigh_in = NULL, note = NULL, updated_at = now() WHERE id = OLD.id;
+      RETURN NULL;
+    END $function$;
 
 CREATE OR REPLACE FUNCTION public.protect_stripe_customer_id()
  RETURNS trigger
@@ -296,7 +331,17 @@ CREATE TABLE public."measurement_logs" (
   "note" text,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-  "shoulders_in" numeric
+  "shoulders_in" numeric,
+  "forearm_in" numeric,
+  "calf_in" numeric,
+  "arm_left_in" numeric,
+  "arm_right_in" numeric,
+  "forearm_left_in" numeric,
+  "forearm_right_in" numeric,
+  "thigh_left_in" numeric,
+  "thigh_right_in" numeric,
+  "calf_left_in" numeric,
+  "calf_right_in" numeric
 );
 CREATE TABLE public."personal_records" (
   "id" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -428,7 +473,10 @@ CREATE TABLE public."user_exercises" (
   "created_at" timestamp with time zone DEFAULT now(),
   "normalized_name" text GENERATED ALWAYS AS (btrim(regexp_replace(regexp_replace(lower(name), '[''`’‘]'::text, ''::text, 'g'::text), '[^a-z0-9]+'::text, ' '::text, 'g'::text))) STORED,
   "archived_at" timestamp with time zone,
-  "updated_at" timestamp with time zone DEFAULT now()
+  "updated_at" timestamp with time zone DEFAULT now(),
+  "muscle_kind" text,
+  "primary_muscle" text,
+  "secondary_muscles" text[] DEFAULT '{}'::text[] NOT NULL
 );
 CREATE TABLE public."user_food_favorites" (
   "id" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -542,7 +590,17 @@ ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_arm_in_ch
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_chest_in_check" CHECK (((chest_in IS NULL) OR ((chest_in > (0)::numeric) AND (chest_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_hips_in_check" CHECK (((hips_in IS NULL) OR ((hips_in > (0)::numeric) AND (hips_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_neck_in_check" CHECK (((neck_in IS NULL) OR ((neck_in > (0)::numeric) AND (neck_in < (200)::numeric))));
-ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_any_site_check" CHECK ((COALESCE(waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in) IS NOT NULL));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_arm_left_in_check" CHECK (((arm_left_in IS NULL) OR ((arm_left_in > (0)::numeric) AND (arm_left_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_arm_right_in_check" CHECK (((arm_right_in IS NULL) OR ((arm_right_in > (0)::numeric) AND (arm_right_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_calf_in_check" CHECK (((calf_in IS NULL) OR ((calf_in > (0)::numeric) AND (calf_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_calf_left_in_check" CHECK (((calf_left_in IS NULL) OR ((calf_left_in > (0)::numeric) AND (calf_left_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_calf_right_in_check" CHECK (((calf_right_in IS NULL) OR ((calf_right_in > (0)::numeric) AND (calf_right_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_forearm_in_check" CHECK (((forearm_in IS NULL) OR ((forearm_in > (0)::numeric) AND (forearm_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_forearm_left_in_check" CHECK (((forearm_left_in IS NULL) OR ((forearm_left_in > (0)::numeric) AND (forearm_left_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_forearm_right_in_check" CHECK (((forearm_right_in IS NULL) OR ((forearm_right_in > (0)::numeric) AND (forearm_right_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_has_value_check" CHECK ((COALESCE(waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in, forearm_in, calf_in, arm_left_in, arm_right_in, forearm_left_in, forearm_right_in, thigh_left_in, thigh_right_in, calf_left_in, calf_right_in) IS NOT NULL));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_thigh_left_in_check" CHECK (((thigh_left_in IS NULL) OR ((thigh_left_in > (0)::numeric) AND (thigh_left_in < (200)::numeric))));
+ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_thigh_right_in_check" CHECK (((thigh_right_in IS NULL) OR ((thigh_right_in > (0)::numeric) AND (thigh_right_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_shoulders_in_check" CHECK (((shoulders_in IS NULL) OR ((shoulders_in > (0)::numeric) AND (shoulders_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_thigh_in_check" CHECK (((thigh_in IS NULL) OR ((thigh_in > (0)::numeric) AND (thigh_in < (200)::numeric))));
 ALTER TABLE public."measurement_logs" ADD CONSTRAINT "measurement_logs_waist_in_check" CHECK (((waist_in IS NULL) OR ((waist_in > (0)::numeric) AND (waist_in < (200)::numeric))));
@@ -576,6 +634,7 @@ ALTER TABLE public."user_exercise_favorites" ADD CONSTRAINT "user_exercise_favor
 ALTER TABLE public."user_exercise_favorites" ADD CONSTRAINT "user_exercise_favorites_custom_uq" UNIQUE (user_id, user_exercise_id);
 ALTER TABLE public."user_exercise_favorites" ADD CONSTRAINT "user_exercise_favorites_identity_xor" CHECK ((((exercise_id IS NOT NULL) AND (user_exercise_id IS NULL)) OR ((exercise_id IS NULL) AND (user_exercise_id IS NOT NULL))));
 ALTER TABLE public."user_exercises" ADD CONSTRAINT "user_exercises_pkey" PRIMARY KEY (id);
+ALTER TABLE public."user_exercises" ADD CONSTRAINT "user_exercises_muscles_check" CHECK (((secondary_muscles <@ ARRAY['Chest'::text, 'Shoulders'::text, 'Back'::text, 'Biceps'::text, 'Triceps'::text, 'Forearms'::text, 'Core'::text, 'Glutes'::text, 'Quads'::text, 'Hamstrings'::text, 'Calves'::text, 'Neck'::text]) AND (cardinality(secondary_muscles) <= 12) AND (array_position(secondary_muscles, NULL::text) IS NULL) AND CASE WHEN (muscle_kind IS NULL) THEN ((primary_muscle IS NULL) AND (cardinality(secondary_muscles) = 0)) WHEN (muscle_kind = 'muscle'::text) THEN ((primary_muscle IS NOT NULL) AND (primary_muscle = ANY (ARRAY['Chest'::text, 'Shoulders'::text, 'Back'::text, 'Biceps'::text, 'Triceps'::text, 'Forearms'::text, 'Core'::text, 'Glutes'::text, 'Quads'::text, 'Hamstrings'::text, 'Calves'::text, 'Neck'::text])) AND (NOT (primary_muscle = ANY (secondary_muscles)))) WHEN (muscle_kind = 'full_body'::text) THEN (primary_muscle IS NULL) WHEN (muscle_kind = ANY (ARRAY['mobility'::text, 'cardio'::text, 'other'::text])) THEN ((primary_muscle IS NULL) AND (cardinality(secondary_muscles) = 0)) ELSE false END));
 ALTER TABLE public."user_food_favorites" ADD CONSTRAINT "user_food_favorites_pkey" PRIMARY KEY (id);
 ALTER TABLE public."user_food_favorites" ADD CONSTRAINT "user_food_favorites_user_id_food_key_key" UNIQUE (user_id, food_key);
 ALTER TABLE public."user_programs" ADD CONSTRAINT "user_programs_pkey" PRIMARY KEY (id);
@@ -971,6 +1030,8 @@ CREATE POLICY "workouts_own" ON public."workouts" AS PERMISSIVE FOR ALL TO publi
   WITH CHECK ((auth.uid() = user_id));
 
 -- ── Function grants ────────────────────────────────────────
+REVOKE ALL ON FUNCTION public.delete_measurement_log(uuid, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.delete_measurement_log(uuid, jsonb) TO "authenticated";
 REVOKE ALL ON FUNCTION public.enforce_fav_custom_owner() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.enforce_fav_custom_owner() TO PUBLIC;
 GRANT EXECUTE ON FUNCTION public.enforce_fav_custom_owner() TO "anon";
@@ -982,6 +1043,7 @@ REVOKE ALL ON FUNCTION public.enforce_we_custom_owner() FROM PUBLIC, anon, authe
 GRANT EXECUTE ON FUNCTION public.enforce_we_custom_owner() TO "service_role";
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.handle_new_user() TO "service_role";
+REVOKE ALL ON FUNCTION public.keep_unseen_measurements() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.protect_stripe_customer_id() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.protect_stripe_customer_id() TO "service_role";
 REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated, service_role;
@@ -994,6 +1056,7 @@ GRANT EXECUTE ON FUNCTION public.set_updated_at() TO "service_role";
 
 -- ── Triggers (public tables + auth.users sign-up trigger) ──
 CREATE TRIGGER exercises_set_updated_at BEFORE UPDATE ON public.exercises FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER measurement_logs_keep_unseen BEFORE DELETE ON public.measurement_logs FOR EACH ROW EXECUTE FUNCTION public.keep_unseen_measurements();
 CREATE TRIGGER personal_records_custom_owner BEFORE INSERT OR UPDATE ON public.personal_records FOR EACH ROW EXECUTE FUNCTION public.enforce_pr_custom_owner();
 CREATE TRIGGER trg_protect_stripe_customer_id BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.protect_stripe_customer_id();
 CREATE TRIGGER purchases_set_updated_at BEFORE UPDATE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();

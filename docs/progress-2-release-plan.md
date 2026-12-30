@@ -1,11 +1,12 @@
 # Progress 2.0 release plan
 
-Status: **prepared, nothing applied.** Every step below that is marked *Owner* needs its own approval. Two separate
-tracks. Neither needs the other.
+Status: **Track A is released.** The database change was applied on 2026-12-29 as `20261229231550`, and the app followed on
+2026-12-30 (PR #241, merge `873edb5`). Its steps stay here as the record. **Do not apply it again.** Track B is prepared and not
+applied. Every step marked *Owner* needs its own approval. Neither track needs the other.
 
 ## Track A: measurements, sides and custom muscles
 
-Database change: `supabase/pending/progress_measurements_and_custom_muscles.sql`. It adds thirteen empty columns and
+Database change: `supabase/migrations/20261229231550_progress_measurements_and_custom_muscles.sql`. It adds thirteen empty columns and
 their checks, and a guard against deletes from an older app version (below). It copies nothing into a side, changes no
 row, policy or existing grant, and gives up after five seconds rather than hold up a busy table.
 
@@ -47,7 +48,8 @@ row, policy or existing grant, and gives up after five seconds rather than hold 
 6. **Record it** in a follow-up pull request: move the file into `supabase/migrations/` under the version the database
    gave it, update `supabase/schema/current-schema.sql` and `supabase/README.md`, and raise the count of applied migrations in
    the four tests that record it (`node --test` names them; they fail until then on purpose). Tests that read this
-   file's SQL find it in either place. The two scripts of step 1 test the move from the old schema, so run them before this.
+   file's SQL find it in either place. The two scripts of step 1 start from the recorded schema. Since
+   this step they first go back to the older structure with the recovery file.
 
 Steps 3 and 5 may also happen the other way round or days apart. The app checks which database it has on each load.
 
@@ -97,9 +99,9 @@ if one of the five was relabelled since. Nothing a person logged is touched eith
 
 ## What was proven, and what was not
 
-- On disposable PostgreSQL 16 and 17.12: the change on its own (178 checks), against the whole recorded schema (23 checks), and
+- On disposable PostgreSQL 16 and 17.12: the change on its own (178 checks), against the whole recorded schema (25 checks), and
   the five labels (22 checks). The second one compares all definitions, all old values in 29 tables, and what signed-out,
   owner and other-account visitors may do, before, after and after recovery. It fails on a deliberately broken migration.
 - **Known, not part of this change:** body weight (`weight.js`, live today) still saves and deletes a weigh-in without comparing it
   first, so a correction made on another device at that moment can be lost.
-- **Not proven:** production's own rows have not been read for this plan. Step 2 covers them.
+- **Production:** the owner's independent reviewer ran the read-only release check after the change: applied correctly.
