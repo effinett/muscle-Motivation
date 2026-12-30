@@ -68,11 +68,70 @@ was really logged. The roadmap (§10.1) already decided against it. Step 1 gives
 - Switched off, the results are today's. A test fails if a page starts using it unnoticed.
 - `uncounted-sets-report.sql` ran in a read-only transaction on a disposable PostgreSQL 17 with two invented accounts. It gave the same sets per
   exercise as the app (261 of 261) and nothing from the other account.
+- Three faults planted on purpose (near matches counted as sure, the person's choice ignored, the muscle-word rule off) each make tests fail.
 - `npm run verify`: 4,380 passed, 0 failed, 14 skipped.
+
+## How it is built
+
+```
+exercise-core.js  resolve(name)          the shared exercise search. Unchanged
+      |
+exercise-muscle-match.js                 sure / ask / none for one name. Pure, no page, no database
+      |  passed in as `match`
+training-stats.js  prepare({ ..., match })   without `match`: exactly today's result
+      |
+matched()  unmapped()                    counted by name  /  still uncounted
+```
+
+| Call | Gives |
+|---|---|
+| `ExerciseMuscleMatch.create(catalog)` | `match(name)` |
+| `match(name)` | `{ status, via, row, options }`. `row` only when sure, `options` are the exercises to suggest |
+| `match.meta(name, row)` | The facts `training-stats.js` counts with |
+| `TrainingStats.matched(history, days, today)` | Exercises counted by name: `{ name, customId, sets, last, matched: { via, like } }` |
+
+`via` is `name`, `alias`, or `own` for the person's own choice on an identical name.
+
+### Confidence rules
+
+| `exercise-core.js` says | Status |
+|---|---|
+| `exact_canonical` | sure |
+| `normalized`, `exact_alias`, `normalized_alias`, with confidence `high` | sure, unless the name says another muscle |
+| `variant`, `prefix` | ask |
+| `family`, `ambiguous`, or a variant the catalog lacks | ask, with the candidates |
+| No candidate | none |
+
+- **"Says another muscle":** a muscle word in the name (chest, bicep, calf and so on) that is not the match's main muscle. "Back" and "lat" are not read
+  as muscles, because of back squat and lat raise.
+- **One spelling rule of its own:** "ups" is read as "up". The shared plural rule leaves three-letter words alone.
+- **No typo tolerance.** A corrected spelling is a guess, so here it may only ever be a suggestion.
+
+### Integration points, none connected
+
+1. `body-store.js`, `loadTraining`: also read `aliases` from the catalog.
+2. `weight-history.html`: load `exercise-core.js` before `exercise-log.js`, and `exercise-muscle-match.js` before `training-stats.js`.
+3. `body-progress.js`: pass `match` to `TrainingStats.prepare`, and show the "Counted by name" list from `matched()`.
+4. The review of step 2 would start from `unmapped()` and `match(name).options`.
+
+### Overlap with Exercise Search 2.0
+
+A separate effort, not in this repository yet, covers typo tolerance, aliases, ranking, muscle suggestions for old exercises and a bulk review.
+Nothing here is extended until the two have been compared. What to settle then:
+
+| Question | Why it matters |
+|---|---|
+| Does it change `exercise-core.js` match types or confidence? | The table above depends on them. The alias tests here fail if an answer becomes wrong |
+| Which results may count without asking? | Ranked and typo-corrected results must stay suggestions |
+| One resolver for both | If its resolver replaces this file, `training-stats.js` needs only the `match` shape above |
+| One review screen | Step 2 here is not built, so its bulk review can take that place |
+
+These parts do not depend on which matcher wins: the counting rules in `training-stats.js`, the 400-log check, and the report.
 
 ## Order and decisions
 
 1. Run `uncounted-sets-report.sql` once (read only). It prints exercise names, set counts and dates of one account: the owner of the built-in Routines.
    Its first line should match the screen.
 2. Check every match in that list by eye and give the exact number recovered.
-3. *Owner:* approve step 1 with its "Counted by name" line, then step 2.
+3. Compare with Exercise Search 2.0 and keep one matcher.
+4. *Owner:* approve step 1 with its "Counted by name" line, then step 2.
