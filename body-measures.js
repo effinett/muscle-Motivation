@@ -13,8 +13,8 @@
   'use strict';
 
   var SIDES = ['single', 'left', 'right'];
-  // In every database since 20261229000851. The rest needs the pending
-  // migration progress_measurements_and_custom_muscles.
+  // In every database since 20261229000851. The rest came with
+  // 20261229231550, progress_measurements_and_custom_muscles.
   var BASE_COLUMNS = ['waist_in', 'neck_in', 'shoulders_in', 'chest_in', 'hips_in', 'arm_in', 'thigh_in'];
   var ADDED_COLUMNS = ['forearm_in', 'calf_in', 'arm_left_in', 'arm_right_in', 'forearm_left_in', 'forearm_right_in',
     'thigh_left_in', 'thigh_right_in', 'calf_left_in', 'calf_right_in'];

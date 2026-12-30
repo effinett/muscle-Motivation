@@ -7,7 +7,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 *Fail*: does not meet the requirement. "Browser" means two engines imitating phone and desktop screens: Chromium
 (Chrome) and WebKit 26.6 (Safari's engine, the Linux build). The owner checked the list at the bottom on a real iPhone.
 
-**Result: 85 pass, 3 outstanding, 0 fail.**
+**Result: 87 pass, 1 outstanding, 0 fail.**
 
 ## Latest review
 
@@ -25,7 +25,7 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | Selected label | Pass | Decided on 2026-12-29: red tint with a red border |
 | Tape, side marks, small text and turn button refined | Pass | Before and after pictures |
 | No control covers the avatar | Pass | Browser, 828 page states |
-| Migration for nine measurements, sides, custom muscles | Pass | `supabase/pending/progress_measurements_and_custom_muscles.sql`, not applied |
+| Migration for nine measurements, sides, custom muscles | Pass | `20261229231550`, applied to production on 2026-12-29 |
 | Backward compatibility, recovery, history, authorization verified separately | Pass | `verify-progress-migration-full.sh`, 23 checks. Also fails on three deliberately broken migrations |
 | Same database checks on PostgreSQL 17, which production runs | Pass | 178, 23 and 22 checks on 17.12 |
 | A day that changed on another device is not deleted unseen | Pass | Review finding 1. The database compares under a row lock. Two real sessions, unit tests, browser |
@@ -68,8 +68,8 @@ Checked on 2026-12-29. Preview: `docs/prototypes/body-map/index.html`.
 | Nine categories with the specified muscles and exclusions | Pass | Unit test per category, tapped one by one in the browser |
 | Tape where it belongs | Pass | Pictures |
 | No circumference for back, lats, single arm or leg muscles and so on | Pass | Unit test |
-| Left and right for arms, forearms, thighs, calves | **Outstanding** | Works. Stays hidden in the app until the migration is approved |
-| Forearms and calves can be saved | **Outstanding** | Same |
+| Left and right for arms, forearms, thighs, calves | Pass | Shown since the migration was applied and #241 went live |
+| Forearms and calves can be saved | Pass | Same |
 | Old entries never become a side | Pass | Unit test, database check |
 
 ## 3. Training

@@ -1195,9 +1195,8 @@ One approved figure, two modes that never mix: **Measurements** (nine tape categ
 - **Sides:** "no side" is its own series. It is never split, copied or averaged into left or right.
 - **Units:** the database keeps inches. Centimeters are converted on the way in (four decimals) and out, so
   0.1 cm survives. Only fields the person changed are written. The unit choice is kept on the device.
-- **Missing columns:** forearms, calves, sides and custom muscles need
-  `supabase/pending/progress_measurements_and_custom_muscles.sql`. Until it is applied the store reads the older
-  columns and the page hides what it cannot save, so the code may ship before the migration.
+- **Missing columns:** forearms, calves, sides and custom muscles need migration `20261229231550`, applied to production on
+  2026-12-29. On a database without it the store reads the older columns and the page hides what it cannot save.
 - **Training counts:** direct and assisting sets are separate, and a set counts once per group. An exercise is
   found by id; a row from before ids only by an identical name. Anything else is listed as not counted.
   Mobility and cardio are left out, as in `ProgramVariants.evaluateWeek`.

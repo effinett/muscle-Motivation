@@ -1,11 +1,12 @@
 #!/bin/bash
-# Runs the UNMODIFIED pending progress_measurements_and_custom_muscles migration and its recovery on a
+# Runs the UNMODIFIED 20261229231550_progress_measurements_and_custom_muscles migration and its recovery on a
 # throwaway local PostgreSQL cluster created here (mktemp; never production, never a shared server), with
-# synthetic accounts. Both tables, their checks and policies come from supabase/schema/current-schema.sql.
+# synthetic accounts. Both tables, their checks, policies and the delete guard come from
+# supabase/schema/current-schema.sql; the recovery file then takes them back to before the change.
 # Exit 1 on any failed check.
 set -u
 REPO=${REPO:-$(cd "$(dirname "$0")/.." && pwd)}
-MIG=$REPO/supabase/pending/progress_measurements_and_custom_muscles.sql
+MIG=$REPO/supabase/migrations/20261229231550_progress_measurements_and_custom_muscles.sql
 REC=$REPO/supabase/pending/progress_measurements_and_custom_muscles_recovery.sql
 SCHEMA=$REPO/supabase/schema/current-schema.sql
 BIN=${PGBIN:-$(dirname "$(command -v initdb || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}
@@ -59,6 +60,14 @@ for t in measurement_logs user_exercises; do
   sed -n "/^CREATE POLICY .* ON public.\"$t\"/,/;\$/p" "$SCHEMA"
 done
 grep -E "^CREATE (UNIQUE )?INDEX (measurement_logs|user_exercises)" "$SCHEMA"
+for f in keep_unseen_measurements delete_measurement_log; do
+  sed -n "/^CREATE OR REPLACE FUNCTION public.$f(/,/[$]function[$];\$/p" "$SCHEMA"
+  grep -E "^(REVOKE|GRANT) .* ON FUNCTION public.$f\(" "$SCHEMA"
+done
+grep "^CREATE TRIGGER measurement_logs_" "$SCHEMA"
+} > "$WORK/schema.sql"
+$P -f "$WORK/schema.sql" >/dev/null && run "$REC" | grep -q removed || { echo "FAIL  the structure before the change"; exit 1; }
+{
 cat <<SQL
 INSERT INTO auth.users VALUES ('$A'), ('$B');
 INSERT INTO public.measurement_logs (user_id, logged_on, waist_in, arm_in, thigh_in, note) VALUES

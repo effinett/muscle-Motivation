@@ -32,11 +32,12 @@ const RECORDED = {
   '20261210193146_phase_439h_p5_2_profiles_equipment.sql': '99a31f29058c4287b0fe954ca5de9760536b50627700841a509a3a9879489d10',
   '20261210193455_phase_439h_p5_3_routine_read_policy.sql': 'a7489f1fa725e48f9c4e9c927a5a25654c70e8c212e27209a159396b5c761734',
   '20261210212809_phase_439h_p5_4_muscle_gain_home_variants.sql': '1b5bfc1325df176afe33e5b236da9adb464be95de9d81c2a04225050ff1e5b35',
-  '20261229000851_measurement_logs_shoulders.sql': '896152e86239d790d269d7ae07bbd83d98bc69e6007f83ca90535a907c41f277'
+  '20261229000851_measurement_logs_shoulders.sql': '896152e86239d790d269d7ae07bbd83d98bc69e6007f83ca90535a907c41f277',
+  '20261229231550_progress_measurements_and_custom_muscles.sql': 'd0bb422d44180429607c100cb00265f05bb539ef38a91114b5a3bfe0ef9c721f'
 };
 
-test('95 files: the same count as production migration history (2026-12-29)', () => {
-  assert.strictEqual(fs.readdirSync(DIR).filter((f) => f.endsWith('.sql')).length, 95);
+test('96 files: the same count as production migration history (2026-12-29)', () => {
+  assert.strictEqual(fs.readdirSync(DIR).filter((f) => f.endsWith('.sql')).length, 96);
 });
 
 test('each recorded file keeps its exact historical bytes', () => {

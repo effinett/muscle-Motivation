@@ -1,12 +1,13 @@
 #!/bin/bash
-# Second, independent check of pending progress_measurements_and_custom_muscles. Where
+# Second, independent check of 20261229231550_progress_measurements_and_custom_muscles. Where
 # test-progress-migration.sh tests the two tables on their own, this one loads the WHOLE recorded schema
-# (supabase/schema/current-schema.sql), fills it with invented accounts, and compares the database before
+# (supabase/schema/current-schema.sql, which holds the change), goes back to the structure before it with the
+# recovery file, fills it with invented accounts, and compares the database before
 # the migration, after it, and after the recovery: every definition (pg_dump), every old value in every
 # table, and what each kind of visitor may do. Throwaway local PostgreSQL only. Exit 1 on any failure.
 set -u
 REPO=${REPO:-$(cd "$(dirname "$0")/.." && pwd)}
-MIG=$REPO/supabase/pending/progress_measurements_and_custom_muscles.sql
+MIG=$REPO/supabase/migrations/20261229231550_progress_measurements_and_custom_muscles.sql
 REC=$REPO/supabase/pending/progress_measurements_and_custom_muscles_recovery.sql
 BIN=${PGBIN:-$(dirname "$(command -v initdb || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}
 WORK=$(mktemp -d); PORT=${PGPORT_TEST:-55473}
@@ -35,7 +36,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authentic
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
 SQL
 sed "$OLDER" "$REPO/supabase/schema/current-schema.sql"      # the real grants on 17
-cat <<SQL
+} > "$WORK/schema.sql"
+{ cat <<SQL
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('$A','a@example.test','{}'), ('$B','b@example.test','{}');
 SELECT setseed(0.42);
 INSERT INTO public.measurement_logs (user_id, logged_on, waist_in, neck_in, shoulders_in, chest_in, hips_in, arm_in, thigh_in, note)
@@ -49,10 +51,13 @@ INSERT INTO public.workout_exercises (workout_id, exercise_name, user_exercise_i
 INSERT INTO public.workout_sets (workout_exercise_id, set_number, reps, weight_lbs, completed) SELECT id, n, 8, 50, true FROM public.workout_exercises, generate_series(1,3) n;
 SQL
 } > "$WORK/base.sql"
-$P -f "$WORK/base.sql" > "$WORK/base.out" 2>&1 || { echo "FAIL  loading the full schema"; tail -5 "$WORK/base.out"; exit 1; }
 
 NEW="'forearm_in','calf_in','arm_left_in','arm_right_in','forearm_left_in','forearm_right_in','thigh_left_in','thigh_right_in','calf_left_in','calf_right_in','muscle_kind','primary_muscle','secondary_muscles'"
 definitions() { $SUDO "$BIN/pg_dump" $C --schema-only -n public | grep -vE '^(\\(un)?restrict|--|$)'; }
+$P -f "$WORK/schema.sql" > "$WORK/base.out" 2>&1 || { echo "FAIL  loading the full schema"; tail -5 "$WORK/base.out"; exit 1; }
+definitions > "$WORK/recorded.def"
+out=$(run "$REC"); echo "$out" | grep -q "removed" && pass "V0 back to the structure before the change" || { fail "V0: $out"; exit 1; }
+$P -f "$WORK/base.sql" > "$WORK/base.out" 2>&1 || { echo "FAIL  filling it"; tail -5 "$WORK/base.out"; exit 1; }
 # Every row of every public table, without the thirteen new columns.
 values() { for t in $($P -c "select tablename from pg_tables where schemaname='public' order by 1"); do
   local drop=""; case $t in measurement_logs|user_exercises) drop=" - ARRAY[$NEW]";; esac
@@ -99,6 +104,7 @@ $P -c "begin" -f "$MIG" -c "rollback" >/dev/null 2>&1; definitions > "$WORK/undo
 
 out=$(run "$MIG"); echo "$out" | grep -q "applied" && pass "V2 applies to the full schema" || fail "V2: $out"
 snap after
+same "V2 and gives exactly the recorded schema" "$WORK/recorded.def" "$WORK/after.def"
 same "V3 every old value in every table is the same" "$WORK/before.val" "$WORK/after.val"
 same "V4 every visitor may do exactly what they could before" "$WORK/before.acl" "$WORK/after.acl"
 same "V5 the live app's own statements give the same answers" "$WORK/before.app" "$WORK/after.app"
