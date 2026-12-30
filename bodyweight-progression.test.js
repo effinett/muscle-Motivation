@@ -179,7 +179,10 @@ test('workout.html applies accepted step-ups when a Program session is built, wi
   const W = read('workout.html');
   assert.match(W, /<script src="progression\.js"><\/script>\n<script src="bodyweight-progression\.js"><\/script>/);
   const start = W.slice(W.indexOf('async function startProgramSession'));
-  assert.match(start.slice(0, 4000), /exList = BodyweightProgression\.applySteps\(exList, await loadProgressionSteps\(programSlug\)\)/);
+  assert.match(start.slice(0, 5000), /todaysSession\(sessData, lengthMin, await loadProgressionSteps\(programSlug\)\)/);
+  const build = W.slice(W.indexOf('function todaysSession('), W.indexOf('function storedWorkoutLength('));
+  assert.match(build, /exercises: BodyweightProgression\.applySteps\(sess\.exercises, steps\)/);
+  assert.match(build, /lengthPlan: BodyweightProgression\.applyStepsToPlan\(sess\.lengthPlan, steps\)/);
   assert.match(W, /\.from\('user_exercise_progressions'\)[\s\S]{0,200}\.eq\('program_slug', programSlug\)/);
   assert.match(W, /entry\.stepped_from[\s\S]{0,120}'Stepped up from '/);
 });

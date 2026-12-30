@@ -140,6 +140,8 @@ const FN_NAMES = [
   'programAccessDenied', 'loadPurchaseRowsOnce', 'authorizeProgramSession',
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
   'advanceProgramSession', 'readTodaySetupParam', 'prescribedStartRequired',
+  'wlWithTracking', 'lengthAdjustedSession', 'todaysSession', 'loadProgressionSteps', 'saveStartExercise',
+  'rememberStart', 'forgetStart', 'undoStart', 'startProblem',
 ];
 
 function makeSandbox(opts) {
@@ -186,7 +188,8 @@ function makeSandbox(opts) {
 
   const src = (o.source || WORKOUT);
   const code = FN_NAMES.map((n) => extractFn(src, n)).join('\n') +
-    '\n' + (src.match(/var PROGRAM_ACCESS_MESSAGE = \{[\s\S]*?\};/) || [''])[0];
+    '\n' + (src.match(/var PROGRAM_ACCESS_MESSAGE = \{[\s\S]*?\};/) || [''])[0] +
+    '\n' + (src.match(/var START_LOST = [^\n]+/) || [''])[0] + '\n' + (src.match(/var NEW_START = [^\n]+/) || [''])[0];
   vm.runInContext(code, sandbox);
 
   return { sandbox, client, toasts, writes: client.__writes };

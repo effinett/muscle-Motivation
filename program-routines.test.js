@@ -349,10 +349,9 @@ test('cutover: both Program consumers use the canonical Routine path', () => {
   const src = readCode('workout.html');
   assert.match(src, /async function loadProgramSession/);
   assert.match(src, /from\('program_routines'\)/);
-  // applyTemplateRanges, startProgramSession and (Phase 4.3.9B CP4e-2) the
-  // Train "Next up" label all go through the helper.
-  assert.strictEqual((src.match(/await loadProgramSession\(/g) || []).length, 3,
-    'applyTemplateRanges, startProgramSession and the Train label, all via the helper');
+  // applyTemplateRanges, the access check behind the pre-workout sheet and Start, the Train "Next up" label
+  // (Phase 4.3.9B CP4e-2) and the sheet's refresh (Training Experience 2.0) all go through the helper.
+  assert.strictEqual((src.match(/await loadProgramSession\(/g) || []).length, 4, 'all via the helper');
 });
 
 test('cutover: there is NO runtime fallback to legacy data', () => {

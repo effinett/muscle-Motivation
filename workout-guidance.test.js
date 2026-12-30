@@ -801,7 +801,8 @@ test('guidance: representative content reaches the right entries', () => {
 
 /* ── Wiring: launch, resume, swap ───────────────────────────────────────── */
 
-const launchFn = () => extractFn(WORKOUT, 'startProgramSession');
+// Each prescribed exercise of a Start is saved here, one entry at a time.
+const launchFn = () => extractFn(WORKOUT, 'saveStartExercise');
 const resumeFn = () => extractFn(WORKOUT, 'applyTemplateRanges');
 const swapFn = () => extractFn(WORKOUT, 'applySwap');
 

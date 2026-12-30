@@ -12,6 +12,7 @@ const vm = require('node:vm');
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'schedules.js'), 'utf8'), sandbox);
+const SS = require('./session-setup.js');
 const getScheduleForDays = (slug, days) => vm.runInContext(
   'getScheduleForDays(' + JSON.stringify(slug) + ',' + days + ')', sandbox);
 const { ID, SESSIONS, PLANS, CORE } = require('./benchmarks/muscle-gain-duration-fixtures.js');
@@ -185,10 +186,10 @@ function trainSandbox(extra) {
     trackingTypeForExercise: (e) => (e.exercise_id === ID.plank ? 'time' : 'weight_reps'),
     esc: (v) => String(v), document: { getElementById: () => null },
     window: { location: { href: '' } },
-    ADAPTIVE_EQUIPMENT_GATE: false, chosenTodaySetup: null, // Phase 6 today-only setup (off as shipped)
+    BodyweightProgression: require('./bodyweight-progression.js'),
   }, extra || {});
   vm.createContext(sb);
-  vm.runInContext(['wlWithTracking', 'lengthAdjustedSession', 'storedWorkoutLength', 'startRecommended']
+  vm.runInContext(['wlWithTracking', 'lengthAdjustedSession', 'todaysSession', 'storedWorkoutLength']
     .map((n) => extractFn(WORKOUT, n)).join('\n'), sb);
   return { sb, store };
 }
@@ -204,15 +205,38 @@ test('Train builds the stored session toward the chosen length; a session withou
   assert.strictEqual(none.exercises, SESSIONS.upper_a, 'no plan → the stored prescription, untouched');
 });
 
-test('today\'s length rides the launch URL only when the session has a plan', () => {
+test('Train never runs longer than the chosen length, even where the stored plan allows 2 min over', () => {
   const { sb } = trainSandbox();
-  sb.recommendedLaunch = { sess: { lengthPlan: PLANS.upper_a } };
-  sb.chosenWorkoutMinutes = 30;
-  sb.startRecommended('muscle_gain', 'upper_a');
-  assert.match(sb.window.location.href, /mode=progression&length=30$/);
-  sb.recommendedLaunch = { sess: { lengthPlan: null } };
-  sb.startRecommended('muscle_gain', 'upper_a');
-  assert.doesNotMatch(sb.window.location.href, /length=/);
+  let tightened = 0;
+  for (const key of KEYS) for (const len of W.LENGTHS) {
+    const stored = W.build(SESSIONS[key], PLANS[key], len);
+    const r = sb.lengthAdjustedSession({ exercises: SESSIONS[key], lengthPlan: PLANS[key] }, len);
+    assert.ok(r.fits && r.estimateSec <= len * 60, `${key} @${len}: ${(r.estimateSec / 60).toFixed(1)} min`);
+    // Same exercises in the same order; a session that already fits is untouched.
+    assert.deepStrictEqual(r.exercises.map((e) => e.exercise_id), stored.exercises.map((e) => e.exercise_id), `${key} @${len}`);
+    const fewer = stored.exercises.reduce((n, e, i) => n + e.sets - r.exercises[i].sets, 0);
+    if (stored.estimateSec <= len * 60) assert.strictEqual(fewer, 0, `${key} @${len} already fits`);
+    else { tightened++; assert.ok(fewer >= 1 && fewer <= 2, `${key} @${len}: ${fewer} sets`); }
+    for (const e of r.exercises) assert.ok(e.sets >= Math.min(2, stored.exercises.find((o) => o.exercise_id === e.exercise_id).sets));
+  }
+  assert.ok(tightened > 0, 'the rule is exercised');
+});
+
+test('strict: accessories give way before main lifts, changes are listed once, and an impossible length is flagged', () => {
+  const row = (id, sets) => ({ name: id, exercise_id: id, sets, reps_low: 8, reps_high: 12, rest_sec: 90 });
+  const plan = { essential: ['a'], minSets: { a: 3 } };
+  // 300 + a 510 + b 375 + c 240 + d 375 = 1800 s would fit; one more set does not.
+  const r = W.build([row('a', 4), row('b', 3), row('c', 2), row('d', 3)], plan, 30, { strict: true });
+  assert.ok(r.estimateSec <= 1800 && r.exercises.find((e) => e.name === 'a').sets === 4, 'the main lift keeps its sets');
+  assert.strictEqual(new Set(r.changes.map((c) => c.name)).size, r.changes.length);
+  const none = W.build(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((n) => row(n, 2)), { essential: [] }, 30, { strict: true });
+  assert.strictEqual(none.fits, false, 'never below 2 sets, so it says it does not fit');
+  assert.deepStrictEqual(W.build(SESSIONS.upper_a, PLANS.upper_a, 60, { strict: true }), W.build(SESSIONS.upper_a, PLANS.upper_a, 60));
+});
+
+test('only the pre-workout sheet chooses today\'s length: the Train card has no length controls of its own', () => {
+  assert.doesNotMatch(WORKOUT, /len-chip|pickWorkoutLength|lengthPickerHtml|renderLengthPreview|chosenWorkoutMinutes/);
+  assert.match(extractFn(WORKOUT, 'startRecommended'), /prepareSessionSetup\(slug, key, 'progression', false\)/);
 });
 
 test('a resumed workout reads back its own length; anything else is ignored', () => {
@@ -224,10 +248,14 @@ test('a resumed workout reads back its own length; anything else is ignored', ()
   assert.strictEqual(sb.storedWorkoutLength('w3'), null);
 });
 
-test('launch keeps its signature, applies length before step-ups, and remembers it per workout', () => {
+test('launch keeps its signature, applies step-ups before the length, and remembers it per workout', () => {
   const body = extractFn(WORKOUT, 'startProgramSession');
   assert.match(WORKOUT, /async function startProgramSession\(programSlug, sessionKey, mode\) \{/);
-  assert.ok(body.indexOf('lengthAdjustedSession(sessData') < body.indexOf('BodyweightProgression.applySteps'));
+  // Step-ups first (Training Experience 2.0): three harder variations work one side at a time, so stepping
+  // up after the length was built could run past the time chosen.
+  assert.match(body, /todaysSession\(sessData, lengthMin, await loadProgressionSteps\(programSlug\)\)/);
+  const build = extractFn(WORKOUT, 'todaysSession');
+  assert.ok(build.indexOf('applySteps(') < build.indexOf('lengthAdjustedSession(stepped, minutes)'));
   assert.match(body, /localStorage\.setItem\('wkt_len_' \+ workout\.id/);
   assert.doesNotMatch(body, /workout_minutes/, 'a session choice never writes the usual length');
   assert.match(extractFn(WORKOUT, 'loadProgramSession'), /length_plan/);
@@ -257,7 +285,7 @@ test('Profile shows "Not set" until a usual length is saved, matching Train\'s "
   assert.deepEqual(show(60), { label: '60 min', preselect: 60, set: true }, 'a saved 60 is shown as set');
   assert.deepEqual(show(50), { label: 'Not set', preselect: 60, set: false }, 'an invalid value counts as unset');
   // Train decides "set" with the same rule.
-  assert.match(WORKOUT, /var hasUsual = \[30, 45, 60, 90\]\.indexOf\(um\) >= 0;/);
+  assert.match(WORKOUT, /hasUsualLength = \[30, 45, 60, 90\]\.indexOf\(bootLen\) >= 0;/);
   assert.match(extractFn(PROFILE, 'hasUsualLength'), /\[30, 45, 60, 90\]\.indexOf\(v\) >= 0/);
 });
 
@@ -362,10 +390,10 @@ test('saved default 60 and today-choose-60 build the same session', () => {
 });
 
 test('Train shows the lifting and optional walk apart, and finishing clears the per-workout length', () => {
-  const body = extractFn(WORKOUT, 'renderLengthPreview');
-  assert.match(body, /r\.optionalMin > 0/);
-  assert.match(body, /Lifting about ' \+ r\.liftingMin/);
-  assert.match(body, /skip it and finish/);
+  const { html, sum, r } = previewFor({ sess: FLB.SESSIONS.lower_a, plan: FLB.PLANS.lower_a, chosen: 60 });
+  assert.ok(r.optionalMin > 0 && sum.optional.minutes === r.optionalMin);
+  assert.strictEqual(sum.exercises, r.exercises.length - 1, 'the walk is not counted as an exercise');
+  assert.match(html, /Includes an optional \d+ min easy walk at the end\. Skip it any time\./);
   assert.match(extractFn(WORKOUT, 'finishWorkout'), /localStorage\.removeItem\('wkt_len_' \+ currentWorkout\.id\)/);
 });
 
@@ -469,9 +497,8 @@ test('every session that includes the walk ends with it, in both Programs', () =
 });
 
 test('the started workout keeps the built order, so the walk is inserted last', () => {
-  const body = extractFn(WORKOUT, 'startProgramSession');
-  assert.match(body, /exList = lenAdj\.exercises;/);
-  assert.match(body, /order_index: i,/, 'exercises are inserted in list order');
+  assert.match(extractFn(WORKOUT, 'startProgramSession'), /exList = built\.exercises;[\s\S]*for \(var i = 0; i < exList\.length; i\+\+\)[\s\S]*saveStartExercise\(workout\.id, exList\[i\], i,/);
+  assert.match(extractFn(WORKOUT, 'saveStartExercise'), /order_index: i,/, 'exercises are inserted in list order');
 });
 
 test('finishing with the final walk unlogged completes the workout and advances the Program', async () => {
@@ -679,8 +706,9 @@ test('glute_builder: the Train preview and the started workout build the same or
       assert.strictEqual(preview.estimateMin, direct.estimateMin);
     }
   }
-  // startProgramSession inserts lengthAdjustedSession(...).exercises in order (order_index: i).
-  assert.match(extractFn(WORKOUT, 'startProgramSession'), /lengthAdjustedSession\(sessData, lengthMin\)/);
+  // The sheet and startProgramSession both build with todaysSession, in order (order_index: i).
+  assert.match(extractFn(WORKOUT, 'startProgramSession'), /todaysSession\(sessData, lengthMin,/);
+  assert.match(extractFn(WORKOUT, 'prepareSessionSetup'), /todaysSession\(sess, min, steps\)/);
 });
 
 /* ── Glute Builder volume review (owner review 2026-11-30) ────────────────── */
@@ -738,96 +766,43 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   assert.strictEqual(r.optionalMin, 15);
   assert.strictEqual(r.exercises[r.exercises.length - 1].optional, true);
   assert.strictEqual(directSets(GB.SESSIONS.glute_pump), 12, '12 direct glute sets as written');
-  const els = {};
-  const { sb } = trainSandbox({ document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '' }) } });
-  vm.runInContext(extractFn(WORKOUT, 'renderLengthPreview'), sb);
-  sb.recommendedLaunch = { sess: { exercises: GB.SESSIONS.glute_pump, lengthPlan: GB.PLANS.glute_pump }, hasUsual: true };
-  sb.chosenWorkoutMinutes = 90; sb.usualWorkoutMinutes = 60; sb.lenDetailsOpen = false;
-  sb.renderLengthPreview();
-  const html = els.lenPreview.innerHTML;
-  assert.match(html, /About 74 min/);
-  // Owner decision 2026-12-01: "About 74 min" already says it; no extra sentence.
+  const { html } = previewFor({ sess: GB.SESSIONS.glute_pump, plan: GB.PLANS.glute_pump, chosen: 90 });
+  assert.match(html, /<strong>74<\/strong>/);
+  // Owner decision 2026-12-01: the estimate already says it; no extra sentence.
   assert.doesNotMatch(html, /shorter than|lighter day/);
-  assert.match(html, /optional walk about 15 min/);
+  assert.match(html, /optional 15 min easy walk/);
 });
 
-/* ── Train length preview: one summary line, details on request ─────────── */
+/* ── Pre-workout preview: the summary first, the list on request ─────────── */
 
-function previewFor({ sess, plan, chosen, usual = 60, hasUsual, open = false }) {
-  const els = {};
-  const { sb } = trainSandbox({ document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '' }) } });
-  vm.runInContext(extractFn(WORKOUT, 'renderLengthPreview'), sb);
-  sb.recommendedLaunch = { sess: { exercises: sess, lengthPlan: plan }, hasUsual };
-  sb.chosenWorkoutMinutes = chosen; sb.usualWorkoutMinutes = usual; sb.lenDetailsOpen = open;
-  sb.renderLengthPreview();
-  const html = els.lenPreview.innerHTML;
-  const [summary] = html.split('<button');
-  const details = (html.match(/<div class="len-details"[\s\S]*$/) || [''])[0];
-  return { html, summary, details, r: W.build(sess, plan, chosen) };
+function previewFor({ sess, plan, chosen }) {
+  const r = trainSandbox().sb.lengthAdjustedSession({ exercises: sess, lengthPlan: plan }, chosen);
+  const sum = SS.summarize(r);
+  return { r, sum, html: SS.previewHtml(sum), list: SS.listHtml(r.exercises) };
 }
 
-test('Train preview: no saved length → no "your usual length", one short set-length link on the summary line', () => {
-  const { summary, html, r } = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 60, hasUsual: false });
-  assert.doesNotMatch(html, /· your usual length/);
-  assert.match(summary, new RegExp('About ' + r.estimateMin + ' min</span> · ' + r.exercises.length + ' exercises'));
-  assert.match(summary, /<a href="profile\.html\?edit=length">Set your usual length<\/a><\/div>/);
-  assert.doesNotMatch(html, /so every workout fits your time/);
-});
-
-test('Train preview: a saved usual length is named; any other length is "today only" (and no set-length link)', () => {
-  const usual = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 45, usual: 45, hasUsual: true });
-  assert.match(usual.summary, /· your usual length<\/div>/);
-  assert.doesNotMatch(usual.html, /Set your usual length/);
-  const other = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, usual: 45, hasUsual: true });
-  assert.match(other.summary, /· today only<\/div>/);
-  // No usual length saved: nothing for "today only" to differ from.
-  const unsetOther = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: false });
-  assert.match(unsetOther.summary, /exercises · <a href="profile\.html\?edit=length">Set your usual length<\/a><\/div>/);
-  assert.doesNotMatch(unsetOther.html, /today only/);
-});
-
-test('Train preview: the exercise list sits behind "See exercises", collapsed, with no added/skipped line', () => {
-  const closed = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true });
-  assert.match(closed.html, /<button type="button" class="len-toggle" aria-expanded="false" aria-controls="lenDetails" onclick="toggleLenDetails\(\)">See exercises<\/button>/);
-  assert.match(closed.details, /^<div class="len-details" id="lenDetails" hidden>/);
-  assert.doesNotMatch(closed.summary, /<li>|skipped|cut to|Shortened/, 'nothing about trims or the list above the toggle');
-  // The list and the plain-words trims are inside the collapsed block.
-  for (const e of closed.r.exercises) assert.ok(closed.details.includes('<li>' + e.name + ' · ' + e.sets), e.name);
-  // Owner decision 2026-12-01: no line comparing against the session as
-  // written (the user never sees it); the list is the plan.
-  assert.ok(closed.r.changes.some((c) => c.action === 'removed'), 'Full Body A at 30 does trim, yet says nothing');
-  assert.doesNotMatch(closed.html, /Skipped|Added|Shortened|cut to \d|len-trim/);
-  const open = previewFor({ sess: SESSIONS.full_a, plan: PLANS.full_a, chosen: 30, hasUsual: true, open: true });
-  assert.match(open.html, /aria-expanded="true"[^>]*>Hide exercises<\/button>/);
-  assert.match(open.details, /^<div class="len-details" id="lenDetails">/);
-});
-
-test('Train preview: the optional-walk note stays visible above the toggle; no "shorter" sentence', () => {
-  const gp = previewFor({ sess: GB.SESSIONS.glute_pump, plan: GB.PLANS.glute_pump, chosen: 90, hasUsual: true });
-  assert.match(gp.summary, /About 74 min<\/span>/);
-  assert.match(gp.summary, /optional walk about 15 min/);
-  assert.doesNotMatch(gp.html, /shorter than|lighter day/);
-});
-
-test('Train preview: no session at any length gets a "shorter than you picked" or added/skipped line', () => {
-  for (const [S, P] of [[SESSIONS, PLANS], [GB.SESSIONS, GB.PLANS]]) {
-    for (const key of Object.keys(P)) {
-      const sess = Array.isArray(S[key]) ? S[key] : (S[key] && S[key].exercises);
-      if (!sess) continue;
-      for (const m of W.LENGTHS) {
-        const { html } = previewFor({ sess, plan: P[key], chosen: m, hasUsual: true });
-        assert.doesNotMatch(html, /shorter than|lighter day/, key + ' @' + m);
-        assert.doesNotMatch(html, /Added|Skipped|Shortened/, key + ' @' + m + ': no added/skipped line');
-      }
+test('preview: time, exercises and working sets are the built workout\'s own; the walk is counted apart', () => {
+  for (const [S, P] of [[SESSIONS, PLANS], [GB.SESSIONS, GB.PLANS], [FLB.SESSIONS, FLB.PLANS]]) {
+    for (const key of Object.keys(P)) for (const m of W.LENGTHS) {
+      if (!Array.isArray(S[key])) continue;
+      const { r, sum, html, list } = previewFor({ sess: S[key], plan: P[key], chosen: m });
+      const main = r.exercises.filter((e) => !e.optional);
+      assert.strictEqual(sum.minutes, r.estimateMin);
+      assert.strictEqual(sum.exercises, main.length);
+      assert.strictEqual(sum.sets, main.reduce((n, e) => n + e.sets, 0));
+      assert.strictEqual(!!sum.optional, r.optionalMin > 0);
+      for (const e of r.exercises) assert.ok(list.includes(e.name), e.name);
+      // Owner decision 2026-12-01: nothing compared against the session as written, which the user never sees.
+      assert.doesNotMatch(html + list, /shorter than|lighter day|Added|Skipped|Shortened|cut to \d/, key + ' @' + m);
     }
   }
 });
 
-test('Train preview: the toggle keeps its state across length changes and re-renders', () => {
-  const src = WORKOUT;
-  assert.match(src, /var lenDetailsOpen = false;\s*\n\s*function toggleLenDetails\(\) \{\s*\n\s*lenDetailsOpen = !lenDetailsOpen;\s*\n\s*renderLengthPreview\(\);/);
-  assert.match(extractFn(WORKOUT, 'pickWorkoutLength'), /renderLengthPreview\(\)/);
-  assert.doesNotMatch(extractFn(WORKOUT, 'pickWorkoutLength'), /lenDetailsOpen/, 'changing length never resets it');
+test('the usual length is marked only when one was saved; without one the sheet offers to set it', () => {
+  const options = W.LENGTHS.map((min) => ({ min, ok: true, reason: null }));
+  assert.match(SS.lengthHtml(options, 45, 45), /aria-label="45 minutes, your usual length"/);
+  assert.doesNotMatch(SS.lengthHtml(options, 60, null), /usual/i);
+  assert.match(extractFn(WORKOUT, 'prepareSessionSetup'), /usualHref: hasUsualLength \? null : 'profile\.html\?edit=length'/);
 });
 
 /* ── Applied Glute Builder migration stays tied to the reviewed fixture ───── */
