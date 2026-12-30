@@ -2229,3 +2229,8 @@ The owner approved the 2.0 Home design and this roadmap update. Home now default
 Carbs and Fat, replacing Calories + Protein (4.3.4). The protected commitment "Calories + Protein default" is
 cancelled with that reason; "optional Carbs/Fat on Home" is kept as the choice to hide them in 4.9.3. The
 implementation is PR #234. No phase was closed, reordered or renumbered.
+
+## 2026-12-30 — Home Fat Loss draft #131 set aside (owner decision)
+
+The owner decided that the outdated draft in #131 is not applied. Its replacement is recorded as outstanding in roadmap §10.15.
+No phase was closed, reordered or renumbered, and nothing was created in the database.

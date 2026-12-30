@@ -2234,6 +2234,11 @@ these Programs must get a distinct, reviewed split per supported day count befor
 level or setup.** This doesn't change the Programs as they are sold today, and nothing is authorized:
 any change to an existing Program needs its own owner approval.
 
+**Outstanding: a replacement for the Home Fat Loss draft (owner decision 2026-12-30).** Draft #131 is outdated and must not be
+applied: it repeats one rotation at every day count and has no vertical pull or calf work. Its replacement needs a reviewed split
+for each supported day count, workouts that meet `docs/home-fat-loss-exercise-requirements.md`, a trainer's review, and the four
+lengths that `program-length-plans.test.js` requires. The Program stays hidden until then (4.3.9-L). Not scheduled yet.
+
 ## 10.16 Swap suggests exercises that are not genuine replacements — **RESOLVED 2026-12-04 (PR #163, live); §10.16b stays open**
 
 Found 2026-12-03 in the 4.3.9H phase 3 dry run; audited read-only the same day
