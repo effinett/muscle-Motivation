@@ -10,7 +10,10 @@ supabase/
 docs/
 benchmarks/
 nutrition-evaluation/
-scripts/
+scripts/*
+!scripts/qa-build.js
+!scripts/qa-preflight.js
+!scripts/qa-fixture-accounts.json
 reports/
 .github/
 *.test.js

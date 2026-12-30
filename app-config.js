@@ -36,7 +36,7 @@
   });
   var PRODUCTION_HOSTS = Object.freeze(['musclemotivation.fit', 'www.musclemotivation.fit']);
   // Reviewed QA hosts. Empty: no QA environment exists (creating one needs the owner's approval).
-  var QA_HOSTS = Object.freeze([]);
+  var QA_HOSTS = Object.freeze(['muscle-motivation-qa.vercel.app']);
   var DISABLED = Object.freeze({
     environment: 'disabled', supabaseUrl: null, supabaseAnonKey: null, analyticsEndpoint: null,
     paymentsEnabled: false, aiEnabled: false,
