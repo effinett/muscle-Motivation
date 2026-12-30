@@ -43,17 +43,21 @@ expect "drafts recover" "$(run "$PEND/training_2_length_plans_drafts_recovery.sq
 expect "live recovers" "$(run "$PEND/training_2_length_plans_live_recovery.sql")" ""
 expect "recovery restores the exact starting state" "$($P -c "$STATE")" "$START"
 
-# Muscle Gain at 30 minutes.
-expect "Muscle Gain 30 applies" "$(run "$PEND/training_2_muscle_gain_30.sql")" ""
-expect "six rows have a 30-minute entry" "$($P -c "select count(*) from program_routines where length_plan ? 'atLength'")" "6"
-expect "the rest of every plan is unchanged" "$($P -c "update program_routines set length_plan = length_plan - 'atLength' where length_plan ? 'atLength'; $STATE")" "$START"
-expect "recovery refuses a plan it does not know" "$(run "$PEND/training_2_muscle_gain_30_recovery.sql")" "ERROR:  muscle gain 30: full_a is not in the expected state"
-expect "it applies again" "$(run "$PEND/training_2_muscle_gain_30.sql")" ""
+# The three gym Programs, written out.
+expect "gym versions apply" "$(run "$PEND/training_2_gym_length_versions.sql")" ""
+ROWS=$(node -e "console.log(require('$REPO/benchmarks/gym-length-versions.js').ROWS.length)")
+expect "every stored gym plan has its versions" "$($P -c "select count(*) from program_routines where length_plan ? 'versions'")" "$ROWS"
+expect "only for the three Programs" "$($P -c "select string_agg(distinct p.slug, ',' order by p.slug) from program_routines pr join programs p on p.id = pr.program_id where length_plan ? 'versions'")" "fat_loss_blueprint,glute_builder,muscle_gain"
+expect "the database and the app build the same workouts" "$($P -c "select json_agg(json_build_array(p.slug, session_key, length_plan->'versions')) from program_routines pr join programs p on p.id = pr.program_id where length_plan ? 'versions'" | node -e "
+const G = require('$REPO/benchmarks/gym-length-versions.js'), canon = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+let t = ''; process.stdin.on('data', (d) => (t += d)).on('end', () => { const rows = JSON.parse(t);
+  console.log(rows.filter(([s, k, v]) => { const r = G.ROWS.find((x) => x[0] === s && x[1] === k); return !r || canon(v) !== canon(G.planFor(s, r[2]).versions); }).length); })")" "0"
 AGAIN=$($P -c "$STATE")
-expect "a second run refuses" "$(run "$PEND/training_2_muscle_gain_30.sql")" "ERROR:  muscle gain 30: full_a is not in the expected state"
+expect "a second run refuses" "$(run "$PEND/training_2_gym_length_versions.sql" | cut -c1-27)" "ERROR:  gym length versions"
 expect "a refused run changes nothing" "$($P -c "$STATE")" "$AGAIN"
-expect "Muscle Gain 30 recovers" "$(run "$PEND/training_2_muscle_gain_30_recovery.sql")" ""
-expect "and restores the exact starting state" "$($P -c "$STATE")" "$START"
+expect "gym versions recover" "$(run "$PEND/training_2_gym_length_versions_recovery.sql")" ""
+expect "recovery restores the exact starting state" "$($P -c "$STATE")" "$START"
+expect "recovery refuses when there is nothing to undo" "$(run "$PEND/training_2_gym_length_versions_recovery.sql" | cut -c1-27)" "ERROR:  gym length versions"
 
 # A workout edited since the plan was written must stop the whole migration.
 $P -c "update workout_templates set exercises = jsonb_set(exercises,'{0,sets}','5') where id = (select routine_id from program_routines pr join programs p on p.id=pr.program_id where p.slug='advanced_fat_loss' and session_key='upper')"
