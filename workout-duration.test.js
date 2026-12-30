@@ -888,3 +888,12 @@ test('a length-only entry never touches the plan or another length', () => {
   W.build(rows, plan, 30);
   assert.strictEqual(JSON.stringify(plan), copy);
 });
+
+test('strict: the Fat Loss Blueprint is lifting only at 30 and 45, and Glute Builder walks only at 90', () => {
+  const FLB = require('./benchmarks/fat-loss-blueprint-duration-fixtures.js'), GB = require('./benchmarks/glute-builder-duration-fixtures.js');
+  const walks = (f, len) => Object.keys(f.PLANS).filter((k) => f.PLANS[k] && W.build(f.SESSIONS[k], f.PLANS[k], len, { strict: true }).optionalMin > 0);
+  for (const len of [30, 45]) assert.deepStrictEqual(walks(FLB, len), []);
+  assert.ok(walks(FLB, 60).length && walks(FLB, 90).length);
+  for (const len of [30, 45, 60]) assert.deepStrictEqual(walks(GB, len), []);
+  assert.ok(walks(GB, 90).length);
+});

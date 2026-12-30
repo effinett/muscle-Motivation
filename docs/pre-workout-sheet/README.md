@@ -9,6 +9,9 @@ real choice), and shows exactly what will start. Nothing is created or timed unt
 | Read | For |
 |---|---|
 | [program-coverage.md](program-coverage.md) | Every Program at every weekly frequency and length (generated) |
+| [muscle-gain-30.md](muscle-gain-30.md) | The five 30-minute Muscle Gain workouts: before, after, weekly volume (generated) |
+| [release.md](release.md) | Merge and database order, rollback, checks after release, iPhone checklist |
+| [home-gym-readiness.md](home-gym-readiness.md) | What stands between Home/Gym and switching it on |
 | `1-` to `8-*.png` | The sheet at all four lengths, the exercise list, a small iPhone, and Home/Gym |
 
 ## Why Home Strength had no length choice
@@ -51,12 +54,17 @@ Every Program Start already went to `workout.html?program=&session=&mode=`, so a
 
 | What happened | Result |
 |---|---|
-| Lost connection part-way | The half-saved workout is removed and the sheet stays open to try again |
-| The save arrived but the reply was lost | Trying again gives one workout, the one confirmed last |
+| Lost connection part-way | The sheet says so and stays open. Starting again finishes that same workout |
+| The save arrived but the reply was lost, or arrives late | One workout. The repeat meets the same row |
+| Trying again with another length | Replaced by the new choice where the database can remove it safely. Otherwise the first one opens, and the person is told |
+| Two tabs | Only one can start at a time |
+| Two phones in the same moment | One workout once `workout_session` (#243) is applied. Until then two are possible, as today |
 | App closed part-way | The next open finishes saving the confirmed workout, unless a set was already logged |
 | Could not check for an open workout | Nothing starts |
 
-This works until `p6_3` (one-step Start in the database) is approved, which is still the better long-term fix.
+**No page code deletes a workout.** A half-saved one is removed only through #243's `workout_session`, only when every saved row
+is still exactly what this Start wrote, and only if nothing changed since that check. On a database without it, or when the
+answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the better long-term fix.
 
 ## Program coverage
 
@@ -70,8 +78,9 @@ This works until `p6_3` (one-step Start in the database) is approved, which is s
   Equipment-free Programs stay equipment-free.
 - **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional easy
   walk. These Programs keep to four sets an exercise, and the sheet shows the walk separately.
-- **Known limit:** the three older gym Programs use the original time estimate, which does not count both sides of
-  one-sided exercises. Their real time can run longer when those exercises are included.
+- **Known gap, needs a decision:** the three older gym Programs use the original timer, which counts one side of one-sided
+  exercises. With both sides counted, 102 of their 144 versions run past the length chosen, by up to 17 minutes. Numbers are in
+  [program-coverage.md](program-coverage.md).
 
 ## Database updates needed (not applied)
 
@@ -83,14 +92,16 @@ This works until `p6_3` (one-step Start in the database) is approved, which is s
 Both stop without changing anything if a workout differs from the reviewed version, and both have a recovery file.
 Apply them **after** this version of the app is live: the older app does not count both sides of an exercise.
 
+`training_2_muscle_gain_30.sql` keeps main lifts whole at 30 minutes (decision 2). It is safe before or after the app update.
+
 ## Decisions for the owner
 
 1. **Apply the live length update.** Without it, Home Strength shows one length and says so.
-2. **Muscle Gain at 30 minutes.** To stay within 30 minutes, five workouts take one set from a main lift, going from
-   three sets to two: Barbell Row (Upper A and Full Body A), Romanian Deadlift (Lower B), Barbell Back Squat (Legs A)
-   and Lat Pulldown (Full Body B). No exercise is dropped. PR #181 advised reviewing this week by week first. The
-   alternative is to allow two minutes over.
-3. **Home/Gym.** Ready in the sheet for Muscle Gain. Turning it on still needs its own approval and migrations.
+2. **Muscle Gain at 30 minutes.** Approve `training_2_muscle_gain_30.sql`. Every main lift keeps today's sets inside 30 minutes.
+   Three workouts lose one two-set accessory instead. Without it, the strict limit takes a set from a main lift in all five.
+3. **One-sided timing in the three older gym Programs.** Recommended: count both sides, as the other six Programs do, after a
+   week-by-week review like the one for 30 minutes. Until then their estimates are too low.
+4. **Home/Gym.** Stays off. See [home-gym-readiness.md](home-gym-readiness.md).
 
 ## Checking it
 

@@ -742,6 +742,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - `opts.strict` (used by the app since 2026-12-30): never over the chosen length, whatever the plan's tolerance.
   Accessories lose sets first (never below 2), then main lifts down to their floor, then one set below it.
   If that is not enough the result is `fits: false`.
+- `plan.atLength` replaces parts of a plan for one length only (used by the pending `training_2_muscle_gain_30.sql`).
 - `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
   prescription's words.
 - **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`
@@ -765,8 +766,12 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   An open workout is shown directly. `todayChoice` carries the confirmed choice into `startProgramSession`, which
   refuses to save if the rebuilt workout's `signature` differs from the one shown.
 - **Interrupted Start (direct path).** `wkt_rx_<workout id>` (or `wkt_rx_new` until there is an id) keeps the
-  confirmed prescription until everything is saved. `undoStart` removes a half-saved workout.
-  `finishInterruptedStart` completes one on the next open, never once a set is completed. `p6_3` replaces this.
+  confirmed prescription until everything is saved. `finishInterruptedStart` completes one on the next Start or
+  open, never once a set is completed. Every row carries an id chosen by the page before it is sent (`ownRow`), so a repeated or
+  late save meets the same row (23505). `removeUntouchedStart` is the only code that removes a half-saved workout: it reads the
+  revision, then checks every saved row is still this Start's, then discards through `workout_session` (#243). Without that function
+  nothing is deleted and the first workout is finished instead. `gaveWay` settles two phones starting at once the same way.
+  `p6_3` replaces all of this with one transaction, for the Starts that use it.
 - Tests: `session-setup.test.js`, the `sheet:` tests in `rep-range-flow.test.js`, `today-setup.test.js`.
 
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
