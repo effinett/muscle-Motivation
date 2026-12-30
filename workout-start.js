@@ -45,6 +45,7 @@
   var MAX_EXERCISES = 40;
   var MAX_SETS = 20;
   var PENDING_PREFIX = 'wkt_startpending_';
+  var MAX_TARGET = 3600;   // the same limit as start_workout (p6_3)
   var PENDING_TTL_MS = 24 * 60 * 60 * 1000;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var WORKOUT_KEYS = ['name', 'date', 'program_slug', 'session_key', 'mode', 'template_id', 'prescription'];
@@ -142,7 +143,8 @@
       var hasLow = e.reps_low != null, hasHigh = e.reps_high != null;
       if (hasLow !== hasHigh) return null;
       if (hasLow) {
-        if (!intIn(e.reps_low, 1, 100) || !intIn(e.reps_high, 1, 100) || e.reps_low > e.reps_high) return null;
+        // Reps, or seconds for timed work: the optional walk is stored as 600-900.
+        if (!intIn(e.reps_low, 1, MAX_TARGET) || !intIn(e.reps_high, 1, MAX_TARGET) || e.reps_low > e.reps_high) return null;
         row.reps_low = e.reps_low; row.reps_high = e.reps_high;
       }
       // Set-count invariant: target_sets and the snapshot's `sets` are the ORIGINAL prescribed target

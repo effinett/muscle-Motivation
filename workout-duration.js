@@ -90,9 +90,10 @@
   }
 
   /* A Program row with what the timer needs from its catalog row. Everything that times a Program goes
-   * through this. Two facts are not in the catalog: every Program prescribes Dead Bug per side although it is
-   * not flagged one-sided, and Dead Bug and Walking Lunge alternate sides rep by rep. Carries are "distance"
-   * there, but every Program prescribes them in seconds. */
+   * through this. Carries are "distance" there, but every Program prescribes them in seconds.
+   * Two facts are not in the catalog, so the timer knows them itself and nothing that builds a workout can
+   * forget them: every Program prescribes Dead Bug per side although it is not flagged one-sided, and Dead Bug
+   * and Walking Lunge alternate sides rep by rep. */
   var DEAD_BUG = '9c8998ab-9713-43f4-940b-5f8feec39d3c', WALKING_LUNGE = 'ebfb4a3a-28b9-4093-bcb2-d14b1d61aa88';
   function withCatalog(ex, row) {
     var add = {}, id = ex.exercise_id;
@@ -104,12 +105,13 @@
 
   /* Is each set done on both sides? The one rule for the estimate and for what the sheet says:
    *   1. the row's own `per_side`   2. its words: "per leg", or "total, not per side"
-   *   3. the catalog's one-sided flag (withCatalog), where the words say nothing */
+   *   3. the catalog's one-sided flag (withCatalog), or Dead Bug, where the words say nothing */
   function bothSides(ex) {
     if (ex.per_side === true || ex.per_side === false) return ex.per_side;
     if (/\b(in )?total\b|not per side/i.test(ex.notes || '')) return false;
-    return !!sideWord(ex.notes) || ex.one_sided === true;
+    return !!sideWord(ex.notes) || ex.one_sided === true || ex.exercise_id === DEAD_BUG;
   }
+  function alternates(ex) { return ex.alternating === true || ex.exercise_id === DEAD_BUG || ex.exercise_id === WALKING_LUNGE; }
 
   /* 'arm' | 'leg' | 'side' when a prescription's notes say each set is done on both sides, else ''.
    * Stored Program prescriptions say it only in words ("Reps are per leg."). */
@@ -138,7 +140,7 @@
     var reps = perRep * (lo + hi) / 2;
     var side = isTimed(ex) ? hi : DETAILED.setSetupSec + reps;
     var setWork = !bothSides(ex) ? side
-      : ex.alternating === true && !isTimed(ex) ? DETAILED.setSetupSec + reps * 2
+      : alternates(ex) && !isTimed(ex) ? DETAILED.setSetupSec + reps * 2
       : side * 2 + DETAILED.sideSwitchSec;
     return Math.round(sets * setWork + (sets - 1) * rest + MODEL.changeoverSec + Math.max(0, int(ex.setup_sec, 0)));
   }
@@ -305,6 +307,19 @@
           if (now() > targetSec + overSec) { out[k].sets = from; return; }
           changes.push({ action: 'sets_added', name: out[k].name, from: from, to: out[k].sets });
         }
+      });
+      // `orSets`: an addition that did not fit at its full sets may be made with fewer. Only after every full
+      // addition had its turn, so it never takes another one's time.
+      (plan.add || []).forEach(function (step) {
+        if (!step.exercise || !(int(step.orSets, 0) >= 1) || now() >= targetSec) return;
+        if (step.fromLength != null && lengthMin < step.fromLength) return;
+        if (find(out, key(step.exercise)) >= 0) return;
+        var less = markSides(copyEx(known(step.exercise)));
+        if (step.orSets >= less.sets) return;
+        less.sets = step.orSets;
+        out.push(less);
+        if (now() > targetSec + overSec) { out.pop(); return; }
+        changes.push({ action: 'added', name: less.name, sets: less.sets });
       });
     }
 

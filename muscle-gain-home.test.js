@@ -480,11 +480,11 @@ test('the owner review package is current (regenerate with: node benchmarks/musc
   assert.ok(!/UNEXPLAINED/.test(R.build()), 'every review trigger has a written explanation');
 });
 
-test('revision 4 (default): never over the chosen length, and the proposal doc is current', () => {
+test('revision 4: never over the chosen length, and the proposal doc is current', () => {
   const r4 = require('./benchmarks/muscle-gain-home-matrix.js').run({ revision: 4 });
   assert.strictEqual(r4.passed, r4.runs);
   assert.ok(r4.results.every((r) => r.maxOver <= 0), 'no session past the chosen length');
-  // Revision 4 is the default and what p5_4 embeds (approved 2026-12-06); revision 3
+  // Revision 4 is what p5_4 embeds (approved 2026-12-06); revision 5 is the default; revision 3
   // stays reproducible only for the proposal's before/after comparison.
   assert.ok(Object.values(H.generate()).every((s) => s.plan.overToleranceSec === 0));
   assert.ok(Object.values(H.generate({ revision: 4 })).every((s) => s.plan.overToleranceSec === 0));
@@ -492,4 +492,50 @@ test('revision 4 (default): never over the chosen length, and the proposal doc i
   const P = require('./benchmarks/muscle-gain-home-rev4-proposal.js');
   assert.strictEqual(require('fs').readFileSync(P.FILE, 'utf8'), P.report() + '\n',
     'regenerate with: node benchmarks/muscle-gain-home-rev4-proposal.js --write');
+});
+
+/* ── Revision 5: a Dead Bug is counted on both sides (2026-12-30) ─────────────────────────────────────────────── */
+
+const DEAD_BUG = H.idOf('Dead Bug');
+const weekAt = (home, days, lengthMin, experience, inventory, done) => M.EXPECTED_SPLITS[days].map((key) => PV.adaptSession(
+  home[key].routine, home[key].plan, { setup: 'home', inventory, slots: home[key].slots, experience, completedInProgram: done, trainingDays: days, lengthMin }));
+
+test('every home session that has a Dead Bug fits its length with both sides timed by hand', () => {
+  let sessions = 0;
+  for (const days of [2, 3, 4, 5, 6]) for (const lengthMin of [30, 45, 60, 90]) for (const experience of ['beginner', 'intermediate']) for (const inventory of M.combos()) {
+    for (const s of weekAt(HOME, days, lengthMin, experience, inventory, 99)) {
+      const bug = s.exercises.find((e) => e.exercise_id === DEAD_BUG);
+      if (!bug) continue;
+      // Independent of how the timer finds out: the same session with the facts written on the row takes the same time.
+      const told = s.exercises.map((e) => (e === bug ? Object.assign({}, e, { per_side: true, alternating: true }) : e));
+      const oneSide = s.exercises.map((e) => (e === bug ? Object.assign({}, e, { per_side: false }) : e));
+      const time = (x) => W.estimate(x, lengthMin, 'detailed');
+      assert.strictEqual(time(s.exercises), time(told));
+      assert.ok(Math.abs(time(told) - time(oneSide) - bug.sets * (bug.reps_low + bug.reps_high) / 2 * 3.5) <= 1, 'the second side is counted');
+      assert.ok(time(told) <= lengthMin * 60);
+      sessions++;
+    }
+  }
+  assert.ok(sessions > 3000, sessions);
+});
+
+test('three-day 30-minute weeks always keep core work, and only one two-day 30-minute case has none', () => {
+  const meta = require('./benchmarks/muscle-gain-programming-review').META;
+  let none = 0;
+  for (const experience of ['beginner', 'intermediate']) for (const inventory of M.combos()) {
+    for (const done of [0, 99]) assert.ok(PV.evaluateWeek(weekAt(HOME, 3, 30, experience, inventory, done), meta).muscles.Core.direct >= 2);
+    const two = weekAt(HOME, 2, 30, experience, inventory, 99);
+    if (PV.evaluateWeek(two, meta).muscles.Core.direct === 0) { none++; assert.ok(two[1].exercises.some((e) => e.name === 'Band Lat Pulldown')); }
+  }
+  assert.strictEqual(none, 42);
+});
+
+test('revision 5 changes only the length plans of the three sessions with a Dead Bug, and its migration is current', () => {
+  const N = require('./benchmarks/home-both-sides-plans.js'), r4 = H.generate({ revision: 4 });
+  assert.deepStrictEqual(N.CHANGED.map((r) => r.key), ['full_b', 'lower_a', 'legs_a']);
+  for (const k of H.SESSION_KEYS) {
+    assert.deepStrictEqual([HOME[k].routine, HOME[k].slots], [r4[k].routine, r4[k].slots], k);
+    if (!N.CHANGED.some((r) => r.key === k)) assert.deepStrictEqual(HOME[k].plan, r4[k].plan, k);
+  }
+  for (const [f, text] of Object.entries(N.FILES)) assert.strictEqual(fs.readFileSync(f, 'utf8'), text, 'run node benchmarks/home-both-sides-plans.js');
 });

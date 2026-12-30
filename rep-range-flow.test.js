@@ -163,7 +163,7 @@ class FakeDB {
       if (x.user_exercise_id != null && !UUIDRE.test(x.user_exercise_id)) return bad();
       if (x.exercise_id != null && x.user_exercise_id != null) return bad();
       if ((x.reps_low == null) !== (x.reps_high == null)) return bad();
-      if (x.reps_low != null && !(int(x.reps_low, 1, 100) && int(x.reps_high, 1, 100) && x.reps_low <= x.reps_high)) return bad();
+      if (x.reps_low != null && !(int(x.reps_low, 1, 3600) && int(x.reps_high, 1, 3600) && x.reps_low <= x.reps_high)) return bad();
       if (!int(x.target_sets, 1, 20) || x.target_sets !== it.sets) return bad();
       if ((it.exercise_id == null ? null : it.exercise_id) !== (x.exercise_id == null ? null : x.exercise_id)) return bad();
       if (typeof it.name === 'string' && it.name !== x.exercise_name) return bad();
@@ -1056,7 +1056,7 @@ const deployed = (o) => new FakeDB(Object.assign({ prescriptionColumn: true, sta
 const DAYS_OF = require('./benchmarks/gym-length-versions.js').DAYS.muscle_gain;
 function pilotPage(db, opts = {}) {
   const W = makePage('workout.html', db);
-  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows()[opts.row || 0];
+  const a = require('./benchmarks/build-muscle-gain-home-phase5.js').rows(opts.revision)[opts.row || 0];
   const home = { id: a.variantId, program_routine_id: a.programRoutineId, setup: 'home',
     routine_id: a.routineId, slot_spec: a.slotSpec, length_plan: { ...a.lengthPlan, overToleranceSec: 0 },
     workout_templates: { id: a.routineId, visibility: 'published', is_platform: true, exercises: a.exercises, name: a.name } };
@@ -1194,14 +1194,15 @@ test('pilot uses authored experience and frequency overrides and blocks an uncer
 // checks as scheduled ones; an extra outside the weekly plan is labelled the
 // standard session; a session that cannot be built fails safely and names only
 // lengths that pass the same checks.
-test('Home/Gym, offline only: every home workout, kit, length and level fits or explains itself, and starts as shown', async () => {
-  const rows = require('./benchmarks/build-muscle-gain-home-phase5.js').rows();
+// Both the plans stored today (revision 4) and the corrected ones waiting for approval (revision 5).
+for (const revision of [4, 5]) test(`Home/Gym, offline only, plans revision ${revision}: every home workout, kit, length and level fits or explains itself, and starts as shown`, async () => {
+  const rows = require('./benchmarks/build-muscle-gain-home-phase5.js').rows(revision);
   const kits = require('./benchmarks/muscle-gain-home-matrix.js').combos();
-  const seen = { ready: 0, blocked: 0, started: 0, refused: 0 };
+  const seen = { ready: 0, blocked: 0, started: 0, walks: 0 };
   assert.equal(rows.length, 13);
   for (let row = 0; row < rows.length; row++) for (const level of ['beginner', 'intermediate']) {
     const key = rows[row].key, days = Object.entries(DAYS_OF).find(([, k]) => k.includes(key))[0];
-    const db = deployed(), W = pilotPage(db, { row, key, profile: { training_experience: level, training_days: Number(days) } });
+    const db = deployed(), W = pilotPage(db, { row, key, revision, profile: { training_experience: level, training_days: Number(days) } });
     const sheet = await W.prepareSessionSetup('muscle_gain', key, 'progression', false);
     assert.equal(sheet.setups.map((s) => s.id).join(), 'gym,home', key);
     for (const kit of kits) for (const min of [30, 45, 60, 90]) {
@@ -1215,18 +1216,12 @@ test('Home/Gym, offline only: every home workout, kit, length and level fits or 
       for (const t of ['workouts', 'workout_exercises', 'workout_sets']) db.tables[t] = [];
       vm.runInContext('currentWorkout = null; exercises = [];', W);
       const out = await sheet.onStart({ min, setup: 'home', equipment: kit, signature: W.SessionSetup.signature(r.result.exercises) });
-      // Known gap, listed in docs/pre-workout-sheet/home-gym-readiness.md: p6_3 and workout-start.js accept targets up
-      // to 100, and the optional walk is stored in seconds. Until that is fixed the Start is refused and saves nothing.
-      if (r.result.exercises.some((e) => e.reps_high > 100)) {
-        assert.notEqual(out.ok, true, at + ': fixed? update the readiness record');
-        assert.equal(db.tables.workouts.length, 0, at);
-        seen.refused++;
-        continue;
-      }
       assert.equal(out.ok, true, at + ' ' + out.message);
       assert.equal(JSON.stringify(db.tables.workout_exercises.map((e) => [e.exercise_name, e.target_sets, e.reps_low, e.reps_high])),
         JSON.stringify(r.result.exercises.map((e) => [e.name, e.sets, e.reps_low, e.reps_high])), at);
       seen.started++;
+      // The optional walk is stored in seconds (600-900): it starts like any other workout.
+      if (r.result.exercises.some((e) => e.reps_high > 100)) seen.walks++;
     }
     // Nothing at home today: refused with the way out, and putting the equipment back recovers.
     const none = sheet.resolve(60, 'home', []);
@@ -1235,7 +1230,7 @@ test('Home/Gym, offline only: every home workout, kit, length and level fits or 
     assert.equal(sheet.resolve(60, 'home', kits[kits.length - 1]).status, 'ready', key);
     assert.equal(sheet.resolve(60, 'gym', null).setup, 'gym', key);
   }
-  assert.ok(seen.started === 96 && seen.refused === 8 && seen.ready > 1000 && !seen.blocked, JSON.stringify(seen));
+  assert.ok(seen.started === 104 && seen.walks === 8 && seen.ready > 1000 && !seen.blocked, JSON.stringify(seen));
   if (process.env.SHOW) console.log(JSON.stringify(seen));
 });
 

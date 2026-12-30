@@ -59,6 +59,32 @@ expect "gym versions recover" "$(run "$PEND/training_2_gym_length_versions_recov
 expect "recovery restores the exact starting state" "$($P -c "$STATE")" "$START"
 expect "recovery refuses when there is nothing to undo" "$(run "$PEND/training_2_gym_length_versions_recovery.sql" | cut -c1-27)" "ERROR:  gym length versions"
 
+# The home workouts with a Dead Bug, on the 13 rows p5_4 stored.
+node -e "
+const B = require('$REPO/benchmarks/build-muscle-gain-home-phase5.js'), j = (v) => '\$j\$' + JSON.stringify(v) + '\$j\$::jsonb';
+console.log('create table program_routine_variants (id uuid primary key, program_routine_id uuid, setup text, routine_id uuid, length_plan jsonb, slot_spec jsonb);');
+B.rows(4).forEach((r) => {
+  console.log('insert into workout_templates (id, name, exercises, is_platform, visibility) values (' + ['\'' + r.routineId + '\'', '\'' + r.name + '\'', j(r.exercises), 'true', '\'private\''].join(', ') + ');');
+  console.log('insert into program_routine_variants values (' + ['\'' + r.variantId + '\'', '\'' + r.programRoutineId + '\'', '\'home\'', '\'' + r.routineId + '\'', j(r.lengthPlan), j(r.slotSpec)].join(', ') + ');');
+});" > "$WORK/home.sql"
+$P -c "alter table workout_templates add column if not exists is_platform boolean, add column if not exists visibility text, add column if not exists name text" -f "$WORK/home.sql" >/dev/null || { echo "FAIL  home seed"; FAIL=1; }
+HOMES="select md5(string_agg(v::text || w.exercises::text, '|' order by v.id)) from program_routine_variants v join workout_templates w on w.id = v.routine_id"
+MATCH="node -e \"
+const want = require('$REPO/benchmarks/build-muscle-gain-home-phase5.js').rows(+process.argv[1]), sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
+let t = ''; process.stdin.on('data', (d) => (t += d)).on('end', () => console.log(JSON.parse(t).filter(([id, p]) => JSON.stringify(sort(p)) === JSON.stringify(sort(want.find((r) => r.variantId === id).lengthPlan))).length));\""
+PLANSNOW="select json_agg(json_build_array(id, length_plan)) from program_routine_variants"
+HOME0=$($P -c "$HOMES")
+expect "home plans apply" "$(run "$PEND/training_2_home_both_sides_plans.sql")" ""
+expect "all 13 home sessions now hold the plans the app was tested with" "$($P -c "$PLANSNOW" | eval "$MATCH 5")" "13"
+HOME1=$($P -c "$HOMES")
+expect "home: a second run refuses" "$(run "$PEND/training_2_home_both_sides_plans.sql" | cut -c1-18)" "ERROR:  home plans"
+expect "home: a refused run changes nothing" "$($P -c "$HOMES")" "$HOME1"
+expect "home plans recover" "$(run "$PEND/training_2_home_both_sides_plans_recovery.sql")" ""
+expect "home: recovery restores the exact starting state" "$($P -c "$HOMES")" "$HOME0"
+$P -c "update workout_templates set visibility = 'published' where id = (select routine_id from program_routine_variants where id = (select max(id::text)::uuid from program_routine_variants where length_plan->'experiencePlans' is not null and id in ($(node -e "console.log(require('$REPO/benchmarks/home-both-sides-plans.js').CHANGED.map((r) => '\'' + r.variantId + '\'').join())"))))" >/dev/null
+expect "home: refused once a home workout is published" "$(run "$PEND/training_2_home_both_sides_plans.sql" | cut -c1-18)" "ERROR:  home plans"
+expect "home: and nothing is written" "$($P -c "$HOMES")" "$HOME0"
+
 # A workout edited since the plan was written must stop the whole migration.
 $P -c "update workout_templates set exercises = jsonb_set(exercises,'{0,sets}','5') where id = (select routine_id from program_routines pr join programs p on p.id=pr.program_id where p.slug='advanced_fat_loss' and session_key='upper')"
 DRIFT=$($P -c "$STATE")

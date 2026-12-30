@@ -374,8 +374,9 @@ $rec$;
 }
 
 // ── p5_4 ───────────────────────────────────────────────────────────────────
-function rows() {
-  const home = H.generate();
+// p5_4 is applied and holds revision 4. Revision 5's plans go in through their own migration (home-both-sides-plans.js).
+function rows(revision) {
+  const home = H.generate({ revision: revision || 4 });
   return KEYS.map((key) => {
     const s = home[key];
     if (!s) throw new Error('no home session for ' + key);

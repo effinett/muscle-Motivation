@@ -85,7 +85,7 @@ test('buildPayload: exactly the RPC shape, or nothing (never a partial list)', (
     [req([ex({ user_exercise_id: 'aaaaaaaa-cccc-4ccc-8ccc-000000000001' })]), 'two identities'],
     [req([ex({ exercise_id: 'bench' })]), 'catalog id not a uuid'], [req([ex({ exercise_id: null, user_exercise_id: 7 })]), 'custom id not a uuid'],
     [req([ex({ reps_low: 8, reps_high: undefined })]), 'half a range'], [req([ex({ reps_low: 12, reps_high: 8 })]), 'low above high'],
-    [req([ex({ reps_low: 0, reps_high: 8 })]), 'reps below 1'], [req([ex({ reps_low: 8, reps_high: 101 })]), 'reps above 100'],
+    [req([ex({ reps_low: 0, reps_high: 8 })]), 'reps below 1'], [req([ex({ reps_low: 8, reps_high: 3601 })]), 'target above an hour'],
     [req([ex({ reps_low: 8.5, reps_high: 12 })]), 'fractional reps'],
     [req([ex({ target_sets: null })]), 'no target sets'], [req([ex({ target_sets: 21, weights: [1] })]), 'target sets above 20'],
     [req([ex({ weights: [40, 'heavy', 40] })]), 'unreadable weight'], [req([ex({ weights: [40, Infinity, 40] })]), 'infinite weight'],
@@ -148,6 +148,9 @@ test('the module and the RPC agree on limits and field names', () => {
   assert.match(sql, /x NOT IN \('exercise_name', 'exercise_id', 'user_exercise_id', 'reps_low', 'reps_high', 'target_sets', 'sets'\)/);
   assert.match(sql, /x NOT IN \('set_number', 'weight_lbs'\)/);
   assert.match(sql, /NOT BETWEEN 0 AND 2000/, 'the weight bound');
+  assert.match(sql, /WHEN f = 'target_sets' THEN 20 ELSE 3600 END/, 'reps, or seconds for timed work');
+  const walk = WS.buildPayload(req([ex({ name: 'Brisk Walk', reps_low: 600, reps_high: 900, target_sets: 1, weights: [null] })]));
+  assert.deepEqual([walk.exercises[0].reps_low, walk.exercises[0].reps_high], [600, 900], 'the optional walk is stored in seconds');
   assert.match(sql, /'key_conflict'/);
   assert.match(sql, /start_digest/);
   assert.match(sql, /LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = ''/);
