@@ -630,6 +630,9 @@ Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heav
 
 ## Rollout tracker
 
+Updated 2026-12-30. Every length and workout: [pre-workout-sheet/program-coverage.md](pre-workout-sheet/program-coverage.md).
+The app now never runs over the chosen length, so the 2-minute allowance above no longer applies on screen.
+
 ✓ = all four lengths validated and live · ◐ = validated, something pending · — = not started ·
 ✗ = schedule fix needed first.
 
@@ -638,10 +641,10 @@ Glute Pump and Full Body Glute fall on back-to-back days, but neither has a heav
 | Muscle Gain (pilot) | ✓ | ✓ | ✓ | ✓ | ✓ | all four lengths validated at every day count |
 | 90-Day Fat Loss Blueprint | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-29 (`20261129061351`); stored plans verified against the fixture |
 | Glute Builder | ✓ | ✓ | ✓ | ✓ | ✓ | applied 2026-11-30 (`20261130153827`); 2/3-day schedules use Full Body Glute |
-| Home Strength | — | — | — | — | — | |
-| Bodyweight Foundations | — | — | — | — | — | |
-| Bodyweight Fat Loss | — | — | ✗ | ✗ | ✗ | same four at 4–6 days |
-| Advanced Muscle | ◐ | ◐ | — | ◐ | ◐ | splits in PR #143 |
-| Advanced Fat Loss | — | — | — | — | — | |
-| Advanced Home Strength | ◐ | ◐ | — | ◐ | ◐ | splits in PR #143 (draft Program) |
+| Home Strength | ◐ | ◐ | ◐ | ◐ | ◐ | plans ready, `training_2_length_plans_live.sql` pending |
+| Bodyweight Foundations | ◐ | ◐ | ◐ | ◐ | ◐ | same migration; Mobility & Recovery has no 90 |
+| Bodyweight Fat Loss | ◐ | ◐ | ✗ | ✗ | ✗ | draft; plans ready (`training_2_length_plans_drafts.sql`); same four at 4–6 days |
+| Advanced Muscle | ◐ | ◐ | ◐ | ◐ | ◐ | plans ready for today's four workouts; new splits in PR #143 need their own |
+| Advanced Fat Loss | ◐ | ◐ | ◐ | ◐ | ◐ | plans ready, same live migration |
+| Advanced Home Strength | ◐ | ◐ | ◐ | ◐ | ◐ | draft; plans ready for today's four workouts; new splits in PR #143 |
 | Home Fat Loss | ✗ | ✗ | ✗ | ✗ | ✗ | not built yet |

@@ -182,6 +182,7 @@ function makeHarness(opts) {
   };
   sandbox.window = sandbox;
   sandbox.encodeURIComponent = encodeURIComponent;
+  sandbox.PageState = { recall: () => null, remember() {}, restoreScroll() {} };   // a first visit
 
   let handler = null;
   sandbox.addEventListener = (evt, fn) => { if (evt === 'load') handler = fn; };

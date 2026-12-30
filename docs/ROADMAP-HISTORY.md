@@ -2233,3 +2233,14 @@ implementation is PR #234. No phase was closed, reordered or renumbered.
 ## 2026-12-29 — Privacy, Consent & Compliance release gate (owner approved)
 
 Added §2.5.1 as a P0 cross-project release gate for applicable web, PWA, native, growth and AI features. Covers permissions, consent, privacy/security, retention/deletion, legal applicability review and release evidence. No phase closed, reordered or renumbered. No application or production configuration changes.
+
+## 2026-12-30 — Home Fat Loss draft #131 set aside (owner decision)
+
+The owner decided that the outdated draft in #131 is not applied. Its replacement is recorded as outstanding in roadmap §10.15.
+No phase was closed, reordered or renumbered, and nothing was created in the database.
+
+## 2026-12-30 — Bodyweight Foundations pulling limitation accepted for this release (owner decision)
+
+The first iPhone round asked about upper-back work in Full Body A. The Program has no pulling sets at any weekly frequency or length. The
+owner kept its programming unchanged for this release. The limitation and the future improvement are recorded under 4.3.9X.3. No phase was
+closed, reordered or renumbered, and no Program was changed.

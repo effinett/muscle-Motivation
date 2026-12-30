@@ -52,9 +52,9 @@ expect "policy text equals the reviewed production text" \
 echo "== negative: out of order"
 refuse "p5_3 before p5_1" phase_439h_p5_3_routine_read_policy.sql "apply p5_1 first"
 refuse "p5_4 before p5_1" phase_439h_p5_4_muscle_gain_home_variants.sql "apply p5_1 first"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants.sql)" >/dev/null 2>&1
 refuse "p5_4 before p5_3" phase_439h_p5_4_muscle_gain_home_variants.sql "apply p5_3 first"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants_recovery.sql)" >/dev/null 2>&1
 
 echo "== apply p5_1..p5_4 (FRESH), then each again (REPLAY)"
 for f in p5_1_program_routine_variants p5_2_profiles_equipment p5_3_routine_read_policy p5_4_muscle_gain_home_variants; do
@@ -121,17 +121,17 @@ expect "after recovery: gym unchanged" "$($P -d $DB -c "$GYMFP")" "$GYM0"
 expect "after recovery: no variants table" "$($P -d $DB -c "select to_regclass('public.program_routine_variants') is null")" t
 
 echo "== negative: drifted variant path (published condition removed)"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
-$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment.sql" >/dev/null 2>&1
-$P -d $DB -f "$PEND/phase_439h_p5_3_routine_read_policy.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants.sql)" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_2_profiles_equipment.sql)" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_3_routine_read_policy.sql)" >/dev/null 2>&1
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using ((auth.uid() = user_id) OR (is_platform AND exists (select 1 from program_routine_variants v where v.routine_id = workout_templates.id)))" >/dev/null
 refuse "p5_3 replay on a drifted policy" phase_439h_p5_3_routine_read_policy.sql "differs from the reviewed text"
 refuse "p5_4 on a drifted policy" phase_439h_p5_4_muscle_gain_home_variants.sql "not the reviewed post-p5_3 policy"
 refuse "p5_3 recovery on a drifted policy" phase_439h_p5_3_routine_read_policy_recovery.sql "neither the original nor"
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using (true)" >/dev/null
-$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment_recovery.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_2_profiles_equipment_recovery.sql)" >/dev/null 2>&1
 echo "== negative: diverged policy"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants.sql)" >/dev/null 2>&1
 $P -d $DB -c "alter policy workout_templates_select on workout_templates using (auth.uid() = user_id)" >/dev/null
 refuse "p5_3 on a changed policy" phase_439h_p5_3_routine_read_policy.sql "differs from the reviewed text"
 
@@ -161,10 +161,10 @@ refuse "p5_3 with an extra variant policy" $P53 "exactly the reviewed read polic
 refuse "p5_4 with an extra variant policy" phase_439h_p5_4_muscle_gain_home_variants.sql "exactly the reviewed read policy"
 $P -d $DB -c "drop policy v_extra on program_routine_variants" >/dev/null
 o=$(run $P53); echo "$o" | grep -q "p5_3 FRESH" && pass "p5_3 applies once every guard holds" || fail "p5_3 after restoring the guards: $o"
-$P -d $DB -f "$PEND/phase_439h_p5_3_routine_read_policy_recovery.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_3_routine_read_policy_recovery.sql)" >/dev/null 2>&1
 
 echo "== transactional: a failure part-way leaves nothing behind"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants_recovery.sql)" >/dev/null 2>&1
 expect "variant table and helper removed by recovery" "$($P -d $DB -c "select to_regclass('public.program_routine_variants') is null and to_regnamespace('mm_private') is null")" t
 $P -d $DB -c "create table zz_block (x int); create index program_routine_variants_routine_id_idx on zz_block (x)" >/dev/null
 refuse "p5_1 failing at its index (after creating schema, helper and table)" phase_439h_p5_1_program_routine_variants.sql "already exists"
@@ -178,14 +178,14 @@ refuse "p5_2 over a wrongly typed column" phase_439h_p5_2_profiles_equipment.sql
 $P -d $DB -c "alter table profiles drop column equipment" >/dev/null
 
 echo "== NULL vs empty array (owner review 2026-12-06)"
-$P -d $DB -f "$PEND/phase_439h_p5_2_profiles_equipment.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_2_profiles_equipment.sql)" >/dev/null 2>&1
 expect "column comment states NULL = gym_access fallback, {} = no equipment" "$($P -d $DB -c "select col_description('public.profiles'::regclass, (select attnum from pg_attribute where attrelid='public.profiles'::regclass and attname='equipment')) like '%NULL = not set: keep deriving from gym_access%{} = the person has said they own no equipment%'")" t
 $P -d $DB -c "update profiles set equipment = '{}' where id = '$FREE'" >/dev/null
 expect "an empty array is stored as an answer, not as NULL" "$($P -d $DB -c "select count(*) filter (where equipment is null)||'/'||count(*) filter (where equipment = '{}') from profiles")" "$(( $($P -d $DB -c 'select count(*) from profiles') - 1 ))/1"
 refuse "p5_2 recovery while someone answered 'no equipment'" phase_439h_p5_2_profiles_equipment_recovery.sql "including empty"
 $P -d $DB -c "update profiles set equipment = null" >/dev/null
 o=$(run phase_439h_p5_2_profiles_equipment_recovery.sql); echo "$o" | grep -q "column dropped" && pass "p5_2 recovery once every value is NULL" || fail "p5_2 recovery: $o"
-$P -d $DB -f "$PEND/phase_439h_p5_1_program_routine_variants_recovery.sql" >/dev/null 2>&1
+$P -d $DB -f "$(src phase_439h_p5_1_program_routine_variants_recovery.sql)" >/dev/null 2>&1
 o=$(run phase_439h_p5_4_muscle_gain_home_variants_recovery.sql); echo "$o" | grep -q "nothing to remove" && pass "p5_4 recovery with no variant table and no home Routine" || fail "p5_4 recovery dependency: $o"
 
 [ $FAIL = 0 ] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }

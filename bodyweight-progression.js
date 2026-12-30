@@ -75,15 +75,17 @@
   // load outside v1 (they need equipment). No Program prescribes the single-leg
   // raise yet, so its 10–15 range is the agent's choice (owner preference
   // 2026-11-16), for review.
+  // `per_side`: the harder version works one side at a time, so a set takes
+  // about twice as long. Workout length counts it.
   var PATHS = [
     { from: EX.WALL_PUSH_UP,     to: EX.KNEE_PUSH_UP,    toName: 'Knee Push-Up',            reps_low: 8, reps_high: 12, unit: 'reps' },
     { from: EX.KNEE_PUSH_UP,     to: EX.PUSH_UP,         toName: 'Push-Up',                 reps_low: 6, reps_high: 12, unit: 'reps' },
     { from: EX.PIKE_LEAN,        to: EX.PIKE_PUSH_UP,    toName: 'Pike Push-Up',            reps_low: 6, reps_high: 10, unit: 'reps' },
-    { from: EX.BODYWEIGHT_SQUAT, to: EX.SPLIT_SQUAT,     toName: 'Split Squat',             reps_low: 8, reps_high: 12, unit: 'reps' },
-    { from: EX.GLUTE_BRIDGE,     to: EX.SL_GLUTE_BRIDGE, toName: 'Single-Leg Glute Bridge', reps_low: 8, reps_high: 12, unit: 'reps' },
+    { from: EX.BODYWEIGHT_SQUAT, to: EX.SPLIT_SQUAT,     toName: 'Split Squat',             reps_low: 8, reps_high: 12, unit: 'reps', per_side: true },
+    { from: EX.GLUTE_BRIDGE,     to: EX.SL_GLUTE_BRIDGE, toName: 'Single-Leg Glute Bridge', reps_low: 8, reps_high: 12, unit: 'reps', per_side: true },
     { from: EX.REVERSE_CRUNCH,   to: EX.LYING_LEG_RAISE, toName: 'Lying Leg Raise',         reps_low: 8, reps_high: 12, unit: 'reps' },
     { from: EX.CRUNCHES,         to: EX.SIT_UP,          toName: 'Sit-Up',                  reps_low: 8, reps_high: 12, unit: 'reps' },
-    { from: EX.BW_CALF_RAISE,    to: EX.SL_BW_CALF_RAISE, toName: 'Single-Leg Bodyweight Calf Raise', reps_low: 10, reps_high: 15, unit: 'reps' }
+    { from: EX.BW_CALF_RAISE,    to: EX.SL_BW_CALF_RAISE, toName: 'Single-Leg Bodyweight Calf Raise', reps_low: 10, reps_high: 15, unit: 'reps', per_side: true }
   ];
 
   // End of path in v1. The first nine are the owner-reviewed list; the rest
@@ -195,16 +197,52 @@
           reps_low: path.reps_low, reps_high: path.reps_high,
           notes: '', stepped_from: originalName
         });
+        if (path.per_side) copy.per_side = true;
       }
       return copy;
     });
+  }
+
+  /* applyStepsToPlan(plan, steps)
+   * The same accepted step-ups, applied to a workout-length plan (see
+   * workout-duration.js), so a session is built to its length from the work
+   * the client really does: the plan's priorities follow each exercise to its
+   * harder version, and added exercises step up too. Returns a NEW plan (or
+   * the same value when there is nothing to change). */
+  function applyStepsToPlan(plan, steps) {
+    if (!plan || !Array.isArray(steps) || !steps.length) return plan;
+    function moved(ref) { return applySteps([{ exercise_id: ref }], steps)[0].exercise_id; }
+    var out = Object.assign({}, plan);
+    ['essential', 'perSide'].forEach(function (k) { if (plan[k]) out[k] = plan[k].map(moved); });
+    if (plan.minSets) {
+      out.minSets = {};
+      Object.keys(plan.minSets).forEach(function (ref) { out.minSets[moved(ref)] = plan.minSets[ref]; });
+    }
+    if (plan.versions) {
+      out.versions = {};
+      Object.keys(plan.versions).forEach(function (len) {
+        out.versions[len] = plan.versions[len].map(function (v) { return [moved(v[0]), v[1]]; });
+      });
+    }
+    ['trim', 'add'].forEach(function (k) {
+      if (!plan[k]) return;
+      out[k] = plan[k].map(function (step) {
+        var s = Object.assign({}, step);
+        if (s.cut != null) s.cut = moved(s.cut);
+        if (s.sets != null) s.sets = moved(s.sets);
+        if (s.exercise) s.exercise = applySteps([s.exercise], steps)[0];
+        return s;
+      });
+    });
+    return out;
   }
 
   var api = {
     VERSION: VERSION, REQUIRED_STREAK: REQUIRED_STREAK, STATUS: STATUS, EX: EX,
     PATHS: PATHS, TERMINAL: TERMINAL,
     pathFrom: pathFrom, isTerminal: isTerminal, isEligible: isEligible,
-    sessionAtCeiling: sessionAtCeiling, decide: decide, applySteps: applySteps
+    sessionAtCeiling: sessionAtCeiling, decide: decide, applySteps: applySteps,
+    applyStepsToPlan: applyStepsToPlan
   };
   root.BodyweightProgression = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

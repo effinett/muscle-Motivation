@@ -44,7 +44,7 @@ test('the Negative Chin-Up correction narrows eligibility only, and the approved
   const H = require('./benchmarks/muscle-gain-home.js');
   // The owner-approved programming (#182 c934efc, applied as p5_4 20261210212809). Corrected 2026-12-17:
   // this test first pinned 816941a1…, which is main's older pre-revision-4 draft, not the approved baseline.
-  assert.equal(sha(H.generate()), '6fa52db0ce612f3cb2d47ce7f4179c58ada2045e4f6654616ff3fd290216534f');
+  assert.equal(sha(H.generate({ revision: 4 })), '6fa52db0ce612f3cb2d47ce7f4179c58ada2045e4f6654616ff3fd290216534f');
   assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar']), false, 'a bar alone is no longer enough');
   assert.equal(PV.canPerform(NEG_CHIN, ['pull_up_bar', 'step']), true);
   assert.equal(ER.noteFor(NEG_CHIN, 'Bodyweight'), 'Needs a pull-up bar and a step or sturdy box.');
@@ -244,4 +244,51 @@ test('Swap with an equipment filter: every list over all 187 obeys the shared mo
   });
   assert.equal(lists, 374);
   assert.ok(checked > 1000, 'candidates checked: ' + checked);
+});
+
+/* ── The equipment line on the pre-workout sheet (2026-12-30) ───────────── */
+
+const gear = (...names) => ER.gearFor(names.map((n) => { const e = C.find((x) => x.name === n); assert.ok(e, n); return { exercise_id: e.id, equipment: e.equipment }; }));
+
+test('gear: benches, racks, bars and machines are named, once each, and nothing is invented', () => {
+  assert.deepEqual(gear('Bench Press', 'Pull-Up', 'Lateral Raise'), ['barbell', 'bench', 'pull-up bar', 'dumbbells']);
+  assert.deepEqual(gear('Barbell Back Squat', 'Leg Curl', 'Leg Press'), ['barbell', 'squat rack', 'machines']);
+  assert.deepEqual(gear('Trap Bar Deadlift'), ['trap bar'], 'not a straight barbell');
+  assert.deepEqual(gear('Overhead Press', 'Barbell Row', 'Skull Crusher'), ['barbell'], 'no rack or bench is claimed where the lift is also done without');
+  assert.deepEqual(gear('Push-Up', 'Plank', 'Brisk Walk'), []);
+  assert.deepEqual(ER.gearFor([{ exercise_id: 'custom', equipment: null }, { exercise_id: null }]), [], 'unknown claims nothing');
+});
+
+test('gear: one adjustable bench covers a flat one, and a choice is only shown when nothing else covers it', () => {
+  assert.deepEqual(gear('Bench Press', 'Incline Dumbbell Press'), ['barbell', 'dumbbells', 'adjustable bench']);
+  assert.deepEqual(gear('Bulgarian Split Squat'), ['dumbbells', 'bench or step']);
+  assert.deepEqual(gear('Bulgarian Split Squat', 'Hip Thrust'), ['dumbbells', 'barbell', 'bench'], 'the later bench covers it');
+  assert.deepEqual(gear('Band Chest Press'), ['resistance bands'], 'the door anchor is optional');
+  assert.deepEqual(gear('Band Chest Press', 'Band Row'), ['resistance bands', 'door anchor']);
+});
+
+test('gear: every Program at every length names what each exercise needs, and equipment-free Programs name nothing', () => {
+  const { PROGRAMS } = require('./benchmarks/program-sessions.js');
+  const has = (list, w) => list.some((g) => g === w || (w === 'bench' && /bench/.test(g)));
+  let lists = 0;
+  for (const [slug, p] of Object.entries(PROGRAMS)) for (const [key, s] of Object.entries(p.sessions)) {
+    const list = ER.gearFor(s.exercises.map((e) => ({ exercise_id: e.exercise_id, equipment: (C.find((c) => c.id === e.exercise_id) || {}).equipment })));
+    lists++;
+    if (/^bodyweight/.test(slug)) { assert.deepEqual(list, [], slug + ' ' + key); continue; }
+    for (const e of s.exercises) {
+      const r = ER.physicalRequirement(e.exercise_id), at = slug + ' ' + key + ' ' + e.name;
+      (ER.GYM_GEAR[e.exercise_id] || []).forEach((g) => assert.ok(has(list, g.replace('_', ' ')), at + ' ' + g));
+      if (r.kind === 'items' && r.anyOf.length === 1 && r.anyOf[0].includes('pull_up_bar')) assert.ok(has(list, 'pull-up bar'), at);
+      if (r.kind === 'items' && r.anyOf.every((o) => o.some((i) => /bench|step/.test(i)))) assert.ok(has(list, 'bench'), at);
+    }
+  }
+  assert.ok(lists > 60);
+});
+
+test('gear is a description only: it changes no availability, pool or note', () => {
+  for (const id of Object.keys(ER.GYM_GEAR)) {
+    assert.equal(ER.physicalRequirement(id).kind, 'unknown', id);
+    assert.equal(ER.noteFor(id, 'Barbell'), null);
+    assert.ok(C.some((c) => c.id === id), id);
+  }
 });

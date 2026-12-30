@@ -142,7 +142,7 @@ test('boundary: CP8b completed the cutover CP8a deliberately deferred', () => {
   // This asserted the opposite during CP8a, when wiring the relationship into
   // runtime was out of scope. CP8b performs the cutover, so the invariant
   // inverts: the relationship IS the runtime source and legacy is not read.
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   assert.ok(!src.includes("from('program_workouts')"), 'legacy reads are gone');
   assert.match(src, /from\('program_routines'\)/, 'the relationship is the source');
 });
@@ -155,13 +155,14 @@ test('boundary: only Program execution surfaces query the relationship', () => {
     assert.ok(!read(f).includes('program_routines'),
       `${f} must not query the relationship`);
   }
-  for (const f of ['workout.html', 'workout-complete.html']) {
+  for (const f of ['session-source.js', 'workout-complete.html']) {
     assert.match(readCode(f), /from\('program_routines'\)/, `${f} is a Program surface`);
   }
+  assert.match(read('workout.html'), /<script src="session-source\.js">/, 'workout.html reads it through the shared file');
 });
 
 test('boundary: no dual-write path was created', () => {
-  const src = readCode('workout.html') + readCode('api/routine-admin.js');
+  const src = readCode('workout.html') + readCode('session-source.js') + readCode('api/routine-admin.js');
   assert.ok(!/program_workouts[\s\S]{0,120}\.(insert|update|upsert)\(/.test(src),
     'nothing writes legacy prescriptions');
 });
@@ -337,7 +338,7 @@ test('assign: relationship writes stay privileged', () => {
 /* ── execution cutover ──────────────────────────────────────────────────── */
 
 test('cutover: ZERO normal runtime prescription reads of program_workouts', () => {
-  const runtime = ['workout.html', 'workout-complete.html', 'workout-history.js',
+  const runtime = ['workout.html', 'session-source.js', 'workout-complete.html', 'workout-history.js',
     'app.html', 'profile.html', 'program-catalog.js', 'program-state.js'];
   for (const f of runtime) {
     assert.ok(!readCode(f).includes("from('program_workouts')"),
@@ -346,47 +347,46 @@ test('cutover: ZERO normal runtime prescription reads of program_workouts', () =
 });
 
 test('cutover: both Program consumers use the canonical Routine path', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   assert.match(src, /async function loadProgramSession/);
   assert.match(src, /from\('program_routines'\)/);
-  // applyTemplateRanges, startProgramSession and (Phase 4.3.9B CP4e-2) the
-  // Train "Next up" label all go through the helper.
-  assert.strictEqual((src.match(/await loadProgramSession\(/g) || []).length, 3,
-    'applyTemplateRanges, startProgramSession and the Train label, all via the helper');
+  // applyTemplateRanges, the access check behind the pre-workout sheet and Start, the Train "Next up" label
+  // (Phase 4.3.9B CP4e-2) and the sheet's refresh (Training Experience 2.0) all go through the helper.
+  assert.strictEqual((src.match(/await loadProgramSession\(/g) || []).length, 4, 'all via the helper');
 });
 
 test('cutover: there is NO runtime fallback to legacy data', () => {
   // A silent fallback would restore dual authority and mask defects. Rollback
   // is a deployment action, not a runtime branch.
-  const src = readCode('workout.html') + readCode('workout-complete.html');
+  const src = readCode('workout.html') + readCode('session-source.js') + readCode('workout-complete.html');
   assert.ok(!/program_workouts/.test(src), 'no legacy reference remains at runtime');
 });
 
 test('cutover: the prescription is normalized by the ONE shared contract', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   const block = src.slice(src.indexOf('async function loadProgramSession'),
-    src.indexOf('async function applyTemplateRanges'));
+    src.indexOf('function catalogRowForExercise'));
   assert.match(block, /rtNormalizeExercises/, 'no Program-specific prescription shape');
 });
 
 test('cutover: one protected query, not a waterfall', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   const block = src.slice(src.indexOf('async function loadProgramSession'),
-    src.indexOf('async function applyTemplateRanges'));
+    src.indexOf('function catalogRowForExercise'));
   assert.match(block, /programs!inner[\s\S]{0,80}workout_templates!inner/,
     'relationship, Program and Routine arrive together');
   assert.strictEqual((block.match(/supabaseClient/g) || []).length, 1);
 });
 
 test('cutover: session_key remains the linkage and ordering is untouched', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   assert.match(src, /\.eq\('session_key', sessionKey\)/);
   assert.match(src, /startProgramSession\(programSlug, sessionKey, mode\)/,
     'progression signature unchanged');
 });
 
 test('cutover: progression and history semantics untouched', () => {
-  const src = readCode('workout.html');
+  const src = readCode('workout.html') + readCode('session-source.js');
   assert.match(src, /from\('user_programs'\)/, 'progression still read from user_programs');
   assert.match(src, /advanceProgramSession/, 'advancement unchanged');
   // History remains a snapshot: the workout still records its own exercises.

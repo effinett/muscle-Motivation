@@ -21,7 +21,7 @@ const readCode = (f) => read(f)
   .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 const TRAIN = read('workout.html');
-const TRAIN_CODE = readCode('workout.html');
+const TRAIN_CODE = readCode('workout.html') + readCode('session-source.js');   // the page and the shared session code it loads
 
 /* The three live published Programs, all membership-included AND standalone
  * purchasable per owner decision R2. */
@@ -416,7 +416,7 @@ test('perf: Train issues at most ONE purchases request per page load', () => {
 });
 
 test('perf: Programs data loads only when the pane is opened', () => {
-  assert.match(TRAIN_CODE, /if \(pane === 'programs'\) loadPrograms\(\)/,
+  assert.match(TRAIN_CODE, /if \(pane === 'programs'\) ready = loadPrograms\(\)/,
     'Train startup must not pay for the Programs pane');
   assert.match(TRAIN_CODE, /var programsLoaded = false/);
 });

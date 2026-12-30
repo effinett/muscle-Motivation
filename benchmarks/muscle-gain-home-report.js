@@ -173,7 +173,7 @@ function build() {
 
   const before = JSON.parse(fs.readFileSync(BEFORE_FILE, 'utf8'));
   const after = snapshot();
-  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 4)');
+  p('# Adaptive Programs — Phase 4 review package: Muscle Gain home workouts (DRAFT, revision 5)');
   p();
   p('> **Generated** by `node benchmarks/muscle-gain-home-report.js --write` from the draft in');
   p('> `benchmarks/muscle-gain-home.js`. Do not edit by hand; `muscle-gain-home.test.js` fails if this');
@@ -183,6 +183,7 @@ function build() {
   p('> coverage and volume trade-offs in §9) uses the 177-exercise catalog (release 2, live since 2026-12-05:');
   p('> `docs/adaptive-programs-catalog-release-2.md`). §2 compares it with revision 2 on the 170-row catalog;');
   p('> `docs/adaptive-programs-phase4-rev4-proposal.md` compares it with revision 3.');
+  p('> **Revision 5 (2026-12-30, for the owner\'s review, not stored yet):** §3 item 8. Production holds revision 4.');
   p();
   p('## 1. Result');
   p();
@@ -286,7 +287,7 @@ function build() {
   p('timed as performed (longer), while the two-arm row and the two-leg hip thrust replace one-sided');
   p('exercises (shorter). The length plan decides what fits; every session still ends within its length.');
   p();
-  p('## 3. What changed in revisions 3 and 4');
+  p('## 3. What changed in revisions 3, 4 and 5');
   p();
   p('1. **Catalog release 2** (live since 2026-12-05): Dumbbell Bent-Over Row is the first option for every row slot');
   p('   without a bench and the last-resort restructure for a vertical pull; Floor Dumbbell Pullover covers');
@@ -313,6 +314,12 @@ function build() {
   p('   `overToleranceSec: 0`, so the length plan trims each session to end within the chosen length instead of up');
   p('   to 2 minutes past it. Same exercises, order and rest; only what the trim gives up at 30–60 minutes differs.');
   p('   The new review triggers are explained in §9 and compared session by session in the revision 4 proposal.');
+  p('8. **Revision 5: Dead Bug counted on both sides.** Its reps are written per side, but the timer counted one side, so');
+  p('   sessions with it (Full B, Lower A, Legs A) ran up to about 2 minutes over. The timer is corrected and the length');
+  p('   plans of those three sessions follow: Full B at 3 days × 30 min takes the shoulder press and chin-up to 2 sets');
+  p('   before the week\'s only core work; at 2 days × 60 min it keeps its chest press beside the calf raise; an added');
+  p('   exercise that no longer fits in full is added with 2 sets. Same exercises and rest. Known limit: 42 of the 256');
+  p('   two-day 30-minute weeks (a band pulldown, which takes longer to set up) have no direct core exercise.');
   p();
   p('## 4. Decisions');
   p();

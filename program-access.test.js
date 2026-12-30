@@ -25,7 +25,8 @@ const { resolveProgramAccess } = require('./entitlement-core.js');
 const { pcBySlug, pcNormalizeCatalog } = require('./program-catalog.js');
 const { rtNormalizeExercises } = require('./routine-core.js');
 
-const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8');
+// The page and the shared session code it loads.
+const WORKOUT = fs.readFileSync(path.join(__dirname, 'workout.html'), 'utf8') + fs.readFileSync(path.join(__dirname, 'session-source.js'), 'utf8');
 
 function extractFn(src, name) {
   let start = src.indexOf('function ' + name + '(');
@@ -108,6 +109,7 @@ function makeClient(opts) {
       select: () => api,
       eq: () => api,
       order: () => api,
+      limit: () => api,
       maybeSingle: async () => readFor(state),
       single: async () => readFor(state),
       then: (res) => res(readFor(state)),
@@ -140,6 +142,8 @@ const FN_NAMES = [
   'programAccessDenied', 'loadPurchaseRowsOnce', 'authorizeProgramSession',
   'loadProgramSession', 'startProgramSession', 'canAdvanceProgram',
   'advanceProgramSession', 'readTodaySetupParam', 'prescribedStartRequired',
+  'wlWithTracking', 'lengthAdjustedSession', 'todaysSession', 'loadProgressionSteps', 'saveStartExercise',
+  'rememberStart', 'forgetStart', 'clearStart', 'removeUntouchedStart', 'newWorkoutId', 'newStartKey', 'ownRow', 'savedRow', 'gaveWay', 'startProblem', 'startedList', 'renewStart',
 ];
 
 function makeSandbox(opts) {
@@ -153,6 +157,7 @@ function makeSandbox(opts) {
     currentUser: o.noUser ? null : { id: 'user-1' },
     currentWorkout: o.activeWorkout || null,
     exercises: [],
+    startsInMemory: {}, startPage: 'page', // state of the interrupted-Start record
     ADAPTIVE_EQUIPMENT_GATE: false, // Phase 6 draft flag (off as shipped)
     // State owned by the real loadPurchaseRowsOnce(), fresh per sandbox.
     trainPurchaseRows: null,
@@ -186,7 +191,8 @@ function makeSandbox(opts) {
 
   const src = (o.source || WORKOUT);
   const code = FN_NAMES.map((n) => extractFn(src, n)).join('\n') +
-    '\n' + (src.match(/var PROGRAM_ACCESS_MESSAGE = \{[\s\S]*?\};/) || [''])[0];
+    '\n' + (src.match(/var PROGRAM_ACCESS_MESSAGE = \{[\s\S]*?\};/) || [''])[0] +
+    '\n' + (src.match(/var START_LOST = [^\n]+/) || [''])[0] + '\n' + (src.match(/var NEW_START = [^\n]+/) || [''])[0];
   vm.runInContext(code, sandbox);
 
   return { sandbox, client, toasts, writes: client.__writes };

@@ -155,11 +155,12 @@ test('store: the signed-out experience is unchanged and fails closed', () => {
   assert.match(src, /id="headerLoginBtn" href="auth\.html"/, 'the default markup is the public one');
 });
 
-test('program pages already route members to the dashboard, not the landing page', () => {
+test('program pages route members inside the app, never to the landing page', () => {
   for (const p of ['program-fat-loss.html', 'program-muscle-gain.html', 'program-glute-builder.html']) {
     const src = read(p);
     assert.match(src, /class="header-logo" href="app\.html"/, `${p} logo → dashboard`);
-    assert.match(src, /class="back-link" href="app\.html"/, `${p} back → dashboard`);
+    // Up from a Program is Programs, on every Program page (2026-12-30).
+    assert.match(src, /class="back-link" data-back href="workout\.html\?pane=programs"/, `${p} back → Programs`);
   }
 });
 
