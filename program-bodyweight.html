@@ -312,7 +312,7 @@
       <span>Muscle Motivation</span>
     </a>
     <div class="header-right">
-      <a class="back-link" href="workout.html?pane=programs">← Programs</a>
+      <a class="back-link" data-back href="workout.html?pane=programs">← Programs</a>
     </div>
   </header>
 
@@ -368,6 +368,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="app-config.qa.js"></script>
 <script src="app-config.js"></script>
+<script src="page-state.js"></script>
+<!-- A Start link opens the shared pre-workout sheet over this page (session-open.js). -->
+<script src="session-open.js" defer></script>
 <script src="supabase.js"></script>
 <script src="schedules.js"></script>
 <script src="program-catalog.js"></script>
@@ -404,6 +407,7 @@
   var LINKED_SESSIONS = []; // everything this Program links, as loaded
   var SESSIONS = [];        // [{ session_key, name, sort_order }] — THIS user's week
   var SELECTED = null;      // session_key the CTA will launch
+  var RECOMMENDED = null;   // session_key the page opens on
 
   /* ── Sticky Start bar clearance (Phase 4.3.9B CP4f) ─────────────────────
      The page reserves exactly the bar's rendered height at its bottom (the
@@ -530,6 +534,7 @@
     var match = SESSIONS.filter(function (s) { return s.session_key === key; })[0];
     if (!match) return;                       // only a listed session is selectable
     SELECTED = key;
+    PageState.remember('session', key === RECOMMENDED ? null : key);
     document.getElementById('ctaSessionName').textContent = match.name;
     // Canonical launch URL. CP3d-1's authorizeProgramSession re-checks the
     // catalog, entitlement and the Program-scoped Routine read at the WRITE
@@ -741,7 +746,10 @@
       // needs no fallback copy.
       console.error('preselect:', e);
     }
-    selectSession(recommended);
+    // Back or a reload rebuilt this page: keep the workout they had picked.
+    var picked = PageState.recall('session');
+    RECOMMENDED = recommended;
+    selectSession(SESSIONS.some(function (s) { return s.session_key === picked; }) ? picked : recommended);
     return true;
   }
 
@@ -808,6 +816,7 @@
         // Gated on preselect's answer: an unknown training frequency leaves the
         // Start CTA hidden rather than launching an unselected session.
         if (ready) document.getElementById('stickyCta').style.display = 'block';
+        PageState.restoreScroll();
         if (window.lucide) lucide.createIcons();
       } catch (err) {
         // requireAuth() redirects on its own; anything else fails closed rather

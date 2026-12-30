@@ -176,7 +176,7 @@ function extractFn(src, name) {
   throw new Error('unbalanced braces in ' + name);
 }
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const WORKOUT = read('workout.html');
+const WORKOUT = read('workout.html') + read('session-source.js');   // the page and the shared session code it loads
 
 const CATALOG_ROWS = new Map(require('./benchmarks/exercise-fixtures.js').EXERCISE_CATALOG.map((e) => [e.id, e]));
 const catalog = (id) => CATALOG_ROWS.get(id);
@@ -305,7 +305,7 @@ test('Profile shows "Not set" until a usual length is saved, matching Train\'s "
   assert.deepEqual(show(60), { label: '60 min', preselect: 60, set: true }, 'a saved 60 is shown as set');
   assert.deepEqual(show(50), { label: 'Not set', preselect: 60, set: false }, 'an invalid value counts as unset');
   // Train decides "set" with the same rule.
-  assert.match(WORKOUT, /hasUsualLength = \[30, 45, 60, 90\]\.indexOf\(bootLen\) >= 0;/);
+  assert.match(WORKOUT, /hasUsualLength = WorkoutDuration\.LENGTHS\.indexOf\(saved\) >= 0;/);
   assert.match(extractFn(PROFILE, 'hasUsualLength'), /\[30, 45, 60, 90\]\.indexOf\(v\) >= 0/);
 });
 
@@ -413,7 +413,7 @@ test('Train shows the lifting and optional walk apart, and finishing clears the 
   const { html, sum, r } = previewFor({ sess: FLB.SESSIONS.lower_a, plan: FLB.PLANS.lower_a, chosen: 60 });
   assert.ok(r.optionalMin > 0 && sum.optional.minutes === r.optionalMin);
   assert.strictEqual(sum.exercises, r.exercises.length - 1, 'the walk is not counted as an exercise');
-  assert.match(html, /Includes an optional \d+ min easy walk at the end\. Skip it any time\./);
+  assert.match(html, /Ends with an optional \d+ min incline treadmill walk, at a pace you can still talk at\. Skip it any time\./);
   assert.match(extractFn(WORKOUT, 'finishWorkout'), /localStorage\.removeItem\('wkt_len_' \+ currentWorkout\.id\)/);
 });
 
@@ -728,7 +728,7 @@ test('glute_builder: the Train preview and the started workout build the same or
   }
   // The sheet and startProgramSession both build with todaysSession, in order (order_index: i).
   assert.match(extractFn(WORKOUT, 'startProgramSession'), /todaysSession\(sessData, lengthMin,/);
-  assert.match(extractFn(WORKOUT, 'sessionSetup'), /todaysSession\(sess, min, steps\)/);
+  assert.match(extractFn(WORKOUT, 'programSessionSettings'), /todaysSession\(sess, min, steps\)/);
 });
 
 /* ── Glute Builder volume review (owner review 2026-11-30) ────────────────── */
@@ -790,7 +790,7 @@ test('glute_builder Glute Pump at 90: about 74 minutes, walk last and capped at 
   assert.match(html, /<strong>90<\/strong>/, 'both sides counted, the walk takes what is left');
   // Owner decision 2026-12-01: the estimate already says it; no extra sentence.
   assert.doesNotMatch(html, /shorter than|lighter day/);
-  assert.match(html, /optional 12 min easy walk/);
+  assert.match(html, /optional 12 min incline treadmill walk/);
 });
 
 /* ── Pre-workout preview: the summary first, the list on request ─────────── */
@@ -822,7 +822,7 @@ test('the usual length is marked only when one was saved; without one the sheet 
   const options = W.LENGTHS.map((min) => ({ min, ok: true, reason: null }));
   assert.match(SS.lengthHtml(options, 45, 45), /aria-label="45 minutes, your usual length"/);
   assert.doesNotMatch(SS.lengthHtml(options, 60, null), /usual/i);
-  assert.match(extractFn(WORKOUT, 'sessionSetup'), /usualHref: hasUsualLength \? null : 'profile\.html\?edit=length'/);
+  assert.match(extractFn(WORKOUT, 'programSessionSettings'), /usualHref: hasUsualLength \? null : 'profile\.html\?edit=length'/);
 });
 
 /* ── Applied Glute Builder migration stays tied to the reviewed fixture ───── */

@@ -26,6 +26,9 @@
  *                                Chin-Up needs a box or stair to start, as its instructions say).
  *   APPARATUS                    (2) Bodyweight-classified exercises that need apparatus no
  *                                home-kit item covers (gym only), in plain words.
+ *   GYM_GEAR                     (2) the bench, rack or trap bar a gym lift needs besides what its
+ *                                catalog tag names. For the "You'll use" line only (gearFor): it
+ *                                never makes an exercise available, free or eligible anywhere.
  *   NOUNS                        how each home-kit item is named in a note.
  *
  * Notes are DERIVED from REQUIREMENTS and APPARATUS, so a note can never say something
@@ -35,7 +38,8 @@
  *
  * Consumers: exercise-filters.js (pool, No equipment chip), program-variants.js
  * (canPerform, allowedInSetup, hardChecks), session-equipment.js and Swap's
- * candidateFilter (through program-variants), the picker note (workout.html).
+ * candidateFilter (through program-variants), the picker note (workout.html), and the
+ * pre-workout sheet's equipment line (gearFor, through session-source.js).
  * Pure data + lookups. Browser global `ExerciseRequirements` (load BEFORE
  * exercise-filters.js and program-variants.js); Node module.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -217,6 +221,23 @@
     'db9208d9-0190-40dd-849b-38724ec9e09d': 'Needs a bench for your upper back.'                 // Single-Leg Hip Thrust
   });
 
+  // ── What a gym lift needs besides its catalog tag (2026-12-30) ──────────
+  // Only what the named lift cannot be done without, matching the approved Program equipment copy
+  // (program-page.js EQUIPMENT_NOTES: squat rack, benches, trap bar). A lift that is also done without it
+  // (Overhead Press from the floor, Skull Crusher on the floor) gets no row. These ids stay kind 'unknown'
+  // in physicalRequirement: gym only, exactly as before.
+  var GYM_GEAR = freezeDeep({
+    'b691b1f7-73a0-415a-854d-41941bdfb5de': ['bench'],            // Bench Press
+    '11a1f4e3-88d5-4660-817b-6e904b1a731c': ['adjustable_bench'], // Incline Bench Press
+    '9e91fb9f-c790-4890-abad-0a2e4cc13374': ['decline_bench'],    // Decline Bench Press
+    '2205e63b-3486-4d1b-bc9d-189ee9d4b3bd': ['bench'],            // Close-Grip Bench Press
+    'b7f0edb8-f473-45da-8488-8a325265b26f': ['bench'],            // Smith Machine Bench Press
+    'cfdf913e-7079-4756-a830-71d26540ddd8': ['bench'],            // Hip Thrust
+    '9e3f944f-fee5-45bc-bd5c-c28dafeb676f': ['bench'],            // Smith Machine Hip Thrust
+    '53cd6807-eb7e-4e5f-bccd-d9621176c35c': ['squat_rack'],       // Barbell Back Squat
+    '7665f3c7-a2d4-4456-a9fa-000ce24e3ed8': ['squat_rack']        // Front Squat
+  });
+
   // How each home-kit item reads in a note. Pinned by test to ProgramVariants.ITEMS.
   var NOUNS = freezeDeep({
     dumbbells: 'dumbbells', kettlebell: 'a kettlebell', adjustable_bench: 'an adjustable bench',
@@ -277,18 +298,65 @@
     return 'Needs ' + phrases.join(', or ') + '.';
   }
 
+  /* The equipment a workout uses, in plain words and in the order it is met, for the pre-workout sheet.
+   *   list: [{ exercise_id, equipment }], equipment = the catalog tag
+   * Reads the tables above. An any-of requirement something else in the workout already covers adds nothing;
+   * otherwise the choice is named ("a bench or step"). A row nothing is known about adds nothing, so the line
+   * can be short but never claims equipment the workout does not use. */
+  var TAG_GEAR = { barbell: 'barbell', dumbbell: 'dumbbells', cable: 'cable machine', machine: 'machines', band: 'resistance_bands',
+    smith: 'smith', kettlebell: 'kettlebell' };
+  var GEAR = { smith: 'Smith machine', resistance_bands: 'resistance bands', kettlebell: 'kettlebell', door_anchor: 'door anchor', ankle_strap: 'ankle strap',
+    loop_band: 'loop band', pull_up_bar: 'pull-up bar', bench: 'bench', flat_bench: 'bench', adjustable_bench: 'adjustable bench', decline_bench: 'decline bench',
+    squat_rack: 'squat rack', trap_bar: 'trap bar', step: 'step or sturdy box', sturdy_chair: 'sturdy chair', cardio_machine: 'cardio machine' };
+  var APPARATUS_GEAR = freezeDeep({
+    'd609a511-99d8-46a2-8dad-674b03c7f1ec': 'dip bars', '0d298f82-6688-46ab-82e1-2ea3e914fc84': 'plyo box',
+    'b0c178b6-bd81-477d-ae23-2a9aa40d67b4': 'back-extension bench', 'd75c33fa-5435-47f5-93fc-e796ad22322e': 'low bar or rings',
+    '9d60b74a-91d4-4059-89fa-ac53160ca767': 'ab wheel', 'db9208d9-0190-40dd-849b-38724ec9e09d': 'bench'
+  });
+  var TRAP_BAR_DEADLIFT = '939dc433-4dc7-45ce-bc2a-e1dd5f10405a';
+  function gearFor(rows) {
+    var out = [], choices = [];
+    function word(item) { return GEAR[item] || item.replace(/_/g, ' '); }
+    // An adjustable bench does everything a flat one does.
+    function covered(item) { return out.indexOf(word(item)) >= 0 || (word(item) === 'bench' && out.indexOf('adjustable bench') >= 0); }
+    function add(item) { if (!covered(item)) out.push(word(item)); }
+    (rows || []).forEach(function (e) {
+      var id = key(e.exercise_id), r = physicalRequirement(id), tag = TAG_GEAR[normTag(e.equipment)];
+      if (id === TRAP_BAR_DEADLIFT) return add('trap_bar');
+      if (tag && r.kind !== 'none') add(tag);
+      if (has(GYM_GEAR, id)) GYM_GEAR[id].forEach(add);
+      if (r.kind === 'apparatus') add(APPARATUS_GEAR[id]);
+      if (r.kind === 'items') {
+        if (r.anyOf.length === 1) r.anyOf[0].forEach(add); else choices.push(r.anyOf);
+      }
+    });
+    choices.forEach(function (anyOf) {
+      var left = anyOf.map(function (allOf) { return allOf.filter(function (i) { return !covered(i); }); });
+      if (left.some(function (o) { return !o.length; })) return;
+      if (left.every(function (o) { return o.length === 1; })) {
+        var both = left.map(function (o) { return o[0]; });
+        var text = both.indexOf('flat_bench') >= 0 && both.indexOf('step') >= 0 ? 'bench or step' : both.map(word).join(' or ');
+        if (out.indexOf(text) < 0) out.push(text);
+      } else left[0].forEach(add);
+    });
+    // "bench" met before an adjustable bench turned up: one bench is enough.
+    return out.indexOf('adjustable bench') >= 0 ? out.filter(function (g) { return g !== 'bench'; }) : out;
+  }
+
   var api = {
     EQUIPMENT_FREE_EXERCISE_IDS: EQUIPMENT_FREE_EXERCISE_IDS,   // (4) Program pool
     EQUIPMENT_FREE_PROGRAM_POOL: POOL_ID,                       // (4) the same pool, by its meaning
     NO_EQUIPMENT_OUTSIDE_POOL: NO_EQUIPMENT_OUTSIDE_POOL,       // (2)
     REQUIREMENTS: REQUIREMENTS,                                 // (2)
     APPARATUS: APPARATUS,                                       // (2)
+    GYM_GEAR: GYM_GEAR,                                         // (2) for gearFor only
     NOUNS: NOUNS,
     isEquipmentFreeId: isEquipmentFreeId,                       // (4) in the Program pool
     needsNoEquipmentId: needsNoEquipmentId,                     // (2) physically needs nothing
     physicalRequirement: physicalRequirement,
     requirementsFor: requirementsFor,
-    noteFor: noteFor
+    noteFor: noteFor,
+    gearFor: gearFor
   };
   root.ExerciseRequirements = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

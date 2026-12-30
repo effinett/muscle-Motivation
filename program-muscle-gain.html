@@ -322,7 +322,7 @@
       <span>Muscle Motivation</span>
     </a>
     <div class="header-right">
-      <a class="back-link" href="app.html">← Dashboard</a>
+      <a class="back-link" data-back href="workout.html?pane=programs">← Programs</a>
     </div>
   </header>
 
@@ -369,6 +369,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="app-config.qa.js"></script>
 <script src="app-config.js"></script>
+<script src="page-state.js"></script>
+<!-- A Start link opens the shared pre-workout sheet over this page (session-open.js). -->
+<script src="session-open.js" defer></script>
 <script src="supabase.js"></script>
 <script src="schedules.js"></script>
 <script src="program-catalog.js"></script>
@@ -409,6 +412,7 @@
   function selectProgWorkout(key) {
     if (PROG_KEYS.indexOf(key) < 0) return;
     PROG_SELECTED = key;
+    PageState.remember('session', key === PROG_RECOMMENDED ? null : key);
     document.getElementById('todaySessionName').textContent = SESSION_LABELS[key] || key;
     document.getElementById('ctaLabel').textContent =
       (key === PROG_RECOMMENDED) ? 'Recommended Next Workout' : 'Optional Workout';
@@ -495,7 +499,9 @@
       'You train ' + days + ' days/week. Your recommended next workout is marked below — but you can start any workout in this program as an optional session. Optional sessions log to your history without changing your dashboard progression.';
     PROG_KEYS        = getAllSessionsForProgram(PROGRAM_SLUG);
     PROG_RECOMMENDED = schedule[idx % schedule.length];
-    selectProgWorkout(PROG_RECOMMENDED);
+    // Back or a reload rebuilt this page: keep the workout they had picked.
+    var picked = PageState.recall('session');
+    selectProgWorkout(PROG_KEYS.indexOf(picked) >= 0 ? picked : PROG_RECOMMENDED);
     document.getElementById('stickyCta').style.display = 'block';
   }
 
@@ -521,8 +527,9 @@
 
         if (access.allowed) {
           document.getElementById('programContent').style.display = 'block';
-          loadProgramGuide();   // server re-checks entitlement (security remediation PR B)
+          var guide = loadProgramGuide();   // server re-checks entitlement (security remediation PR B)
           await loadUserProgram(user.id);
+          Promise.resolve(guide).then(PageState.restoreScroll, PageState.restoreScroll);   // the guide makes the page longer
         } else {
           document.getElementById('lockedState').style.display = 'flex';
         }

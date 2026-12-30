@@ -46,5 +46,9 @@ approvals, a trainer's look at the corrected plan, and one check on a real phone
 
 ## Smaller items
 
+- **The sheet on Home and the Program pages shows the gym version only.** Before switching on, give `session-open.js` the same `pilot`
+  options `workout.html` uses. `preview-navigation.test.js` fails on the switch until this is done.
+- **You will not see a Home/Gym choice in the app today, in any Program.** That is expected: the switch is off, and no published
+  workout has two versions.
 - When the one-step Start is refused, its message is a toast behind the open sheet. Show it in the sheet.
 - The home data in these tests is the reviewed snapshot in the repository. The live rows were not read.

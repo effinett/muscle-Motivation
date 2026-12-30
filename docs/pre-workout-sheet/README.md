@@ -11,6 +11,8 @@ real choice), and shows exactly what will start. Nothing is created or timed unt
 |---|---|
 | [program-coverage.md](program-coverage.md) | Every Program at every weekly frequency and length (generated) |
 | [gym-lengths.md](gym-lengths.md) | Muscle Gain, Fat Loss and Glute Builder: every corrected workout and weekly volume (generated) |
+| [iphone-qa.md](iphone-qa.md) | What was seen on a real iPhone, what is still to check, and the short retest |
+| [bodyweight-balance.md](bodyweight-balance.md) | Bodyweight Foundations has no pulling: evidence and options |
 | [release.md](release.md) | Merge and database order, rollback, checks after release, iPhone checklist |
 | [home-gym-readiness.md](home-gym-readiness.md) | What stands between Home/Gym and switching it on |
 | [gym-duration-review.md](gym-duration-review.md) | The gym lengths against the older review in #181: hamstrings, mixed weeks, both timers (generated) |
@@ -34,15 +36,16 @@ the pending training migrations is applied. Its rows were not read.
 
 ## Entry points
 
-Every Program Start already went to `workout.html?program=&session=&mode=`, so all of them now meet the same sheet.
+Every Program Start meets the same sheet, **on the page you are already on**. `workout.html` is still the only page that starts a workout:
+Start on Home or a Program page hands it the confirmed choice once (`start-handoff.js`).
 
 | Where | Before | Now |
 |---|---|---|
-| Home, Start Workout | Started at once, usual length | Sheet |
+| Home, Start Workout | Started at once, usual length | Sheet over Home |
 | Train, Today (recommended) | Length buttons on the card | The same buttons, then straight to the workout. The sheet opens only if a place or equipment is still to choose |
-| Train, Programs, then a Program page | Started at once, usual length | Sheet |
-| Another workout from a Program page | Started at once, usual length | Sheet, and says it is an extra workout |
-| A direct link or saved address | Started at once | Sheet. Never starts by itself |
+| Train, Programs, then a Program page | Started at once, usual length | Sheet over that Program page |
+| Another workout from a Program page | Started at once, usual length | Sheet over that Program page, and says it is an extra workout |
+| A direct link or saved address | Started at once | Sheet over Train. Never starts by itself |
 | Any of these with a workout already open | Opened that workout | Unchanged. No sheet, nothing rebuilt |
 | Quick Session, My Workouts | Starts at once | Unchanged. They have no length versions to offer |
 
@@ -53,7 +56,30 @@ Every Program Start already went to `workout.html?program=&session=&mode=`, so a
 - **Never longer than you asked for.** Older gym plans allowed two minutes over. That is no longer used.
 - **Only real lengths.** A length that does not fit, or that repeats a shorter one, is crossed out with the reason.
 - **Today only.** The saved length and equipment are never changed.
-- **Closing it changes nothing.** You go back to the screen you came from.
+- **Closing it changes nothing.** The page behind it is the page you came from, at the same place, during the swipe too.
+- **What you will need is named.** Benches, squat racks, pull-up bars and trap bars are listed, from the reviewed requirements in
+  `exercise-requirements.js` (`gearFor`). An optional walk is called what the workout calls it: brisk walk or incline treadmill walk.
+
+### Where you come back to
+
+Found on a real iPhone on 2026-12-30 and fixed. There were two separate causes:
+
+1. **Start on a Program page or Home loaded Train as a new page and opened the sheet there.** So Train Today was what you saw behind it.
+   The sheet now opens on the page itself.
+2. **Train never recorded which tab was open.** When iOS rebuilt Train on a swipe back, it opened on Today and applied the scroll
+   position of the Programs tab. The tab is now part of the address. It adds no history entry, so Back still leaves Train.
+
+| Do this | You get |
+|---|---|
+| Close the sheet (X, swipe, tap outside, Escape or Back) | The same page, workout and scroll position. Focus returns to Start |
+| Let go of the swipe early | The sheet stays |
+| Forward, or reload with the sheet open | The same workout, at the length you had picked |
+| Back from a Program, or tap ← Programs | The Programs tab, where you left it |
+| Back after starting | The page you started from, with no sheet |
+| Reload, share or save the address used to start | Never starts a workout. The code in it works once, for two minutes, for the same person |
+
+If the page cannot be sure (no connection, no access, or a workout already open), the tap opens `workout.html` as before, which has
+all the checks and says what is wrong. The three older Program pages now go back to Programs, like the others, not to Home.
 
 ### If a Start is interrupted
 
@@ -81,7 +107,7 @@ answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the bett
 - **Home Fat Loss** has no workouts yet, so there is nothing to offer. See [unfinished-programs.md](unfinished-programs.md).
 - **Places:** no Program has both a home and a gym version live. Each sheet says where its Program is trained.
   Equipment-free Programs stay equipment-free.
-- **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional easy
+- **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional
   walk. These Programs keep to four sets an exercise, and the sheet shows the walk separately.
 - **The walk limit is only a sanity check.** Walks run 8 to 30 minutes, are optional and are never at 30 minutes. The limit of one hour
   exists so that a one-step Start accepts them.
@@ -114,7 +140,7 @@ it, so apply it **before** this version goes live.
 
 ## Checking it
 
-`node --test session-setup.test.js program-length-plans.test.js rep-range-flow.test.js workout-duration.test.js`
+`node --test preview-navigation.test.js iphone-duration-evidence.test.js session-setup.test.js program-length-plans.test.js rep-range-flow.test.js workout-duration.test.js`
 
 The last full check started every Program workout at every length, with and without bodyweight step-ups, and compared
 the saved workout with the one shown.

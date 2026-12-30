@@ -323,6 +323,7 @@ function classicHarness(file, slug, profile, opts) {
   const writes = [];
 
   const sandbox = vm.createContext({
+    PageState: { recall: () => null, remember() {}, restoreScroll() {} },
     console: { error() {}, log() {} },
     getProfile: async () => {
       if (profile === 'throws') throw new Error('network');
@@ -548,6 +549,7 @@ function bwHarness(profile, opts) {
   const tables = [];
 
   const sandbox = vm.createContext({
+    PageState: { recall: () => null, remember() {}, restoreScroll() {} },
     console: { error() {}, log() {} },
     getProfile: async () => {
       if (profile === 'throws') throw new Error('network');
