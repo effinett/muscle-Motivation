@@ -142,17 +142,19 @@ Premium · Athletic · Clean · Masculine · Minimal · Motivating
 **NOT:** Cheap · Cluttered · Cartoonish · Generic · Sci-fi · Neon
 
 ### Color Palette
+Use the shared tokens in `app-shell.css`. Standalone pages load the same colors from `mm-palette.css`. The theme tests enforce parity.
+
 | Token | Hex |
 |---|---|
-| Background | `#050505` |
-| Surface | `#111111` |
-| Card | `#181818` |
-| Border | `#2A2A2A` |
-| Primary Text | `#FFFFFF` |
-| Secondary Text | `#B8B8B8` |
-| Muted Text | `#777777` |
+| Background | `#0A0A0A` |
+| Surface | `#1D1D1D` |
+| Card | `#161616` |
+| Border | `#262626` |
+| Primary Text | `#F2F2F2` |
+| Secondary Text | `#B6B6B8` |
+| Muted Text | `#8E8E92` |
 | Accent Red | `#B1121B` |
-| Accent Red Hover | `#D11D27` |
+| Trend Green | `#25D366` |
 
 ### Typography
 | Font | Usage |
@@ -482,9 +484,9 @@ roadmap 4.5.9).
 - **app.html** — Member dashboard (returning users)
 - **profile.html** — Account / profile (secondary destination reached from Home, not a primary tab)
 - **nutrition.html** — Nutrition tracking + food logging
-- **weight-history.html** — Progress. Body map (front/back, six measurement sites), the chosen site's
-  trend (7D / 30D / 90D / All), measurements, body weight and body fat. Each log shows its latest three
-  entries with "Show all". **Log entry** chooses between measurements, body weight and body fat
+- **weight-history.html** — Progress. Body map with two modes: Measurements (nine tape regions, inches or
+  centimeters, left and right for limbs) and Training (twelve muscle groups from the workout log). Then all
+  measurements, body weight and body fat. Each log shows its latest three entries with "Show all". **Log entry** chooses between measurements, body weight and body fat
 - **workout.html / workout-history.html / workout-complete.html** — Workout logging + history
 - **program-fat-loss.html / program-muscle-gain.html / program-glute-builder.html** — Program pages (`Live`)
 - **reset-password.html** — Password reset

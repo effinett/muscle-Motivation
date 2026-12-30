@@ -1,7 +1,5 @@
-// body-map.test.js — the Progress body map and the numbers beside it.
-//
-// The map must offer every measurement the app saves, light the right muscles,
-// and never present a missing or out-of-range value as a real one.
+// body-map.test.js — the figure on the Progress page, and the waist window the
+// Coach snapshot reads. Regions, numbers, saving and wiring: body-progress.test.js.
 
 'use strict';
 const test = require('node:test');
@@ -12,64 +10,44 @@ const B = require('./body-map.js');
 const M = require('./metrics.js');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
-const PAGE = read('weight-history.html');
 const regions = (view) => new Set([...B.figureSVG(view).matchAll(/data-region="(\w+)"/g)].map((m) => m[1]));
 
-test('map: offers exactly the measurements the app saves', () => {
-  const byKey = (list) => list.map((s) => `${s.key}:${s.label}`).sort();
-  assert.deepStrictEqual(byKey(B.SITES), byKey(M.MS_SITES));
-});
-
-test('map: every site has muscles to light in both views', () => {
+test('map: each muscle belongs to the measurement that covers it', () => {
+  const want = {
+    front: { 'front-traps': 'traps', 'front-shoulder': 'shoulders', 'side-shoulder': 'shoulders',
+      'upper-chest': 'chest', chest: 'chest', biceps: 'arm', triceps: 'arm', neck: 'neck' },
+    back: { 'upper-traps': 'traps', 'lower-traps': 'traps', 'rotator-cuff': 'back',
+      'rear-shoulder': 'shoulders', 'side-shoulder': 'shoulders', lats: 'back',
+      'triceps-long': 'arm', 'triceps-outer': 'arm', glutes: 'hips', 'lower-back': 'waist' },
+  };
   for (const view of ['front', 'back']) {
-    const have = regions(view);
-    for (const s of B.SITES) assert.ok(have.has(s.region), `${view} has ${s.region}`);
+    const got = Object.fromEntries([...B.figureSVG(view).matchAll(/data-region="([\w-]+)" data-muscle="([\w-]+)"/g)].map((m) => [m[2], m[1]]));
+    for (const [muscle, region] of Object.entries(want[view])) assert.strictEqual(got[muscle], region, `${view} ${muscle}`);
   }
 });
 
-test('map: a tapped muscle resolves to its site, and unmeasured parts to nothing', () => {
-  for (const s of B.SITES) assert.strictEqual(B.siteForRegion(s.region), s.key);
-  for (const r of ['forearm', 'knee', 'calf', 'foot', '', undefined]) assert.strictEqual(B.siteForRegion(r), null);
-});
-
-test('map: markers land on the stage, on the side their label is on', () => {
-  for (const s of B.SITES) {
-    for (const view of ['front', 'back']) {
-      const a = B.anchor(s, view);
-      assert.ok(a.x > 0 && a.x < B.STAGE.width && a.y > 0 && a.y < B.STAGE.height, s.key);
-      assert.strictEqual(Math.sign(a.x - B.STAGE.cx), s.side, `${s.key} ${view}`);
-    }
+test('map: shoulders lights the deltoids and nothing else', () => {
+  for (const view of ['front', 'back']) {
+    const lit = [...B.figureSVG(view).matchAll(/data-region="shoulders" data-muscle="([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepStrictEqual([...new Set(lit)].sort(), [view === 'back' ? 'rear-shoulder' : 'front-shoulder', 'side-shoulder']);
   }
-});
-
-test('map: exactly one callout is highlighted, drawn over the others', () => {
-  const svg = B.calloutsSVG('front', 'arm_in');
-  assert.strictEqual((svg.match(/bm-callout is-on/g) || []).length, 1);
-  assert.ok(svg.lastIndexOf('<g class="bm-callout') === svg.indexOf('<g class="bm-callout is-on'), 'last');
-  assert.ok(!/is-on/.test(B.calloutsSVG('front', null)), 'nothing chosen, nothing lit');
-});
-
-test('map: a missing value is stated, never guessed', () => {
-  const waist = B.SITES.find((s) => s.key === 'waist_in');
-  assert.strictEqual(B.siteLabel(waist, 33.5), 'Waist, 33.5 inches');
-  for (const v of [null, undefined, 'x']) assert.strictEqual(B.siteLabel(waist, v), 'Waist, not measured yet');
-});
-
-test('map: buttons are the control and the drawing is hidden from assistive technology', () => {
-  const html = B.stageMarkup();
-  assert.strictEqual((html.match(/<button type="button" class="bm-site/g) || []).length, B.SITES.length);
-  assert.match(html, /<svg class="bm-svg"[^>]*aria-hidden="true"/);
-  const css = read('body-map.css');
-  const site = css.match(/\n\.bm-site \{([^}]*)\}/)[1];
-  assert.ok(+site.match(/min-height: (\d+)px/)[1] >= 44 && +site.match(/min-width: (\d+)px/)[1] >= 44);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.bm-view, \.bm-m\.is-on \{ animation: none; \}/);
 });
 
 test('map: gradient ids are unique and every reference resolves', () => {
-  const html = B.stageMarkup();
+  // The tape's own gradient is added by body-avatar.js.
+  const html = B.DEFS + B.figureSVG('front') + B.figureSVG('back') + read('body-avatar.js').match(/<linearGradient id="bpTape">/)[0];
   const ids = [...html.matchAll(/ id="(\w+)"/g)].map((m) => m[1]);
   assert.strictEqual(new Set(ids).size, ids.length);
   for (const m of (html + read('body-map.css')).matchAll(/url\(#(\w+)\)/g)) assert.ok(ids.includes(m[1]), m[1]);
+});
+
+test('map: labels are the control, large enough, and the drawing is hidden from assistive technology', () => {
+  const js = read('body-avatar.js'), css = read('body-map.css');
+  assert.match(js, /<svg class="bm-svg"[^>]*aria-hidden="true"/);
+  assert.match(js, /<button type="button" class="bp-label/);
+  const label = css.match(/\n\.bp-label \{([^}]*)\}/)[1];
+  assert.ok(+label.match(/min-height: (\d+)px/)[1] >= 44 && +label.match(/min-width: (\d+)px/)[1] >= 44);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.bm-view \{ animation: none; \}/);
 });
 
 /* ── The number and the chart describe the same entries ─────────────────── */
@@ -105,27 +83,3 @@ test('window: the Coach snapshot figure reads the same definition', () => {
 });
 
 /* ── Page wiring ────────────────────────────────────────────────────────── */
-
-test('progress: loads the map and keeps every way to log, edit and delete', () => {
-  assert.match(PAGE, /<script src="metrics\.js"><\/script>\s*<script src="body-map\.js"><\/script>/);
-  assert.match(PAGE, /<link rel="stylesheet" href="app-shell\.css">\s*<link rel="stylesheet" href="body-map\.css">/);
-  for (const fn of ['msOpenModal', 'wlOpenModal', 'bfOpenModal']) {
-    assert.ok(PAGE.includes(`onclick="logPick(${fn})"`), `Log entry offers ${fn}`);
-    assert.ok(PAGE.includes(`class="mm-pill" onclick="${fn}()"`), `${fn} has its own button`);
-  }
-  for (const fn of ['editEntry', 'deleteEntry', 'editBfEntry', 'deleteBfEntry', 'editMsEntry', 'deleteMsEntry']) {
-    assert.match(PAGE, new RegExp(`function ${fn}\\(btn\\)`));
-    assert.ok(PAGE.includes(`'${fn}'`), `${fn} is wired to a row`);
-  }
-});
-
-test('progress: change is stated with a sign and words, in one colour either way', () => {
-  assert.match(PAGE, /\.prog-change \{[^}]*color: var\(--mm-trend\)/);
-  assert.ok(!/\.prog-change\.(up|down|good|bad)|--mm-(success|danger)/.test(PAGE));
-  assert.match(PAGE, /'No change ' \+ span/);
-});
-
-test('progress: a long log can always be opened in full', () => {
-  assert.match(PAGE, /open \? rows : rows\.slice\(0, LOG_PREVIEW\)/);
-  assert.match(PAGE, /'Show all ' \+ rows\.length/);
-});

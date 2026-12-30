@@ -24,8 +24,8 @@
     /* Fallback palette only — app-shell.css defines the canonical tokens and
        overrides these. Kept so the page degrades sanely if the shell 404s. */
     :root {
-      --bg:           #121011;
-      --text:         #F7F5F2;
+      --bg:           #0A0A0A;
+      --text:         #F2F2F2;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -52,31 +52,14 @@
       display: flex; align-items: center; justify-content: space-between;
       gap: 12px; margin-bottom: 14px;
     }
+    @media (max-width: 300px) { .prog-top, .prog-cards .mm-card-head, .prog-cards .summary-val { flex-wrap: wrap; white-space: normal; } }   /* text enlarged to 150% or more */
     .page-title {
       font-family: 'Bebas Neue', sans-serif;
       font-size: 48px; font-weight: 400; line-height: 1; letter-spacing: 0.5px;
       text-transform: uppercase;
     }
     .prog-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .prog-map { padding-bottom: 12px; }
-
-    /* ── Reading for the chosen measurement ────────────────────────────── */
-    .prog-read {
-      display: flex; align-items: baseline; justify-content: space-between;
-      flex-wrap: wrap; gap: 2px 12px; margin-top: 8px;
-    }
-    .prog-value {
-      font-family: 'Bebas Neue', sans-serif;
-      font-size: 42px; line-height: 1.05; letter-spacing: 0.3px;
-    }
-    .prog-value small {
-      font-family: 'Barlow', sans-serif; font-size: 17px; font-weight: 500;
-      letter-spacing: 0; color: var(--mm-text-secondary);
-    }
-    /* The trend colour, up or down: it names the kind of data and never says
-       whether the change is good. The sign and the words carry direction. */
-    .prog-change { font-size: 15px; font-weight: 600; color: var(--mm-trend); }
-    .prog-change.is-quiet { color: var(--mm-text-secondary); font-weight: 500; }
+    .bp-panel { padding: 16px; }
 
     /* ── Charts ────────────────────────────────────────────────────────── */
     .chart-card {
@@ -201,21 +184,20 @@
 
     .field-group input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
     .btn-calc:disabled { opacity: 0.5; cursor: default; }
-    .ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
     .field-hint { font-size: 14px; line-height: 1.45; color: var(--mm-text-secondary); margin: 0 0 12px; }
 
     /* .toast lives in app-shell.css */
 
     @media (max-width: 340px) {
       .page-title { font-size: 42px; }
-      .mm-segment--range button { padding: 0 6px; min-width: 44px; }
     }
     @media (prefers-reduced-motion: reduce) {
       .wh-icon-btn { transition: none; }
     }
+    @media (max-width: 230px) { .wh-row { flex-wrap: wrap; } .wh-main { flex: 1 0 100%; } }   /* 200% */
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#121011">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="application-name" content="Muscle Motivation">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -236,6 +218,8 @@
   <link rel="stylesheet" href="mm-sheet.css">
   <link rel="stylesheet" href="app-shell.css">
   <link rel="stylesheet" href="body-map.css">
+  <link rel="stylesheet" href="body-progress.css">
+  <link rel="stylesheet" href="muscle-picker.css">
   <link rel="stylesheet" href="safe-area.css">
   <script src="mm-errors.js" defer></script>
 </head>
@@ -262,40 +246,33 @@
     </div>
 
     <div class="prog-cards">
-      <!-- ── Body map: pick a measurement (body-map.js) ── -->
-      <section class="mm-card prog-map" aria-labelledby="mapTitle">
-        <div class="mm-card-head">
-          <h2 class="mm-card-title" id="mapTitle">Body map</h2>
-          <div class="mm-segment" id="mapView" role="group" aria-label="Body map view" style="--mm-seg-n:2">
+      <!-- ── Body map: what a tape measures, or what the workout log counts (body-progress.js) ── -->
+      <div class="mm-segment bp-mode" id="bpMode" role="group" aria-label="What the body map shows" style="--mm-seg-n:2">
+        <button type="button" data-value="measurements" aria-pressed="true">Measurements</button>
+        <button type="button" data-value="training" aria-pressed="false">Training</button>
+      </div>
+      <section class="mm-card bp-map" aria-label="Body map">
+        <div class="bp-map-head">
+          <div class="mm-segment" id="bpUnits" role="group" aria-label="Units" style="--mm-seg-n:2">
+            <button type="button" data-value="in" aria-pressed="true" aria-label="Inches">in</button>
+            <button type="button" data-value="cm" aria-pressed="false" aria-label="Centimeters">cm</button>
+          </div>
+          <label class="bp-period" id="bpPeriod" hidden>Direct sets<b aria-hidden="true"></b><select aria-label="Period for the numbers on the figure"></select></label>
+          <div class="mm-segment" id="bpView" role="group" aria-label="Side of the body" style="--mm-seg-n:2">
             <button type="button" data-value="front" aria-pressed="true">Front</button>
             <button type="button" data-value="back" aria-pressed="false">Back</button>
           </div>
         </div>
-        <div id="bodyMap"></div>
+        <div id="bpStage"></div>
+        <div class="bp-foot"><p id="bpCaption"></p><button type="button" class="bp-turn" id="bpTurn" hidden></button></div>
       </section>
+      <section class="mm-card bp-panel" id="bpPanel" aria-label="Region details"></section>
+      <p class="mm-visually-hidden" id="bpStatus" role="status"></p>
 
-      <!-- ── The chosen measurement over time ── -->
-      <section class="mm-card" aria-labelledby="msTitle">
+      <section class="mm-card" id="msLogCard" aria-labelledby="msLogTitle">
         <div class="mm-card-head">
-          <h2 class="mm-card-title" id="msTitle">Waist</h2>
-          <div class="mm-segment mm-segment--range" id="msRange" role="group" aria-label="Time range" style="--mm-seg-n:4;--mm-seg-i:1">
-            <button type="button" data-value="7" aria-pressed="false" aria-label="7 days">7D</button>
-            <button type="button" data-value="30" aria-pressed="true" aria-label="30 days">30D</button>
-            <button type="button" data-value="90" aria-pressed="false" aria-label="90 days">90D</button>
-            <button type="button" data-value="0" aria-pressed="false" aria-label="All entries">All</button>
-          </div>
-        </div>
-        <div class="prog-read" aria-live="polite">
-          <div class="prog-value" id="msValue"></div>
-          <div class="prog-change" id="msChange"></div>
-        </div>
-        <div id="msChartWrap"><div class="empty-state">Loading…</div></div>
-      </section>
-
-      <section class="mm-card" aria-labelledby="msLogTitle">
-        <div class="mm-card-head">
-          <h2 class="mm-card-title" id="msLogTitle">Measurements</h2>
-          <button type="button" class="mm-pill" onclick="msOpenModal()" aria-label="Log measurements">Log</button>
+          <h2 class="mm-card-title" id="msLogTitle">All measurements</h2>
+          <button type="button" class="mm-pill" onclick="bodyProgress.openLog()" aria-label="Log measurements">Log</button>
         </div>
         <div id="msHistoryList"><div class="empty-state">Loading…</div></div>
       </section>
@@ -336,7 +313,7 @@
       <div class="modal-title" id="logModalTitle">Log entry</div>
       <button type="button" class="modal-close" aria-label="Close" onclick="MMSheet.close(document.getElementById('logModal'))">✕</button>
     </div>
-    <button type="button" class="log-pick" onclick="logPick(msOpenModal)">Measurements</button>
+    <button type="button" class="log-pick" onclick="logPick(bodyProgress.openLog)">Measurements</button>
     <button type="button" class="log-pick" onclick="logPick(wlOpenModal)">Body weight</button>
     <button type="button" class="log-pick" onclick="logPick(bfOpenModal)">Body fat</button>
     <p class="field-hint">One entry per day. Logging the same day again updates it.</p>
@@ -346,7 +323,7 @@
 <!-- Log / Edit modals (markup injected by weight.js / metrics.js) -->
 <div id="weightModalMount"></div>
 <div id="bfModalMount"></div>
-<div id="msModalMount"></div>
+<div class="modal-overlay bp-sheet" id="bpSheet"><div class="modal-box" aria-labelledby="bpSheetTitle"></div></div>
 
 <div class="toast" id="toast"></div>
 
@@ -356,17 +333,27 @@
 <script src="supabase.js"></script>
 <script src="weight.js"></script>
 <script src="metrics.js"></script>
+<script src="progression.js"></script>
+<script src="exercise-log.js"></script>
+<script src="muscle-groups.js"></script>
+<script src="muscle-picker.js"></script>
+<script src="body-regions.js"></script>
+<script src="body-measures.js"></script>
+<script src="training-stats.js"></script>
 <script src="body-map.js"></script>
+<script src="body-avatar.js"></script>
+<script src="body-chart.js"></script>
+<script src="body-store.js"></script>
+<script src="body-progress.js"></script>
 <script>
   var currentUserId = null;
   var currentProfile = null;
   var currentLogs = [];
   var bfLogs = [];
-  var msLogs = [];
+  var msLogs = { state: 'loading', rows: [], unit: 'in' };
 
   document.getElementById('weightModalMount').innerHTML = wlModalMarkup();
   document.getElementById('bfModalMount').innerHTML = bfModalMarkup();
-  document.getElementById('msModalMount').innerHTML = msModalMarkup();
 
   function showToast(msg) {
     var t = document.getElementById('toast');
@@ -413,19 +400,6 @@
       '<button type="button" class="wh-icon-btn edit" aria-label="Edit ' + what + '" data-id="' + id + '" onclick="' + editFn + '(this)"><i data-lucide="pencil"></i></button>' +
       '<button type="button" class="wh-icon-btn del" aria-label="Delete ' + what + '" data-id="' + id + '" onclick="' + deleteFn + '(this)"><i data-lucide="trash-2"></i></button>' +
     '</div>';
-  }
-
-  // One chosen button in a .mm-segment. onPick gets its data-value.
-  function wireSegment(id, onPick) {
-    var el = document.getElementById(id);
-    var buttons = Array.prototype.slice.call(el.querySelectorAll('button'));
-    buttons.forEach(function (b, i) {
-      b.addEventListener('click', function () {
-        el.style.setProperty('--mm-seg-i', i);
-        buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-        onPick(b.getAttribute('data-value'));
-      });
-    });
   }
 
   function renderSummary(stats) {
@@ -602,110 +576,47 @@
 
   window.onBodyFatSaved = bfRefresh;
 
-  /* ── Measurements section ────────────────────────────────────────── */
-  // One chosen site drives the body map, the reading and the chart.
-  var msState = { site: 'waist_in', days: 30, view: 'front' };
-  var bodyMap = BodyMap.mount(document.getElementById('bodyMap'), {
-    onSelect: function (key) { msState.site = key; msRender(); },
+  /* ── Body map and measurements ───────────────────────────────────── */
+  // The store waits for sign-in; until then the page shows its loading state.
+  var store = null;
+  var bodyProgress = BodyProgress.mount({
+    store: {
+      loadLogs: function () { return store.loadLogs(); }, saveLog: function (d, p, n, r) { return store.saveLog(d, p, n, r); },
+      clearColumn: function (r, c) { return store.clearColumn(r, c); }, deleteLog: function (r) { return store.deleteLog(r); },
+      loadTraining: function () { return store.loadTraining(); }, saveMuscles: function (id, f) { return store.saveMuscles(id, f); },
+    },
+    today: wlToday, toast: showToast, workoutsHref: 'workout-history.html',
+    onLogs: function (r) { msLogs = r; msRenderList(); },
   });
-  wireSegment('mapView', function (v) { msState.view = v; msRenderMap(); });
-  wireSegment('msRange', function (v) { msState.days = +v; msRender(); });
-
-  function msRenderMap() {
-    var values = {};
-    MS_SITES.forEach(function (s) { values[s.key] = msStats(msLogs, s.key).current; });
-    bodyMap.set({ view: msState.view, selected: msState.site, values: values });
-  }
-
-  function msFmtChange(win) {
-    var r = wlRound1(win.change);
-    var span = 'over ' + win.spanDays + (win.spanDays === 1 ? ' day' : ' days');
-    if (r === 0) return 'No change ' + span;
-    return (r > 0 ? '+' : '−') + Math.abs(r).toFixed(1) + ' in ' + span;
-  }
-
-  function msRender() {
-    msRenderMap();
-    var site = msState.site;
-    var siteLabel = MS_SITES.filter(function (s) { return s.key === site; })[0].label;
-    var name = siteLabel.toLowerCase();
-    var all = msWindow(msLogs, site, 0).rows;
-    var latest = all[all.length - 1];
-    var win = msWindow(msLogs, site, msState.days);
-    var series = win.rows;
-
-    document.getElementById('msTitle').textContent = siteLabel;
-    document.getElementById('msValue').innerHTML = latest
-      ? (+latest[site]).toFixed(1) + ' <small>in</small>' : '—';
-    var change = document.getElementById('msChange');
-    var moved = win.change != null && wlRound1(win.change) !== 0;
-    change.classList.toggle('is-quiet', !moved);
-    change.textContent = win.change != null ? msFmtChange(win)
-      : latest ? 'Measured ' + wlFmtDate(latest.logged_on) : '';
-
-    var cw = document.getElementById('msChartWrap');
-    var svg = wlChartSVG(series, { yField: site, gradId: 'msgrad', ariaLabel: siteLabel + ' trend',
-      axis: true, width: chartWidth(cw), height: 164, pad: 24, labelSize: 14 });
-    // Say what is missing instead of drawing a line from nothing.
-    var hint = !latest ? 'No ' + name + ' measurements yet. Log one to start your trend.'
-      : all.length === 1 ? 'Log your ' + name + ' on one more day to see a trend line.'
-      : 'Not enough ' + name + ' entries in the last ' + msState.days + ' days for a trend line. Try a longer range.';
-    cw.innerHTML = '<div class="chart-card">' + (svg || '<div class="chart-hint">' + hint + '</div>') + '</div>';
-  }
 
   function msRenderList() {
-    if (!msLogs.length) {
-      document.getElementById('msHistoryList').innerHTML = '<div class="empty-state">No measurements yet.</div>';
-      return;
-    }
-    renderLog('msHistoryList', msLogs.map(function (l) {
-      var sites = MS_SITES.filter(function (s) { return l[s.key] != null; })
-        .map(function (s) { return s.label + '\u00a0' + wlRound1(l[s.key]); }).join(' · ');
+    var el = document.getElementById('msHistoryList');
+    if (msLogs.state !== 'ready') { el.innerHTML = '<div class="empty-state">' + (msLogs.state === 'error' ? 'Couldn’t load your measurements.' : 'Loading…') + '</div>'; return; }
+    if (!msLogs.rows.length) { el.innerHTML = '<div class="empty-state">No measurements yet.</div>'; return; }
+    renderLog('msHistoryList', msLogs.rows.map(function (l) {
       return '<div class="wh-row">' +
         '<div class="wh-main">' +
           '<div class="wh-date wh-date--lead">' + wlEsc(wlFmtDateLong(l.logged_on)) + '</div>' +
-          '<div class="ms-sites">' + wlEsc(sites) + '\u00a0in</div>' +
+          '<div class="ms-sites">' + wlEsc(BodyProgress.describe(l, msLogs.unit)) + '</div>' +
           (l.note ? '<div class="wh-note">' + wlEsc(l.note) + '</div>' : '') +
         '</div>' +
         '<div class="wh-right">' + rowActions(l.id, 'measurements', 'editMsEntry', 'deleteMsEntry') + '</div>' +
       '</div>';
     }));
   }
-
-  async function msRefresh() {
-    if (!currentUserId) return;
-    msLogs = await msFetchLogs(currentUserId, 365);
-    msRender();
-    msRenderList();
-  }
-
   function editMsEntry(btn) {
-    var id = btn.getAttribute('data-id');
-    var log = msLogs.filter(function (l) { return l.id === id; })[0];
-    if (log) msOpenModal(log);
+    var row = bodyProgress.rowById(btn.getAttribute('data-id'));
+    if (row) bodyProgress.openLog({ row: row });
   }
-
-  async function deleteMsEntry(btn) {
-    var id = btn.getAttribute('data-id');
-    if (!id) return;
-    if (!confirm('Delete this measurement entry? This cannot be undone.')) return;
-    var res = await msDelete(id);
-    if (res.error) { console.error('deleteMsEntry', res.error); showToast('Error deleting — try again.'); return; }
-    showToast('Measurement entry deleted.');
-    await msRefresh();
-  }
-
-  window.onMeasurementsSaved = msRefresh;
-
-  msRenderMap();   // in place before the data, so nothing below it jumps
+  function deleteMsEntry(btn) { bodyProgress.askDelete(btn.getAttribute('data-id')); }
 
   // Charts are drawn at a measured width: redraw when it really changes.
   var drawnWidth = 0;
   window.addEventListener('resize', function () {
-    var w = document.getElementById('msChartWrap').clientWidth;
+    var w = document.getElementById('chartWrap').clientWidth;
     if (!currentUserId || !w || w === drawnWidth) return;
     drawnWidth = w;
-    msRender(); renderChart(currentLogs); bfRender();
+    renderChart(currentLogs); bfRender();
   });
 
   window.addEventListener('load', function () {
@@ -729,7 +640,8 @@
 
         // Measurements sit above the weight chart, so they settle before the
         // page scrolls to it.
-        var measurements = msRefresh();
+        store = BodyStore.create(supabaseClient, currentUserId);
+        var measurements = bodyProgress.refresh();
         bfRefresh();
         await measurements;
         await refresh();

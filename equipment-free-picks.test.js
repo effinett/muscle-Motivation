@@ -63,7 +63,7 @@ const byName = (n) => {
 const STUBS = `
   var pickerMode = null, swapCtx = null, currentWorkout = null, editingTemplate = null;
   var exercises = [], favoriteRows = null, recentUsages = null, customExercises = [];
-  var _inFlight = {};
+  var _inFlight = {}, customMuscles = false;
   var toasts = [], writes = [], saved = [];
   var pickerFilters = (typeof ExerciseFilters !== 'undefined') ? ExerciseFilters.emptyFilters() : { splits: [], movements: [], equipment: [] };
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }

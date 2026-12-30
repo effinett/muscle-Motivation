@@ -15,6 +15,19 @@ const path = require('node:path');
 const ROOT = __dirname;
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SHELL = read('app-shell.css');
+test('standalone pages mirror the app palette without navigation CSS', () => {
+  const standalone = stripComments(read('mm-palette.css'));
+  const definitions = css => [...css.matchAll(/(--mm-[\w-]+):\s*([^;]+);/g)]
+    .filter(([,name]) => !name.startsWith('--mm-icon-'))
+    .map(([,name,value]) => [name, value.trim()]);
+  assert.deepStrictEqual(definitions(standalone), definitions(stripComments(SHELL.split('/* ── Legacy bridge')[0])));
+  for (const file of fs.readdirSync(ROOT).filter(f => f.endsWith('.html') && f !== 'calculator.html')) {
+    const html = read(file);
+    if (!html.includes('href="app-shell.css"')) assert.ok(html.includes('rel="stylesheet" href="mm-palette.css"'), file);
+  }
+  assert.strictEqual(token('--mm-surface-raised'), '#161616');
+  assert.strictEqual(token('--mm-trend'), '#25D366');
+});
 
 // CSS with comments removed — so a hex mentioned in prose never counts as usage.
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -30,10 +43,10 @@ function token(name) {
 
 test('tokens: brand tier carries the approved Muscle Motivation palette', () => {
   assert.strictEqual(token('--mm-brand-red'), '#B1121B', 'brand red');
-  assert.strictEqual(token('--mm-bg'), '#121011', 'primary dark background');
-  assert.strictEqual(token('--mm-surface'), '#231F20', 'secondary dark surface');
-  assert.strictEqual(token('--mm-neutral-light'), '#F7F5F2', 'primary light neutral');
-  assert.strictEqual(token('--mm-neutral-muted'), '#B8B3B4', 'muted neutral');
+  assert.strictEqual(token('--mm-bg'), '#0A0A0A', 'primary dark background');
+  assert.strictEqual(token('--mm-surface'), '#1D1D1D', 'secondary dark surface');
+  assert.strictEqual(token('--mm-neutral-light'), '#F2F2F2', 'primary light neutral');
+  assert.strictEqual(token('--mm-neutral-muted'), '#B6B6B8', 'muted neutral');
   assert.strictEqual(token('--mm-white'), '#FFFFFF', 'functional white');
 });
 
@@ -76,7 +89,7 @@ test('tokens: semantic colours never alias the user accent', () => {
 
 /* ── 2 · Components consume tokens, never raw brand hex ─────────────────── */
 
-const MIGRATED = ['app-shell.css', 'app.html', 'profile.html'];
+const MIGRATED = ['mm-palette.css', 'app-shell.css', 'app.html', 'profile.html'];
 
 test('tokens: migrated surfaces reference no raw brand hex outside the token block', () => {
   for (const f of MIGRATED) {

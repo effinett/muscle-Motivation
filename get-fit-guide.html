@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="mm-palette.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Free Beginner's Guide to Getting Fit | Muscle Motivation</title>
@@ -9,15 +10,15 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg:#080808; --surface-1:#0d0d0d; --surface-2:#131313; --surface-3:#1a1a1a;
-  --border-1:#1c1c1c; --border-2:#252525; --border-3:#2f2f2f;
-  --text:#ffffff; --text-2:#b8b8b8; --text-muted:#777777;
-  --red:#B1121B; --red-hover:#D11D27; --red-soft:rgba(177,18,27,0.12);
+  --bg:var(--mm-bg, #0A0A0A); --surface-1:var(--mm-surface-raised, #161616); --surface-2:var(--mm-surface, #1D1D1D); --surface-3:var(--mm-surface-high, #242424);
+  --border-1:var(--mm-line-subtle, #202020); --border-2:var(--mm-line, #262626); --border-3:var(--mm-line-strong, #3A3A3A);
+  --text:var(--mm-text, #F2F2F2); --text-2:var(--mm-text-secondary, #B6B6B8); --text-muted:var(--mm-text-tertiary, #8E8E92);
+  --red:var(--mm-accent, #B1121B); --red-hover:#D11D27; --red-soft:rgba(177,18,27,0.12);
 }
 body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;font-size:17px;line-height:1.75;overflow-x:hidden}
 
 /* SITE HEADER */
-.site-header{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(8,8,8,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border-1);padding:0 6%;display:flex;align-items:center;justify-content:space-between;height:60px}
+.site-header{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(10,10,10,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border-1);padding:0 6%;display:flex;align-items:center;justify-content:space-between;height:60px}
 .site-logo{display:flex;align-items:center;gap:10px;text-decoration:none}
 .site-logo img{height:42px}
 .site-logo span{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2.5px;color:var(--text);text-transform:uppercase}
@@ -176,7 +177,7 @@ p{margin-bottom:1.25rem;color:var(--text-2);font-weight:400}
 }
 </style>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#121011">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="application-name" content="Muscle Motivation">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -256,7 +257,7 @@ p{margin-bottom:1.25rem;color:var(--text-2);font-weight:400}
 </nav>
 
 <!-- COVER -->
-<div id="cover" class="page active" style="background:#080808;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:4rem 2rem;padding-top:108px">
+<div id="cover" class="page active" style="background:var(--mm-bg,#0A0A0A);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:4rem 2rem;padding-top:108px">
   <img src="logow.png" alt="Muscle Motivation" style="height:160px;margin-bottom:1rem">
   <div>
     <span class="cover-title-red">Getting</span>
