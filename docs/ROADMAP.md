@@ -133,6 +133,18 @@ Never cache or expose authenticated or per-user data through service-worker cach
 surfaces. HTML navigations, `/api/*`, and Supabase auth/session state stay network-only. Only approved
 immutable public static assets are cache-eligible.
 
+### 2.5.1 Privacy, Consent & Compliance — P0 cross-project release gate
+
+**Owner approved 2026-12-29; OPEN.** Applies to web, PWA, future iOS/Android, growth (#231/#238), payments, AI Coach, food/photo logging and future health integrations. This is a standing release gate, not a renumbering of phases. Continue independent development in parallel; do not release affected functionality until its applicable controls are verified.
+
+- Inventory data, purposes, vendors, transfers, retention, deletion and access; minimize collection. Protect health/fitness records, photos and coaching history with private storage, least privilege, RLS, account isolation, secure transport, redacted logs and incident response.
+- Request camera, photo picker, notifications and granular health permissions only at point of use; handle denial/revocation gracefully. No unnecessary location or tracking. Assess cookie/analytics consent and native tracking rules where applicable.
+- Separate required service processing from optional marketing. Email required for approved free resource flow, phone optional; separate unchecked email/SMS marketing choices, clear disclosures, no marketing prerequisite, consent evidence (version, time, source, scope), unsubscribe/STOP and suppression. No SMS sending until compliant infrastructure is approved.
+- Audit and draft Terms, Privacy Policy, fitness/nutrition and AI disclaimers, subscriptions/renewals/cancellation/refunds, marketing, cookies, age/minors, retention, access/export/deletion. Provide accessible notices and versioned acceptance where required; do not imply consent alone establishes legality.
+- AI: disclose processing and providers; assess vendor retention/training terms, minimize transmitted data, private photos/history, safe nutrition/exercise boundaries, no diagnosis or medication advice, appropriate escalation and age safeguards.
+- Assess applicability with qualified counsel: TCPA, CAN-SPAM, FTC Health Breach Notification Rule, NY SHIELD Act, state consumer-health/privacy laws, CCPA/CPRA, GDPR, COPPA, HIPAA and Apple/Google distribution requirements. Do not claim compliance before review.
+- Release evidence: consent/withdrawal tests, denied permissions, cross-account isolation, deletion/export and retention tests, secure staging signup/mail checks, real-device permission flows, incident response and legal review of applicable policies and practices. Record evidence and unresolved risks; no live migrations, spending, production changes or release without separate authorization.
+
 ## 2.6 Accessibility
 
 Preserve the shipped accessibility foundations: `focus-visible` behavior, keyboard accessibility, the skip
