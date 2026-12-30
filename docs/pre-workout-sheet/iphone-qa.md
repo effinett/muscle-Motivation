@@ -20,6 +20,10 @@ Physical iPhone, QA site built from `qa` at `98125bf`. Reported by Effi. The iPh
 | 7 | No Home/Gym choice | Expected: the switch is off and no published workout has two versions | No change |
 | 8 | The red QA strip covers some headers | QA site only | Fixed on branch `qa` only |
 
+**Also found while testing the fix, not on the phone:** tapping Start on Home could crash the page in WebKit, the engine Safari is built on
+(about 1 run in 5). It is in the live app too, but there the tap leaves the page at once. A brightness fade on that button clashed with the
+press animation. The fade is removed: 0 crashes in 110 runs. R6 covers it.
+
 ### Length estimates: 28 of 28 match
 
 Estimates shown on the phone at 30 / 45 / 60 / 90. **They are displayed estimates, not timed workouts.** None is over its length. Rebuilt
