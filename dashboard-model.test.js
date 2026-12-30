@@ -619,3 +619,24 @@ test('initials: first and last name, one name, and no usable name', () => {
     assert.strictEqual(DM.initials(none), null, 'the header keeps its icon');
   }
 });
+
+/* ── The browser fetcher ──────────────────────────────────────────────── */
+// The Node exports leave the fetchers out, so load the scripts as Home does. A
+// helper removed from a sibling file would otherwise only show up as empty cards.
+test('snapshot: the scripts Home loads can fetch and compute a snapshot together', async () => {
+  const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const home = read('app.html'), used = [...home.matchAll(/<script src="([\w-]+\.js)"/g)].map((m) => m[1]);
+  const files = ['progression.js', 'schedules.js', 'weight.js', 'metrics.js', 'snapshot.js'].filter((f) => used.includes(f));
+  assert.ok(files.includes('metrics.js') && files.includes('snapshot.js'));
+  const rows = { body_weight_logs: [{ id: 'w', logged_on: '2026-12-15', weight_lbs: 200 }], measurement_logs: [{ id: 'm', logged_on: '2026-12-15', waist_in: 34 }] };
+  const asked = [];
+  const from = (t) => { asked.push(t); const q = { then: (a, b) => Promise.resolve({ data: rows[t] || [], error: null }).then(a, b) }; for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'lte', 'single', 'is', 'not']) q[m] = () => q; return q; };
+  const box = { console, supabaseClient: { from }, setTimeout };
+  box.window = box; box.globalThis = box;
+  vm.createContext(box);
+  for (const f of files) vm.runInContext(read(f), box, { filename: f });
+  const snap = await box.buildUserSnapshot('u', { profile: { id: 'u' } });
+  assert.ok(snap && asked.includes('measurement_logs'));
+  assert.match(JSON.stringify(snap), /34/, 'the waist entry reached the snapshot');
+});

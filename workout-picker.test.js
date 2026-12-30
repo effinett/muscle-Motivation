@@ -216,7 +216,7 @@ test('selection: no persistent selected class is written to rows', () => {
   // to remember, and nothing may invent one.
   assert.ok(!/picker-item[^"'\n]*\bis-selected\b|classList\.\w+\('selected'\)/.test(PAGE),
     'the picker holds no per-row selected state');
-  assert.match(PAGE, /function selectExercise\(name, pickedId\)/,
+  assert.match(PAGE, /function selectExercise\(name, pickedId, muscles\)/,
     'selection is an action, not a stored row state');
 });
 
@@ -307,7 +307,7 @@ test('builder: exactly ONE scroll per added exercise, however many sets it creat
   assert.match(PAGE, /afterLayout\(function \(\) \{ settleBuilderScroll\('addExerciseBtn'\); \}\);/,
     'and selectExercise owns the single settle');
   // The settle is issued after the set loop, not inside it.
-  const fn = PAGE.match(/async function selectExercise\(name, pickedId\)[\s\S]*?\n  \}/)[0];
+  const fn = PAGE.match(/async function selectExercise\(name, pickedId, muscles\)[\s\S]*?\n  \}/)[0];
   const loopAt = fn.indexOf('for (var k = 0');
   const settleAt = fn.indexOf("settleBuilderScroll('addExerciseBtn')");
   assert.ok(loopAt > -1 && settleAt > loopAt, 'the settle runs after every set exists');
@@ -355,7 +355,7 @@ test('builder: dragging the picker never moves the builder underneath', () => {
 test('builder: the settle happens after the picker has closed and released the page', () => {
   // Order matters: closePicker() restores the pre-open scroll position, so the
   // settle must run afterwards or it would be immediately overwritten.
-  const fn = PAGE.match(/async function selectExercise\(name, pickedId\)[\s\S]*?\n  \}/)[0];
+  const fn = PAGE.match(/async function selectExercise\(name, pickedId, muscles\)[\s\S]*?\n  \}/)[0];
   const closeAt = fn.indexOf('closePicker()');
   const settleAt = fn.indexOf("settleBuilderScroll('addExerciseBtn')");
   assert.ok(closeAt > -1 && settleAt > closeAt,

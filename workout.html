@@ -1013,6 +1013,12 @@
     #finishModal { align-items: center; justify-content: center; padding: 20px; }
     /* Custom-exercise edit/confirm modals — centered like the other confirms (Phase 4.2.1H) */
     #customEditModal, #customConfirmModal { align-items: center; justify-content: center; padding: 20px; }
+    #customEditModal .modal-box { max-height: 90vh; overflow-y: auto; }
+    #customEditModal .modal-sub { margin-bottom: 16px; }
+    #customEditModal .modal-error { color: var(--red); min-height: 22px; margin: 12px 0 8px; }
+    #customEditMuscles { margin-top: 16px; }
+    .picker-add-muscles { width: 100%; min-height: 44px; padding: 0 4px; background: none; border: 0; border-bottom: 1px solid var(--border-2);
+      color: var(--text-muted); font-family: 'Barlow', sans-serif; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
     .modal-box {
       background: var(--surface-1); border: 1px solid var(--border-2);
       border-radius: 14px; padding: 28px 24px; width: 100%; max-width: 380px;
@@ -1161,6 +1167,7 @@
   <script src="mm-sheet.js" defer></script>
   <link rel="stylesheet" href="mm-sheet.css">
   <link rel="stylesheet" href="app-shell.css">
+  <link rel="stylesheet" href="muscle-picker.css">
   <link rel="stylesheet" href="safe-area.css">
   <link rel="stylesheet" href="session-setup.css">
   <script src="mm-errors.js" defer></script>
@@ -1525,20 +1532,21 @@
   </div>
 </div>
 
-<!-- Custom Exercise — Edit Name (Phase 4.2.1H). Modal (not native confirm) so
+<!-- Custom Exercise — New, or Edit name and muscles (Phase 4.2.1H). Modal (not native confirm) so
      the flow is verifiable and consistent with the design system. -->
 <div class="overlay" id="customEditModal">
   <div class="modal-box">
-    <div class="modal-title">Edit Exercise</div>
-    <div class="modal-sub">Rename your custom exercise. Your logged history keeps the name it was saved under.</div>
+    <div class="modal-title" id="customEditTitle">Edit Exercise</div>
+    <div class="modal-sub" id="customEditSub"></div>
     <div class="field-group" style="margin-bottom:8px;">
       <input class="field-input" type="text" id="customEditInput" maxlength="60"
-        placeholder="Exercise name" onkeydown="if(event.key==='Enter')submitCustomEdit()">
+        placeholder="Exercise name" aria-label="Exercise name" onkeydown="if(event.key==='Enter')submitCustomEdit()">
     </div>
-    <div class="modal-sub" id="customEditError" style="color:var(--red);margin-bottom:16px;min-height:18px;"></div>
+    <div id="customEditMuscles"></div>
+    <div class="modal-sub modal-error" id="customEditError" role="alert"></div>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeCustomEditModal()">Cancel</button>
-      <button class="btn-confirm-finish" onclick="submitCustomEdit()">Save</button>
+      <button class="btn-confirm-finish" id="customEditSave" onclick="submitCustomEdit()">Save</button>
     </div>
   </div>
 </div>
@@ -1602,6 +1610,10 @@
      restore/delete decision rules for user_exercises. Loads after exercise-core
      (reuses its normalizer) and before the inline consumer below. -->
 <script src="exercise-custom.js"></script>
+<!-- What a custom exercise trains: the vocabulary and the form control. Read by the
+     Progress body map only; search, Programs and suggestions do not use it. -->
+<script src="muscle-groups.js"></script>
+<script src="muscle-picker.js"></script>
 <!-- Shared exercise-discovery filters (Phase 4.2.1I) — split/movement/equipment
      membership + search-plus-filter composition for the picker. Loads after
      exercise-core (reuses its normalization/equipment vocab). -->
@@ -1766,7 +1778,7 @@
       // ALL of the user's customs (active + archived). Archived rows are kept in
       // customExercises for the manager but excluded from the picker/search
       // library below (Phase 4.2.1H).
-      supabaseClient.from('user_exercises').select('id, name, category, archived_at').eq('user_id', currentUser.id).order('name')
+      loadCustomRows()
     ]);
     var globalEx = results[0].data || [];
     var userEx   = results[1].data || [];
@@ -1926,6 +1938,18 @@
     return ExerciseCustom.buildLifecycleContext({ canonicalNames: canonicalNames, customs: customExercises });
   }
 
+  // Muscles of a custom exercise are optional, and so are their columns: until the
+  // database has them, everything here reads and saves names exactly as before.
+  var customMuscles = false;
+  function customColumns() { return 'id, name, category, archived_at' + (customMuscles ? ', ' + MuscleGroups.CUSTOM_COLUMNS : ''); }
+  async function loadCustomRows() {
+    function read() { return supabaseClient.from('user_exercises').select(customColumns()).eq('user_id', currentUser.id).order('name'); }
+    customMuscles = typeof MuscleGroups !== 'undefined' && typeof MusclePicker !== 'undefined';
+    var res = await read();
+    if (customMuscles && MuscleGroups.missingColumn(res.error)) { customMuscles = false; res = await read(); }
+    return res;
+  }
+
   // Register a custom row into the in-memory library + manager after a write.
   function upsertLocalCustom(row) {
     var i = customExercises.findIndex(function(c) { return c.id === row.id; });
@@ -1943,7 +1967,8 @@
   // match to an active own custom reuses it (no dupes); a match to an ARCHIVED
   // own custom RESTORES that row (same id) instead of creating a duplicate.
   // Non-fatal: a failure here still lets the exercise be added to this workout.
-  async function saveUserExercise(name) {
+  // `muscles` (MuscleGroups.clean output) is there only when the person chose some.
+  async function saveUserExercise(name, muscles) {
     var ctx = customLifecycleCtx();
     if (!ctx) {                                   // legacy fallback (module unavailable)
       var clean = (name || '').trim();
@@ -1960,15 +1985,15 @@
     try {
       if (intent.action === 'restore-archived') {
         var { data: restored } = await supabaseClient.from('user_exercises')
-          .update({ archived_at: null, updated_at: new Date().toISOString() })
-          .eq('id', intent.targetId).select('id, name, category, archived_at').single();
+          .update(Object.assign({ archived_at: null, updated_at: new Date().toISOString() }, muscles))
+          .eq('id', intent.targetId).select(customColumns()).single();
         if (restored) upsertLocalCustom(restored);
         return;
       }
       // action === 'create'
       var { data: created, error } = await supabaseClient.from('user_exercises')
-        .insert({ user_id: currentUser.id, name: intent.display })
-        .select('id, name, category, archived_at').single();
+        .insert(Object.assign({ user_id: currentUser.id, name: intent.display }, muscles))
+        .select(customColumns()).single();
       if (created) { upsertLocalCustom(created); return; }
       // Unique-violation from a concurrent create/restore — reconcile by reloading.
       if (error) await loadExerciseLibrary();
@@ -2014,7 +2039,7 @@
   }
 
   function customRowHtml(c, arch) {
-    var sub = arch ? 'Archived · hidden when adding exercises' : 'Custom exercise';
+    var sub = arch ? 'Archived · hidden when adding exercises' : customMuscles ? MuscleGroups.describe(c) : 'Custom exercise';
     var actions = arch
       ? '<button class="btn-icon" title="Restore" onclick="askRestoreCustom(\'' + c.id + '\')"><i data-lucide="rotate-ccw"></i></button>' +
         '<button class="btn-icon" title="Delete permanently" onclick="askDeleteCustom(\'' + c.id + '\')"><i data-lucide="trash-2"></i></button>'
@@ -2028,39 +2053,70 @@
 
   function toggleArchivedCustoms() { showArchivedCustoms = !showArchivedCustoms; renderCustomManager(); }
 
-  // ── Edit name ─────────────────────────────────────────────────────
-  function openCustomEdit(id) {
-    var c = customExercises.find(function(x){ return x.id === id && !x.archived_at; });
-    if (!c) return;
-    editingCustomId = id;
+  // ── New / Edit ────────────────────────────────────────────────────
+  // One form. `editingCustomId` null means a new exercise typed in the picker.
+  var customMusclePicker = null;
+  function openCustomForm(c) {
+    editingCustomId = c.id || null;
+    document.getElementById('customEditTitle').textContent = c.id ? 'Edit Exercise' : 'New Exercise';
+    document.getElementById('customEditSub').textContent = !c.id ? 'Muscles are optional. You can choose them later in My Exercises.'
+      : 'Your logged history keeps the name it was saved under.' + (customMuscles ? ' Muscles apply to every set you have logged or will log.' : '');
+    document.getElementById('customEditSave').textContent = c.id ? 'Save' : 'Add';
     document.getElementById('customEditInput').value = c.name;
     document.getElementById('customEditError').textContent = '';
+    var el = document.getElementById('customEditMuscles');
+    el.innerHTML = '';
+    customMusclePicker = customMuscles ? MusclePicker.mount(el, { value: c }) : null;
     MMSheet.open(document.getElementById('customEditModal'), {
-      initialFocus: '#customEditInput',
+      initialFocus: c.id ? '#customEditInput' : '#customEditMuscles select',
       onClose: function () { editingCustomId = null; },
     });
   }
+  function openCustomEdit(id) {
+    var c = customExercises.find(function(x){ return x.id === id && !x.archived_at; });
+    if (c) openCustomForm(c);
+  }
+  function openCustomNew(name) { openCustomForm({ name: name }); }
   function closeCustomEditModal() { MMSheet.close(document.getElementById('customEditModal')); }
 
   async function submitCustomEdit() {
-    if (!editingCustomId || typeof ExerciseCustom === 'undefined') return;
-    var id = editingCustomId;
-    var res = ExerciseCustom.classifyEditIntent(id, document.getElementById('customEditInput').value, customLifecycleCtx());
-    var errEl = document.getElementById('customEditError');
+    if (typeof ExerciseCustom === 'undefined') return;
+    var id = editingCustomId, name = document.getElementById('customEditInput').value;
+    var errEl = document.getElementById('customEditError'), muscles = customMusclePicker && customMusclePicker.value();
+    if (!id) {
+      var intent = ExerciseCustom.classifyCreateIntent(name, customLifecycleCtx());
+      if (intent.action !== 'create' && intent.action !== 'restore-archived') {
+        errEl.textContent = intent.action === 'use-canonical' ? 'That is already a built-in exercise. Close this and pick it from the list.'
+          : intent.action === 'reuse-active' ? 'You already have an exercise with that name. Close this and pick it from the list.' : 'Enter a name.';
+        return;
+      }
+      closeCustomEditModal();
+      await selectExercise(intent.display || name.trim(), '', muscles && muscles.muscle_kind ? muscles : undefined);
+      return;
+    }
+    var res = ExerciseCustom.classifyEditIntent(id, name, customLifecycleCtx());
     if (!res.ok) { errEl.textContent = res.error; return; }
-    if (res.action === 'noop') { closeCustomEditModal(); return; }
-    var { data, error } = await supabaseClient.from('user_exercises')
-      .update({ name: res.display, updated_at: new Date().toISOString() })
-      .eq('id', id).select('id, name, category, archived_at').single();
-    if (error || !data) { errEl.textContent = 'Could not save — that name may already be taken.'; return; }
+    var c = customExercises.find(function(x){ return x.id === id; });
+    if (!c) { closeCustomEditModal(); return; }
+    var rename = res.action !== 'noop', patch = {};
+    var regroup = !!muscles && JSON.stringify(muscles) !== JSON.stringify(MuscleGroups.clean(c));
+    if (!rename && !regroup) { closeCustomEditModal(); return; }
+    if (rename) patch.name = res.display;
+    if (regroup) Object.assign(patch, muscles);
+    patch.updated_at = new Date().toISOString();
+    var { data, error } = await supabaseClient.from('user_exercises').update(patch).eq('id', id).select(customColumns()).single();
+    if (error || !data) {
+      errEl.textContent = error && error.code === '23505' ? 'You already have an exercise with that name.' : 'Could not save. Check your connection and try again.';
+      return;
+    }
     // Update future display only; historical workout_exercises keep their name
     // snapshot (the workout data model stores names, not custom ids — history
     // is preserved by design).
-    var c = customExercises.find(function(x){ return x.id === id; }); if (c) c.name = data.name;
+    Object.assign(c, data);
     var lib = exerciseLibrary.find(function(e){ return e.user_created && e.id === id; }); if (lib) lib.name = data.name;
     closeCustomEditModal();
     renderCustomManager();
-    showToast('Exercise renamed.');
+    showToast(rename ? 'Exercise saved.' : 'Muscles saved.');
   }
 
   // ── Archive / Restore / Delete (modal-confirmed, no native confirm) ─
@@ -2115,7 +2171,7 @@
   async function archiveCustom(id) {
     var { data, error } = await supabaseClient.from('user_exercises')
       .update({ archived_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq('id', id).select('id, name, category, archived_at').single();
+      .eq('id', id).select(customColumns()).single();
     if (error || !data) { showToast('Could not archive.'); return; }
     var c = customExercises.find(function(x){ return x.id === id; }); if (c) c.archived_at = data.archived_at;
     exerciseLibrary = exerciseLibrary.filter(function(e){ return !(e.user_created && e.id === id); });
@@ -2134,7 +2190,7 @@
     if (ctx.activeByNorm[norm]) { showToast('You already have an active exercise with that name.'); return; }
     var { data, error } = await supabaseClient.from('user_exercises')
       .update({ archived_at: null, updated_at: new Date().toISOString() })
-      .eq('id', id).select('id, name, category, archived_at').single();
+      .eq('id', id).select(customColumns()).single();
     if (error || !data) { showToast('Could not restore.'); return; }
     upsertLocalCustom(data);
     showToast('Exercise restored.');
@@ -3969,7 +4025,8 @@
         '<div class="picker-item-text"><div class="picker-item-name">+ Add “' + esc(q) + '”</div>' +
         '<div class="picker-item-cat">Custom exercise</div></div>' +
         '<span class="picker-item-plus"><i data-lucide="plus" style="width:16px;height:16px;"></i></span>' +
-        '</button>';
+        '</button>' + (customMuscles
+          ? '<button type="button" class="picker-add-muscles" data-name="' + esc(q) + '" onclick="openCustomNew(this.dataset.name)">Add and choose its muscles</button>' : '');
     }
     document.getElementById('pickerAddRow').innerHTML = addRow;
     // Phase 4.3.6J — shortcuts sit ABOVE the browse list only while the query is
@@ -4134,7 +4191,7 @@
   // index — always a real global id, empty for a custom/free add). Preferred over
   // re-deriving from the name so alias-driven selections still stamp the exact
   // production identity; libraryExerciseId(name) is the fallback.
-  async function selectExercise(name, pickedId) {
+  async function selectExercise(name, pickedId, muscles) {
     if (!beginAction('select')) return;   // block a rapid double-pick
     try {
       // Captured BEFORE closePicker(): closing fires the picker's onClose, which
@@ -4151,7 +4208,7 @@
       if (gatePick && !gateAllowsId(canonicalId)) { showToast(gateMessage()); return; }
       // Save any brand-new (non-library) exercise to the user's library so it's
       // reusable later. Dedupes internally — global/known names are no-ops.
-      await saveUserExercise(name);
+      await saveUserExercise(name, muscles);
       // Template builder reuses this same picker — route the pick into the draft
       // instead of the live workout.
       if (pickerMode === 'template') { addTemplateExercise(name, canonicalId); return; }
