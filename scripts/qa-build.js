@@ -14,6 +14,9 @@ const Q = require('./qa-preflight.js');
 const AC = require('../app-config.js');
 const ROOT = path.join(__dirname, '..');
 const LEFT_OUT = ['checkout.html', 'robots.txt', 'sitemap.xml'];
+// The three scripts that decide by host: they name the live database and use it on the live hosts only.
+const NAMES_PRODUCTION = ['app-config.js', 'supabase.js', 'analytics-core.js'];
+const PRECONNECT = (ref) => '<link rel="preconnect" href="https://' + ref + '.supabase.co" crossorigin>';
 const SITE = (f) => (/^[^/]+\.(html|js|css|png|ico|webmanifest)$/.test(f) || /^icons\//.test(f)) && !/\.test\.js$/.test(f) && !LEFT_OUT.includes(f);
 
 function checks(env, root) {
@@ -62,9 +65,15 @@ function build(env, root, out) {
   if (bad.length) { console.log(bad.length + ' check(s) failed. No QA site was built.'); return 1; }
   if (fs.existsSync(out) && fs.readdirSync(out).length) { console.log(out + ' is not empty. No QA site was built.'); return 1; }
   const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(SITE);
-  files.forEach((f) => { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(out, f)); });
-  fs.writeFileSync(path.join(out, 'app-config.qa.js'), Q.overlayScript(env.MM_QA_OVERLAY));
   const ref = new URL(Q.strictJson(env.MM_QA_OVERLAY).supabaseUrl).hostname.split('.')[0];
+  // Pages open an early connection to their database (preconnect): here it must be the QA one, never the live one.
+  const page = (f) => fs.readFileSync(path.join(root, f), 'utf8').split(PRECONNECT(AC.PRODUCTION_REF)).join(PRECONNECT(ref));
+  const text = (f) => (/\.html$/.test(f) ? page(f) : fs.readFileSync(path.join(root, f), 'utf8'));
+  const named = files.filter((f) => !NAMES_PRODUCTION.includes(f) && text(f).includes(AC.PRODUCTION_REF));
+  if (named.length) { console.log('FAIL  these files name the live database: ' + named.join(', ') + '. No QA site was built.'); return 1; }
+  files.forEach((f) => { const to = path.join(out, f); fs.mkdirSync(path.dirname(to), { recursive: true });
+    if (/\.html$/.test(f)) fs.writeFileSync(to, page(f)); else fs.copyFileSync(path.join(root, f), to); });
+  fs.writeFileSync(path.join(out, 'app-config.qa.js'), Q.overlayScript(env.MM_QA_OVERLAY));
   fs.writeFileSync(path.join(out, '_worker.js'), worker(files.concat('app-config.qa.js'), headerRules(root, ref)));
   console.log('QA site ready: all ' + all.length + ' checks passed, ' + (files.length + 2) + ' files.');
   return 0;

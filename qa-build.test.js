@@ -42,6 +42,12 @@ test('QA site: builds only with a complete, credential-free QA setup', { skip: A
   assert.ok(!['api', 'docs', 'scripts', 'supabase', 'checkout.html', 'package.json', 'app-config.test.js'].some(has));
   assert.deepEqual(fs.readFileSync(path.join(out, 'calculator.html')), fs.readFileSync('calculator.html'));
 
+  const names = fs.readdirSync(out).filter((f) => /\.(html|js|css|webmanifest)$/.test(f) && fs.readFileSync(path.join(out, f), 'utf8').includes(AC.PRODUCTION_REF));
+  assert.deepEqual(names.sort(), ['analytics-core.js', 'app-config.js', 'supabase.js'], 'no page names the live database, not even to connect early');
+  assert.ok(fs.readFileSync(path.join(out, 'workout.html'), 'utf8').includes('<link rel="preconnect" href="https://' + REF + '.supabase.co" crossorigin>'));
+  fs.appendFileSync(path.join(dir, 'app.html'), '<!-- ' + AC.PRODUCTION.supabaseUrl + ' -->');
+  assert.equal(build(dir, good), 'failed', 'a page that names the live database');
+
   // The worker, over a stand-in that behaves as Cloudflare Pages does with .html addresses.
   fs.copyFileSync(path.join(out, '_worker.js'), path.join(out, 'w.mjs'));
   const w = (await import(path.join(out, 'w.mjs'))).default, asked = [];
