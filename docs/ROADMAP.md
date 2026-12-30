@@ -2473,6 +2473,17 @@ the critical path (§13), coordinated with TX-2 where both touch the workout pag
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
 
+## 10.20 Abandoned workouts stay open — **APPROVED before launch 2026-12-29 (owner); draft prepared, not applied or merged**
+
+An unfinished workout reopened on every visit, whatever its age, and could be finished with days of idle time as its
+duration. Owner decisions: offer Resume, Save or Discard after 3 idle hours; keep it as incomplete and recoverable after
+12; measure real workout activity; never give completion or progression credit for a share of the sets; leave the beginner
+ramp rules unchanged; other work can always start. A narrow fix outside the phase order. Contract: `docs/architecture.md`,
+"Unfinished-workout lifecycle". Its migration goes before p6_3. Offline sets that survive closing the app stay with §10.19.
+**Notifications stay in Phase 4.6, after launch** (owner, same day).
+
+---
+
 # 11. PROTECTED FUTURE COMMITMENTS
 
 These are explicitly retained. They may **move between phases with approval**. They may **not** silently
