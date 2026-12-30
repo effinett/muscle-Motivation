@@ -151,10 +151,13 @@ test('no client .rpc call and no applied migration function writes a food table'
   // Reviewed (owner round 4): start_workout (p6_3, pending) writes workouts, workout_exercises
   // and workout_sets only; its SQL is scanned below like an applied migration. Any other RPC
   // must be reviewed for food writes before it is added here.
-  assert.deepStrictEqual(rpcs, ['workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
+  assert.deepStrictEqual(rpcs.sort(), ['workout-session.js:workout_session', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
   const p63 = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'phase_439h_p6_3_atomic_workout_start.sql'), 'utf8');
   assert.deepStrictEqual(scanSql(p63), [], 'public.start_workout writes no food table');
   assert.match(p63, /CREATE FUNCTION public\.start_workout\(p jsonb\)/);
+  // Reviewed 2026-12-29: workout_session (pending) writes public.workouts only.
+  const session = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'workout_session_inactivity.sql'), 'utf8');
+  assert.deepStrictEqual(scanSql(session), [], 'public.workout_session writes no food table');
   const dir = path.join(ROOT, 'supabase', 'migrations');
   const writers = fs.readdirSync(dir).filter((f) => f.endsWith('.sql'))
     .flatMap((f) => scanSql(fs.readFileSync(path.join(dir, f), 'utf8')).map((s) => f + ':' + s.line + ' ' + s.stmt));

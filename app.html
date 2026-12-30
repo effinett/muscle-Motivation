@@ -467,6 +467,7 @@
 <script src="program-catalog.js"></script>
 <script src="entitlement-core.js"></script>
 <script src="program-state.js"></script>
+<script src="workout-session.js"></script>
 <script src="weight.js"></script>
 <script src="metrics.js"></script>
 <script src="snapshot.js"></script>
@@ -615,8 +616,15 @@
 
   async function loadInProgress(userId) {
     try {
-      // Most recent unfinished workout, regardless of age — an unfinished
-      // session must never become an invisible orphan.
+      // Workouts idle for 12 hours are first parked as incomplete (resumable
+      // in Train), so Home can offer today's session. Without that RPC, the
+      // most recent unfinished workout is offered regardless of age, as before.
+      var state = await WorkoutSession.settle(supabaseClient);
+      if (state && state.parked.length) showToast(WorkoutSession.parkedToast(state.parked));
+      if (state) {
+        inProgressId = state.active ? state.active.id : null;
+        return state.active ? { id: state.active.id, name: state.active.name } : null;
+      }
       var res = await supabaseClient
         .from('workouts').select('id, name')
         .eq('user_id', userId).eq('completed', false)

@@ -15,6 +15,7 @@ PEND=$REPO/supabase/pending
 P61=$PEND/phase_439h_p6_1_workouts_prescription.sql
 MIG=$PEND/phase_439h_p6_3_atomic_workout_start.sql
 REC=$PEND/phase_439h_p6_3_atomic_workout_start_recovery.sql
+SESSION=$PEND/workout_session_inactivity.sql   # workouts.parked_at, which p6_3 reads (2026-12-29)
 SCHEMA=$REPO/supabase/schema/current-schema.sql
 BIN=${PGBIN:-$(dirname "$(command -v initdb || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}
 WORK=$(mktemp -d); PORT=${PGPORT_TEST:-55463}
@@ -100,6 +101,8 @@ echo "== files"; sha256sum "$P61" "$MIG" "$REC" | sed "s|$REPO/||"
 # ── Order and partial-state guards ──
 refuse "S0 without p6_1 (workouts.prescription)" "$MIG" "apply p6_1 (workouts.prescription) first"
 out=$(run "$P61"); echo "$out" | grep -q "p6_1 FRESH" && ! echo "$out" | grep -q ERROR && pass "S0 p6_1 applies first" || fail "S0 p6_1: $out"
+refuse "S0 without workout_session_inactivity (workouts.parked_at)" "$MIG" "apply workout_session_inactivity"
+out=$(run "$SESSION"); echo "$out" | grep -q "workout_session FRESH" && ! echo "$out" | grep -q ERROR && pass "S0 workout_session_inactivity applies" || fail "S0 session: $out"
 $P -c "CREATE FUNCTION public.start_workout(p jsonb) RETURNS jsonb LANGUAGE sql AS 'select p'" >/dev/null
 refuse "S1 partial state (start_workout without the column)" "$MIG" "partial state"
 $P -c "DROP FUNCTION public.start_workout(jsonb)" >/dev/null

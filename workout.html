@@ -1054,7 +1054,9 @@
     .discard-link:hover { color: var(--red); }
 
     /* Confirm discard modal */
-    #discardModal { align-items: center; justify-content: center; padding: 20px; }
+    #discardModal, #sessionModal { align-items: center; justify-content: center; padding: 20px; }
+    #sessionModal .btn-cancel { min-height: 46px; }
+    #sessionModal .discard-link { width: 100%; min-height: 44px; margin-top: 8px; background: none; border: 0; font-family: inherit; }
 
     /* .toast now lives in app-shell.css */
 
@@ -1238,6 +1240,7 @@
       </div>
 
       <!-- 3 · One-Off Workout (build/log without saving a template) -->
+      <div id="incompleteList"></div>
       <div class="section-label">One-Off Workout</div>
       <div class="card">
         <div class="start-icon"><i data-lucide="dumbbell"></i></div>
@@ -1526,6 +1529,20 @@
   </div>
 </div>
 
+<!-- Unfinished workout: after 3 idle hours, or when another workout is started. -->
+<div class="overlay" id="sessionModal">
+  <div class="modal-box">
+    <div class="modal-title">Unfinished Workout</div>
+    <div class="modal-sub"><strong id="sessionName"></strong><br><span id="sessionSets"></span>
+      <br><br>Save keeps it as incomplete, and you can resume it later. It won’t count as a finished workout.</div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="saveSessionIncomplete()">Save</button>
+      <button type="button" class="btn-confirm-finish" onclick="resumeSession()">Resume</button>
+    </div>
+    <button type="button" class="discard-link" onclick="openSessionDiscard()">Discard this workout</button>
+  </div>
+</div>
+
 <!-- Discard Confirm Modal -->
 <div class="overlay" id="discardModal">
   <div class="modal-box">
@@ -1602,6 +1619,7 @@
 <script src="entitlement-core.js"></script>
 <script src="personalization-core.js"></script>
 <script src="workout-history.js"></script>
+<script src="workout-session.js"></script>
 <script src="progression.js"></script>
 <script src="bodyweight-progression.js"></script>
 <script src="workout-duration.js"></script>
@@ -1718,6 +1736,7 @@
         var sessKey   = params.get('session');
         var mode      = params.get('mode');
         var templateId = params.get('template');
+        var resumeId   = params.get('resume');
         var histOpts = { limit: 10, targetId: 'historyList', emptyText: 'No workouts yet — start your first session above.' };
         if (progSlug && sessKey) {
           // Phase 4.3.9G: the usual length, read by startProgramSession.
@@ -1730,8 +1749,10 @@
           // the user backs out.
           await Promise.all([startTemplateSession(templateId), loadTemplates(), loadHistory(histOpts)]);
         } else {
+          if (resumeId) await resumeParked(resumeId);
           await Promise.all([checkActiveWorkout(), loadRecommended(profile), loadTemplates(), loadHistory(histOpts)]);
         }
+        await loadIncomplete('incompleteList');
 
         // Phase 4.3.9-L. Select the pane the address asks for, AFTER the panes
         // exist. No parameter, or an unsupported one, resolves to Today, so
@@ -1744,6 +1765,10 @@
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
         lucide.createIcons();
+        sessionPageReady = true;
+        showSessionSheet();
+        window.addEventListener('online', flushUnsentSets);
+        if (typeof WorkoutSession !== 'undefined') WorkoutSession.onReturn(document, recheckSession);
       } catch (err) {
         console.error('Init error:', err);
         window.location.href = 'auth.html';
@@ -2183,11 +2208,17 @@
 
   // ── Check/resume active workout ───────────────────────────────────
   async function checkActiveWorkout() {
-    // Most recent unfinished workout, regardless of age — an unfinished session
-    // must never become an invisible orphan. Resume/discard is the only way out.
-    var { data, error } = await supabaseClient
+    // The database first parks workouts idle for 12 hours (kept as incomplete, listed on this page), so an
+    // unfinished session never becomes an invisible orphan. Without that RPC (sessionState null), the most
+    // recent unfinished workout is resumed regardless of age, as before.
+    sessionState = typeof WorkoutSession !== 'undefined' ? await WorkoutSession.settle(supabaseClient) : null;
+    sessionCheckedAt = Date.now();
+    if (sessionState && sessionState.parked.length) showToast(WorkoutSession.parkedToast(sessionState.parked));
+    var open = supabaseClient
       .from('workouts').select('*')
-      .eq('user_id', currentUser.id).eq('completed', false)
+      .eq('user_id', currentUser.id).eq('completed', false);
+    if (sessionState) open = open.is('parked_at', null);
+    var { data, error } = await open
       .order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (error) return false;
     if (data) {
@@ -2197,8 +2228,148 @@
         await restoreProgramSetup(data);
       }
       restoreTodaySetup(currentWorkout);
+      var act = sessionState && sessionState.active && sessionState.active.id === data.id ? sessionState.active : null;
+      var from = act && WorkoutSession.timerStart(act, Date.now());
+      if (from != null) { try { localStorage.setItem('wkt_start_' + data.id, String(from)); } catch (e) { /* no storage */ } }
       showActiveView();
+      if (act && act.offer) askAboutSession(null);
     }
+  }
+
+  // ── Unfinished-workout choice (workout-session.js) ─────────────────
+  // Save parks the workout as incomplete: sets kept, resumable, never counted as finished. Nothing here
+  // finishes a workout, writes a record or moves a Program; only Finish does.
+  var sessionState = null;       // the last settle answer; null = unavailable, so nothing below runs
+  var sessionCheckedAt = 0;
+  var sessionPageReady = false;
+  var sessionAsk = null;         // { next }: where to go once the open workout is out of the way
+  var sessionDiscard = false;
+  var SESSION_FAIL = 'We couldn’t reach your account, so nothing changed. Check your connection and try again.';
+
+  function askAboutSession(next) { sessionAsk = { next: next || null }; showSessionSheet(); }
+  function showSessionSheet() {
+    var a = sessionState && sessionState.active;
+    if (!sessionPageReady || !sessionAsk || !a) return;
+    document.getElementById('sessionName').textContent = a.name || 'Workout';
+    document.getElementById('sessionSets').textContent = WorkoutSession.setsText(a.sets_done, a.sets_total);
+    MMSheet.open(document.getElementById('sessionModal'));
+  }
+  // A Start met an open workout. The same session is simply resumed; otherwise the person chooses, and the
+  // new workout starts after Save or Discard. Returns false when the choice is unavailable (older database).
+  function offerBeforeStart(want, next) {
+    if (!sessionState || !sessionState.active || !currentWorkout || sessionState.active.id !== currentWorkout.id) return false;
+    if (WorkoutSession.sameSession(sessionState.active, want)) return sessionState.active.offer;
+    askAboutSession(next);
+    return true;
+  }
+  function leaveSession() {
+    var next = sessionAsk && sessionAsk.next;
+    if (timerInterval) clearInterval(timerInterval);
+    stopRest();
+    currentWorkout = null;                       // no longer open here, so leaving loses nothing
+    if (typeof MMDirty !== 'undefined') MMDirty.refresh();
+    window.location.href = next || 'workout.html';
+  }
+  async function endSession(action) {
+    if (!beginAction('session')) return;
+    try {
+      var a = sessionState && sessionState.active;
+      if (!a) return;
+      // Sets still waiting on this device go first, so "saved" is true for every one of them.
+      if (action === 'save' && Object.keys(unsentSets).length) {
+        if (!(await flushUnsentSets())) { showToast(SESSION_FAIL); return; }
+        // Those sets moved the activity time themselves; that is not another device.
+        var fresh = await WorkoutSession.settle(supabaseClient);
+        if (!fresh || !fresh.active || fresh.active.id !== a.id) { showToast(SESSION_FAIL); return; }
+        sessionState = fresh; a = fresh.active;
+      }
+      var s = await WorkoutSession.act(supabaseClient, action, a.id, a.seen);
+      if (s === 'failed') { showToast(SESSION_FAIL); return; }
+      if (s === 'changed') {
+        showToast('This workout was just updated on another device, so we kept it open.');
+        MMSheet.close(document.getElementById('sessionModal'));
+        sessionAsk = null;
+        await checkActiveWorkout();
+        return;
+      }
+      if (action === 'discard') unsentSets = {};
+      leaveSession();     // saved, discarded, finished elsewhere or already gone: this page is out of date
+    } finally { endAction('session'); }
+  }
+  function saveSessionIncomplete() { return endSession('save'); }
+  async function resumeSession() {
+    var a = sessionState && sessionState.active;
+    MMSheet.close(document.getElementById('sessionModal'));
+    sessionAsk = null;
+    if (!a || !a.offer) return;
+    // Restarts the idle clock. Offline it can wait: the next set does the same.
+    var s = await WorkoutSession.act(supabaseClient, 'resume', a.id);
+    if (s === 'finished' || s === 'not_found') { showToast('This workout was already closed on another device.'); leaveSession(); }
+  }
+  function openSessionDiscard() {
+    sessionDiscard = true;
+    MMSheet.close(document.getElementById('sessionModal'));
+    MMSheet.open(document.getElementById('discardModal'));
+  }
+  // ?resume=<id> from the incomplete list.
+  async function resumeParked(id) {
+    if (typeof WorkoutSession === 'undefined') return;
+    var s = await WorkoutSession.act(supabaseClient, 'resume', id);
+    if (s === 'active_exists') sessionAsk = { next: 'workout.html?resume=' + encodeURIComponent(id) };
+    else if (s === 'finished' || s === 'not_found') showToast('That workout is no longer waiting to be resumed.');
+    else if (s !== 'resumed') showToast(SESSION_FAIL);
+    // Without the parameter, so a later reload of this page never resumes it again by itself.
+    if (s === 'resumed') window.location.replace('workout.html');
+  }
+  // Coming back to a page left open: another device may have finished or parked this workout.
+  async function recheckSession() {
+    if (!currentWorkout || !sessionState) return;
+    if (Date.now() - sessionCheckedAt < 5 * 60 * 1000) return;
+    sessionCheckedAt = Date.now();
+    if (!(await flushUnsentSets())) return;      // offline: keep going on this device
+    var st = await WorkoutSession.settle(supabaseClient);
+    if (!st || !currentWorkout) return;
+    sessionState = st;
+    if (st.active && st.active.id === currentWorkout.id) { if (st.active.offer) askAboutSession(null); return; }
+    showToast(WorkoutSession.parkedToast(st.parked) || 'This workout was updated on another device.');
+    sessionAsk = null;
+    leaveSession();
+  }
+
+  // ── Sets the server has not confirmed ──────────────────────────────
+  // A set entered with no connection used to be dropped silently. It now waits in memory and is sent again
+  // on reconnect, on return, and before Save or Finish. It does not survive closing the page: that needs the
+  // offline workout store (roadmap §10.19).
+  var unsentSets = {};
+  var flushing = null;
+  async function writeSet(setId, update) {
+    var body = Object.assign({}, unsentSets[setId], update);
+    var res;
+    try { res = await supabaseClient.from('workout_sets').update(body).eq('id', setId); }
+    catch (e) { res = { error: { message: String(e && e.message || e), code: '' } }; }
+    var error = res && res.error;
+    if (error && (typeof WorkoutSession === 'undefined' || WorkoutSession.isNetworkError(error))) {
+      if (!Object.keys(unsentSets).length) showToast('You’re offline. Keep this page open and your sets will save when you reconnect.');
+      unsentSets[setId] = Object.assign({}, unsentSets[setId], update);
+      return false;
+    }
+    // Drop only what was sent; a newer edit made meanwhile stays queued.
+    var left = unsentSets[setId];
+    if (left) {
+      Object.keys(body).forEach(function (k) { if (left[k] === body[k]) delete left[k]; });
+      if (!Object.keys(left).length) delete unsentSets[setId];
+    }
+    return true;
+  }
+  function flushUnsentSets() {
+    if (!flushing) {
+      flushing = (async function () {
+        var ids = Object.keys(unsentSets);
+        for (var i = 0; i < ids.length; i++) if (!(await writeSet(ids[i], {}))) return false;
+        return true;
+      })().finally(function () { flushing = null; });
+    }
+    return flushing;
   }
 
   async function loadExercisesForWorkout(workoutId) {
@@ -4288,6 +4459,7 @@
     var ex = exercises[exIdx];
     var { error } = await supabaseClient.from('workout_sets').delete().eq('id', setId);
     if (error) { showToast('Error removing set.'); return; }
+    delete unsentSets[setId];
     ex.sets.splice(setIdx, 1);
     // Renumber remaining sets
     ex.sets.forEach(function(s, i) { s.set_number = i + 1; });
@@ -4315,11 +4487,11 @@
     if (field === 'reps' && !(parsed > 0) && s.completed) {
       s.completed = false;
       update.completed = false;
-      await supabaseClient.from('workout_sets').update(update).eq('id', setId);
+      await writeSet(setId, update);
       renderExercises();
       return;
     }
-    await supabaseClient.from('workout_sets').update(update).eq('id', setId);
+    await writeSet(setId, update);
   }
 
   async function toggleSet(setId, exIdx, setIdx) {
@@ -4333,7 +4505,7 @@
       return;
     }
     s.completed = !s.completed;
-    await supabaseClient.from('workout_sets').update({ completed: s.completed }).eq('id', setId);
+    await writeSet(setId, { completed: s.completed });
     if (s.completed) { startRest(); checkLivePr(ex, s); }
     else stopRest();
     renderExercises();
@@ -4499,6 +4671,8 @@
 
   async function finishWorkout() {
     if (!beginAction('finish')) return;   // block rapid double-taps on Finish
+    // Every logged set reaches the server before the workout is judged finished.
+    if (!(await flushUnsentSets())) { showToast('Some sets haven’t saved yet. Check your connection and try again.'); endAction('finish'); return; }
     var key     = 'wkt_start_' + currentWorkout.id;
     var elapsed = Math.floor((Date.now() - parseInt(localStorage.getItem(key) || Date.now())) / 60000);
     // Optimistic state transition: only an ACTIVE (completed=false) workout can
@@ -4658,9 +4832,13 @@
     closeFinishModal();
     MMSheet.open(document.getElementById('discardModal'));
   }
-  function closeDiscardModal() { MMSheet.close(document.getElementById('discardModal')); }
+  function closeDiscardModal() {
+    MMSheet.close(document.getElementById('discardModal'));
+    if (sessionDiscard) { sessionDiscard = false; showSessionSheet(); }
+  }
 
   async function discardWorkout() {
+    if (sessionDiscard) return endSession('discard');
     var { error } = await supabaseClient.from('workouts').delete().eq('id', currentWorkout.id);
     if (error) { showToast('Error discarding — try again.'); return; }
     if (timerInterval) clearInterval(timerInterval);
@@ -4792,7 +4970,9 @@
       return;
     }
     if (currentWorkout) {
-      showToast('You have an unfinished workout — finish or discard it before starting another.');
+      if (!offerBeforeStart({ program: programSlug, session: sessionKey }, window.location.href)) {
+        showToast('You have an unfinished workout — finish or discard it before starting another.');
+      }
       return;
     }
 
@@ -4958,6 +5138,8 @@
   var START_STORE_FAIL = 'We couldn’t save this Start on your device, so nothing was sent. Allow site storage or free up space, then try again.';
   var START_DONE_ASK = 'You already finished this session today. Start it again as a new workout?';
   var START_DONE = 'You already finished this session today.';
+  var START_PARKED_ASK = 'You saved this session as incomplete today. Start it again as a new workout? The saved one is kept.';
+  var START_PARKED = 'Your saved session is under Incomplete Workouts.';
   async function atomicProgramStart(c) {
     if (typeof WorkoutStart === 'undefined' || typeof RampExposure === 'undefined' || !currentUser
         || !Array.isArray(c.exList) || !c.exList.length) { showToast(START_FAIL); return 'done'; }
@@ -5012,13 +5194,13 @@
       try { res = await supabaseClient.rpc('start_workout', { p: payload }); }
       catch (e) { res = { data: null, error: { message: String(e && e.message || e), code: '' } }; }
       out = WorkoutStart.classify(res);
-      if (out.kind === 'existing' && out.completed) {
+      if (out.kind === 'existing' && (out.completed || out.parked)) {
         // This key's workout was finished since (on this or another device, perhaps after a lost
         // answer). Never reopened, and never replaced automatically: a new workout for the same
         // session needs the person's explicit choice. Declined, the record is kept, so every later
         // retry still answers for that same finished workout.
-        if (restarted || !(typeof confirm === 'function' && confirm(START_DONE_ASK))) {
-          showToast(START_DONE); return 'done';
+        if (restarted || !(typeof confirm === 'function' && confirm(out.parked ? START_PARKED_ASK : START_DONE_ASK))) {
+          showToast(out.parked ? START_PARKED : START_DONE); return 'done';
         }
         restarted = true;
         var fresh = build(WorkoutStart.freshKey(newStartKey));
@@ -5059,7 +5241,11 @@
       // Another device's unfinished workout, or a key that already made a different workout:
       // nothing was written; resume what the database holds.
       await checkActiveWorkout();
-      if (out.kind === 'active_exists') showToast('You have an unfinished workout — finish or discard it before starting another.');
+      if (out.kind === 'active_exists') {
+        if (!offerBeforeStart({ program: c.programSlug, session: c.sessionKey }, window.location.href)) {
+          showToast('You have an unfinished workout — finish or discard it before starting another.');
+        }
+      }
       else if (currentWorkout) showToast('We found the workout you already started.');
       else showToast('Error starting workout.');
       return 'done';
@@ -5990,7 +6176,9 @@
     await checkActiveWorkout();
     if (currentWorkout) {
       showActiveView();
-      showToast('You have an unfinished workout — finish or discard it before starting another.');
+      if (!offerBeforeStart({ template: templateId }, 'workout.html?template=' + encodeURIComponent(templateId))) {
+        showToast('You have an unfinished workout — finish or discard it before starting another.');
+      }
       return;
     }
 

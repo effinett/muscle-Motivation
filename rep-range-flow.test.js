@@ -78,6 +78,9 @@ class FakeDB {
     this.prescriptionColumn = !!(opts && opts.prescriptionColumn);
     // The proposed public.start_workout RPC (p6_3, pending): absent unless asked for, like the live server.
     this.startRpc = !!(opts && opts.startRpc);
+    // The proposed public.workout_session RPC (workout_session_inactivity, pending): absent unless asked for.
+    this.sessionRpc = !!(opts && opts.sessionRpc);
+    this.offline = false;                          // every request fails without an answer
     this.rpcLosses = 0;                            // committed, then the response is lost this many times
     this.seq = 0;
     this.clock = Date.UTC(2026, 9, 1, 12);          // save time, advanced per write
@@ -90,7 +93,7 @@ class FakeDB {
   cols(table) {
     const c = BASE_COLS[table];
     if (!c) return null;                           // other tables: not validated
-    if (table === 'workouts') return this.prescriptionColumn ? c.concat(['prescription']) : c;
+    if (table === 'workouts') return c.concat(this.prescriptionColumn ? ['prescription'] : [], this.sessionRpc ? ['parked_at', 'last_activity_at', 'active_seconds'] : []);
     if (table !== 'workout_exercises' || this.migrated === false) return c;
     return this.migrated === 'range-only' ? c.concat(['reps_low', 'reps_high']) : c.concat(['reps_low', 'reps_high', 'target_sets']);
   }
@@ -210,6 +213,33 @@ class FakeDB {
     }
     return { data: { status: 'created', workout_id: w.id, exercises: out, sets: out.reduce((n, x) => n + x.set_ids.length, 0) }, error: null };
   }
+  // workout_session emulation: the outcomes only. The SQL itself is proven by benchmarks/test-workout-session.sh.
+  // Tests set `idleHours` on a workout row (null = legacy, untracked).
+  sessionCall(a) {
+    const mine = this.tables.workouts.filter((w) => w.user_id === USER && !w.completed);
+    const answer = (status, extra) => ({ data: Object.assign({ status }, extra), error: null });
+    const count = (w) => this.tables.workout_sets.filter((s) => this.tables.workout_exercises.some((e) => e.id === s.workout_exercise_id && e.workout_id === w.id));
+    if (a.p_action === 'settle') {
+      const parked = mine.filter((w) => !w.parked_at && w.idleHours >= 12);
+      parked.forEach((w) => { w.parked_at = this.now(); });
+      const w = mine.filter((x) => !x.parked_at).sort((x, y) => (x.created_at < y.created_at ? 1 : -1))[0];
+      return answer('ok', { parked: parked.map((x) => ({ id: x.id, name: x.name, sets_done: 0 })),
+        active: w ? { id: w.id, name: w.name, seen: w.seen || null, tracked: w.idleHours !== null, offer: w.idleHours === null || w.idleHours >= 3,
+          idle_seconds: (w.idleHours || 0) * 3600, active_seconds: w.idleHours === null ? null : 1800, program_slug: w.program_slug || null,
+          session_key: w.session_key || null, template_id: w.template_id || null,
+          sets_done: count(w).filter((s) => s.completed).length, sets_total: count(w).length } : null });
+    }
+    const w = this.tables.workouts.find((x) => x.id === a.p_workout);
+    if (!w) return answer('not_found');
+    if (w.completed) return answer('finished');
+    if (a.p_action === 'resume') {
+      if (w.parked_at && mine.some((x) => !x.parked_at)) return answer('active_exists');
+      w.parked_at = null; w.idleHours = 0; return answer('resumed');
+    }
+    if ((w.seen || null) !== (a.p_seen || null)) return answer('changed');
+    if (a.p_action === 'discard') { this.tables.workouts = this.tables.workouts.filter((x) => x !== w); return answer('discarded'); }
+    w.parked_at = this.now(); return answer('saved');
+  }
   project(table, row, sel) {
     const items = splitTop(sel || '*');
     const out = {};
@@ -282,6 +312,7 @@ function makeClient(db) {
       return { rows: out };
     }
     function run() {
+      if (db.offline) return { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
       db.calls.push({ table, op: st.op, sel: st.sel,
                       keys: st.payload ? Object.keys(Array.isArray(st.payload) ? st.payload[0] : st.payload) : [] });
       const fault = db.faults.find((f) => f.table === table && f.op === st.op && f.times > 0);
@@ -352,6 +383,8 @@ function makeClient(db) {
     from: builder,
     rpc: async (name, args) => {
       db.calls.push({ table: 'rpc:' + name, op: 'rpc', keys: Object.keys(args || {}), p: args && args.p });
+      if (db.offline) return { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
+      if (name === 'workout_session' && db.sessionRpc) return db.sessionCall(args);
       if (name === 'start_workout' && db.startRpc) return db.startWorkout(args && args.p);
       return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name + '(p) in the schema cache' } };
     },
@@ -1721,4 +1754,177 @@ test('p6_3: flag on, the prescribed Start fails closed; flags off, it is unchang
   const norm = (t) => (t.match(/localStorage\.setItem\([^;]+;|currentWorkout\.[a-z_]+ = [^;]+;/g) || [])
     .map((x) => x.replace(/\bc\./g, '').replace(/workout\.id/g, 'ID'));
   assert.deepStrictEqual(norm(adopt), norm(direct));
+});
+
+/* ── Workout auto-close: the real workout page over the emulated workout_session ─────────── */
+
+function sessionPage(db) {
+  const W = makePage('workout.html', db);
+  vm.runInContext('currentUser = { id: "' + USER + '" }; sessionPageReady = true;', W);
+  W.exerciseLibrary = [BENCH, ROW];
+  W.showActiveView = () => {}; W.showStartView = () => {}; W.renderExercises = () => {};
+  W.loadProgressionSteps = async () => [];
+  W.whLocalDate = () => '2026-12-29';
+  W.authorizeProgramSession = async () => ({ allowed: true, session: { session_name: 'Session', exercises: [
+    { name: BENCH.name, exercise_id: BENCH.id, reps_low: 8, reps_high: 12, sets: 3 }] } });
+  W.programGuidanceEligible = () => false;
+  W.checkLivePr = () => {};
+  W.__sheets = [];
+  W.MMSheet = { open: (el) => W.__sheets.push('open ' + el.id), close: (el) => W.__sheets.push('close ' + el.id), isOpen: () => false };
+  return W;
+}
+const asked = (W) => W.__sheets.filter((s) => s === 'open sessionModal').length;
+const openOne = async (db, idleHours) => {
+  const W = sessionPage(db);
+  await W.startProgramSession('muscle_gain', 'push_a', 'progression');
+  const w = db.tables.workouts[0];
+  w.idleHours = idleHours; w.seen = 't1';
+  Object.assign(db.tables.workout_sets[0], { reps: 9, completed: true });
+  return w;
+};
+const creditWrites = (db) => db.calls.filter((c) => ['personal_records', 'user_programs'].includes(c.table) && c.op !== 'select').length +
+  db.calls.filter((c) => c.table === 'workouts' && c.op === 'update' && c.keys.includes('completed')).length;
+
+test('auto-close: under 3 hours the workout simply reopens', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 2.9);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  assert.equal(W.currentWorkout.id, w.id); assert.equal(asked(W), 0);
+});
+
+test('auto-close: at 3 hours it asks, and the timer shows training time without the gap', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 5);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  assert.equal(W.currentWorkout.id, w.id); assert.equal(asked(W), 1);
+  const mins = (Date.now() - Number(W.localStorage.getItem('wkt_start_' + w.id))) / 60000;
+  assert.ok(Math.abs(mins - 30) < 1, 'not 330 minutes: ' + mins);
+  assert.equal(w.parked_at || null, null); assert.equal(creditWrites(db), 0);
+  await W.resumeSession();
+  assert.equal(w.idleHours, 0, 'the idle clock restarts'); assert.equal(W.currentWorkout.id, w.id);
+});
+
+test('auto-close: Save keeps every set as incomplete, with no record, Program move or finish', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 5);
+  db.tables.workout_sets.forEach((s) => Object.assign(s, { reps: 12, completed: true }));   // 3 of 3 done
+  const sets = JSON.stringify(db.tables.workout_sets);
+  const W = sessionPage(db); await W.checkActiveWorkout(); await W.saveSessionIncomplete();
+  assert.ok(w.parked_at); assert.equal(w.completed, false);
+  assert.equal(JSON.stringify(db.tables.workout_sets), sets);
+  assert.equal(creditWrites(db), 0); assert.equal(W.location.href, 'workout.html');
+  assert.equal(W.currentWorkout, null);
+});
+
+test('auto-close: after 12 hours it is parked, the page is free, and a new workout starts beside it', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 12);
+  const W = sessionPage(db); await W.startProgramSession('muscle_gain', 'pull_a', 'progression');
+  assert.ok(w.parked_at); assert.equal(w.completed, false); assert.equal(asked(W), 0);
+  assert.equal(db.tables.workouts.length, 2); assert.notEqual(W.currentWorkout.id, w.id);
+  assert.equal(db.tables.workout_sets.filter((s) => s.completed).length, 1, 'the earlier set is still there');
+  assert.ok(W.__toasts.some((t) => /saved as incomplete/.test(t))); assert.equal(creditWrites(db), 0);
+});
+
+test('auto-close: a parked workout is no history for progression or the beginner ramp', async () => {
+  const db = new FakeDB({ sessionRpc: true, prescriptionColumn: true }); const w = await openOne(db, 13);
+  db.tables.workout_sets.forEach((s) => Object.assign(s, { reps: 12, weight_lbs: 50, completed: true }));
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  const ex = { id: 'probe', name: BENCH.name, exercise_id: BENCH.id, customId: null, sets: [], reps_low: 8, reps_high: 12, target_sets: 3 };
+  await Promise.all([W.loadLastPerf(ex), W.loadExerciseHistory(ex)]);
+  assert.equal((ex.history || []).length, 0); assert.equal(ex.last_weight == null, true);
+  assert.equal(RampExposure.evaluate(Object.assign({}, w, { exercises: [] }), { programSlug: 'muscle_gain', sessionKeys: ['push_a'] }).reason, 'not_completed');
+  w.completed = true; await W.loadExerciseHistory(ex);
+  assert.equal(ex.history.length, 1, 'the same sets count once the person resumes and finishes');
+});
+
+test('auto-close: starting a different workout asks first; Save then goes on to it', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0.5);
+  const W = sessionPage(db); W.location.href = 'https://musclemotivation.fit/workout.html?program=muscle_gain&session=pull_a';
+  await W.startProgramSession('muscle_gain', 'pull_a', 'progression');
+  assert.equal(asked(W), 1); assert.equal(db.tables.workouts.length, 1, 'nothing started yet');
+  W.location.href = 'https://musclemotivation.fit/workout.html?program=muscle_gain&session=pull_a';
+  await W.saveSessionIncomplete();
+  assert.ok(w.parked_at); assert.match(W.location.href, /session=pull_a/);
+  const T = sessionPage(db); await T.startProgramSession('muscle_gain', 'pull_a', 'progression');
+  assert.equal(db.tables.workouts.length, 2);
+});
+
+test('auto-close: reloading the page of the open session never asks about it', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0.5);
+  const W = sessionPage(db); await W.startProgramSession('muscle_gain', 'push_a', 'progression');
+  assert.equal(asked(W), 0); assert.equal(W.currentWorkout.id, w.id); assert.equal(db.tables.workouts.length, 1);
+});
+
+test('auto-close: a legacy workout is asked about however old, never parked by itself', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, null);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  assert.equal(asked(W), 1); assert.equal(w.parked_at || null, null);
+});
+
+test('auto-close: Discard needs its own confirmation, and Cancel returns to the choice', async () => {
+  const db = new FakeDB({ sessionRpc: true }); await openOne(db, 5);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  W.openSessionDiscard(); assert.equal(db.tables.workouts.length, 1);
+  W.closeDiscardModal(); assert.equal(asked(W), 2); assert.equal(db.tables.workouts.length, 1);
+  W.openSessionDiscard(); await W.discardWorkout(); assert.equal(db.tables.workouts.length, 0);
+});
+
+test('auto-close: a choice made on stale information changes nothing', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 5);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  w.seen = 't2'; w.idleHours = 0;                          // another device logged a set meanwhile
+  await W.saveSessionIncomplete();
+  assert.equal(w.parked_at || null, null); assert.equal(W.currentWorkout.id, w.id);
+  assert.ok(W.__toasts.some((t) => /another device/.test(t)));
+});
+
+test('auto-close: offline, sets wait on the page; Save and Finish refuse until they are sent', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  const s = W.exercises[0].sets[1];
+  db.offline = true;
+  await W.updateSet(s.id, 0, 1, 'reps', '10'); await W.toggleSet(s.id, 0, 1); await W.updateSet(s.id, 0, 1, 'reps', '11');
+  const row = db.tables.workout_sets.find((x) => x.id === s.id);
+  assert.equal(row.completed, false, 'nothing reached the server');
+  await W.finishWorkout(); assert.equal(w.completed, false);
+  W.askAboutSession(null); await W.saveSessionIncomplete(); assert.equal(w.parked_at || null, null);
+  db.offline = false;
+  assert.equal(await W.flushUnsentSets(), true);
+  assert.deepEqual([row.reps, row.completed], [11, true], 'the latest values, once');
+  const n = db.calls.length; await W.flushUnsentSets(); assert.equal(db.calls.length, n, 'nothing left to send');
+});
+
+test('auto-close: a refused write is not queued forever, so Finish is never blocked by it', async () => {
+  const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0);
+  const W = sessionPage(db); await W.checkActiveWorkout();
+  db.fail('workout_sets', 'update', { code: '42501', message: 'refused' });
+  await W.updateSet(W.exercises[0].sets[1].id, 0, 1, 'reps', '10');
+  assert.equal(await W.flushUnsentSets(), true);
+});
+
+test('auto-close: returning to a page left open catches a workout parked or finished elsewhere', async () => {
+  for (const how of ['park', 'finish', 'idle']) {
+    const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0);
+    const W = sessionPage(db); await W.checkActiveWorkout();
+    vm.runInContext('sessionCheckedAt = 0;', W); W.location.href = 'here';
+    if (how === 'park') w.idleHours = 14; if (how === 'finish') w.completed = true; if (how === 'idle') w.idleHours = 4;
+    await W.recheckSession();
+    if (how === 'idle') { assert.equal(asked(W), 1); assert.equal(W.location.href, 'here'); }
+    else assert.equal(W.location.href, 'workout.html', how);
+  }
+});
+
+test('auto-close: offline or before the migration, everything works as it did', async () => {
+  const db = new FakeDB({}); const w = await openOne(db, 40);
+  const W = sessionPage(db); await W.startProgramSession('muscle_gain', 'pull_a', 'progression');
+  assert.equal(W.currentWorkout.id, w.id, 'the old workout is resumed'); assert.equal(asked(W), 0);
+  assert.ok(W.__toasts.some((t) => /finish or discard it before starting another/.test(t)));
+  assert.equal(db.tables.workouts.length, 1);
+});
+
+test('auto-close: Resume from the list reopens one, and never hides another open workout', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 13);
+  const W = sessionPage(db); await W.checkActiveWorkout(); assert.ok(w.parked_at);
+  await W.startProgramSession('muscle_gain', 'pull_a', 'progression'); db.tables.workouts[1].idleHours = 0;
+  const L = sessionPage(db); await L.resumeParked(w.id); await L.checkActiveWorkout(); L.showSessionSheet();   // page start-up order
+  assert.ok(w.parked_at, 'still parked'); assert.equal(asked(L), 1, 'the open one is asked about first');
+  db.tables.workouts[1].completed = true;
+  const M = sessionPage(db); await M.resumeParked(w.id); assert.equal(w.parked_at, null);
 });

@@ -995,6 +995,23 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
   Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
 
+### Unfinished-workout lifecycle — `workout-session.js` (inert until its migration is applied; roadmap §10.20, 2026-12-29)
+
+- **Owner:** the database, `public.workout_session(action, workout, seen)` (`supabase/pending/workout_session_inactivity.sql`,
+  pending). It holds both thresholds on the server clock: 3 idle hours → offer Resume / Save / Discard; 12 → *park*.
+  Idle is measured from `workouts.last_activity_at`, moved by set and exercise changes only.
+- **Parked = incomplete:** `parked_at` set and `completed` still **false** (CHECK). History, weekly count, streak,
+  records, progression, plateau and the beginner ramp all read `completed = true`, so none can credit it. No share of
+  sets done changes that. `ramp-exposure.js` is untouched. Only Finish completes a workout.
+- **Duration:** `active_seconds` skips gaps of 3 hours or more. A trigger writes `duration_minutes` from it at Finish.
+- **Client:** Home, Train and every Start call `settle` first. `null` (RPC absent, offline, error) keeps the earlier
+  behavior. Save and Discard carry the activity time that was shown; if it moved, nothing is written (`changed`).
+  Nothing is deleted automatically. A legacy workout (no activity time) is always asked about, never parked by itself.
+- **Unsent sets:** `writeSet` in `workout.html` keeps a set that got no answer in page memory, resends it on reconnect
+  and on return, and blocks Save and Finish until it is sent. It does not survive closing the page (§10.19 owns that).
+- Any new reader of open workouts must exclude `parked_at`. Tests: `workout-session.test.js`, `rep-range-flow.test.js`
+  (`auto-close:`), `benchmarks/test-workout-session.sh` (real PostgreSQL).
+
 ### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
 
 - **What it owns:** saving and restoring the live workout's rest period, so leaving the workout, reloading
