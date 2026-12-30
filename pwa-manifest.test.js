@@ -77,8 +77,8 @@ test('manifest: valid JSON with required installability fields', () => {
   assert.strictEqual(manifest.scope, '/', 'scope covers the whole origin');
   assert.strictEqual(manifest.display, 'standalone');
   assert.ok(!('orientation' in manifest), 'no orientation lock (usable rotated / tablet / desktop)');
-  assert.strictEqual(manifest.theme_color, '#121011', 'canonical dark brand color');
-  assert.strictEqual(manifest.background_color, '#121011', 'canonical dark brand color');
+  assert.strictEqual(manifest.theme_color, '#0A0A0A', 'canonical dark brand color');
+  assert.strictEqual(manifest.background_color, '#0A0A0A', 'canonical dark brand color');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
 });
 
@@ -157,7 +157,7 @@ test('every app HTML page (except calculator.html) links the manifest + platform
   for (const page of htmlPages) {
     const html = read(page);
     assert.match(html, /<link[^>]+rel="manifest"[^>]+href="\/manifest\.webmanifest"/, `${page} links manifest`);
-    assert.match(html, /<meta[^>]+name="theme-color"[^>]+content="#121011"/, `${page} theme-color`);
+    assert.match(html, /<meta[^>]+name="theme-color"[^>]+content="#0A0A0A"/, `${page} theme-color`);
     assert.match(html, /name="apple-mobile-web-app-capable"[^>]+content="yes"/, `${page} apple capable`);
     assert.match(html, /name="apple-mobile-web-app-title"[^>]+content="Muscle Motivation"/, `${page} apple title`);
     assert.match(html, /rel="apple-touch-icon"[^>]+href="\/icons\/apple-touch-icon\.png"/, `${page} apple-touch-icon`);

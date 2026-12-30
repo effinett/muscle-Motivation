@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="mm-palette.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Workout Plans &amp; Macro Tracker App | Muscle Motivation</title>
@@ -38,14 +39,14 @@
   }
 
   :root {
-    --red:     #B1121B;
+    --red:     var(--mm-accent, #B1121B);
     --red-dim: #D11D27;
-    --black:   #080808;
-    --surface: #0d0d0d;
-    --card:    #131313;
-    --border:  #252525;
-    --white:   #ffffff;
-    --grey:    #aaaaaa;
+    --black:   var(--mm-bg, #0A0A0A);
+    --surface: var(--mm-surface-raised, #161616);
+    --card:    var(--mm-surface-raised, #161616);
+    --border:  var(--mm-line, #262626);
+    --white:   var(--mm-text, #F2F2F2);
+    --grey:    var(--mm-text-secondary, #B6B6B8);
     --font-display: 'Bebas Neue', Impact, sans-serif;
     --font-body:    'Barlow', Arial, sans-serif;
     --radius: 10px;
@@ -616,7 +617,7 @@
   }
 </style>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#121011">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="application-name" content="Muscle Motivation">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
