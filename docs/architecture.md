@@ -743,12 +743,13 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   `opts.catalog(id)` gives it catalog rows, so work a plan adds is timed like the workout's own.
 - **One timing model.** `withCatalog(row, catalogRow)` attaches what the timer needs (timed, one-sided, alternating) and
   `bothSides(row)` decides whether a set is done on both sides: the prescription's words first, then the catalog's flag. The sheet,
-  Train, Start and the tests all use these. The stored Home/Gym workouts are timed from their own rows and are not yet corrected
-  (`docs/pre-workout-sheet/home-gym-readiness.md`).
+  Train, Start and the tests all use these. The timer itself knows that Dead Bug is done on both sides, so the Home/Gym workouts,
+  which are timed from their own rows, count it too (their corrected plans: `docs/pre-workout-sheet/home-gym-readiness.md`).
   Accessories lose sets first (never below 2), then main lifts down to their floor, then one set below it.
   If that is not enough the result is `fits: false`.
 - `plan.versions` writes a length out: which exercises, in order, and how many sets (pending `training_2_gym_length_versions.sql`).
   Read only with `opts.strict`; the never-over rule still applies to it, and an app that does not know it ignores it.
+- `orSets: n` on an added exercise lets it join with fewer sets when it does not fit in full, after every full addition had its turn.
 - `plan.perSide` lists ids done one side at a time (detailed model). `sideWord(notes)` reads the same fact from a
   prescription's words.
 - **Consumers.** `workout.html` reads `program_routines.length_plan` in `loadProgramSession`. `todaysSession`

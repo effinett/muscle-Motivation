@@ -12,7 +12,7 @@ Nothing here is approved or applied. Each merge, database change and rollback ne
 | 4 | Merge **#246** | Its review. Merge `main` into it using the resolution below, then a green `verify` |
 | 5 | Apply `training_2_length_plans_live.sql` | #246 live |
 | Later | `training_2_length_plans_drafts.sql` | When those Programs are released |
-| Later | `p6_1`, then `p6_3` | Home/Gym activation only |
+| Later | `training_2_home_both_sides_plans.sql`, `p6_1`, then `p6_3` | Home/Gym activation only. The home plans before publishing the home workouts |
 
 #246 can go before #243. It is safe on today's database, but two limits stay until step 2: two phones starting in the same
 moment can create two workouts, and changing the length after a cut-off Start opens the first one.

@@ -176,6 +176,7 @@
    *   minSets:   { ref: n, … }       floor for essentials (default 3)
    *   trim: [ {cut: ref} | {sets: ref, to: n}, … ]   in the order to apply
    *   add:  [ {exercise: {...}} | {sets: ref, to: n}, … ] in the order to apply
+   *                                  orSets: n on an exercise allows fewer sets if it does not fit in full
    *   durationModel: 'detailed'      optional; see DETAILED
    *   perSide:   [ref, …]            optional; each set is done on both sides
    *                                  (counted by the detailed model only)

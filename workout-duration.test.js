@@ -1001,3 +1001,20 @@ test('a length plan can say which exercises are done on both sides, by id or nam
   }
   assert.ok(named > 10, named);
 });
+
+test('gym versions against the #181 review: hamstrings stay at 2 and 3 days, both timers agree, and every lost muscle is listed', () => {
+  const R = require('./benchmarks/gym-duration-review.js'), G = require('./benchmarks/gym-length-versions.js');
+  for (const days of [2, 3]) for (const len of W.LENGTHS) {
+    const keys = G.DAYS.muscle_gain[days], at = keys.map(() => len);
+    const now = R.muscles('today', 'muscle_gain', keys, at).Hamstrings, next = R.muscles('proposed', 'muscle_gain', keys, at).Hamstrings;
+    assert.ok(next.effective > 0, `${days} days @${len}`);
+    if (len <= 45) assert.deepStrictEqual([next.direct, next.effective], [now.direct, now.effective], `${days} days @${len}`);
+  }
+  const p = R.overruns('proposed');
+  assert.deepStrictEqual([p.corrected, p.correctedMax <= 0, p.liveMax <= W.OVER_TOLERANCE_SEC], [0, true, true]);
+  // Every week that mixes lengths, 2 to 6 days. Anything beyond this list is a new loss of coverage.
+  const none = [];
+  for (const [slug, byDays] of Object.entries(R.LOST)) for (const [days, m] of Object.entries(byDays)) for (const [g, o] of Object.entries(m.lost)) if (o.noneAtAll) none.push([slug, days, g, o.noneAtAll].join(' '));
+  assert.deepStrictEqual(none, ['muscle_gain 2 Core 3', 'muscle_gain 3 Core 3', 'muscle_gain 6 Calves 256', 'glute_builder 2 Core 2', 'glute_builder 3 Core 2']);
+  assert.strictEqual(fs.readFileSync(R.FILE, 'utf8'), R.report(), 'run: node benchmarks/gym-duration-review.js');
+});

@@ -13,6 +13,8 @@ real choice), and shows exactly what will start. Nothing is created or timed unt
 | [gym-lengths.md](gym-lengths.md) | Muscle Gain, Fat Loss and Glute Builder: every corrected workout and weekly volume (generated) |
 | [release.md](release.md) | Merge and database order, rollback, checks after release, iPhone checklist |
 | [home-gym-readiness.md](home-gym-readiness.md) | What stands between Home/Gym and switching it on |
+| [gym-duration-review.md](gym-duration-review.md) | The gym lengths against the older review in #181: hamstrings, mixed weeks, both timers (generated) |
+| [unfinished-programs.md](unfinished-programs.md) | Home Fat Loss and the 18 advanced day-split workouts: what is missing and what to decide |
 | `9-train-before-after.png` | Train's length buttons: live today, removed, restored |
 | `1-` to `8-*.png` | The sheet at all four lengths, the exercise list, a small iPhone, and Home/Gym |
 
@@ -75,7 +77,7 @@ answer is unclear, nothing is removed. `p6_3` (one-step Start) is still the bett
   the two drafts (Bodyweight Fat Loss, Advanced Home Strength).
 - **One exception:** Mobility & Recovery has no 90-minute version. It is complete at 60, and padding it would only
   add filler.
-- **Home Fat Loss** has no workouts yet, so there is nothing to offer.
+- **Home Fat Loss** has no workouts yet, so there is nothing to offer. See [unfinished-programs.md](unfinished-programs.md).
 - **Places:** no Program has both a home and a gym version live. Each sheet says where its Program is trained.
   Equipment-free Programs stay equipment-free.
 - **Longer sessions:** in the home and bodyweight Programs, much of the extra time at 90 minutes is an optional easy
@@ -95,6 +97,8 @@ Apply them **after** this version of the app is live: the older app does not cou
 
 `training_2_gym_length_versions.sql` keeps main lifts whole in the three older gym Programs (decision 2). The app live today ignores
 it, so apply it **before** this version goes live.
+
+`training_2_home_both_sides_plans.sql` is for Home/Gym only, which stays off. See [home-gym-readiness.md](home-gym-readiness.md).
 
 ## Decisions for the owner
 
