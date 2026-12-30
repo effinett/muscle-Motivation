@@ -133,6 +133,18 @@ Never cache or expose authenticated or per-user data through service-worker cach
 surfaces. HTML navigations, `/api/*`, and Supabase auth/session state stay network-only. Only approved
 immutable public static assets are cache-eligible.
 
+### 2.5.1 Privacy, Consent & Compliance — P0 cross-project release gate
+
+**Owner approved 2026-12-29; OPEN.** Applies to web, PWA, future iOS/Android, growth (#231/#238), payments, AI Coach, food/photo logging and future health integrations. This is a standing release gate, not a renumbering of phases. Continue independent development in parallel; do not release affected functionality until its applicable controls are verified.
+
+- Inventory data, purposes, vendors, transfers, retention, deletion and access; minimize collection. Protect health/fitness records, photos and coaching history with private storage, least privilege, RLS, account isolation, secure transport, redacted logs and incident response.
+- Request camera, photo picker, notifications and granular health permissions only at point of use; handle denial/revocation gracefully. No unnecessary location or tracking. Assess cookie/analytics consent and native tracking rules where applicable.
+- Separate required service processing from optional marketing. Email required for approved free resource flow, phone optional; separate unchecked email/SMS marketing choices, clear disclosures, no marketing prerequisite, consent evidence (version, time, source, scope), unsubscribe/STOP and suppression. No SMS sending until compliant infrastructure is approved.
+- Audit and draft Terms, Privacy Policy, fitness/nutrition and AI disclaimers, subscriptions/renewals/cancellation/refunds, marketing, cookies, age/minors, retention, access/export/deletion. Provide accessible notices and versioned acceptance where required; do not imply consent alone establishes legality.
+- AI: disclose processing and providers; assess vendor retention/training terms, minimize transmitted data, private photos/history, safe nutrition/exercise boundaries, no diagnosis or medication advice, appropriate escalation and age safeguards.
+- Assess applicability with qualified counsel: TCPA, CAN-SPAM, FTC Health Breach Notification Rule, NY SHIELD Act, state consumer-health/privacy laws, CCPA/CPRA, GDPR, COPPA, HIPAA and Apple/Google distribution requirements. Do not claim compliance before review.
+- Release evidence: consent/withdrawal tests, denied permissions, cross-account isolation, deletion/export and retention tests, secure staging signup/mail checks, real-device permission flows, incident response and legal review of applicable policies and practices. Record evidence and unresolved risks; no live migrations, spending, production changes or release without separate authorization.
+
 ## 2.6 Accessibility
 
 Preserve the shipped accessibility foundations: `focus-visible` behavior, keyboard accessibility, the skip
@@ -889,7 +901,7 @@ activation gates and protected commitments remain unchanged.
   integration tests. Carry §10.13 into 4.5-I alongside membership lifecycle, security and recovery.
   Include merged Progress 2.0 (#241) in the walkthrough alongside #234, #235, #240 and #244.
   Track measurement migration records in #247 separately from the proposed matcher (#248).
-  Check #238 against the privacy and consent gate proposed in #249, including delivery and
+  Check #238 against the privacy and consent gate recorded in §2.5.1 (#249), including delivery and
   setup recovery. A successful build alone cannot establish consent.
 
 ### 4.3.9-L — Recommendation Catalog Coverage
@@ -979,8 +991,8 @@ question and ignoring the answer is not acceptable in a paid personalization pro
     Before activation, verify current migration history for p6_1, p6_3 and catalog Release 4.
     The recorded order is p6_1 before p6_3. If adopting #243, its inactivity migration also
     precedes p6_3. Check #232 volume findings, ability loading, beginner ramp and device recovery
-    before certifying the pilot. Use #215 for device scenarios, including interrupted Start and
-    cross-device recovery. Its earlier pending-file list predates #217. Check current history
+    before certifying the pilot. Use the [device checklist](adaptive-programs-device-certification.md) from #215, including interrupted Start and
+    cross-device recovery. The earlier #215 pending-file list predates #217. Check current history
     before any SQL decision. No migration or activation is authorized by this record.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
