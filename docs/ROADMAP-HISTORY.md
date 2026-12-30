@@ -2229,3 +2229,7 @@ The owner approved the 2.0 Home design and this roadmap update. Home now default
 Carbs and Fat, replacing Calories + Protein (4.3.4). The protected commitment "Calories + Protein default" is
 cancelled with that reason; "optional Carbs/Fat on Home" is kept as the choice to hide them in 4.9.3. The
 implementation is PR #234. No phase was closed, reordered or renumbered.
+
+## 2026-12-29 — Privacy, Consent & Compliance release gate (owner approved)
+
+Added §2.5.1 as a P0 cross-project release gate for applicable web, PWA, native, growth and AI features. Covers permissions, consent, privacy/security, retention/deletion, legal applicability review and release evidence. No phase closed, reordered or renumbered. No application or production configuration changes.
