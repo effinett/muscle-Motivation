@@ -3,7 +3,7 @@
 Nothing here has been merged or applied. The workouts and lengths in steps 3 and 5 were approved on 2026-12-30. Each merge, database
 change and rollback still needs Effi's go-ahead when it happens. Merging to `main` deploys.
 
-Checked 2026-12-30: `main` is `873edb5`, already in this branch. Production's migration list has none of the files below.
+Checked 2026-12-30: `main` is `7ecc3a7`, already in this branch. Production's migration list has none of the files below.
 
 ## Recommended order
 
@@ -83,10 +83,13 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
 **Before you start**
 
 - An iPhone on its normal iOS version. Write down the model and version.
-- A **test account**, not your own. The #246 preview uses the live database, so workouts you start are real rows. The account needs
-  Muscle Gain active, a usual length of 60, and no open workout.
-- Part A: open the #246 preview link (on the PR, from Vercel) in Safari and sign in. Share, then **Add to Home Screen**. Close Safari and
-  use the new icon for every step.
+- **Part A runs on the QA site, not on this PR's preview.** Previews are deliberately cut off from every database ("NOT CONNECTED"). That is
+  a safeguard (`docs/qa-environment-boundary.md`), not a fault. Never point a preview at the live database.
+- The QA site has its own database with made-up accounts and every published Program. It must show the red strip "QA PREVIEW · SYNTHETIC DATA
+  ONLY". If the strip is missing, or says NOT CONNECTED, stop.
+- **The QA site does not exist yet.** It needs Effi's approval and setup.
+- Sign in with the QA test account. Open the site in Safari, tap Share, then **Add to Home Screen**. Use the new icon from then on.
+- Not available in QA: food search, AI, payments, Google sign-in, Program guide text, offline reopening. Part B covers the live app.
 - After each step that starts a workout, discard it.
 
 ### Part A. Before merging #246
@@ -106,7 +109,7 @@ About 20 minutes. Release only if every line passes. If one fails, note the numb
 | 11 | Log one set, close the app, reopen it | The set is still there |
 | 12 | With that workout open, start a different one from the Program page | The open workout is shown. It is not replaced |
 | 13 | Discard. Settings, Accessibility, Display & Text Size: turn on Bold Text and Reduce Motion. Open the sheet | Everything is readable, nothing cut off, no slide |
-| 14 | In Safari (not the icon), open the preview's Home, set the page zoom to 150% and open the sheet | You can scroll to everything and tap Start |
+| 14 | In Safari (not the icon), open the QA site's Home, set the page zoom to 150% and open the sheet | You can scroll to everything and tap Start |
 | 15 | Turn on VoiceOver. Open the sheet and swipe through it | It reads the title, each length, which one is selected, and Start. It never reads the page behind |
 | 16 | Turn the phone sideways with the sheet open | You can scroll to everything, and Start is reachable |
 | 17 | Look for Home or Gym choices | None, in any Program |
