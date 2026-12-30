@@ -192,6 +192,57 @@ function renderHistory() {
   }).join('');
 }
 
+/* ── Incomplete workouts ───────────────────────────────────────────────────
+ * Parked by public.workout_session (workout-session.js): saved, resumable and never counted as completed, so
+ * they stay out of the list above. Renders nothing when there are none or the column does not exist yet. */
+async function loadIncomplete(targetId) {
+  var el = document.getElementById(targetId);
+  if (!el) return;
+  var res = await supabaseClient.from('workouts')
+    .select('id, name, date, duration_minutes, session_rev, workout_exercises(id, exercise_name, order_index, workout_sets(id, set_number, weight_lbs, reps, completed))')
+    .eq('user_id', currentUser.id).eq('completed', false).not('parked_at', 'is', null)
+    .order('created_at', { ascending: false });
+  var rows = (res && !res.error && res.data) || [];
+  el.innerHTML = rows.length ? incompleteMarkup(rows) : '';
+}
+
+function incompleteMarkup(rows) {
+  return '<div class="section-label">Incomplete Workouts</div>' + rows.map(function (w) {
+    var total = 0, done = 0;
+    var exs = (w.workout_exercises || []).slice().sort(function (a, b) { return (a.order_index || 0) - (b.order_index || 0); });
+    var list = exs.map(function (e) {
+      var pills = (e.workout_sets || []).slice().sort(function (a, b) { return a.set_number - b.set_number; }).map(function (s) {
+        total++; if (s.completed) done++;
+        if (s.reps == null) return '';
+        var val = s.weight_lbs != null ? s.weight_lbs + ' lbs × ' + s.reps : s.reps + ' reps';
+        return '<span class="hist-set-pill' + (s.completed ? ' done' : '') + '">' + esc(val) + '</span>';
+      }).join('');
+      return pills ? '<div class="history-ex-row"><div class="hist-ex-name">' + esc(e.exercise_name) +
+        '</div><div class="hist-sets-row">' + pills + '</div></div>' : '';
+    }).join('');
+    var day = new Date(w.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return '<div class="history-card" onclick="toggleHistory(this)">' +
+      '<div class="history-top"><div class="history-name">' + esc(w.name || 'Workout') + '</div><div class="history-date">' + esc(day) + '</div></div>' +
+      '<div class="history-meta">' +
+        (w.duration_minutes ? '<span class="history-stat"><strong>' + w.duration_minutes + '</strong> min</span>' : '') +
+        '<span class="history-stat"><strong>' + done + '/' + total + '</strong> sets done</span></div>' +
+      '<div class="history-exlist">' + (list || '<div class="history-sub">No sets logged.</div>') + '</div>' +
+      '<div class="history-delete">' +
+        '<a class="btn-edit-history" style="text-decoration:none;" onclick="event.stopPropagation()" href="workout.html?resume=' + encodeURIComponent(w.id) + '">Resume</a>' +
+        '<button class="btn-del-history" onclick="event.stopPropagation();discardIncomplete(\'' + esc(w.id) + '\',' + Number(w.session_rev) + ')">Discard</button>' +
+      '</div></div>';
+  }).join('');
+}
+
+async function discardIncomplete(id, rev) {
+  if (!confirm('Discard this incomplete workout and its sets? This cannot be undone.')) return;
+  // Only the workout exactly as listed: resumed, finished or given a late set since, it is kept.
+  var s = await WorkoutSession.act(supabaseClient, 'discard', id, rev);
+  if (s === 'failed') { showToast('Error discarding — try again.'); return; }
+  showToast(s === 'discarded' ? 'Workout discarded.' : 'This workout changed on another device, so it was not discarded.');
+  await loadIncomplete('incompleteList');
+}
+
 function toggleHistory(card) {
   card.classList.toggle('expanded');
 }
@@ -278,5 +329,5 @@ async function saveHistoryEdit(workoutId, wIdx) {
 /* Node: export the pure helpers for tests. Guarded so browsers never see
    `module` (same pattern as snapshot.js / weight.js / exercise-core.js). */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { whLocalDate: whLocalDate, esc: esc };
+  module.exports = { whLocalDate: whLocalDate, esc: esc, incompleteMarkup: incompleteMarkup };
 }

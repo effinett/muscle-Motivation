@@ -2229,3 +2229,10 @@ The owner approved the 2.0 Home design and this roadmap update. Home now default
 Carbs and Fat, replacing Calories + Protein (4.3.4). The protected commitment "Calories + Protein default" is
 cancelled with that reason; "optional Carbs/Fat on Home" is kept as the choice to hide them in 4.9.3. The
 implementation is PR #234. No phase was closed, reordered or renumbered.
+
+## 2026-12-29 — Workout auto-close approved before launch (owner decision)
+
+Recorded as roadmap §10.20: offer Resume, Save or Discard after 3 idle hours, keep the workout as incomplete and
+recoverable after 12, with no automatic completion or progression credit. Notifications stay in Phase 4.6 after launch.
+A draft implementation and migration were authorized; applying, merging and deploying were not. No phase was closed,
+reordered or renumbered.

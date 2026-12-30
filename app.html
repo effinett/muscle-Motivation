@@ -467,6 +467,7 @@
 <script src="program-catalog.js"></script>
 <script src="entitlement-core.js"></script>
 <script src="program-state.js"></script>
+<script src="workout-session.js"></script>
 <script src="weight.js"></script>
 <script src="metrics.js"></script>
 <script src="snapshot.js"></script>
@@ -482,6 +483,7 @@
   var currentProfile = null;
   var currentUserId  = null;
   var inProgressId   = null;
+  var inProgressRev  = null;     // what Discard is checked against; 'legacy' = no such column yet
 
   document.getElementById('weightModalMount').innerHTML = wlModalMarkup();
 
@@ -615,15 +617,17 @@
 
   async function loadInProgress(userId) {
     try {
-      // Most recent unfinished workout, regardless of age — an unfinished
-      // session must never become an invisible orphan.
-      var res = await supabaseClient
-        .from('workouts').select('id, name')
-        .eq('user_id', userId).eq('completed', false)
-        .order('created_at', { ascending: false }).limit(1).maybeSingle();
-      if (!res.data) return null;
-      inProgressId = res.data.id;
-      return res.data;
+      // Workouts idle for 12 hours are first parked as incomplete (resumable
+      // in Train), so Home can offer today's session. On a database
+      // without that, the most recent unfinished workout is offered, as before.
+      inProgressId = null;
+      var open = await WorkoutSession.findOpen(supabaseClient, userId);
+      if (open.parked.length) showToast(WorkoutSession.parkedToast(open.parked));
+      if (open.state === 'error') showToast('We couldn’t check for an unfinished workout. Check your connection.');
+      if (!open.row) return null;
+      inProgressId = open.row.id;
+      inProgressRev = open.state === 'legacy' ? 'legacy' : open.active && open.active.rev;
+      return { id: open.row.id, name: open.row.name };
     } catch (e) {
       console.error('loadInProgress:', e);
       return null;
@@ -908,10 +912,17 @@
   async function discardSession() {
     if (!inProgressId) return;
     if (!confirm('Discard this unfinished session? This cannot be undone.')) return;
-    var res = await supabaseClient.from('workouts').delete().eq('id', inProgressId);
-    if (res.error) { showToast('Error discarding — try again.'); return; }
+    // Only the workout exactly as Home showed it: edited, parked or finished since, it is kept.
+    if (inProgressRev === 'legacy') {
+      var res = await supabaseClient.from('workouts').delete().eq('id', inProgressId).eq('completed', false);
+      if (res.error) { showToast('Error discarding — try again.'); return; }
+      showToast('Session discarded.');
+    } else {
+      var s = await WorkoutSession.act(supabaseClient, 'discard', inProgressId, inProgressRev);
+      if (s === 'failed') { showToast('Error discarding — try again.'); return; }
+      showToast(s === 'discarded' ? 'Session discarded.' : 'This workout changed on another device, so it was not discarded.');
+    }
     inProgressId = null;
-    showToast('Session discarded.');
     await renderDashboard(currentUserId);
   }
 

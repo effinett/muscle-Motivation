@@ -1030,6 +1030,30 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 - Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
   Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
 
+### Unfinished-workout lifecycle — `workout-session.js` (inert until its migration is applied; roadmap §10.20, 2026-12-29)
+
+- **Owner:** the database, `public.workout_session(action, workout, rev)` (`supabase/pending/workout_session_inactivity.sql`,
+  pending). It holds both thresholds on the server clock: 3 idle hours → offer Resume / Save / Discard; 12 → *park*.
+  Idle is measured from `workouts.last_activity_at`, moved by set and exercise changes only.
+- **Parked = incomplete:** `parked_at` set and `completed` still **false** (CHECK). History, weekly count, streak,
+  records, progression, plateau and the beginner ramp all read `completed = true`, so none can credit it. No share of
+  sets done changes that. `ramp-exposure.js` is untouched. Only Finish completes a workout, and the database refuses to
+  complete a parked one until it is resumed.
+- **Discard and Save** carry the `session_rev` that was shown. It moves with every set or exercise change, park and
+  resume, also on a parked workout. If it moved, nothing is written (`changed`). Every Discard of an unfinished workout
+  uses it; the direct delete remains only for a database without the migration, and an old page's direct delete of a
+  parked workout is refused. Nothing is deleted automatically. Legacy workouts are always asked about, never auto-parked.
+- **Finding the open workout:** `findOpen`. Only the missing `parked_at` column proves an older database (earlier behavior).
+  When settle fails, the row is still read with `parked_at IS NULL`; when that fails too, nothing is opened or started.
+- **Duration:** `active_seconds` skips gaps of 3 hours or more. A trigger writes `duration_minutes` from it at Finish.
+- **Late writes:** a set may still arrive in a parked or finished workout (another device was offline). It is kept,
+  earns nothing by itself and changes no state or time. Last write wins per set; conflict detection belongs to §10.19.
+- **Unsent sets:** `writeSet` in `workout.html` queues every edit in page memory. It leaves the queue only when the server
+  returns that row. Refused or missing sets are shown (Try Again / Remove) and never retried by themselves. Save, Finish
+  and leaving wait. The queue does not survive closing the page (§10.19 owns that).
+- Any new reader of open workouts must exclude `parked_at`. Tests: `workout-session.test.js`, `rep-range-flow.test.js`
+  (`auto-close:`, `unsaved sets:`, `discard:`, `finish:`, `open workout:`), `benchmarks/test-workout-session.sh`.
+
 ### Rest-period persistence — `rest-timer.js` (`Live` on merge, roadmap §10.18, QA-11)
 
 - **What it owns:** saving and restoring the live workout's rest period, so leaving the workout, reloading
