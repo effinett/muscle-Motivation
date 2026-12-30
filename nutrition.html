@@ -215,6 +215,11 @@
       transition: border-color .2s, color .2s;
     }
     .log-action:hover { border-color: var(--red-border); color: var(--text); }
+    #photoLog { margin: 8px 0 12px; }
+    #photoLog .log-action { padding: 8px 14px; }
+    #photoLog [hidden] { display: none; }
+    #photoPreview { max-width: 100%; max-height: 180px; border-radius: 10px; }
+    #photoStatus { font-size: 14px; color: var(--text-2); margin: 8px 0; }
     /* review sheet — sits UNDER the food modal (z 200) so "Add manually" stacks */
     #aiSheet { z-index: 190; }
     .ai-sheet-src { font-size: 12px; color: var(--text-muted); font-style: italic; margin: -10px 0 14px; }
@@ -317,6 +322,8 @@
       background: var(--surface-2); border: 1px solid var(--border-2);
       border-radius: 10px; padding: 9px 12px;
     }
+    /* Quick Log cards stack, so their rows fill the card. Saved-meal rows stay centred. */
+    .sm-item.ai-item { align-items: stretch; }
     .sm-item-main { flex: 1 1 auto; min-width: 0; }
     .sm-item-name { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sm-item-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -725,6 +732,20 @@
       .modal-overlay { padding: 8px; }
       .modal-box { padding: 18px 13px; }
     }
+    #photoLog .log-action:focus-visible, #aiSheet.is-photo button:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+    /* Photo reviews need more correcting than typed ones: bigger targets and text.
+       Typed Quick Log shares this sheet and keeps its own look. */
+    #aiSheet.is-photo .ai-item-top { align-items: center; }
+    #aiSheet.is-photo .ai-item-x, #aiSheet.is-photo .modal-close, #aiSheet.is-photo .ai-mini-step { min-width: 44px; min-height: 44px; }
+    #aiSheet.is-photo .ai-item-x { margin: -6px -8px -6px 0; }
+    #aiSheet.is-photo .ai-mini-stepper { gap: 2px; }
+    #aiSheet.is-photo .ai-manual-btn { min-height: 44px; font-size: 14px; color: var(--mm-accent-bright); white-space: nowrap; }
+    #aiSheet.is-photo .ai-item-warn { font-size: 14px; }
+    #aiSheet.is-photo .ai-choice { min-height: 44px; justify-content: center; }
+    #aiSheet.is-photo .ai-est-badge, #aiSheet.is-photo .field-label { font-size: 12px; }
+    #aiSheet.is-photo .ai-unmatched-label { white-space: normal; }
+    #aiSheet.is-photo .ai-sheet-src { font-size: 14px; font-style: normal; }
+    #aiSheet.is-photo .sm-list { max-height: 44vh; max-height: 44svh; }
   </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0A0A0A">
@@ -793,6 +814,15 @@
       <button type="button" class="log-action" onclick="openFoodSearch()"><svg class="nu-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Search foods</span></button>
       <button type="button" class="log-action" onclick="openFoodScan()"><svg class="nu-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M16 7v10"/></svg><span>Scan barcode</span></button>
     </div>
+
+    <section id="photoLog" hidden aria-label="Photo logging">
+      <input id="photoFile" type="file" hidden accept="image/jpeg,image/png,image/webp" onchange="stagePhoto(this)">
+      <button type="button" id="photoPick" class="log-action" onclick="document.getElementById('photoFile').click()">Choose meal photo</button>
+      <div><img id="photoPreview" hidden alt="Selected meal"></div>
+      <div id="photoStatus" role="status"></div>
+      <button type="button" id="photoAnalyze" hidden class="log-action" onclick="reviewPhoto()">Analyze photo</button>
+      <button type="button" id="photoCancel" hidden class="log-action" onclick="cancelPhoto()">Cancel</button>
+    </section>
 
     <!-- Daily totals -->
     <div class="section-label">Daily Totals</div>
@@ -899,6 +929,7 @@
 <script src="food-meal.js"></script>
 <script src="food-display.js"></script>
 <script src="nutrition.js"></script>
+<script src="food-photo.js" defer></script>
 <script>
   var currentUserId = null;
   var currentProfile = null;
@@ -943,6 +974,8 @@
     d.setDate(d.getDate() + days);
     var iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (iso > nuToday()) return; // no future days
+    if (photoDraft) cancelPhoto();
+    if (photoReview) closeAiSheet();
     currentDate = iso;
     renderDateLabel();
     refresh();
@@ -1364,10 +1397,93 @@
   /* ── Quick Log (Phase 4.2): AI parse → USDA match → confirm sheet ── */
   var aiItems = [];    // resolved items shown in the review sheet
   var aiBusy = false;
+  var aiSaving = false;
+  var photoDraft = null;
+  var photoReview = null;
+  // Deliberately disconnected until the authenticated provider, cost controls,
+  // access and privacy checks are approved. No browser flag grants access.
+  var photoAnalyzer = null;
+
+  function cancelPhoto() {
+    if (!photoDraft) return;
+    var draft = photoDraft;
+    photoDraft = null;
+    draft.controller.abort();
+    if (draft.preview) URL.revokeObjectURL(draft.preview);
+    var preview = document.getElementById('photoPreview');
+    preview.hidden = true;
+    preview.removeAttribute('src');
+    document.getElementById('photoStatus').textContent = '';
+    document.getElementById('photoCancel').hidden = true;
+    document.getElementById('photoAnalyze').hidden = true;
+    document.getElementById('photoPick').hidden = false;
+    if (draft.pending) aiBusy = false;
+  }
+
+  async function stagePhoto(input) {
+    var file = input.files[0];
+    input.value = '';
+    if (!file || aiBusy || aiSaving || photoReview || !photoAnalyzer || !currentUserId) return;
+    cancelPhoto();
+    var draft = photoDraft = { controller: new AbortController(), date: currentDate, uid: currentUserId };
+    document.getElementById('photoPick').hidden = true;
+    document.getElementById('photoCancel').hidden = false;
+    var status = document.getElementById('photoStatus');
+    status.textContent = 'Preparing photo…';
+    try {
+      var jpeg = await FoodPhoto.prepare(file);
+      if (photoDraft !== draft) return;
+      if (draft.uid !== currentUserId || draft.date !== currentDate) { cancelPhoto(); return; }
+      draft.jpeg = jpeg;
+      draft.preview = URL.createObjectURL(jpeg);
+      var preview = document.getElementById('photoPreview');
+      preview.src = draft.preview;
+      preview.hidden = false;
+      status.textContent = 'Analyze sends this photo to AI for food and portion estimates. Check for private details first.';
+      document.getElementById('photoAnalyze').hidden = false;
+    } catch (err) {
+      if (photoDraft !== draft) return;
+      cancelPhoto();
+      status.textContent = 'Choose a JPEG, PNG or WebP up to 12 MB, or describe your meal above.';
+    }
+  }
+
+  async function reviewPhoto() {
+    var draft = photoDraft;
+    if (!draft || !draft.jpeg || !photoAnalyzer || aiBusy || aiSaving || aiItems.length) return;
+    if (draft.uid !== currentUserId || draft.date !== currentDate) { cancelPhoto(); return; }
+    draft.pending = aiBusy = true;
+    document.getElementById('photoAnalyze').hidden = true;
+    document.getElementById('photoStatus').textContent = 'Checking foods and portions…';
+    try {
+      var rows = await FoodPhoto.review(draft.jpeg, photoAnalyzer, nuAiResolveMealItems, draft.controller.signal);
+      if (photoDraft !== draft || draft.uid !== currentUserId || draft.date !== currentDate) return;
+      if (!rows || !rows.length) { showToast(rows && rows.unclear ? 'That photo is not clear enough. Try better light, or type your meal.' : 'No foods identified. Try describing your meal instead.'); return; }
+      photoReview = { uid: draft.uid, date: draft.date };
+      aiItems = rows;
+      document.getElementById('aiSheetSrc').textContent =
+        'Photo estimates · Check portions and totals. Settle or remove every open food before saving.';
+      document.getElementById('aiSheetMeal').value = suggestMeal();
+      renderAiSheet();
+      MMSheet.open(document.getElementById('aiSheet'), { onClose: function () { aiItems = []; photoReview = null; } });
+    } catch (err) {
+      if (photoDraft === draft) {
+        aiItems = []; photoReview = null;
+        showToast('Photo analysis unavailable. Type your meal or search for foods.');
+      }
+    } finally {
+      if (photoDraft === draft) cancelPhoto();
+    }
+  }
+
+  window.addEventListener('pagehide', function () {
+    cancelPhoto();
+    if (photoReview) closeAiSheet();
+  });
 
   async function aiQuickLog(ev) {
     if (ev) ev.preventDefault();
-    if (aiBusy) return;
+    if (aiBusy || aiSaving || photoReview) return;
     var input = document.getElementById('aiLogInput');
     var text = (input.value || '').trim();
     if (text.length < 2) { showToast('Describe what you ate first.'); return; }
@@ -1404,6 +1520,7 @@
 
   function renderAiSheet() {
     var list = document.getElementById('aiSheetItems');
+    document.getElementById('aiSheet').classList.toggle('is-photo', !!photoReview);
     list.innerHTML = aiItems.map(function (it, i) {
       if (it.unmatched) {
         return '<div class="sm-item ai-item ai-unmatched">' +
@@ -1483,7 +1600,7 @@
       var dm = FoodDisplay.buildFoodDisplay({
         name: it.food.name, description: it.food.description, brand: it.food.brand,
         usda_fdc_id: it.food.usda_fdc_id, serving_description: it.serving_description,
-        estimated: it.estimated,
+        estimated: !!photoReview || it.estimated,
         calories: total.calories, protein: total.protein, carbs: total.carbs, fat: total.fat,
       });
       var fullName = dm.fullName;
@@ -1495,7 +1612,7 @@
       var idHtml = '<span class="nu-verified-sm">USDA</span>' + (idParts.length ? ' · ' + idParts.join(' · ') : '');
       // NUTRITION: serving · total kcal · protein. Phase 4.2.5 estimate badge kept.
       var servingCell = nuEsc(dm.serving);
-      if (it.estimated) {
+      if (photoReview || it.estimated) {
         var exp = (it.portion && it.portion.explanation) || 'Estimated portion — adjust if needed.';
         servingCell += ' <span class="ai-est-badge" title="' + nuEsc(exp) + '">Estimated</span>';
       }
@@ -1509,6 +1626,18 @@
           ? '<div class="ai-item-warn">⚠ “' + nuEsc(it.parsed.text || (it.parsed.quantity + ' ' + it.parsed.unit)) +
             '” didn’t match a ' + nuEsc(it.parsed.unit) + ' size — logged as ' +
             nuEsc(it.serving_description || '1 serving') + '. Adjust below if needed.</div>'
+          : it.photo && it.photo.size
+          ? '<div class="ai-item-warn">The photo does not show how much. Counted as ' +
+            nuEsc(it.serving_description || '1 serving') + '. Adjust below.</div>'
+          : it.sizeUnknown
+          ? '<div class="ai-item-warn">No standard size found for “' + nuEsc(it.parsed.query) +
+            '”. Counted as 100 g each. Adjust below.</div>'
+          : '') +
+        (it.photo && it.photo.mixed ? '<div class="ai-item-warn">Mixed dishes can hide oil, sauce or fillings. Add anything the photo cannot show.</div>' : '') +
+        (it.settle && it.settle.length
+          ? (it.settle.indexOf('food') !== -1 ? '<div class="ai-item-warn">We are not sure about this one. Is it “' + nuEsc(it.parsed.query) + '”?</div>' : '') +
+            '<button type="button" class="ai-choice" onclick="aiPhotoSettle(' + i + ')"><span class="ai-choice-name">' +
+            (it.settle.indexOf('food') !== -1 ? 'Yes, food and amount are right' : 'Use this amount') + '</span></button>'
           : '') +
         '<div class="ai-item-bottom">' +
           '<div class="ai-item-meta">' +
@@ -1527,26 +1656,42 @@
     var matched = aiItems.filter(function (it) {
       return !it.unmatched && !it.needsChoice && !it.needsClarification;
     });
+    var open = !!photoReview && !matched.every(FoodPhoto.settled);
     var tot = nuAiTotals(aiItems);
     document.getElementById('aiSheetTotals').textContent =
-      matched.length + (matched.length === 1 ? ' food · ' : ' foods · ') +
+      (photoReview ? 'Estimated · ' : '') + matched.length + (matched.length === 1 ? ' food · ' : ' foods · ') +
       nuRound(tot.calories) + ' kcal · ' + nuRound(tot.protein) + ' g protein';
-    document.getElementById('aiSheetAddBtn').disabled = !matched.length;
+    document.getElementById('aiSheetAddBtn').disabled = aiSaving || !matched.length ||
+      open || (!!photoReview && matched.length !== aiItems.length);
+  }
+
+  // The member confirms what the photo could not show.
+  function aiPhotoSettle(i) {
+    if (!aiItems[i] || !photoReview) return;
+    aiItems[i].settle = [];
+    renderAiSheet();
   }
 
   // Ambiguous item: the user tapped one of the candidates → full resolve.
   async function aiChoose(i, ci) {
     var it = aiItems[i];
-    if (!it || !it.needsChoice) return;
+    if (!it || !it.needsChoice || it._choiceBusy) return;
+    it._choiceBusy = true;
     // Capture an explicit correction BEFORE the chooser item is replaced by the
     // resolved one (nuRecordCorrection ignores confirming the top hit). Guarded
     // so it can never block the actual resolve/log.
-    try { if (typeof nuRecordCorrection === 'function') nuRecordCorrection(it, ci); } catch (e) {}
-    nuAiChoiceTelemetry(it, ci);
+    try { if (!photoReview && typeof nuRecordCorrection === 'function') nuRecordCorrection(it, ci); } catch (e) {}
+    if (!photoReview) nuAiChoiceTelemetry(it, ci);
     try {
-      aiItems[i] = await nuAiResolveChoice(it, ci);
+      var resolved = await nuAiResolveChoice(it, ci);
+      var position = aiItems.indexOf(it);
+      if (position === -1) return;
+      aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved, true);
       renderAiSheet();
     } catch (e) {
+      it._choiceBusy = false;
+      if (aiItems.indexOf(it) === -1) return;
       console.error('aiChoose error:', e);
       showToast('Error loading that food — try another.');
     }
@@ -1562,8 +1707,13 @@
     if (!it || !it.needsClarification || it._clarBusy) return;
     it._clarBusy = true; it._clarError = null; renderAiSheet();
     try {
-      aiItems[i] = await nuAiResolveClarification(it, oi);
+      var resolved = await nuAiResolveClarification(it, oi);
+      var position = aiItems.indexOf(it);
+      if (position === -1) return;
+      aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved);
     } catch (e) {
+      if (aiItems.indexOf(it) === -1) return;
       console.error('aiClarify error:', e);
       it._clarBusy = false; it._clarError = 'Could not resolve that — try again.';
     }
@@ -1581,8 +1731,13 @@
     if (!val) { it._clarError = 'Enter a brand, or pick “Search all brands”.'; renderAiSheet(); return; }
     it._clarBusy = true; it._clarError = null; renderAiSheet();
     try {
-      aiItems[i] = await nuAiResolveClarification(it, val);
+      var resolved = await nuAiResolveClarification(it, val);
+      var position = aiItems.indexOf(it);
+      if (position === -1) return;
+      aiItems[position] = resolved;
+      if (photoReview) aiItems[position] = FoodPhoto.recheck(it, resolved, true);
     } catch (e) {
+      if (aiItems.indexOf(it) === -1) return;
       console.error('aiClarifyText error:', e);
       it._clarBusy = false; it._clarError = 'Could not resolve that — try again.';
     }
@@ -1595,7 +1750,7 @@
   function aiClarChooser(i) {
     var it = aiItems[i];
     if (!it || !it.needsClarification || it._clarBusy) return;
-    aiItems[i] = { parsed: it.parsed, needsChoice: true, choices: it.choices || [] };
+    aiItems[i] = { parsed: it.parsed, needsChoice: true, choices: it.choices || [], photo: it.photo };
     renderAiSheet();
   }
 
@@ -1608,6 +1763,7 @@
     var cur = +it.servings || 1;
     var step = (d < 0 ? cur <= 1 : cur < 1) ? 0.25 : 1;
     it.servings = Math.max(0.25, Math.round((cur + d * step) * 100) / 100);
+    if (it.settle) it.settle = it.settle.filter(function (what) { return what !== 'size'; });
     renderAiSheet();
   }
 
@@ -1623,7 +1779,7 @@
     var it = aiItems[i];
     if (!it) return;
     var meal = document.getElementById('aiSheetMeal').value;
-    nuAiManualTelemetry(it);
+    if (!photoReview) nuAiManualTelemetry(it);
     aiItems.splice(i, 1);
     if (!aiItems.length) closeAiSheet(); else renderAiSheet();
     nuOpenModal({ meal: meal, date: currentDate });
@@ -1635,21 +1791,32 @@
   function closeAiSheet() { MMSheet.close(document.getElementById('aiSheet')); }
 
   async function confirmAiAdd() {
-    var matched = aiItems.filter(function (it) { return !it.unmatched && !it.needsChoice; });
-    if (!matched.length) return;
+    if (aiSaving) return;
+    var matched = aiItems.filter(function (it) { return !it.unmatched && !it.needsChoice && !it.needsClarification; });
+    if (!matched.length || (photoReview && (matched.length !== aiItems.length || !matched.every(FoodPhoto.settled) ||
+        photoReview.uid !== currentUserId || photoReview.date !== currentDate))) return;
+    aiSaving = true;
+    var isPhoto = !!photoReview;
     var btn = document.getElementById('aiSheetAddBtn');
     btn.disabled = true;
     try {
       var meal = document.getElementById('aiSheetMeal').value;
-      var n = await nuAiLogItems(matched, meal, currentDate);
+      var n = await nuAiLogItems(matched.map(function (it) { return Object.assign({}, it); }), meal, currentDate, photoReview ? photoReview.uid : undefined);
       closeAiSheet();
       showToast('Added ' + n + (n === 1 ? ' food' : ' foods') + ' to ' + NU_MEAL_LABELS[meal] + '.');
-      await refresh();
-      loadRecentChips();
+      try { await refresh(); loadRecentChips(); }
+      catch (_) { showToast('Saved. Refresh to see your meal.'); }
     } catch (e) {
+      if (isPhoto) {
+        closeAiSheet();
+        showToast('Could not confirm every food. Check your log before trying again.');
+        return;
+      }
       console.error('confirmAiAdd error:', e);
       showToast('Error adding — try again.');
       btn.disabled = false;
+    } finally {
+      aiSaving = false;
     }
   }
 
@@ -1717,6 +1884,7 @@
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
 
+        document.getElementById('photoLog').hidden = !(photoAnalyzer && window.FoodPhoto && window.createImageBitmap);
         renderDateLabel();
         await refresh();
         loadMealChips();

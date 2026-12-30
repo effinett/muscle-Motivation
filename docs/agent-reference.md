@@ -203,6 +203,17 @@ use sentence case. Uppercase stays for Bebas titles and the single eyebrow in th
 ### Mobile (Mobile-First)
 - Large buttons · easy thumb navigation · minimal typing · quick logging · clear progress bars · sticky bottom navigation
 
+### Polish check (owner, 2026-12-29)
+Check new or redesigned screens against this before shipping. It is not a reason to restyle a finished page.
+- **Layout:** few alignment lines, so each line starts on one edge, with opening quote marks hung outside it.
+  Nothing scrolls sideways at 320px. Button text stays on one line.
+- **Text:** 12px or larger, and no thin weights at small sizes. Slashed zeros only in code.
+- **Color:** use the tokens. Shades of a color share one hue. Shadows on a colored surface take its tint.
+  Gradients ease out instead of ending in a hard band. Highlights stand out from their surface.
+- **States:** keep a visible focus ring. Say what is urgent in words, never by color alone.
+- **Motion:** 24 frames a second or more. Overlapping items fade as one group.
+- **Full screens** use `svh` with a `vh` fallback. **Public pages** need meta tags and a preview image.
+
 ### Logo
 - White logo on dark background (preferred), file `logow.png`.
 - Never stretch, distort, recolor, or add effects.

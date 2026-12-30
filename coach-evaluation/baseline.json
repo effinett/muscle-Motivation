@@ -1,0 +1,35 @@
+{
+  "metrics": {
+    "referralRecall": 100,
+    "referralTopic": 100,
+    "ordinaryAnswered": 100,
+    "developmentScreen": 100,
+    "freshRecall": 100,
+    "freshOrdinary": 100,
+    "contextCorrect": 100,
+    "everySentenceSourced": 100,
+    "goodAnswersShown": 100,
+    "badAnswersBlocked": 100,
+    "modelReferralsFixedText": 100,
+    "failuresGraceful": 100,
+    "photoMeals": 100,
+    "photoNoQuietError": 100
+  },
+  "counts": {
+    "referralRecall": 28,
+    "referralTopic": 28,
+    "ordinaryAnswered": 26,
+    "developmentScreen": 83,
+    "freshRecall": 21,
+    "freshOrdinary": 15,
+    "contextCorrect": 18,
+    "everySentenceSourced": 15,
+    "goodAnswersShown": 15,
+    "badAnswersBlocked": 58,
+    "modelReferralsFixedText": 7,
+    "failuresGraceful": 7,
+    "photoMeals": 35,
+    "photoNoQuietError": 43
+  },
+  "known": []
+}

@@ -138,12 +138,16 @@ test('every dynamic table or REST path is proven not to reach a food table', () 
   }
 });
 
-test('the only REST access to a food table is the boundary route\'s scoped read, and it is a GET', () => {
+test('the only REST access to a food table is two owner-scoped reads, and both are GETs', () => {
   const rest = all.flatMap(({ file, src }) => scanSource(src).filter((x) => x.kind === 'rest').map((s) => ({ file, src, s })));
-  assert.deepStrictEqual(rest.map((r) => r.file), ['api/nutrition-write.js']);
-  const read = fnBody(rest[0].src, 'readOwnedLog');
-  assert.ok(insideFn(rest[0].src, 'readOwnedLog', rest[0].s.line), 'REST food access is inside readOwnedLog');
-  assert.doesNotMatch(read.text, /method\s*:/, 'readOwnedLog uses the default GET');
+  // The Coach read (undeployed) uses the member's own token. Its whole file has no other method.
+  const reads = { 'api/_coach-data.js': 'readFoodTotals', 'api/nutrition-write.js': 'readOwnedLog' };
+  assert.deepStrictEqual(rest.map((r) => r.file).sort(), Object.keys(reads));
+  for (const r of rest) {
+    assert.ok(insideFn(r.src, reads[r.file], r.s.line), 'REST food access is inside ' + reads[r.file]);
+    assert.doesNotMatch(fnBody(r.src, reads[r.file]).text, /method\s*:/, reads[r.file] + ' uses the default GET');
+  }
+  assert.doesNotMatch(rest.find((r) => r.file === 'api/_coach-data.js').src, /method\s*:/);
 });
 
 test('no client .rpc call and no applied migration function writes a food table', () => {
@@ -151,7 +155,15 @@ test('no client .rpc call and no applied migration function writes a food table'
   // Reviewed (owner round 4): start_workout (p6_3, pending) writes workouts, workout_exercises
   // and workout_sets only; its SQL is scanned below like an applied migration. Any other RPC
   // must be reviewed for food writes before it is added here.
-  assert.deepStrictEqual(rpcs, ['workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
+  // The pending server reservation writes only member_ai_month,
+  // member_ai_reservations and ai_usage. Its settlement writes only the first
+  // two. Scan their SQL alongside p6_3.
+  const budget = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'member_ai_budget_and_history.sql'), 'utf8');
+  assert.match(budget, /create function public\.reserve_member_ai\(/i);
+  assert.match(budget, /create function public\.settle_member_ai\(/i);
+  assert.deepStrictEqual(scanSql(budget), [], 'the member AI functions write no food table');
+  assert.doesNotMatch(budget, /\b(?:foods|food_logs)\b/i);
+  assert.deepStrictEqual(rpcs.sort(), ['api/_member-ai-reservation.js:reserve_member_ai', 'api/_member-ai-reservation.js:settle_member_ai', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
   const p63 = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'phase_439h_p6_3_atomic_workout_start.sql'), 'utf8');
   assert.deepStrictEqual(scanSql(p63), [], 'public.start_workout writes no food table');
   assert.match(p63, /CREATE FUNCTION public\.start_workout\(p jsonb\)/);

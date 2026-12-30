@@ -1318,8 +1318,8 @@ tier now exists alongside it (§4); the trial unlocks premium features on top of
 **Launch condition (owner, 2026-11-25).** The trial is not offered publicly until **AI Coach (4.4), photo
 food logging (5.4.8) and the 5.1.6-L exercise demos** are live, so the trial week shows the full premium
 value. Until then, acquisition surfaces offer "Get membership — $29/mo". The trial may be built and certified
-in 4.5-I with its flag OFF. **Open dependency:** photo logging sits at 5.4.8, after 4.5-A. Before 4.5-I
-preflight, the owner decides whether to pull 5.4.8 forward or to activate the trial after the paid launch.
+in 4.5-I with its flag OFF. **Owner decision (2026-12-27).** Photo logging (5.4.8) moves into
+paid launch scope alongside Coach and exercise demos. Public trial activation remains separate.
 Join now (4.5.6) is unaffected.
 
 ### 4.5.6 — Join now
@@ -1745,7 +1745,8 @@ exercise-metadata seam). Audit and extend; do not recreate.
   Quick Log input, editable before logging — so **no Muscle Motivation microphone, audio recorder, browser
   Speech API integration, or server-side transcription may be built pre-launch.** We own interpretation of
   the text; Apple and Android own transcription. Distinct from **7.0 Voice Coach**.
-- **5.4.8 — Photo food logging.** Photo → vision → food-resolution core → meal reasoning → portion
+- **5.4.8 — Photo food logging.** **Launch-blocking (owner, 2026-12-27).**
+  Photo → vision → food-resolution core → meal reasoning → portion
   intelligence → correction memory → confirmation → log. All estimates labeled as estimates.
 - **5.4.9 — Coach-nutrition integration.** Coach reasons over nutrition data without inventing intake or
   treating uncertain estimates as exact.
@@ -2691,7 +2692,9 @@ experience; 4.4 keeps its position. Phase numbers are unchanged.
 | 6 | **4.3.8** — Interactive First-Run Experience *(wording written against the final redesigned experience)* | LAUNCH-BLOCKING |
 | 7 | **4.5-A** — Paid-Only Activation | LAUNCH-BLOCKING |
 
-**Parallel, gated:** **4.3.9-L** Recommendation Catalog Coverage (§4.3.9; G1 makes it an early-4.4
+**Parallel, gated:** **5.4.8** Photo food logging (owner, 2026-12-27) must pass end-to-end
+review, correction and confirmed logging in 4.5-I before 4.5-A. G5 remains required.
+**4.3.9-L** Recommendation Catalog Coverage (§4.3.9; G1 makes it an early-4.4
 dependency, not an independent track with slack) · **validation-debt closure** VD-A through VD-F (§10.13) ·
 **5.1.6-L** Launch Exercise Demos (§5.1; G7 lands it before 4.3.8's copy lock; the Gym Visual order now
 follows its procurement safeguard) · the independent fixes QA-11 and QA-02 wording (authorized 2026-12-06),
@@ -2714,7 +2717,7 @@ implementation.
 | 5.1 | Smart Training 2.0 / Advanced Progression |
 | 5.2 | Habits & Daily Health |
 | 5.3 | Body Composition & Visual Progress |
-| 5.4 | Nutrition 2.0 |
+| 5.4 | Nutrition 2.0 except 5.4.8, which is required for launch |
 | 5.5 | Adaptive AI Coaching |
 | 5.6 | Health & Wearable Integrations |
 | 5.7 | Native Mobile Evolution |

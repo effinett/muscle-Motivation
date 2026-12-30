@@ -33,6 +33,10 @@ scope and protected commitments. Use §4 for current gates and §13 for sequenci
 | [food-resolution-core-design.md](food-resolution-core-design.md) | Shared food resolution (Phase 4.2.1) | `food-core.js` and siblings |
 | [exercise-intelligence-architecture.md](exercise-intelligence-architecture.md) | Exercise taxonomy + resolution design | `exercise-core.js` |
 | [exercise-intelligence-foundation.md](exercise-intelligence-foundation.md) | Shipped exercise-core reference (Phase 4.2.1E/F) | `exercise-core.js`, workout picker |
+| [coach-v1-foundation.md](coach-v1-foundation.md) | Coach v1 and photo logging: design, limits, what is left before launch | `api/_coach*.js`, `api/_member-ai*.js`, `api/_photo-parse.js`, `food-photo.js` |
+| [ai-cost-model.md](ai-cost-model.md) | AI cost estimates, the $25 pilot ceiling and the approved $5 test | `coach-evaluation/cost.js`, `live-*.js` |
+| [privacy-data-flow.md](privacy-data-flow.md) | What data goes where, and draft AI disclosures (not approved) | All pages and `api/` |
+| [member-ai-storage-review.md](member-ai-storage-review.md) | AI spending storage draft | `supabase/pending/member_ai_budget_and_history.sql` |
 | [progression-spec.md](progression-spec.md) | Progressive-overload rules | `progression.js` |
 
 ## Historical SQL (reference only — never re-run)
@@ -52,6 +56,7 @@ Tracked migrations live in `../supabase/migrations/`; the authoritative schema r
 | `../nutrition-evaluation/README.md` | Nutrition evaluation suite + baseline governance (authoritative) |
 | `../nutrition-evaluation/BASELINE.md` | Current approved baseline summary |
 | `../nutrition-evaluation/HISTORY.md` | Approved-milestone timeline (append-only) |
+| `../coach-evaluation/README.md` | Coach and photo evaluation + baseline governance (simulated only) |
 | `../supabase/README.md` | Database structure record (no data, no secrets) |
 | `../benchmarks/` | Food + exercise resolution benchmark corpora |
 | `../.github/workflows/ci.yml` | CI — **Continuous Evaluation** / required check `verify` |

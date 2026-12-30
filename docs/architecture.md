@@ -1195,3 +1195,21 @@ animation survive.
   The change and the chart read the same rows, and the page states the real days between them.
 
 Tests: `body-map.test.js`.
+
+### Member AI, Coach and photo — `api/_member-ai*.js`, `api/_coach*.js`, `api/_photo-parse.js`, `food-photo.js` (built, switched off, not deployed)
+
+Contract and remaining approvals: [coach-v1-foundation.md](coach-v1-foundation.md). Invariants:
+- `api/_member-ai.js` is the only path to a model for these features. Input checks, membership, a pilot
+  invitation, adult age and a spending reservation come before the call, in that order.
+- Limits live only in `api/_member-ai-policy.js`, never in a request or environment variable.
+- Coach reads with the member's own token, GET only, and has no write path. Figures come from `snapshot.js`,
+  `metrics.js`, `progression.js` and `schedules.js`; the model never calculates.
+- The Coach model only labels the question and picks ids. `api/_coach-reply.js` writes every sentence. Never show
+  model prose. A failed or unclassified reply shows only `FAILED` from `api/_coach-guard.js`.
+- `api/_coach-guard.js` and the instructions in `api/_coach.js` are frozen against `coach-evaluation/holdout.js`.
+  Changing either means writing a new holdout.
+- Photo output is names and portions. `food-core.js` resolves them, unchanged. `FoodPhoto.review` refuses a
+  guessed brand, and `row.settle` lists what the member must confirm before saving.
+- `snapshot.js`, `weight.js` and `metrics.js` measure from the supplied date, never the server's clock.
+- Tests: `member-ai*.test.js`, `coach*.test.js`, `photo-parse.test.js`, `food-photo.test.js`,
+  `coach-evaluation/`, `benchmarks/test-member-ai-storage.sh`.

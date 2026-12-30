@@ -292,15 +292,15 @@ test('the locked state, hero, schedule and Start Workout flow are kept', () => {
 
 test('development material with complete programming is never deployed', () => {
   const lines = read('.vercelignore').split('\n').map((l) => l.trim());
-  for (const entry of ['supabase/', '.claude/', 'docs/', 'benchmarks/', 'nutrition-evaluation/', 'scripts/', '*.test.js', 'AGENTS.md', 'CLAUDE.md']) {
+  for (const entry of ['supabase/', '.claude/', 'docs/', 'benchmarks/', 'nutrition-evaluation/', 'coach-evaluation/', 'scripts/', '*.test.js', 'AGENTS.md', 'CLAUDE.md']) {
     assert.ok(lines.includes(entry), '.vercelignore must exclude ' + entry);
   }
   // Nothing the site serves or runs may depend on an excluded path.
   const deployed = publicFiles().concat(fs.readdirSync(path.join(ROOT, 'api')).map((f) => 'api/' + f));
   for (const f of deployed.filter((x) => /\.(js|html)$/.test(x))) {
     const s = read(f);
-    assert.ok(!/require\(['"]\.\.?\/(docs|benchmarks|nutrition-evaluation|scripts)\//.test(s), f + ' requires an excluded path');
-    assert.ok(!/(src|href)="\/?(docs|benchmarks|nutrition-evaluation|scripts)\//.test(s), f + ' links an excluded path');
+    assert.ok(!/require\(['"]\.\.?\/(docs|benchmarks|nutrition-evaluation|coach-evaluation|scripts)\//.test(s), f + ' requires an excluded path');
+    assert.ok(!/(src|href)="\/?(docs|benchmarks|nutrition-evaluation|coach-evaluation|scripts)\//.test(s), f + ' links an excluded path');
     assert.ok(!/importScripts\([^)]*(docs|benchmarks)\//.test(s), f + ' imports an excluded path');
   }
 });
