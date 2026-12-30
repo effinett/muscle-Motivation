@@ -203,7 +203,8 @@ test('consumers: a live workout is dirty; a finished one is not', () => {
   assert.strictEqual(dirty({ completed: false }, false), true, 'a live workout on screen');
   assert.strictEqual(dirty({ completed: true }, false), false, 'a completed workout is never dirty');
   assert.strictEqual(dirty(null, false), false);
-  assert.strictEqual(dirty({ completed: false }, true), false, 'looking around: everything is saved, so leaving asks nothing');
+  assert.strictEqual(dirty({ completed: false }, true, {}), false, 'looking around with every set confirmed: leaving asks nothing');
+  assert.strictEqual(dirty({ completed: false }, true), true, 'without #243\'s queue nobody knows, so leaving asks');
   assert.strictEqual(dirty({ completed: false }, true, { s1: { reps: 8 } }), true, 'unless a set has not reached the server');
   assert.match(wk, /registerActiveWorkoutDirty\(\);/, 'registered when the live view opens');
 });

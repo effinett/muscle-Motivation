@@ -366,7 +366,7 @@ test('back control: every equivalent app-shell control uses it', () => {
   // workout.html's in-app back controls — the header Home fallback, the Build Workout control and
   // Browse Train on an open workout — render as the same component.
   assert.strictEqual((wk.match(/class="mm-back"/g) || []).length, 3);
-  assert.match(wk, /<button type="button" class="mm-back" id="browseTrain" onclick="browseTrain\(\)">Browse Train<\/button>/);
+  assert.match(wk, /<button type="button" class="mm-back" id="browseTrain" onclick="openTrainBrowsing\(\)">Browse Train<\/button>/);
   assert.match(wk, /<a class="mm-back" href="app\.html">Dashboard<\/a>/);
   assert.match(wk, /<button type="button" class="mm-back" onclick="cancelBuilder\(\)">Back<\/button>/);
   // No page-specific duplicate of the same treatment survives on a shell page.

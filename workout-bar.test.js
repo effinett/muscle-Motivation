@@ -37,6 +37,21 @@ test('browsing and Resume read, write and rebuild nothing', () => {
   for (const name of ['browseTrain', 'resumeOpenWorkout', 'leaveBrowsing']) assert.doesNotMatch(fn(name), /supabaseClient|localStorage|exercises\s*=|currentWorkout\s*=[^=]|renderExercises|startTimer|stopRest/, name);
 });
 
+test('Browse Train: a set the server has not confirmed keeps the workout on screen', async () => {
+  const run = async (flush, workout) => {
+    const did = [];
+    const src = fn('openTrainBrowsing') + '\n  }\nreturn openTrainBrowsing();';
+    await new Function('flushUnsentSets', 'showUnsaved', 'currentWorkout', 'browsing', 'browseTrain', src)(
+      flush, () => did.push('listed'), workout, false, () => did.push('browse'));
+    return did.join();
+  };
+  assert.strictEqual(await run(async () => true, { id: 'w' }), 'browse');
+  assert.strictEqual(await run(async () => false, { id: 'w' }), 'listed', 'offline or refused');
+  assert.strictEqual(await run(async () => true, { id: 'w', completed: true }), '', 'finished while the sets were being sent');
+  assert.strictEqual(await run(undefined, { id: 'w' }), 'browse', 'before #243');
+  assert.match(PAGE, /id="browseTrain" onclick="openTrainBrowsing\(\)"/);
+});
+
 test('Train opens the workout; only an address that names a tab browses', () => {
   assert.match(PAGE, /paneReady = currentWorkout && params\.has\('pane'\) \? browseTrain\(pane\) : showTrainPane\(pane\);/);
 });

@@ -1351,7 +1351,7 @@
 
     <!-- Active workout view -->
     <div id="activeView" style="display:none;">
-      <button type="button" class="mm-back" id="browseTrain" onclick="browseTrain()">Browse Train</button>
+      <button type="button" class="mm-back" id="browseTrain" onclick="openTrainBrowsing()">Browse Train</button>
       <div class="workout-header">
         <div style="flex:1;min-width:0;">
           <input class="workout-name-edit" type="text" id="activeWorkoutName"
@@ -2801,6 +2801,12 @@
      The workout stays open in this page: nothing is saved, reloaded or rebuilt, so sets, half-typed values and both
      timers carry on. The bar (workout-bar.js) brings it back. Every Start here first asks `keepOpenWorkout()`. */
   var browsing = false, workoutScroll = 0;
+  // The button. A set the server has not confirmed lives only in this page, and an iPhone may leave a page without
+  // asking. So #243's queue is emptied first; when it cannot be, the workout stays on screen with the sets listed.
+  async function openTrainBrowsing() {
+    if (typeof flushUnsentSets === 'function' && !(await flushUnsentSets())) { showUnsaved(); return; }
+    if (currentWorkout && !currentWorkout.completed && !browsing) return browseTrain();
+  }
   function browseTrain(pane) {
     if (!currentWorkout) return;
     workoutScroll = window.pageYOffset;
@@ -2856,10 +2862,10 @@
   function registerActiveWorkoutDirty() {
     if (typeof MMDirty === 'undefined') return;
     MMDirty.register('activeWorkout', function () {
-      // While browsing, everything a new page would need is already saved (sets, both timer starts). A set the
-      // server has not confirmed (#243) still holds the page.
+      // While browsing, leaving asks nothing only when #243's queue says every set is confirmed. Without that
+      // queue nobody knows, so leaving asks, as it always did.
       return !!(currentWorkout && !currentWorkout.completed) &&
-        (!browsing || (typeof unsentSets !== 'undefined' && Object.keys(unsentSets).length > 0));
+        (!browsing || typeof unsentSets === 'undefined' || Object.keys(unsentSets).length > 0);
     }, 'a workout in progress');
     if (typeof MMDirty.refresh === 'function') MMDirty.refresh();
   }

@@ -803,6 +803,7 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   Workout History through `watch(client)`. Reads only. Record: `docs/active-workout-browsing.md`.
 - Browsing on Train hides `#activeView` in the same document, so in-memory sets and timers are untouched, and names the tab in the address
   (`?pane=`). An address that names a tab browses; every other way to Train opens the workout.
+- **Browse Train** (`openTrainBrowsing()`) first empties #243's queue of unsent sets, and stays on the workout when it cannot. Requires #243 in `main` first.
 - **Every new Start on Train must call `keepOpenWorkout()` first.** Tests: `workout-bar.test.js`.
 
 ### Adaptive goal Programs engine — `program-variants.js` (Train, 4.3.9H phase 6, activation off)
