@@ -516,3 +516,52 @@ test('fencing: retry after an interrupted run (lease-holder crash with a request
   assert.equal(b.duplicates, 1);
   assert.equal(r.base.workout(W).effects, 1, 'completion side effects exactly once');
 });
+
+test('offline swap cannot relabel completed work, even after a restart', async () => {
+  const r = rig();
+  const ob = await started(r);
+  await ob.apply(W, 'set.put', put('s1','r1',10,30));
+  const reopened = r.make(A,'phone');
+  const before = await reopened.state(W);
+  const swap = { rowId:'r1', exercise_id:'replacement', name:'Replacement' };
+  await assert.rejects(reopened.apply(W,'exercise.swap',swap), /completed sets/);
+  await assert.rejects(reopened.apply(W,'set.put',put('s1','r2',10,30)), /another exercise/);
+  assert.deepEqual(await reopened.state(W),before);
+  await reopened.sync(W);
+  assert.equal(r.remote.workout(W).rows[0].exercise_id,'e-squat');
+  assert.equal(r.remote.workout(W).sets.s1.rowId,'r1');
+  await reopened.apply(W,'set.delete',{setId:'s1'});
+  await reopened.apply(W,'exercise.swap',swap);
+  await reopened.sync(W);
+  assert.equal(r.remote.workout(W).rows[0].exercise_id,'replacement');
+});
+
+test('finishing clears active rest atomically and a stale tab cannot restart it', async () => {
+  const r = rig();
+  const ob = await started(r);
+  const tab = r.make(A,'phone');
+  await ob.setRest(W,90);
+  r.store.failNext('before_commit');
+  await assert.rejects(ob.apply(W,'workout.finish',{finishedAt:8}));
+  assert.equal((await tab.state(W)).restRemaining,90);
+  await ob.apply(W,'workout.finish',{finishedAt:9});
+  const state = await tab.state(W);
+  assert.equal(state.snapshot.restEndsAt,null);
+  assert.equal(state.restRemaining,0);
+  assert.equal(tab.restRemaining({...state.snapshot,restEndsAt:1090000}),0);
+  await assert.rejects(tab.setRest(W,60),/already finished/);
+  assert.deepEqual(await tab.state(W),state);
+});
+
+test('simulated replay rejects a stale swap over completed sets', async () => {
+  const r = rig();
+  const ob = await started(r);
+  await ob.apply(W,'set.put',put('s1','r1',10,30));
+  await ob.sync(W);
+  const before = r.remote.workout(W);
+  const result = await r.remote.applyOp({account:A,workoutId:W,opId:'old-swap',
+    baseRevision:before.revision,deviceId:'phone',type:'exercise.swap',
+    payload:{rowId:'r1',exercise_id:'other',name:'Replacement'}});
+  assert.equal(result.status,'conflict');
+  assert.deepEqual(r.remote.workout(W),before);
+});
