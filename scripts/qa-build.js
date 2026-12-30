@@ -67,7 +67,9 @@ function build(env, root, out) {
   const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(SITE);
   const ref = new URL(Q.strictJson(env.MM_QA_OVERLAY).supabaseUrl).hostname.split('.')[0];
   // Pages open an early connection to their database (preconnect): here it must be the QA one, never the live one.
-  const page = (f) => fs.readFileSync(path.join(root, f), 'utf8').split(PRECONNECT(AC.PRODUCTION_REF)).join(PRECONNECT(ref));
+  // The QA strip gets its own row (qa-banner.css), on the pages that show it.
+  const page = (f) => { const s = fs.readFileSync(path.join(root, f), 'utf8').split(PRECONNECT(AC.PRODUCTION_REF)).join(PRECONNECT(ref));
+    return s.includes('app-config.qa.js') ? s.replace('</head>', () => '<link rel="stylesheet" href="qa-banner.css">\n</head>') : s; };
   const text = (f) => (/\.html$/.test(f) ? page(f) : fs.readFileSync(path.join(root, f), 'utf8'));
   const named = files.filter((f) => !NAMES_PRODUCTION.includes(f) && text(f).includes(AC.PRODUCTION_REF));
   if (named.length) { console.log('FAIL  these files name the live database: ' + named.join(', ') + '. No QA site was built.'); return 1; }

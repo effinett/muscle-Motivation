@@ -1,0 +1,16 @@
+/* Branch `qa` only. Gives the red QA strip its own row at the top, so it never covers a header, a button or a sheet.
+ * scripts/qa-build.js links it on every page of the QA site. The live app has no strip and no such file. */
+:root { --qa-top: calc(24px + env(safe-area-inset-top, 0px)); }
+#mm-env-banner {
+  box-sizing: border-box; height: var(--qa-top); overflow: hidden; white-space: nowrap;
+  padding: env(safe-area-inset-top, 0px) 8px 0 !important; font-size: 11px !important; line-height: 24px !important; letter-spacing: 0.04em !important;
+}
+body { padding-top: var(--qa-top) !important; }
+/* Sticky headers stop below the strip; it already covers the status-bar area. */
+header { top: var(--qa-top) !important; }
+header:has(.header-logo) { padding-top: 0 !important; }
+.site-header { top: var(--qa-top) !important; }
+nav.guide-nav { top: calc(60px + var(--qa-top)) !important; }
+/* Sheets and dialogs use the space under it. */
+.overlay, .modal-overlay, .ss-overlay { top: var(--qa-top) !important; }
+@media (max-height: 480px) { :root { --qa-top: calc(18px + env(safe-area-inset-top, 0px)); } #mm-env-banner { line-height: 18px !important; } }
