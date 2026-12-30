@@ -1008,7 +1008,7 @@
       </button>
 
       <div class="modal-msg" id="leadMsg"></div>
-      <p class="modal-disclaimer">We store your contact information and request. Marketing is optional.</p>
+      <p class="modal-disclaimer">We store your contact details, request and preferences and may match your email to a verified account. Marketing is optional.</p>
     </div>
 
     <!-- Download step (shown after submit) -->
@@ -1079,6 +1079,7 @@
   // page level and fired even when no modal was open.
   async function openFreeGuide() {
     if (await getSession()) { location.href='get-fit-guide.html'; return }
+    for (const id of ['leadOpt','leadText']) document.getElementById(id).checked=false
     MMSheet.open(document.getElementById('freeGuideModal'), { initialFocus: '#leadName' });
   }
 
@@ -1105,6 +1106,8 @@
       const response = await Growth.request({version:1,source:'guide',name,email,
         phone:document.getElementById('leadPhone').value,
         mail:document.getElementById('leadOpt').checked,sms:document.getElementById('leadText').checked})
+      for (const id of ['leadName','leadEmail','leadPhone']) document.getElementById(id).value=''
+      for (const id of ['leadOpt','leadText']) document.getElementById(id).checked=false
       document.querySelector('#modalDownloadStep a').href='get-fit-guide.html#read='+response.pass
       document.querySelector('#modalDownloadStep p').textContent=response.sent?'Check your inbox for a copy.':'Your guide is ready. Email delivery is unavailable.'
       document.getElementById('modalFormStep').style.display = 'none';

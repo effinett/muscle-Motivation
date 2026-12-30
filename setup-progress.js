@@ -2,19 +2,21 @@
 // A member's offline copy is keyed by account and never enters the signup claim.
 const SetupProgress = (() => {
   const key = user => 'mm.setup.1.' + (user?.id || 'visitor')
-  let timer, done = false
+  let timer, done = false, revision = 0
   function clear(user) {
+    revision++
     try { localStorage.removeItem(key(user)) } catch {}
   }
   function local(user) {
     try {
       const raw = localStorage.getItem(key(user))
+      if (raw === null) return null
       const data = JSON.parse(raw)
-      if (!data || data.updatedAt > Date.now() || Date.now()-data.updatedAt > 7*86400000) {
+      if (!data || data.updatedAt > Date.now() || Date.now()-data.updatedAt >= 7*86400000) {
         clear(user)
         return null
       }
-      if (!Number.isFinite(data.updatedAt)) return null
+      if (!Number.isFinite(data.updatedAt)) { clear(user); return null }
       return OnboardingDraft.readDraft(raw, data.updatedAt)
     } catch { return null }
   }
@@ -37,17 +39,22 @@ const SetupProgress = (() => {
     try {
       localStorage.setItem(key(user),OnboardingDraft.serializeDraft(answers,step,Date.now()))
     } catch { return }
+    revision++
     clearTimeout(timer)
     if (user) timer = setTimeout(()=>sync(user),450)
   }
   async function restore(user) {
     let draft = local(user)
-    if (!user) return draft
+    if (!user || done) return done ? null : draft
+    const started = revision
     try {
       const {data} = await supabaseClient.from('mm_setup').select('payload')
         .eq('owner_id', user.id).abortSignal(AbortSignal.timeout(3000)).maybeSingle()
+      if (done) return null
+      const latest = local(user)
+      if (revision !== started || latest?.updatedAt !== draft?.updatedAt) return latest
       const remote = data?.payload
-      if (remote && remote.updatedAt > (draft?.updatedAt || 0) && remote.updatedAt <= Date.now()+60000 &&
+      if (remote && remote.updatedAt > (draft?.updatedAt || 0) && remote.updatedAt <= Date.now() &&
           Date.now()-remote.updatedAt < 7*86400000) {
         const restored = OnboardingDraft.readDraft(JSON.stringify(remote),remote.updatedAt)
         if (!restored) return draft
@@ -55,7 +62,7 @@ const SetupProgress = (() => {
         return restored
       }
       if (draft) sync(user)
-    } catch {}
+    } catch { return done ? null : local(user) }
     return draft
   }
   return {save,restore,finish,clear,sync}

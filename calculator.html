@@ -647,6 +647,7 @@
       <div id="rInjuryNote" style="margin-top:12px; font-size:13px; color:var(--muted); display:none;"></div>
     </div>
 
+    <button type="button" class="btn-secondary" id="copyTargets">Copy my numbers</button>
     <button id="signup" class="btn-primary" onclick="Growth.continuePlan()">Finish setup and save my plan</button>
     <button class="btn-secondary" onclick="startOver()">↩ Start Over</button>
 
@@ -787,6 +788,14 @@
 
     // Show results, hide form
 
+    const copy = document.getElementById('copyTargets')
+    copy.textContent = 'Copy my numbers'
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText('Daily estimates: '+targetCalories+' kcal, '+proteinG+' g protein, '+fatG+' g fat, '+carbG+' g carbs')
+        copy.textContent = 'Copied'
+      } catch { copy.textContent = 'Select your numbers above to copy manually' }
+    }
     Growth.unlock(inputs,result,equipment);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -823,12 +832,12 @@
 </style>
 <dialog id="capture" aria-labelledby="contactTitle"><form method="dialog">
 <h2 id="contactTitle">View my free results</h2>
-<p>Enter your email for immediate access and a copy by email. No account required.</p>
+<p>Enter your email to see your results and get a link to the calculator. Your numbers stay on this screen until you choose to save them. No account required.</p>
 <label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
 <label>Phone (optional)<input type="tel" name="phone" autocomplete="tel" maxlength="24"></label>
 <label><input type="checkbox" name="mail">Email me Muscle Motivation tips and offers.</label>
 <label><input type="checkbox" name="sms">I agree to receive promotional texts from Muscle Motivation. Frequency varies. Message and data rates may apply. Reply STOP to opt out.</label>
-<p style="font-size:14px">Both choices are optional. We store your contact details, request, goal if supplied and preferences, and may match your email to a verified account.</p>
+<p style="font-size:14px">Both choices are optional. We store your contact details, request and preferences, and may match your email to a verified account.</p>
 <p role="status"></p><button type="submit">View my free results</button>
 <button type="button" onclick="this.closest('dialog').close()">Back</button></form></dialog>
 

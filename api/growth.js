@@ -26,14 +26,14 @@ function parse(b) {
       !['guide','calculator'].includes(b.source) || b.version !== 1) return null
   const first_name = typeof b.name === 'string' ? b.name.trim().slice(0,80) : null
   const input = {first_name,addr,mobile,source_name:b.source,mail:b.mail===true,sms:b.sms===true,requested_goal:null}
-  if (b.source==='calculator') {
+  if (b.source==='calculator' && (b.results !== undefined || b.goal !== undefined)) {
     const numbers = b.results
     if (!Array.isArray(numbers) || numbers.length!==4 ||
         !numbers.every(n=>Number.isInteger(n) && n>=0 && n<=12000) ||
         !['fatloss','recomp','muscle'].includes(b.goal)) return null
     const [c,p,f,h] = numbers
     if (c<1350 || Math.abs(c-p*4-f*9-h*4)>2) return null
-    input.requested_goal=b.goal
+    // Validate older clients without persisting their goal.
   }
   return input
 }
@@ -82,6 +82,9 @@ module.exports = async function handler(req, res) {
       const rows = await db('leads?select=email,stop_key&'+pending+'&order=confirmed&limit=1',undefined,'GET')
       if (!rows.length) return res.json({sent:false})
       const {email,stop_key} = rows[0]
+      // Recheck eligibility after selection, including a concurrent withdrawal.
+      const eligible = await db('leads?select=email&stop_key=eq.'+stop_key+'&'+pending,undefined,'GET')
+      if (eligible?.length!==1 || eligible[0].email!==email) return res.json({sent:false})
       const text = 'What is one workout you can put on your calendar this week? Pick a time and start there. Build a plan at '+site+
         '/onboarding.html\n\nMuscle Motivation · '+env.MM_POSTAL_ADDRESS+'\nUnsubscribe: '+site+'/get-fit-guide.html#stop='+stop_key
       const sent = await send(email,'Choose your next training day',text,'welcome-'+stop_key)
@@ -110,6 +113,7 @@ module.exports = async function handler(req, res) {
       const rows = await db('rpc/mm_lead_page',{page_offset:offset})
       return res.json(rows)
     }
+    if (b.action !== undefined) return fail(400)
     const input = parse(b)
     if (!input) return fail(400)
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress
@@ -122,9 +126,9 @@ module.exports = async function handler(req, res) {
     try {
       const guide = input.source_name==='guide'
       const text = guide ? 'Read your Getting Fit Guide at '+site+'/get-fit-guide.html#read='+pass :
-        'Your estimated daily targets\nCalories '+b.results[0]+' kcal\nProtein '+b.results[1]+' g\nFat '+b.results[2]+' g\nCarbs '+b.results[3]+' g'
+        'Open the free calculator at '+site+'/calculator.html. Your personal estimates stay on the results screen.'
       const consent = input.mail ? '\n\nConfirm email tips and offers: '+site+'/get-fit-guide.html#confirm='+key : ''
-      sent = await send(input.addr,guide?'Your Getting Fit Guide':'Your requested estimates',text+consent,
+      sent = await send(input.addr,guide?'Your Getting Fit Guide':'Your calculator link',text+consent,
         createHash('sha256').update(key+text+consent+Math.floor(Date.now()/60000)).digest('hex'))
       if (sent) await db('leads?stop_key=eq.'+key,{delivered_at:new Date().toISOString()},'PATCH')
     } catch {} // A captured request still unlocks the resource when mail is down.

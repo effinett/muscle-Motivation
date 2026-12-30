@@ -58,11 +58,12 @@ test('trend excludes missing days and only estimates maintenance with steady wei
 
 const vm = require('node:vm')
 const fs = require('node:fs')
-function fakeApi({external=true,mailOk=true,admin=false,aal='aal2',failStorage=false}={}) {
+function fakeApi({external=true,mailOk=true,admin=false,aal='aal2',failStorage=false,withdraw=false}={}) {
   const calls=[]
   const env={MM_RATE_SECRET:'test',SUPABASE_URL:'https://qa.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',
     MM_LEAD_ADMINS:admin?'tester':'',MM_FROM:'qa@example.org'}
   if (external) Object.assign(env,{RESEND_API_KEY:'fixture',MM_GROWTH_MAIL:'enabled'})
+  if (withdraw) Object.assign(env,{MM_FOLLOW_SECRET:'a.'+Buffer.from(JSON.stringify({sub:'tester',aal})).toString('base64url')+'.b',MM_POSTAL_ADDRESS:'fixture'})
   const context={process:{env},Buffer,AbortSignal,module:{},require:name=>{
     if (name==='node:crypto') return require(name)
     assert.equal(name,'./_environment')
@@ -70,6 +71,7 @@ function fakeApi({external=true,mailOk=true,admin=false,aal='aal2',failStorage=f
   },fetch:async(url,opts)=>{
     const body=opts.body && JSON.parse(opts.body)
     calls.push({url,body})
+    if (withdraw && url.includes('leads?select=')) return {ok:true,json:()=>calls.length===1?[{email:'qa@example.org',stop_key:'fixture'}]:[]}
     if (url.endsWith('/auth/v1/user')) return {ok:true,json:()=>({id:'tester',email_confirmed_at:'confirmed'})}
     if (url.endsWith('/mm_capture')) return {ok:!failStorage,json:()=>'00000000-0000-4000-8000-000000000001'}
     if (url.endsWith('/emails')) return {ok:mailOk}
@@ -130,4 +132,63 @@ test('weight-based protein respects the energy budget for each age band',()=>{
     assert.ok(r.macros.proteinG*4 <= r.targetCals*(age===18?.30:.35))
     assert.ok(r.macros.carbG>0)
   }
+})
+
+test('calculator emails and lead records exclude estimates and goals even for legacy clients',async()=>{
+  for(const extra of [{},{goal:'muscle',results:[2100,150,60,240]}]){
+    const r=await fakeApi()({...guide,source:'calculator',...extra})
+    assert.equal(r.value.sent,true)
+    assert.equal(r.calls[0].body.requested_goal,null)
+    assert.doesNotMatch(JSON.stringify(r.calls[0].body),/2100|muscle|results/)
+    assert.match(r.calls[1].body.text,/calculator\.html/)
+    assert.doesNotMatch(r.calls[1].body.text,/2100|kcal|protein|#confirm/i)
+  }
+})
+test('invalid preference requests cannot fall through to lead capture',async()=>{
+  for(const action of ['confirm','stop','other']){
+    const r=await fakeApi()({...guide,action,key:'bad'})
+    assert.equal(r.code,400)
+    assert.equal(r.calls.length,0)
+  }
+})
+test('withdrawal between selection and recheck stops follow-up',async()=>{
+  const r=await fakeApi({withdraw:true})({action:'follow'})
+  assert.equal(r.value.sent,false)
+  assert.equal(r.calls.length,2)
+  for(const call of r.calls) assert.match(call.url,/unsubscribed=is.null/)
+})
+test('late server responses respect newer local answers, clearing and completion',async()=>{
+  for(const action of ['save','clear','finish','normal']){
+    const values=new Map()
+    const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
+    let resolve
+    const query={select(){return this},eq(){return this},abortSignal(){return this},maybeSingle(){return new Promise(r=>{resolve=r})}}
+    const api=vm.runInNewContext(fs.readFileSync('./setup-progress.js','utf8')+'\nSetupProgress',
+      {localStorage,OnboardingDraft:{...draft,clearDraft(){}},supabaseClient:{from:()=>query},AbortSignal,setTimeout(){},clearTimeout(){}})
+    const user={id:'a'}
+    const pending=api.restore(user)
+    if(action!=='normal') api[action](user,{age:34},4)
+    resolve({data:{payload:JSON.parse(draft.serializeDraft({age:31},2,Date.now()-1000))}})
+    const result=await pending
+    assert.equal(result?.step,action==='save'?4:action==='normal'?2:undefined)
+    assert.equal(values.size,result?1:0)
+  }
+})
+test('calculator form resets old opt-ins and transmits contact fields only',async()=>{
+  let payload
+  const fields=new Map([['mail','on'],['sms','on']])
+  const control={}
+  const form={reset:()=>fields.clear(),querySelector:()=>control}
+  const dialog={querySelector:()=>form,showModal(){},close(){}}
+  const api=vm.runInNewContext(fs.readFileSync('./growth.js','utf8')+'\nGrowth',{
+    getSession:async()=>null,document:{getElementById:id=>id==='capture'?dialog:{style:{}}},
+    window:{scrollTo(){}},AbortSignal,FormData:class {constructor(){return fields}},
+    fetch:async(url,opts)=>{payload=JSON.parse(opts.body);return {ok:true,json:()=>({sent:true})}}
+  })
+  await api.unlock(input,estimate(input),'fullgym')
+  fields.set('email',guide.email)
+  fields.set('phone','')
+  await form.onsubmit({preventDefault(){}})
+  assert.deepEqual(payload,{...guide,source:'calculator',phone:'',mail:false,sms:false})
+  assert.equal(fields.size,0)
 })

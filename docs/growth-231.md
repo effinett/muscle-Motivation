@@ -65,3 +65,11 @@ rewrite of members' targets.
    email binding. Pending verification remains bound to the originating session.
    Cross-device restore requires an authenticated, synced draft and network access.
    Validate the native lifecycle separately when a native target exists.
+
+## Privacy and isolated QA checklist for #238
+
+- Calculator visitors receive a generic calculator link. Use Copy my numbers for a local copy. The lead request omits estimates and goal. Older valid payloads are accepted without copying those fields to the lead or message. Existing records are unchanged. Account onboarding still uses the visitor's answers when they choose to continue.
+- Confirm the existing MM-QA project identity with the current QA owner before using it. Keep the shared workout deployment intact. Use a separate isolated build with no production keys, external mail, payment or analytics credentials. A static web preview alone cannot exercise the growth API. Check the environment guard and API routing first.
+- With separate database approval, check schema compatibility and duplicate normalized addresses before any pending SQL. Use two synthetic users and an anonymous client. Verify that only the owner can resume their draft, completion removes it, stale writes cannot revive it and no client can read leads. Check expiry separately from physical deletion.
+- Exercise guide, Store and calculator with neither choice, each choice alone and both. Inspect synthetic transport for no targets, confirm only by explicit action, then withdraw and repeat capture. Ensure withdrawal persists. Rechecking before sending narrows the race but cannot cancel a provider request already underway.
+- Block marketing until versioned evidence binds each channel to the disclosure, timestamp, source and destination, and suppression, provider failures and retention have passed review. The current request version and aggregate sources alone cannot prove this. SMS remains off. Record only redacted pass/fail evidence and the tested revision.

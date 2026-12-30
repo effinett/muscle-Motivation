@@ -35,6 +35,8 @@ const Growth = (() => {
     const dialog = document.getElementById('capture')
     const form = dialog.querySelector('form')
     const submit = form.querySelector('[type=submit]')
+    form.reset()
+    form.querySelector('[role=status]').textContent = ''
     dialog.oncancel = event=>{if (submit.disabled) event.preventDefault()}
     const back = form.querySelector('[type=button]')
     form.onsubmit = async event=>{
@@ -44,12 +46,11 @@ const Growth = (() => {
       back.disabled = submit.disabled = true
       status.textContent = 'Saving…'
       try {
-        const m = result?.macros
         const response = await request({source:guide?'guide':'calculator',version:1,email:data.get('email'),
-          phone:data.get('phone'),mail:data.has('mail'),sms:data.has('sms'),goal:inputs?.goal,
-          results:guide?undefined:[result.targetCals,m.proteinG,m.fatG,m.carbG]})
+          phone:data.get('phone'),mail:data.has('mail'),sms:data.has('sms')})
+        form.reset()
         dialog.close()
-        show(response.sent?'A copy is on its way to your inbox.':'Your request was saved. Email delivery is unavailable right now.')
+        show(response.sent?(guide?'A copy is on its way to your inbox.':'Check your inbox for a calculator link. Your estimates stay here.'):'Your request was saved. Email delivery is unavailable right now.')
       } catch(e) {
         status.textContent = e.message==='400'?'Check your email and phone. Text updates require a phone number.':
           e.message==='429'?'Too many requests. Please try again in an hour.':'Couldn’t save your request. Please retry.'
