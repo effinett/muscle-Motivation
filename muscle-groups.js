@@ -110,7 +110,24 @@
   var CUSTOM_COLUMNS = 'muscle_kind, primary_muscle, secondary_muscles';
   function missingColumn(error) { return !!error && (error.code === '42703' || error.code === 'PGRST204'); }
 
-  var api = { CUSTOM_COLUMNS: CUSTOM_COLUMNS, missingColumn: missingColumn, GROUPS: GROUPS, CATALOG: CATALOG, KINDS: KINDS, group: group, kind: kind, groupOf: groupOf, labelOf: labelOf,
+  // A proposal for explicit member review, never a history rewrite.
+  function suggestMuscles(c, index) {
+    if (!c || !c.id || c.archived_at || c.muscle_kind || !c.name) return null;
+    var hits = index.search(c.name, { limit: 2 }).results;
+    var hit = hits[0];
+    if (!hit || !['exact_canonical', 'exact_alias', 'normalized', 'normalized_alias', 'spelling'].includes(hit.matchType)) return null;
+    if (hit.matchType === 'spelling') {
+      if (!hit.fullSuggestion || (hits[1] && hits[1].fullSuggestion)) return null;
+    } else if (hits[1] && hits[1].matchType === hit.matchType) return null;
+    var meta = fromCatalog(hit.exercise);
+    var primary = GROUPS.find(function (g) { return role(meta, g.key) === 'direct'; });
+    if (!primary) return null;
+    var helpers = GROUPS.filter(function (g) { return role(meta, g.key) === 'assisting'; });
+    return { name: hit.name, patch: clean({ muscle_kind: 'muscle', primary_muscle: primary.word,
+      secondary_muscles: helpers.map(function (g) { return g.word; }) }) };
+  }
+
+  var api = { suggestMuscles: suggestMuscles, CUSTOM_COLUMNS: CUSTOM_COLUMNS, missingColumn: missingColumn, GROUPS: GROUPS, CATALOG: CATALOG, KINDS: KINDS, group: group, kind: kind, groupOf: groupOf, labelOf: labelOf,
     fromCatalog: fromCatalog, fromCustom: fromCustom, role: role, clean: clean, describe: describe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.MuscleGroups = api;
