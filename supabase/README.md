@@ -30,6 +30,12 @@ verified Google sign-in. The ledger holds no passwords or tokens. The companion
 `_recovery.sql` reports recovery status. Re-running the repair preserves subsequent passwords
 and sessions. Check it with `pending/security_check/run.sh` on disposable PostgreSQL.
 
+- `pending/workout_session_inactivity.sql` (+ `_recovery.sql`) — **draft, not applied** (workout auto-close, roadmap
+  §10.20). Adds nullable `workouts.last_activity_at`, `active_seconds` and `parked_at` (existing rows stay NULL) and
+  `session_rev` (0), activity triggers on `workout_sets` and `workout_exercises`, finish and delete guards on `workouts`, and `public.workout_session`
+  (SECURITY INVOKER, `authenticated` only). Apply it **before** p6_3, which now reads `parked_at`. The app works before and
+  after it. Recovery refuses while a workout is parked or p6_3 is present. Tested on disposable PostgreSQL 16 by
+  `benchmarks/test-workout-session.sh`; production runs 17, so rerun on 17 before approval. Owner approval only.
 - `pending/progress_measurements_and_custom_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). One additive
   change for the Progress body map. `measurement_logs` gets ten empty inch columns (forearm, calf, and an optional left and right for
   upper arms, forearms, thighs and calves) with the same 0–200 check as the other sites; `measurement_logs_any_site_check` becomes
@@ -90,7 +96,8 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   PostgreSQL 16 by `benchmarks/test-p6_2-abilities.sh` (45 checks; rerun on 17 before approval). No collection
   surface exists: one needs its own approval. Owner approval for this file on its own.
 - `pending/phase_439h_p6_3_atomic_workout_start.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #203,
-  owner round 4, 2026-12-17; owner corrections 2026-12-17). Requires p6_1. Makes the whole Start one transaction:
+  owner round 4, 2026-12-17; owner corrections 2026-12-17; revised 2026-12-29 so a parked workout never blocks a Start).
+  Requires p6_1 and `workout_session_inactivity`. Makes the whole Start one transaction:
   `public.start_workout(p jsonb)` (plpgsql, **SECURITY INVOKER**, `search_path ''`, EXECUTE for `authenticated` only)
   validates the whole request before writing anything: exact keys; required, bounded workout strings; an ISO date
   within two days of today; lower-case uuids; 1–40 exercises of 1–20 sets numbered 1..n; integer reps 1–100 (both or

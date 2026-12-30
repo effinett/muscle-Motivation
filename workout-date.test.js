@@ -189,8 +189,9 @@ test('finishing a resumed session cannot double-count it', () => {
 test('a resumed session reuses its original row rather than creating a new one', () => {
   // Resume finds the existing incomplete workout; it never inserts a fresh one,
   // which is what keeps the original training date attached.
-  assert.match(WORKOUT,
-    /\.from\('workouts'\)\.select\('\*'\)\s*\n?\s*\.eq\('user_id', currentUser\.id\)\.eq\('completed', false\)/,
+  assert.match(WORKOUT, /WorkoutSession\.findOpen\(supabaseClient, currentUser\.id\)/);
+  assert.match(read('workout-session.js'),
+    /\.from\('workouts'\)\.select\('\*'\)\.eq\('user_id', userId\)\.eq\('completed', false\)/,
     'resume looks for the existing incomplete session');
   assert.match(WORKOUT, /currentWorkout = data;\s*\n\s*await loadExercisesForWorkout\(data\.id\);/);
 });
