@@ -39,7 +39,7 @@
   var FIELDS = ['weight_lbs', 'reps', 'completed'];
   var startTimer = setTimeout;  // this module's own, whatever a page or test later puts in its place
   var MARK = 'in-use';          // gone with everything else when the phone clears its storage
-  var STORE_MS = 3000, SEND_MS = 20000, MAX_TRIED = 30;
+  var STORE_MS = 3000, SEND_MS = 10000, SIGN_IN_MS = 6000, MAX_TRIED = 30;
   var READ = 'id, exercise_name, exercise_id, user_exercise_id, workouts(id, user_id), workout_sets(id, weight_lbs, reps, completed)';
 
   function prefix(account) { return 'set|' + account + '|'; }
@@ -74,7 +74,7 @@
     var changed = o.onChange || function () {};
     var mem = {};               // setId → { e: entry, kept, waited, status, theirs }
     var chain = Promise.resolve();
-    var running = null;
+    var running = null, queued = null;
 
     var hung = false;
     function kv(mode, fn) {     // storage work runs in order; storage that hangs is waited for once, not every time
@@ -82,14 +82,16 @@
       chain = p.then(function () { hung = false; }, function (e) { if (e && e.message === 'no answer') hung = true; });
       return p;
     }
-    function ask(request) {
-      return limit(Promise.resolve().then(request), o.sendMs || SEND_MS)
+    function ask(request, ms) {
+      return limit(Promise.resolve().then(request), ms || o.sendMs || SEND_MS)
         .catch(function (e) { return { data: null, error: { message: String(e && e.message || e), code: '' } }; });
     }
     // Requests carry whatever sign-in this browser holds now. Another account, or none, sees no rows, which must
     // never be read as "removed".
+    // An expired sign-in is renewed over the network for up to 30 seconds; nobody waits at a button for that.
     async function signedIn() {
-      var r = await ask(function () { return getClient().auth.getSession(); });
+      var offline = root.navigator && root.navigator.onLine === false;
+      var r = await ask(function () { return getClient().auth.getSession(); }, offline ? 1000 : SIGN_IN_MS);
       var s = r && r.data && r.data.session;
       return !!s && !!s.user && s.user.id === account;
     }
@@ -156,7 +158,10 @@
     // → 'saved' | 'send' | 'stop' (unknown for now) | a problem
     async function look(m) {
       var e = m.e;
-      var res = await ask(function () { return getClient().from('workout_exercises').select(READ).eq('id', e.weId).maybeSingle(); });
+      var res = await ask(function () {
+        var q = getClient().from('workout_exercises').select(READ).eq('id', e.weId).maybeSingle();
+        return q.retry ? q.retry(false) : q;     // supabase-js repeats a failed read for 7 seconds; sync() does its own retrying
+      });
       if (!res || res.error || res.data === undefined || !(await signedIn())) return 'stop';
       var ex = res.data;
       if (!ex || !ex.workouts) return 'gone';
@@ -224,11 +229,15 @@
       }
       return !Object.keys(mem).some(function (k) { return !mem[k].status; });
     }
-    // One sender at a time in this page. Between tabs and devices the comparison above does the protecting.
+    // One sender at a time in this page, and at most one waiting behind it: that one will send everything there is.
+    // Between tabs and devices the comparison above does the protecting.
     function sync(opts) {
-      var go = function () { return run(opts || {}); };
-      running = (running || Promise.resolve()).then(go, go);
-      return running;
+      opts = opts || {};
+      if (queued && queued.hold === (opts.hold || null)) return queued.done;
+      var mine = queued = { hold: opts.hold || null };
+      var go = function () { if (queued === mine) queued = null; return run(opts); };
+      mine.done = running = (running || Promise.resolve()).then(go, go);
+      return mine.done;
     }
 
     function entries(workoutId) {
