@@ -199,8 +199,10 @@ test('the only tables a swap writes are the session snapshot rows', () => {
   const apply = fnBody('applySwap');
   const writes = (apply.match(/from\('([a-z_]+)'\)/g) || []).map((s) => s.slice(6, -2));
   const unique = Array.from(new Set(writes)).sort();
-  assert.deepStrictEqual(unique, ['workout_exercises', 'workout_sets'],
+  assert.deepStrictEqual(unique, ['workout_exercises'],
     'a swap touches only this session’s own rows, got: ' + unique.join(','));
+  // The set rows go through the page's one set writer (kept on this phone, then sent), like every other set edit.
+  assert.match(apply, /ex\.sets\.map\(function \(s\) \{ return writeSet\(s\.id, \{ weight_lbs: seed, reps: null \}\); \}\)/);
 });
 
 test('a Routine swap edits the in-memory draft and saves through the existing path', () => {

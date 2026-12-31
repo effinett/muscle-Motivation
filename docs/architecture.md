@@ -988,12 +988,30 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
 ### Offline workout outbox — `workout-outbox.js` (SYNTHETIC PROTOTYPE; loaded by no page, roadmap §10.19 / QA-12, 2026-12-17)
 
 - Proves #180's protocol: per-(account, workout) versioned snapshot plus an ordered outbox, written in one
-  transaction (injected store: `memoryStore()` with IndexedDB semantics, `idbStore()`), single-flight sync with a
+  transaction (injected store from `device-store.js`), single-flight sync with a
   store lease, removal only on server ack, idempotency by client `opId`, conflicts by server revision
   (`needs_attention`, never overwrite), and no operation may carry `prescription` or `target_sets`.
 - Lease fencing (round 4): unique run id + rising epoch, renewed before each send, checked in the same transaction before every post-round-trip write and before release; acks must name the `opId`; `confirmedRevision` never decreases (`docs/offline-persistence-prototype.md` §3a).
 - Tests: `workout-outbox.test.js` (memory) and `benchmarks/offline-idb-browser.js` (real Chromium IndexedDB).
   Findings, limits, schema proposal and production sequence: `docs/offline-persistence-prototype.md`.
+
+### Unsent set changes — `set-recovery.js` + `device-store.js` (roadmap §10.19 Stage 1, 2026-12-31)
+
+- **`device-store.js`**: the all-or-nothing store (`memoryStore()`, `idbStore()`), extracted from `workout-outbox.js`, which
+  still uses it. IndexedDB opens on first use, reopens after iOS drops the connection, asks for strict durability.
+- **`set-recovery.js`** owns every set value edit in `workout.html` (`writeSet` → `edit` → `sync`). An entry (account,
+  workout, set; `base`, `want`, `tried`) is stored before it is sent, and leaves only when the server holds the value or
+  the person removes it. No schema change. Do not write `weight_lbs`, `reps` or `completed` on the workout page any other way.
+- **No stale overwrite:** each update is conditional on the row still equaling `base`. No match, or an entry that waited →
+  the server row is read and compared. `tried` recognizes our own earlier values whose answer was lost.
+- **Problems** (`conflict`, `missing`, `gone`, `swapped`, `refused`) are never sent, retried or dropped by themselves.
+  Nothing recreates a workout or exercise, or changes `completed` or `parked_at`.
+- **Accounts:** keys start with the account id; only the signed-in account is listed; the sign-in is checked before each
+  send and after each read that found nothing (row security makes another account's rows look removed).
+- **Order with §10.20:** idle rules first, then sending. While the Resume / Save / Discard choice is open, that workout is held.
+- **States:** Saved (server holds all), Pending Sync (kept here), Save Failed (needs a choice, or this phone could not keep it).
+- Callers: `workout.html`, `app.html` (`sendKeptSets`), `supabase.js` `signOut()` via `profile.html`. Tests:
+  `set-recovery.test.js`, `rep-range-flow.test.js` (`kept sets:`, `unsaved sets:`), `benchmarks/set-recovery-browser.js`.
 
 ### Unfinished-workout lifecycle — `workout-session.js` (inert until its migration is applied; roadmap §10.20, 2026-12-29)
 
@@ -1012,10 +1030,8 @@ Completion page (`workout-complete.html`) shows the card and what it offers; the
   When settle fails, the row is still read with `parked_at IS NULL`; when that fails too, nothing is opened or started.
 - **Duration:** `active_seconds` skips gaps of 3 hours or more. A trigger writes `duration_minutes` from it at Finish.
 - **Late writes:** a set may still arrive in a parked or finished workout (another device was offline). It is kept,
-  earns nothing by itself and changes no state or time. Last write wins per set; conflict detection belongs to §10.19.
-- **Unsent sets:** `writeSet` in `workout.html` queues every edit in page memory. It leaves the queue only when the server
-  returns that row. Refused or missing sets are shown (Try Again / Remove) and never retried by themselves. Save, Finish
-  and leaving wait. The queue does not survive closing the page (§10.19 owns that).
+  earns nothing by itself and changes no state or time. A set another device changed is never overwritten (`set-recovery.js`).
+- **Unsent sets:** kept by `set-recovery.js` (above). Save, Finish and leaving wait until this workout has none.
 - Any new reader of open workouts must exclude `parked_at`. Tests: `workout-session.test.js`, `rep-range-flow.test.js`
   (`auto-close:`, `unsaved sets:`, `discard:`, `finish:`, `open workout:`), `benchmarks/test-workout-session.sh`.
 

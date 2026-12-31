@@ -2473,6 +2473,41 @@ the critical path (§13), coordinated with TX-2 where both touch the workout pag
 is a 4.3.2 design change and needs owner approval. Verifies the round 1 exceptions (offline completion and
 sync).
 
+**Stages: APPROVED 2026-12-31 (owner).** Stage 1 is built as a draft based on the workout auto-close work (§10.20) and ships
+after it. Stage 2 is not started.
+
+- **Stage 1: unsent set changes survive.** An edit to an existing set is kept on the phone before it is sent, survives a
+  closed app, reload, restart or lost connection, and is sent when the connection returns or the app reopens. No database
+  or caching change. Approved rules: kept only on that phone and only for that account; sign-out warns first; removed once
+  saved or discarded; a set another device changed is never overwritten, the person chooses. Contract:
+  `docs/architecture.md`, "Unsent set changes". Real iPhone validation is still required.
+- **Stage 2: work without a connection.** Open the installed app offline, resume the started workout, add and remove sets,
+  swap, and finish, then sync once.
+
+**Stage 2 depends on:**
+
+1. Stage 1 merged and verified on a real iPhone, and the auto-close migration live (its `session_rev` can serve as the
+   workout revision that the prototype proposed as a new column).
+2. A database change, separately approved: client-chosen set ids, a ledger of applied operation ids, and one function that
+   applies an operation exactly once, including Finish with its records and Program step (`docs/offline-persistence-prototype.md` §5).
+3. A service-worker caching change (4.3.2), separately approved: a versioned, allowlisted set of public files for the workout
+   route, installed all-or-nothing, never personal data; the Supabase and icon libraries served from our own site.
+4. The audit in PR #180 and the open prototype fixes in PR #233 settled.
+
+**Stage 2 architecture (proposed):** the public shell opens without a network. The started workout is kept as a versioned
+snapshot plus an ordered list of operations (`workout-outbox.js`) in the same `device-store.js`. Stage 1 entries are converted
+once, then sent through the new function. The server decides duplicates and conflicts. Starting a new workout offline stays
+out of scope. It ships behind a switch that is off, with Stage 1 as the fallback.
+
+**Stage 2 owner decisions still open:**
+
+- How long the app may open offline after the last confirmed sign-in, given that a disconnected phone cannot learn of a
+  sign-out elsewhere, a password change or an ended membership.
+- What a shared phone may show offline before anyone signs in.
+- How long an unsent workout is kept, and what happens to it after that.
+- Whether finishing offline shows records and the Program step at once as "pending", or only after syncing.
+- Approval of the caching change, the database change and hosting the two libraries ourselves.
+
 ## 10.20 Abandoned workouts stay open — **APPROVED before launch 2026-12-29 (owner); draft prepared, not applied or merged**
 
 An unfinished workout reopened on every visit, whatever its age, and could be finished with days of idle time as its

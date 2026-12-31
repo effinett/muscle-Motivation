@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'workout-outbox.js'), 'utf8');
+const SRC = ['device-store.js', 'workout-outbox.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 const server = http.createServer((req, res) => {
   if (req.url === '/workout-outbox.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(SRC); }
   res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><script src="/workout-outbox.js"></script>');

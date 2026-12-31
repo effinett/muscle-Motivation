@@ -219,6 +219,8 @@
       line-height: 1.5;
       color: var(--mm-text-secondary);
     }
+    .mm-hero-kept { display: flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--text); font-size: 14px; }
+    .mm-hero-kept[hidden] { display: none; }
     .mm-hero-rec-label { margin-right: 4px; }
     .mm-hero-rec-link {
       color: var(--mm-text);
@@ -379,6 +381,7 @@
         <!-- Phase 4.3.7. One personalized line, rendered ONLY when no program
              is active (the 'open' and 'choose' states). It is a suggestion with
              a link, never an enrolment. -->
+        <a class="mm-hero-kept" id="keptSets" href="workout.html" hidden></a>
         <p class="mm-hero-rec" id="todayRec" hidden>
           <span class="mm-hero-rec-label" id="todayRecLabel"></span>
           <a class="mm-hero-rec-link" id="todayRecLink" href="#"></a>
@@ -468,6 +471,8 @@
 <script src="entitlement-core.js"></script>
 <script src="program-state.js"></script>
 <script src="workout-session.js"></script>
+<script src="device-store.js"></script>
+<script src="set-recovery.js"></script>
 <script src="weight.js"></script>
 <script src="metrics.js"></script>
 <script src="snapshot.js"></script>
@@ -624,6 +629,10 @@
       var open = await WorkoutSession.findOpen(supabaseClient, userId);
       if (open.parked.length) showToast(WorkoutSession.parkedToast(open.parked));
       if (open.state === 'error') showToast('We couldn’t check for an unfinished workout. Check your connection.');
+      else if (await sendKeptSets(userId, open)) {
+        var again = await WorkoutSession.findOpen(supabaseClient, userId);   // what was just sent moved its revision
+        if (again.state !== 'error') open = again;
+      }
       if (!open.row) return null;
       inProgressId = open.row.id;
       inProgressRev = open.state === 'legacy' ? 'legacy' : open.active && open.active.rev;
@@ -632,6 +641,23 @@
       console.error('loadInProgress:', e);
       return null;
     }
+  }
+
+  // Set changes this phone kept (set-recovery.js) are sent when the app reopens, not only on Train. A workout that is
+  // waiting for the Resume / Save / Discard choice is left alone: Train asks first. True when something was sent.
+  async function sendKeptSets(userId, open) {
+    var q = SetRecovery.open(supabaseClient, userId);
+    await q.load();
+    var before = q.entries().length;
+    if (before) await q.sync({ hold: open.active && open.active.offer ? open.active.id : null });
+    var left = q.state(), line = document.getElementById('keptSets');
+    line.hidden = !left.count;
+    if (left.count) {
+      line.textContent = left.problems
+        ? (left.problems === 1 ? '1 set change needs' : left.problems + ' set changes need') + ' your choice. Open Train to review.'
+        : 'Pending Sync: ' + (left.count === 1 ? '1 set change' : left.count + ' set changes') + ' kept on this phone.';
+    }
+    return left.count < before;
   }
 
   // ── A · TODAY'S PLAN ─────────────────────────────────────────────────
@@ -916,10 +942,12 @@
     if (inProgressRev === 'legacy') {
       var res = await supabaseClient.from('workouts').delete().eq('id', inProgressId).eq('completed', false);
       if (res.error) { showToast('Error discarding — try again.'); return; }
+      await SetRecovery.open(supabaseClient, currentUserId).forgetWorkout(inProgressId);
       showToast('Session discarded.');
     } else {
       var s = await WorkoutSession.act(supabaseClient, 'discard', inProgressId, inProgressRev);
       if (s === 'failed') { showToast('Error discarding — try again.'); return; }
+      if (s === 'discarded') await SetRecovery.open(supabaseClient, currentUserId).forgetWorkout(inProgressId);
       showToast(s === 'discarded' ? 'Session discarded.' : 'This workout changed on another device, so it was not discarded.');
     }
     inProgressId = null;
