@@ -490,6 +490,7 @@ test('finishing with the final walk unlogged completes the workout and advances 
     ],
     localStorage: { getItem: (k) => (k in store ? store[k] : null), removeItem: (k) => { delete store[k]; } },
     timerInterval: null, stopRest() {}, async detectAndRecordPRs() {}, closeFinishModal() {}, showToast() {},
+    async flushUnsentSets() { return true; }, WorkoutSession: require('./workout-session.js'),
     async advanceProgramSession(slug, key) { calls.advanced = slug + '/' + key; },
     MMDirty: { suspend() {} }, clearInterval() {},
     window: { location: { set href(v) { calls.href = v; } } },

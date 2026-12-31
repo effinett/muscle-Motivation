@@ -153,13 +153,16 @@ test('no client .rpc call and no applied migration function writes a food table'
   // and workout_sets only; its SQL is scanned below like an applied migration. Any other RPC
   // must be reviewed for food writes before it is added here.
   // delete_measurement_log (PR #241) deletes one measurement_logs row; its SQL is scanned the same way.
-  assert.deepStrictEqual(rpcs, ['body-store.js:delete_measurement_log', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
+  assert.deepStrictEqual(rpcs.sort(), ['body-store.js:delete_measurement_log', 'workout-session.js:workout_session', 'workout.html:start_workout'], 'client RPCs must be reviewed for food writes before R3: ' + rpcs.join(', '));
   const p63 = migrationSql('phase_439h_p6_3_atomic_workout_start');
   assert.deepStrictEqual(scanSql(p63), [], 'public.start_workout writes no food table');
   assert.match(p63, /CREATE FUNCTION public\.start_workout\(p jsonb\)/);
   const logs = migrationSql('progress_measurements_and_custom_muscles');
   assert.deepStrictEqual(scanSql(logs), [], 'public.delete_measurement_log and its trigger write no food table');
   assert.match(logs, /CREATE FUNCTION public\.delete_measurement_log\(p_id uuid/);
+  // Reviewed 2026-12-29: workout_session (pending) writes public.workouts only.
+  const session = fs.readFileSync(path.join(ROOT, 'supabase', 'pending', 'workout_session_inactivity.sql'), 'utf8');
+  assert.deepStrictEqual(scanSql(session), [], 'public.workout_session writes no food table');
   const dir = path.join(ROOT, 'supabase', 'migrations');
   const writers = fs.readdirSync(dir).filter((f) => f.endsWith('.sql'))
     .flatMap((f) => scanSql(fs.readFileSync(path.join(dir, f), 'utf8')).map((s) => f + ':' + s.line + ' ' + s.stmt));

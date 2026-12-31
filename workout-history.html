@@ -196,6 +196,7 @@
     <h1 class="page-title">Workout History</h1>
     <div class="page-sub">Every completed session — tap any workout to see exercises, sets, and weights.</div>
 
+    <div id="incompleteList"></div>
     <div class="section-label">All Workouts</div>
     <div id="historyList">
       <div class="empty-state">Loading…</div>
@@ -217,6 +218,7 @@
 <!-- Set-value sanitization for history edits (Phase 4.2.1J). -->
 <script src="exercise-log.js"></script>
 <script src="workout-history.js"></script>
+<script src="workout-session.js"></script>
 <script>
   var currentUser = null;
 
@@ -236,6 +238,7 @@
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
 
+        await loadIncomplete('incompleteList');
         // Full chronological list (no limit). Independent of any unfinished
         // session — this page only ever reads completed workouts.
         await loadHistory({
