@@ -484,9 +484,9 @@ roadmap 4.5.9).
 - **app.html** — Member dashboard (returning users)
 - **profile.html** — Account / profile (secondary destination reached from Home, not a primary tab)
 - **nutrition.html** — Nutrition tracking + food logging
-- **weight-history.html** — Progress. Body map (front/back, seven measurement sites), the chosen site's
-  trend (7D / 30D / 90D / All), measurements, body weight and body fat. Each log shows its latest three
-  entries with "Show all". **Log entry** chooses between measurements, body weight and body fat
+- **weight-history.html** — Progress. Body map with two modes: Measurements (nine tape regions, inches or
+  centimeters, left and right for limbs) and Training (twelve muscle groups from the workout log). Then all
+  measurements, body weight and body fat. Each log shows its latest three entries with "Show all". **Log entry** chooses between measurements, body weight and body fat
 - **workout.html / workout-history.html / workout-complete.html** — Workout logging + history
 - **program-fat-loss.html / program-muscle-gain.html / program-glute-builder.html** — Program pages (`Live`)
 - **reset-password.html** — Password reset

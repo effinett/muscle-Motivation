@@ -133,6 +133,18 @@ Never cache or expose authenticated or per-user data through service-worker cach
 surfaces. HTML navigations, `/api/*`, and Supabase auth/session state stay network-only. Only approved
 immutable public static assets are cache-eligible.
 
+### 2.5.1 Privacy, Consent & Compliance — P0 cross-project release gate
+
+**Owner approved 2026-12-29; OPEN.** Applies to web, PWA, future iOS/Android, growth (#231/#238), payments, AI Coach, food/photo logging and future health integrations. This is a standing release gate, not a renumbering of phases. Continue independent development in parallel; do not release affected functionality until its applicable controls are verified.
+
+- Inventory data, purposes, vendors, transfers, retention, deletion and access; minimize collection. Protect health/fitness records, photos and coaching history with private storage, least privilege, RLS, account isolation, secure transport, redacted logs and incident response.
+- Request camera, photo picker, notifications and granular health permissions only at point of use; handle denial/revocation gracefully. No unnecessary location or tracking. Assess cookie/analytics consent and native tracking rules where applicable.
+- Separate required service processing from optional marketing. Email required for approved free resource flow, phone optional; separate unchecked email/SMS marketing choices, clear disclosures, no marketing prerequisite, consent evidence (version, time, source, scope), unsubscribe/STOP and suppression. No SMS sending until compliant infrastructure is approved.
+- Audit and draft Terms, Privacy Policy, fitness/nutrition and AI disclaimers, subscriptions/renewals/cancellation/refunds, marketing, cookies, age/minors, retention, access/export/deletion. Provide accessible notices and versioned acceptance where required; do not imply consent alone establishes legality.
+- AI: disclose processing and providers; assess vendor retention/training terms, minimize transmitted data, private photos/history, safe nutrition/exercise boundaries, no diagnosis or medication advice, appropriate escalation and age safeguards.
+- Assess applicability with qualified counsel: TCPA, CAN-SPAM, FTC Health Breach Notification Rule, NY SHIELD Act, state consumer-health/privacy laws, CCPA/CPRA, GDPR, COPPA, HIPAA and Apple/Google distribution requirements. Do not claim compliance before review.
+- Release evidence: consent/withdrawal tests, denied permissions, cross-account isolation, deletion/export and retention tests, secure staging signup/mail checks, real-device permission flows, incident response and legal review of applicable policies and practices. Record evidence and unresolved risks; no live migrations, spending, production changes or release without separate authorization.
+
 ## 2.6 Accessibility
 
 Preserve the shipped accessibility foundations: `focus-visible` behavior, keyboard accessibility, the skip
@@ -865,6 +877,33 @@ decides, not us. It need not enumerate every input method.
 
 One phase identity, two ordered stages. Schedules the protected 4.3.6K.1 and 4.3.6K.2 content.
 
+**Launch status review · 2026-12-30.** This checkpoint records delivery evidence. Phase order,
+activation gates and protected commitments remain unchanged.
+
+- **Recommendation coverage.** Treat the original catalog description below as the starting point.
+  Recheck current recommendations and “See other options” against G1–G3 before claiming closure.
+  The advanced day-split migration is recorded in #217. Its presence does not activate the schedule
+  mapping from #143. Review #221 separately. Do not replay historical SQL.
+- **Training and recovery.** #212–214 merged substitution ranking, progression and equipment work.
+  #219 merged a synthetic offline prototype. #233 extends it. Before sign-off, wire durable storage and test it. Log sets
+  offline, close the installed app, reopen it and reconnect without loss, duplication or attribution
+  to the wrong exercise. #243 addresses abandoned sessions separately. Verify duration changes
+  from the #246 workout chooser, timer recovery and incomplete-session credit on the combined build.
+- **Coach and food.** #242 at 3f9a81a includes the heads of #226, #227, #229 and #230.
+  Review their photo scope, confirmation flow, membership checks, history and budget controls
+  together. The draft reports simulated tests only for Coach and photo analysis. Require evidence
+  from the model comparison and real meals, privacy and professional review, server enforcement
+  and device checks before treating either as operational.
+- **Exercise demos.** #224 reports 130 candidate matches for 130 program exercises. Refresh usage,
+  inspect motion and verify paid-app rights before procurement. #225 has an empty playback manifest.
+  Verify actual media and text fallback before G7.
+- **Launch checks.** #218 supplies a QA preflight. Confirm an isolated environment exists before
+  integration tests. Carry §10.13 into 4.5-I alongside membership lifecycle, security and recovery.
+  Include merged Progress 2.0 (#241) in the walkthrough alongside #234, #235, #240 and #244.
+  Track measurement migration records in #247 separately from the proposed matcher (#248).
+  Check #238 against the privacy and consent gate recorded in §2.5.1 (#249), including delivery and
+  setup recovery. A successful build alone cannot establish consent.
+
 ### 4.3.9-L — Recommendation Catalog Coverage
 
 **Classification: launch-blocking, parallel content track.** Gated by G1, G2, and G3 (§4).
@@ -938,11 +977,23 @@ question and ignoring the answer is not acceptable in a paid personalization pro
 
   Each Program's migration is approved separately. 4.3.9C and 4.3.9D remain open and are not part of this
   approval.
-- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02; pilot IN PROGRESS — phases 0–3 of 8 done; phase 4 approved in principle with conditions 2026-12-06, `docs/adaptive-programs-phase4-conditions.md`: ability gating at every experience level before activation; duration tolerance under review against the never-over principle; the 13 workouts are the baseline, with targeted optimization allowed after catalog release 3. Option B decided 2026-12-06: never over the selected length, the standard for all future Programs; revision 4 proposal `docs/adaptive-programs-phase4-rev4-proposal.md` awaiting approval; ability gating at every level implemented in the engine; a separate review of the live gym Muscle Gain plans' 2-minute tolerance is scheduled, with no change until approved; phase 5 p5_1/p5_2 prepared for individual approval and p5_3 for security review, `docs/adaptive-programs-phase5-approval.md`; p5_4 held for the revised workouts).** Owner-approved
+- **4.3.9H — Adaptive goal Programs (direction approved 2026-12-02, pilot in progress).** Owner-approved
   direction: move toward a few goal-based Programs that adapt to the person instead of one Program per
   goal × experience × equipment combination. Each adapts to goal, experience, actual equipment, training
   frequency, workout length and individual progression. Engineering plan, requirements, review matrix and
   phases: `docs/adaptive-programs-plan.md`.
+  - **Pilot evidence · 2026-12-29.** Phases 0–3 completed. Preserve the conditions in
+    `docs/adaptive-programs-phase4-conditions.md`, including ability checks at every experience
+    level and the 13-workout baseline. The selected duration is a ceiling (2026-12-06).
+    Check Muscle Gain overruns (#181) against #246 before retiring the earlier review.
+    #217 brought in approved revision 4 and short-week engineering and recorded the applied
+    p5_1 through p5_4 migrations. #203 merged Phase 6 preview, Start and Resume with activation off.
+    Before activation, verify current migration history for p6_1, p6_3 and catalog Release 4.
+    The recorded order is p6_1 before p6_3. If adopting #243, its inactivity migration also
+    precedes p6_3. Check #232 volume findings, ability loading, beginner ramp and device recovery
+    before certifying the pilot. Use the [device checklist](adaptive-programs-device-certification.md) from #215, including interrupted Start and
+    cross-device recovery. The earlier #215 pending-file list predates #217. Check current history
+    before any SQL decision. No migration or activation is authorized by this record.
   - **Pilot:** Muscle Gain, Foundation level, home equipment, behind a feature flag that is off except for
     a test account. Muscle Gain full gym is the locked quality baseline. 13 home workouts cover the
     scheduled session keys; the legacy `push`/`pull`/`legs` Routines stay gym-only.

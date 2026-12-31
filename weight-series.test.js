@@ -259,10 +259,10 @@ test('chart: the axis form names a flat value once and thins a long history to i
 
 test('scope: the Progress page keeps its own full-size rendering', () => {
   const page = read('weight-history.html');
-  // Progress 2.0: all three charts use the labelled `axis` form at their card's
+  // Progress 2.0: both body logs use the labelled `axis` form at their card's
   // measured width. Home's sparkline and compact options never reach them.
-  assert.strictEqual((page.match(/wlChartSVG\(/g) || []).length, 3, 'weight, body fat, measurement');
-  assert.strictEqual((page.match(/axis: true, width: chartWidth\(\w+\)/g) || []).length, 3, 'one shared form');
+  assert.strictEqual((page.match(/wlChartSVG\(/g) || []).length, 2, 'weight, body fat (measurements: body-chart.js)');
+  assert.strictEqual((page.match(/axis: true, width: chartWidth\(\w+\)/g) || []).length, 2, 'one shared form');
   assert.ok(!/HOME_TREND|sparkline|dotRadius|decorative/.test(page),
     'no Home presentation option leaked onto the Progress page');
   assert.ok(!/home-trendcard/.test(page), 'nor the Home card');

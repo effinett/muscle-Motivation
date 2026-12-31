@@ -36,6 +36,22 @@ and sessions. Check it with `pending/security_check/run.sh` on disposable Postgr
   (SECURITY INVOKER, `authenticated` only). Apply it **before** p6_3, which now reads `parked_at`. The app works before and
   after it. Recovery refuses while a workout is parked or p6_3 is present. Tested on disposable PostgreSQL 16 by
   `benchmarks/test-workout-session.sh`; production runs 17, so rerun on 17 before approval. Owner approval only.
+- `pending/progress_measurements_and_custom_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). One additive
+  change for the Progress body map. `measurement_logs` gets ten empty inch columns (forearm, calf, and an optional left and right for
+  upper arms, forearms, thighs and calves) with the same 0–200 check as the other sites; `measurement_logs_any_site_check` becomes
+  `measurement_logs_has_value_check`, which counts them. `arm_in` and `thigh_in` keep meaning "side not recorded" and nothing is copied
+  into a side. `user_exercises` gets `muscle_kind`, `primary_muscle` and `secondary_muscles` (check `user_exercises_muscles_check`);
+  existing custom exercises stay unclassified. A delete guard (trigger `measurement_logs_keep_unseen`, function
+  `delete_measurement_log`, both with the caller's own rights) keeps new values when an older app version deletes a day it cannot
+  fully show. The function deletes a day only if it still holds what the person was shown. No row, policy or existing grant changes. FRESH, REPLAY and abort on a partial state. Recovery
+  refuses once any new column holds a value, and outside READ COMMITTED. **Deploy order:** the app reads either schema, and the app that is live today keeps
+  working after it, so apply it first and deploy second. Proven on disposable PostgreSQL 16 and 17 by
+  `benchmarks/test-progress-migration.sh` (178 checks) and, against the whole schema, `benchmarks/verify-progress-migration-full.sh`
+  (23 checks). Release and rollback: `docs/progress-2-release-plan.md`. Owner approval for this file on its own.
+- `pending/catalog_secondary_muscles.sql` (+ `_recovery.sql`) — **proposal, not applied** (PR #241). Adds a helper muscle to five
+  exercises (sets A1 and A3 of `docs/exercise-muscle-audit.md`) and changes nothing else. **Needs catalog release 4 first**: it checks
+  release 4's end state and the same 187-row fingerprint, and refuses otherwise. Afterwards release 4's own recovery refuses.
+  Proven on disposable PostgreSQL 16 and 17 by `benchmarks/test-catalog-secondary-muscles.sh` (22 checks). Owner approval for this file on its own.
 - `pending/measurement_logs_shoulders_recovery.sql` — the recovery for `20261229000851` (below). Removes the
   shoulders column only while nobody has saved a shoulder measurement; refuses otherwise. Deploy an app version that
   does not read the column first. Owner approval only; never run automatically.

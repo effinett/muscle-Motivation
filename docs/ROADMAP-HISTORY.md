@@ -2236,3 +2236,6 @@ Recorded as roadmap §10.20: offer Resume, Save or Discard after 3 idle hours, k
 recoverable after 12, with no automatic completion or progression credit. Notifications stay in Phase 4.6 after launch.
 A draft implementation and migration were authorized; applying, merging and deploying were not. No phase was closed,
 reordered or renumbered.
+## 2026-12-29 — Privacy, Consent & Compliance release gate (owner approved)
+
+Added §2.5.1 as a P0 cross-project release gate for applicable web, PWA, native, growth and AI features. Covers permissions, consent, privacy/security, retention/deletion, legal applicability review and release evidence. No phase closed, reordered or renumbered. No application or production configuration changes.

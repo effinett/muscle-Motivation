@@ -1199,23 +1199,50 @@ guides and labels for the high, middle and low value, the end dates and an empha
 the container's measured width with it so labels keep their real size on a phone. Past 31 entries only the
 latest keeps a marker; the line always includes every entry.
 
-### Body map — `body-map.js` + `body-map.css` (Progress 2.0)
+### Body map — `body-*.js`, `training-stats.js`, `muscle-groups.js` (Progress 2.0)
 
-A front/back figure with one callout per measurement site. `BodyMap.mount(el, { onSelect })` draws it
-once; `set({ view, selected, values })` updates it without replacing the buttons, so focus and the press
-animation survive.
+One approved figure, two modes that never mix: **Measurements** (nine tape categories) and **Training**
+(twelve muscle groups).
 
-- **Boundary:** it draws and reports taps. No fetching, storage or calculation. A missing value shows a
-  dash, never an estimate.
-- **Sites:** `SITES` keys are the `metrics.js` `MS_SITES` columns. Adding a measurement means a column, an
-  `MS_SITES` entry and a `SITES` entry; the tests fail if the lists differ. The column must exist in
-  production before the code that reads it is merged.
-- **Muscles:** a site lights the muscles its tape goes round. Shoulders covers the deltoids, traps and
-  rotator cuff: traps have no tape measurement of their own. Arm is biceps and triceps only.
-- **Access:** the callout buttons are the control. The drawing is `aria-hidden`; tapping a muscle is a
-  shortcut to the same selection.
-- **Artwork:** `ART` is an owner-approved original drawing. Do not redraw it as part of other work.
-- **Numbers:** `metrics.js` `msWindow(logs, site, days)` is the one definition of a site over a time range.
-  The change and the chart read the same rows, and the page states the real days between them.
+| File | Job |
+|---|---|
+| `body-map.js` + `body-map.css` | The artwork. `ART` is owner-approved: do not redraw it as part of other work |
+| `body-regions.js` | Which drawn muscles, view and label each region means, in both modes |
+| `body-avatar.js` | Highlights, tape guides, callouts, taps |
+| `body-measures.js` | Columns, units, series and changes for one measurement |
+| `muscle-groups.js` | The one map from catalog words to the twelve groups, and what a custom exercise may be |
+| `training-stats.js` | Sets, volume, frequency, strength and records for one group |
+| `body-store.js` | Every read and write |
+| `body-chart.js`, `body-progress.js` + `.css` | The graph; the panel, logging and sheets |
+| `muscle-picker.js` + `.css` | The muscle control, shared with the Train page |
 
-Tests: `body-map.test.js`.
+- **Sides:** "no side" is its own series. It is never split, copied or averaged into left or right.
+- **Units:** the database keeps inches. Centimeters are converted on the way in (four decimals) and out, so
+  0.1 cm survives. Only fields the person changed are written. The unit choice is kept on the device.
+- **Missing columns:** forearms, calves, sides and custom muscles need
+  `supabase/pending/progress_measurements_and_custom_muscles.sql`. Until it is applied the store reads the older
+  columns and the page hides what it cannot save, so the code may ship before the migration.
+- **Training counts:** direct and assisting sets are separate, and a set counts once per group. An exercise is
+  found by id; a row from before ids only by an identical name. Anything else is listed as not counted.
+  Mobility and cardio are left out, as in `ProgramVariants.evaluateWeek`.
+- **Periods:** the figure and the facts cover this week (Sunday to Saturday, as on Home), or the last 7, 30 or
+  90 days. The graph has its own range. It draws finished weeks only, a week without a set as zero, and gives
+  the week in progress as "This week so far", never as a point.
+- **Rear chest** is the tape and its callout, "Chest circumference". No back muscle lights up for it.
+- **Deleting a day** sends the entry as the person was shown it. If it says anything else by now, nothing is deleted and the
+  page asks again with the fresh numbers. `BodyStore` asks the database at that moment which columns it has. With the newer
+  ones it calls `delete_measurement_log`, which locks and compares the row, and never falls back to a plain delete: that would
+  remove only what an older app version could show. Without them, one plain delete carries the same comparison as filters.
+- **Every other write** carries what the person was shown as a filter on the same statement: saving and correcting compare the
+  columns and the note they replace, deleting one measurement compares that measurement. No match means nothing is written, and the
+  page loads the entry again and asks. A new day never replaces an entry another device made meanwhile. Columns that are not named
+  are never touched. A new write to `measurement_logs` must do the same.
+- **Labels are read at display time.** Reclassifying an exercise changes past totals and never edits the log.
+- **Custom muscles** are read by this page only. Search, Programs and swap suggestions ignore them.
+- **Incomplete reads** are errors, never smaller totals.
+- **Access:** callouts, menus and buttons are the control. The drawing is `aria-hidden`.
+- **Coach:** `metrics.js` `msWindow(logs, site, days)` stays the definition the snapshot uses for the waist.
+
+Tests: `body-map.test.js`, `body-progress.test.js`, `custom-muscles.test.js`. Catalog labels:
+[audit](exercise-muscle-audit.md). Interactive preview on invented data, never deployed:
+[`docs/prototypes/body-map`](prototypes/body-map/README.md).

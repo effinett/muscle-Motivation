@@ -360,6 +360,7 @@ const CONSUMERS = [
   { file: 'nutrition.js', page: false },
   { file: 'weight.js', page: false },
   { file: 'metrics.js', page: false },
+  { file: 'body-progress.js', page: false },
 ];
 
 test('consumers: every page hosting an overlay loads the primitive, script and CSS', () => {
@@ -370,14 +371,21 @@ test('consumers: every page hosting an overlay loads the primitive, script and C
   }
 });
 
-test('consumers: the weight, body fat and measurement close buttons release the page', () => {
+test('consumers: the weight and body fat close buttons release the page', () => {
   for (const [file, id, close] of [['weight.js', 'weightModal', 'wlCloseModal'],
-    ['metrics.js', 'bfModal', 'bfCloseModal'], ['metrics.js', 'msModal', 'msCloseModal']]) {
+    ['metrics.js', 'bfModal', 'bfCloseModal']]) {
     const src = read(file);
     const markup = src.slice(src.indexOf(`id="${id}"`));
     assert.match(markup, new RegExp(`^[\\s\\S]*?class="modal-close" onclick="${close}\\(\\)"`), `${id} ✕ closes through MMSheet`);
     assert.ok(src.includes(`function ${close}() { MMSheet.close(document.getElementById('${id}')); }`), close);
   }
+});
+
+test('consumers: the body map sheets open and close only through the primitive', () => {
+  const src = read('body-progress.js');
+  assert.match(src, /class="modal-close" data-close/);
+  assert.match(src, /function closeSheet\(\) \{ global\.MMSheet\.close\(sheet\); \}/);
+  assert.match(src, /e\.target\.closest\('\[data-close\]'\)\) closeSheet\(\)/);
 });
 
 test('consumers: no overlay toggles the open class behind the primitive\'s back', () => {

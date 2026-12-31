@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progress body map prototype</title>
+  <meta name="claude:search" content="Interactive preview of a fitness app's Progress screen. A silver muscular figure, front and back, with two modes: nine tape measurements with left and right sides in inches or centimeters, and twelve training groups with direct and assisting sets. Tap a region to light it red and see its numbers and a green graph below. Dark, instrument-like look. All numbers are invented demonstration data.">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="dark">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../../../mm-sheet.css">
+  <link rel="stylesheet" href="../../../app-shell.css">
+  <link rel="stylesheet" href="../../../body-map.css">
+  <link rel="stylesheet" href="../../../body-progress.css">
+  <link rel="stylesheet" href="../../../muscle-picker.css">
+  <link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+  <main class="bp">
+    <h1>Progress</h1>
+    <div class="mm-segment bp-mode" id="bpMode" role="group" aria-label="What the body map shows" style="--mm-seg-n:2">
+      <button type="button" data-value="measurements">Measurements</button>
+      <button type="button" data-value="training">Training</button>
+    </div>
+    <section class="mm-card bp-map" aria-label="Body map">
+      <div class="bp-map-head">
+        <div class="mm-segment" id="bpUnits" role="group" aria-label="Units" style="--mm-seg-n:2">
+          <button type="button" data-value="in" aria-label="Inches">in</button>
+          <button type="button" data-value="cm" aria-label="Centimeters">cm</button>
+        </div>
+        <label class="bp-period" id="bpPeriod" hidden>Direct sets<b aria-hidden="true"></b><select aria-label="Period for the numbers on the figure"></select></label>
+        <div class="mm-segment" id="bpView" role="group" aria-label="Side of the body" style="--mm-seg-n:2">
+          <button type="button" data-value="front">Front</button>
+          <button type="button" data-value="back">Back</button>
+        </div>
+      </div>
+      <div id="bpStage"></div>
+      <div class="bp-foot"><p id="bpCaption"></p><button type="button" class="bp-turn" id="bpTurn" hidden></button></div>
+    </section>
+    <section class="mm-card bp-panel" id="bpPanel" aria-label="Region details"></section>
+    <p class="mm-visually-hidden" id="bpStatus" role="status"></p>
+
+    <div class="pv">
+      <p><strong>Preview.</strong> Every number here is invented and stays on this page. Nothing reads or writes your account.</p>
+      <div class="mm-segment" id="demo" role="group" aria-label="Demonstration data" style="--mm-seg-n:3">
+        <button type="button" data-value="full" aria-pressed="true">Full log</button>
+        <button type="button" data-value="first" aria-pressed="false">First entry</button>
+        <button type="button" data-value="empty" aria-pressed="false">No data</button>
+      </div>
+      <div class="mm-segment" id="palette" role="group" aria-label="Colors" style="--mm-seg-n:2">
+        <button type="button" data-value="app" aria-pressed="true">App colors</button>
+        <button type="button" data-value="design2" aria-pressed="false">Design 2.0 colors</button>
+      </div>
+    </div>
+
+    <section class="mm-card pv-check" aria-labelledby="checkTitle">
+      <h2 id="checkTitle">iPhone check</h2>
+      <p>Try each one above, then mark it. Your answers stay on this page until you copy them.</p>
+      <ol id="checks"></ol>
+      <button type="button" class="btn-calc" id="checkCopy">Copy results</button>
+      <textarea id="checkText" rows="6" readonly hidden aria-label="Results to copy"></textarea>
+    </section>
+  </main>
+  <p class="pv-toast" id="toast" role="status"></p>
+  <div class="modal-overlay bp-sheet" id="bpSheet"><div class="modal-box" aria-labelledby="bpSheetTitle"></div></div>
+
+  <script src="../../../mm-sheet.js"></script>
+  <script src="../../../mm-press.js"></script>
+  <script src="../../../progression.js"></script>
+  <script src="../../../exercise-log.js"></script>
+  <script src="../../../muscle-groups.js"></script>
+  <script src="../../../muscle-picker.js"></script>
+  <script src="../../../body-regions.js"></script>
+  <script src="../../../body-measures.js"></script>
+  <script src="../../../training-stats.js"></script>
+  <script src="../../../body-map.js"></script>
+  <script src="../../../body-avatar.js"></script>
+  <script src="../../../body-chart.js"></script>
+  <script src="../../../body-progress.js"></script>
+  <script src="demo-data.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>
