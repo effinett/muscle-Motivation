@@ -17,7 +17,7 @@
  *   - A remote change by another device since the confirmed revision is a conflict: sync stops, keeps
  *     every local entry and reports needs_attention. Nothing overwrites newer remote data.
  *
- * Store contract (memoryStore() here; idbStore() for IndexedDB): store.tx(mode, fn) runs fn(api) where
+ * Store contract (device-store.js: memoryStore(), and idbStore() for IndexedDB): store.tx(mode, fn) runs fn(api) where
  * api.get/put/del/list(prefix) return promises resolved inside the transaction; the transaction commits
  * after fn's promise resolves and only if nothing threw. fn must await only api calls (IndexedDB rule).
  */
@@ -28,89 +28,14 @@
   var LEASE_MS = 15000;
   var OP_TYPES = ['set.put', 'set.delete', 'exercise.swap', 'exercise.remove', 'workout.finish'];
   var IMMUTABLE_FIELDS = ['prescription', 'target_sets'];
+  // The storage adapters are shared with set-recovery.js.
+  var DS = typeof module !== 'undefined' && module.exports ? require('./device-store.js') : root.DeviceStore;
 
   function snapKey(account, workoutId) { return 's|' + account + '|' + workoutId; }
   function opPrefix(account, workoutId) { return 'o|' + account + '|' + workoutId + '|'; }
   function opKey(account, workoutId, seq) { return opPrefix(account, workoutId) + String(seq).padStart(10, '0'); }
   function leaseKey(account, workoutId) { return 'l|' + account + '|' + workoutId; }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
-
-  /* ── memory store: IndexedDB-like all-or-nothing transactions, with failure injection ── */
-  function memoryStore() {
-    var data = new Map();
-    var queue = Promise.resolve();
-    var failNext = null;    // 'before_commit' | 'quota'
-    function tx(mode, fn) {
-      var run = queue.then(function () {
-        var work = new Map(data);   // copy-on-write: a thrown transaction leaves `data` untouched
-        var api = {
-          get: function (k) { return Promise.resolve(clone(work.get(k))); },
-          put: function (k, v) {
-            if (mode !== 'readwrite') return Promise.reject(new Error('read-only transaction'));
-            if (failNext === 'quota') { failNext = null; return Promise.reject(Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' })); }
-            work.set(k, clone(v)); return Promise.resolve();
-          },
-          del: function (k) { if (mode !== 'readwrite') return Promise.reject(new Error('read-only transaction')); work.delete(k); return Promise.resolve(); },
-          list: function (prefix) {
-            var out = []; work.forEach(function (v, k) { if (k.indexOf(prefix) === 0) out.push([k, clone(v)]); });
-            out.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
-            return Promise.resolve(out);
-          }
-        };
-        return Promise.resolve(fn(api)).then(function (result) {
-          if (failNext === 'before_commit') { failNext = null; throw new Error('transaction aborted before commit'); }
-          data = work;
-          return result;
-        });
-      });
-      queue = run.catch(function () {});
-      return run;
-    }
-    return {
-      tx: tx,
-      failNext: function (kind) { failNext = kind; },
-      evict: function () { data = new Map(); },          // the browser may clear site data (iOS, storage pressure)
-      dump: function () { var o = {}; data.forEach(function (v, k) { o[k] = clone(v); }); return o; }
-    };
-  }
-
-  /* ── IndexedDB adapter (exercised in real Chromium by benchmarks/offline-idb-browser.js) ── */
-  function idbStore(indexedDB, name) {
-    var opened = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(name || 'mm-workout-outbox', 1);
-      req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
-      req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error); };
-    });
-    function wrap(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
-    function tx(mode, fn) {
-      return opened.then(function (db) {
-        return new Promise(function (resolve, reject) {
-          var t = db.transaction('kv', mode);
-          var s = t.objectStore('kv');
-          var result;
-          var api = {
-            get: function (k) { return wrap(s.get(k)); },
-            put: function (k, v) { return wrap(s.put(clone(v), k)); },
-            del: function (k) { return wrap(s.delete(k)); },
-            list: function (prefix) {
-              var range = IDBKeyRange.bound(prefix, prefix + '\uffff');
-              return Promise.all([wrap(s.getAllKeys(range)), wrap(s.getAll(range))]).then(function (kv) {
-                return kv[0].map(function (k, i) { return [k, kv[1][i]]; });
-              });
-            }
-          };
-          t.oncomplete = function () { resolve(result); };
-          t.onabort = function () { reject(t.error || new Error('transaction aborted')); };
-          Promise.resolve().then(function () { return fn(api); }).then(function (r) { result = r; }, function (e) {
-            try { t.abort(); } catch (x) { /* already finished */ }
-            reject(e);
-          });
-        });
-      });
-    }
-    return { tx: tx };
-  }
 
   /* ── reducer: what an operation does to the local snapshot ── */
   function reduce(snap, op) {
@@ -422,7 +347,7 @@
       workout: function (id) { return clone(w[id]); }, calls: function () { return calls; } };
   }
 
-  var api = { SCHEMA: SCHEMA, OP_TYPES: OP_TYPES, IMMUTABLE_FIELDS: IMMUTABLE_FIELDS, memoryStore: memoryStore, idbStore: idbStore,
+  var api = { SCHEMA: SCHEMA, OP_TYPES: OP_TYPES, IMMUTABLE_FIELDS: IMMUTABLE_FIELDS, memoryStore: DS.memoryStore, idbStore: DS.idbStore,
     createOutbox: createOutbox, reduce: reduce, fakeRemote: fakeRemote, keys: { snapKey: snapKey, opKey: opKey, opPrefix: opPrefix } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WorkoutOutbox = api;
