@@ -47,6 +47,10 @@ async function getUser() {
 }
 
 async function signOut() {
+  // Set changes kept on this phone (set-recovery.js) are sent first; what cannot be sent is only removed when the
+  // person says so. Cancel keeps them signed in.
+  if (supabaseClient && typeof SetRecovery !== 'undefined' &&
+      !(await SetRecovery.beforeSignOut(supabaseClient, function (text) { return window.confirm(text); }))) return;
   try {
     if (supabaseClient) await supabaseClient.auth.signOut();
   } catch (e) {
@@ -60,13 +64,16 @@ async function signOut() {
 // (e.g. after a password reset on another device signs out other sessions).
 // Without this, an open tab kept showing personal data until its next request
 // failed (security remediation S-4). Registered once, only by requireAuth().
+// Another account signing in from another tab is the same case: this page still
+// shows the first account, so it is reopened as whoever is signed in now.
 let mmSignedOutWatch = false;
-function watchSignedOut() {
+function watchSignedOut(userId) {
   if (mmSignedOutWatch || !supabaseClient) return;
   mmSignedOutWatch = true;
   try {
-    supabaseClient.auth.onAuthStateChange(function (event) {
+    supabaseClient.auth.onAuthStateChange(function (event, session) {
       if (event === 'SIGNED_OUT') window.location.replace('auth.html');
+      else if (userId && session && session.user && session.user.id !== userId) window.location.replace('app.html');
     });
   } catch (e) {
     console.error('watchSignedOut error:', e);
@@ -81,7 +88,7 @@ async function requireAuth() {
     throw new Error('Not authenticated');
   }
 
-  watchSignedOut();
+  watchSignedOut(session.user && session.user.id);
   return session;
 }
 

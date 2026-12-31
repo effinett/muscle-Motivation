@@ -2689,6 +2689,7 @@ test('auto-close: an expired sign-in keeps the set queued; edits are sent in ord
   const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0);
   const W = sessionPage(db); await W.checkActiveWorkout();
   const s = W.exercises[0].sets[1];
+  await W.flushUnsentSets();       // the page's own pass when it opened is over: the next send is this edit's
   db.fail('workout_sets', 'update', { code: 'PGRST301', message: 'JWT expired' });
   assert.equal(await W.writeSet(s.id, { reps: 8 }), false);
   await Promise.all([W.writeSet(s.id, { reps: 9 }), W.writeSet(s.id, { reps: 10 }), W.writeSet(s.id, { reps: 11, completed: true })]);
@@ -2756,10 +2757,112 @@ test('unsaved sets: an unreadable or wrong confirmation is no confirmation', asy
   for (const data of [null, 'ok', {}, [{ id: 'someone-else' }], [{ id: 'a' }, { id: 'b' }]]) {
     const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0);
     const W = sessionPage(db); await W.checkActiveWorkout(); const s = W.exercises[0].sets[1];
-    const real = W.supabaseClient; const q = { update: () => q, eq: () => q, select: () => Promise.resolve({ data, error: null }) };
-    W.supabaseClient = { from: () => q, rpc: real.rpc };
+    const real = W.supabaseClient; const q = { update: () => q, eq: () => q, is: () => q, select: () => Promise.resolve({ data, error: null }) };
+    W.supabaseClient = { from: () => q, rpc: real.rpc, auth: real.auth };
     assert.equal(await W.writeSet(s.id, { reps: 10 }), false, JSON.stringify(data));
     W.supabaseClient = real; assert.equal(await W.flushUnsentSets(), true); assert.equal(setRow(db, s.id).reps, 10);
+  }
+});
+
+/* Roadmap §10.19 Stage 1: unsent sets survive closing the page. set-recovery.test.js covers the module itself. */
+const { memoryStore } = require('./device-store.js');
+const keptPage = (db, store) => {                      // a page of one phone; its storage outlives the page
+  const W = sessionPage(db); W.DeviceStore.idbStore = () => store; W.__open = new Set();
+  W.MMSheet = { open: (el) => { W.__sheets.push('open ' + el.id); W.__open.add(el.id); }, close: (el) => W.__open.delete(el.id), isOpen: (el) => W.__open.has(el.id) };
+  return W;
+};
+const keptCount = async (store) => (await store.tx('readonly', (t) => t.list('set|'))).length;
+
+test('kept sets: logged offline, app closed, reopened: shown at once, then saved, and the workout is still open', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0); const store = memoryStore();
+  const W = keptPage(db, store); await W.checkActiveWorkout(); await W.flushUnsentSets(); const s = W.exercises[0].sets[1];
+  db.offline = true;
+  await W.updateSet(s.id, 0, 1, 'weight_lbs', '52.5'); await W.updateSet(s.id, 0, 1, 'reps', '10'); await W.toggleSet(s.id, 0, 1);
+  assert.equal(await keptCount(store), 1); assert.match(W.__elements.syncStatus.innerHTML, /Pending Sync: 1 set kept on this phone/);
+  assert.ok(W.__toasts.some((t) => /kept on this phone/.test(t))); assert.ok(!W.__toasts.some((t) => /Keep this page open/.test(t)));
+  const V = keptPage(db, store); await V.checkActiveWorkout(); assert.equal(await keptCount(store), 1, 'reopened without a signal: still kept');
+  db.offline = false;
+  const X = keptPage(db, store); await X.checkActiveWorkout();
+  const seen = X.exercises[0].sets[1]; assert.deepEqual([seen.weight_lbs, seen.reps, seen.completed], [52.5, 10, true]);
+  assert.equal(await X.flushUnsentSets(), true); const row = setRow(db, s.id);
+  assert.deepEqual([row.weight_lbs, row.reps, row.completed], [52.5, 10, true]);
+  assert.equal(await keptCount(store), 0); assert.equal(w.completed, false); assert.match(X.__elements.syncStatus.innerHTML, />Saved</);
+});
+
+test('kept sets: 3 hours idle asks first; nothing is sent until the choice, then Resume, Save and Discard each do their part', async () => {
+  for (const choice of ['resume', 'save', 'discard']) {
+    const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0); const store = memoryStore();
+    const V = keptPage(db, store); await V.checkActiveWorkout(); const s = V.exercises[0].sets[1];
+    db.offline = true; await V.updateSet(s.id, 0, 1, 'reps', '10'); db.offline = false; w.idleHours = 5;
+    const W = keptPage(db, store); await W.checkActiveWorkout(); await W.flushUnsentSets(true); await W.recheckSession(true);
+    assert.equal(asked(W) >= 1, true); assert.equal(setRow(db, s.id).reps, null, 'held'); assert.equal(await keptCount(store), 1);
+    if (choice === 'resume') { await W.resumeSession(); assert.equal(await W.flushUnsentSets(), true); assert.equal(w.parked_at || null, null); }
+    if (choice === 'save') { await W.saveSessionIncomplete(); assert.ok(w.parked_at); assert.equal(w.completed, false); }
+    if (choice === 'discard') { await W.openSessionDiscard(); await W.discardWorkout(); assert.equal(db.tables.workouts.length, 0); }
+    else assert.equal(setRow(db, s.id).reps, 10, choice);
+    assert.equal(await keptCount(store), 0, choice);
+  }
+});
+
+test('kept sets: after 12 hours the workout is parked first; the late set joins it and it stays parked', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0); const store = memoryStore();
+  const V = keptPage(db, store); await V.checkActiveWorkout(); const s = V.exercises[0].sets[1];
+  db.offline = true; await V.updateSet(s.id, 0, 1, 'reps', '10'); db.offline = false; w.idleHours = 14;
+  const W = keptPage(db, store); await W.checkActiveWorkout(); assert.ok(w.parked_at); assert.equal(W.currentWorkout, null);
+  await W.flushUnsentSets(true);
+  assert.equal(setRow(db, s.id).reps, 10); assert.ok(w.parked_at); assert.equal(w.completed, false); assert.equal(await keptCount(store), 0);
+});
+
+test('kept sets: a page left open past 3 hours asks before it sends', async () => {
+  const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0); const store = memoryStore();
+  const W = keptPage(db, store); await W.checkActiveWorkout(); const s = W.exercises[0].sets[1];
+  db.offline = true; await W.updateSet(s.id, 0, 1, 'reps', '10'); await W.recheckSession(true); db.offline = false; w.idleHours = 4;
+  await W.recheckSession(true); assert.equal(asked(W), 1); assert.equal(setRow(db, s.id).reps, null);
+  await W.resumeSession(); await W.flushUnsentSets(); assert.equal(setRow(db, s.id).reps, 10);
+});
+
+test('kept sets: another device changed the same set: both values are shown, Finish waits, and either choice is honored', async () => {
+  for (const mine of [true, false]) {
+    const db = new FakeDB({ sessionRpc: true }); const w = await openOne(db, 0); const store = memoryStore();
+    const V = keptPage(db, store); await V.checkActiveWorkout(); const s = V.exercises[0].sets[1];
+    db.offline = true; await V.updateSet(s.id, 0, 1, 'reps', '10'); db.offline = false; Object.assign(setRow(db, s.id), { reps: 6 });
+    const W = keptPage(db, store); await W.checkActiveWorkout(); assert.equal(await W.flushUnsentSets(), false);
+    const html = W.__elements.unsavedList.innerHTML; assert.match(html, /changed on another device/); assert.match(html, /Keep this phone’s: .*10/); assert.match(html, /Keep the other: .*6/);
+    await W.finishWorkout(); assert.equal(w.completed, false); assert.equal(setRow(db, s.id).reps, 6);
+    await W.chooseSet(s.id, mine); assert.equal(setRow(db, s.id).reps, mine ? 10 : 6); assert.equal(W.exercises[0].sets[1].reps, mine ? 10 : 6);
+    assert.equal(await keptCount(store), 0); await W.finishWorkout(); assert.equal(w.completed, true);
+  }
+});
+
+test('kept sets: discarded on another device: not recreated; shown, and gone only when the person removes it', async () => {
+  const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0); const store = memoryStore();
+  const V = keptPage(db, store); await V.checkActiveWorkout(); const s = V.exercises[0].sets[1];
+  db.offline = true; await V.updateSet(s.id, 0, 1, 'reps', '10'); db.offline = false;
+  db.tables.workouts = []; db.tables.workout_exercises = []; db.tables.workout_sets = [];
+  const W = keptPage(db, store); await W.checkActiveWorkout(); await W.flushUnsentSets(true); W.showUnsaved();
+  assert.match(W.__elements.unsavedList.innerHTML, /its workout or exercise was removed/); assert.equal(await keptCount(store), 1);
+  await W.dropUnsaved(); assert.equal(await keptCount(store), 0);
+  assert.equal(db.tables.workouts.length + db.tables.workout_exercises.length + db.tables.workout_sets.length, 0);
+});
+
+test('kept sets: when the phone cannot keep a change it says so, and never calls it Pending Sync', async () => {
+  const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0); const store = memoryStore();
+  const W = keptPage(db, store); await W.checkActiveWorkout(); await W.flushUnsentSets(); const s = W.exercises[0].sets[1];
+  store.failNext('quota'); db.offline = true; await W.updateSet(s.id, 0, 1, 'reps', '10');
+  assert.match(W.__elements.syncStatus.innerHTML, /Save Failed: 1 set not kept on this phone/); assert.ok(W.__toasts.some((t) => /Keep this page open/.test(t)));
+  db.offline = false; assert.equal(await W.flushUnsentSets(), true); assert.match(W.__elements.syncStatus.innerHTML, />Saved</);
+});
+
+test('kept sets: removing a set or exercise here also removes its kept change; a swap keeps old reps off the new exercise', async () => {
+  for (const how of ['set', 'exercise', 'swap']) {
+    const db = new FakeDB({ sessionRpc: true }); await openOne(db, 0); db.tables.workout_sets[0].completed = false; const store = memoryStore();
+    const W = keptPage(db, store); await W.checkActiveWorkout(); const ex = W.exercises[0], s = ex.sets[1];
+    db.fail('workout_sets', 'update', { code: '', message: 'Failed to fetch' }, 1); await W.flushUnsentSets(); await W.updateSet(s.id, 0, 1, 'reps', '10');
+    assert.equal(await keptCount(store), 1, how); db.faults = [];
+    if (how === 'set') await W.deleteSet(s.id, 0, 1);
+    if (how === 'exercise') await W.removeExercise(ex.id, 0);
+    if (how === 'swap') { await W.applySwap(ROW.name, ROW.id, { exIdx: 0, mode: 'workout' }); assert.equal(setRow(db, s.id).reps, null); assert.equal(ex.name, ROW.name); }
+    assert.equal(await W.flushUnsentSets(), true, how); assert.equal(await keptCount(store), 0, how);
   }
 });
 
@@ -2818,7 +2921,7 @@ test('finish: zero rows is a finished workout only when the row says so', async 
 });
 
 /* Finding 4: only a missing column proves an older database. */
-const failingRpc = (W, res) => { const real = W.supabaseClient; W.supabaseClient = { from: (t) => real.from(t), rpc: async () => { if (res instanceof Error) throw res; return res; } }; return real; };
+const failingRpc = (W, res) => { const real = W.supabaseClient; W.supabaseClient = { auth: real.auth, from: (t) => real.from(t), rpc: async () => { if (res instanceof Error) throw res; return res; } }; return real; };
 const RPC_FAILURES = { signIn: { data: null, error: { code: 'PGRST301', message: 'JWT expired' } }, server: { data: null, error: { code: '57014', message: 'timeout' } },
   network: new Error('Failed to fetch'), malformed: { data: { status: 'ok' }, error: null }, empty: { data: null, error: null },
   staleCache: { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.workout_session in the schema cache' } } };

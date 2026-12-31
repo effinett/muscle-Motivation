@@ -1,5 +1,9 @@
 # Offline workout persistence — synthetic prototype and findings (roadmap §10.19 / QA-12, WP7, 2026-12-17)
 
+> **2026-12-31:** Stage 1 (unsent set changes survive a closed app) reuses this prototype's storage, now in
+> `device-store.js`, through `set-recovery.js`. The operation protocol below stays unwired: it needs the §5 schema and is
+> Stage 2 (roadmap §10.19).
+
 > **Status: SYNTHETIC PROTOTYPE.** `workout-outbox.js` is loaded by no page, the service worker and its
 > policy are unchanged, and no schema, RPC or migration was created. The prototype proves the protocol
 > that #180 (`docs/offline-workout-architecture-audit.md`) proposes, against injected storage and a fake

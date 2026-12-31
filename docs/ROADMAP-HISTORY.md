@@ -2251,3 +2251,10 @@ No phase was closed, reordered or renumbered, and nothing was created in the dat
 The first iPhone round asked about upper-back work in Full Body A. The Program has no pulling sets at any weekly frequency or length. The
 owner kept its programming unchanged for this release. The limitation and the future improvement are recorded under 4.3.9X.3. No phase was
 closed, reordered or renumbered, and no Program was changed.
+
+## 2026-12-31 — Offline reliability split into two stages (owner decision)
+
+Recorded in roadmap §10.19. Stage 1 (unsent set changes survive a closed app) was approved with its privacy, sign-out, cleanup
+and two-device rules, and built as a draft. Stage 2 (opening, adding sets and finishing without a connection) is documented
+only: its dependencies, proposed architecture and open owner decisions. Merging, deploying and database changes were not
+authorized. No phase was closed, reordered or renumbered.
