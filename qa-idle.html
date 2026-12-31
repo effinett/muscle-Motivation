@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="stylesheet" href="mm-palette.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>QA Clock | Muscle Motivation</title>
+  <meta name="robots" content="noindex">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta name="application-name" content="Muscle Motivation">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Muscle Motivation">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <script src="mm-errors.js" defer></script>
+  <!-- Branch `qa` only, never on main. Moves the clock of the signed-in tester's own open workout, so the 3 and 12 hour
+       rules can be checked without waiting. Uses the tester's normal access: it can change nobody else's workout. -->
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body { background: #0A0A0A; color: #fff; font: 500 17px/1.45 Barlow, sans-serif; padding: 20px; }
+    main { max-width: 460px; margin: 0 auto; padding-top: 20px; }
+    h1 { font: 400 34px/1 'Bebas Neue', sans-serif; letter-spacing: 0.02em; margin-bottom: 8px; }
+    p { margin-bottom: 16px; }
+    button { display: block; width: 100%; min-height: 54px; margin-bottom: 12px; border: 1px solid #555; border-radius: 10px;
+      background: #1a1a1a; color: #fff; font: 700 17px Barlow, sans-serif; }
+    button:disabled { opacity: 0.4; }
+    #now, #said { border-left: 3px solid #555; padding-left: 12px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>QA Clock</h1>
+  <p>Makes your open workout look untouched for longer. Its sets stay as they are.</p>
+  <p id="now" aria-live="polite">Checking…</p>
+  <button type="button" data-min="175" disabled>Just under 3 hours</button>
+  <button type="button" data-min="181" disabled>Past 3 hours</button>
+  <button type="button" data-min="715" disabled>Just under 12 hours</button>
+  <button type="button" data-min="721" disabled>Past 12 hours</button>
+  <p id="said" role="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
+<script src="app-config.qa.js"></script>
+<script src="app-config.js"></script>
+<script src="supabase.js"></script>
+<script>
+(function () {
+  var now = document.getElementById('now'), said = document.getElementById('said');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('button'));
+  function enable(on) { buttons.forEach(function (b) { b.disabled = !on; }); }
+  function open(uid) {
+    return supabaseClient.from('workouts').select('id, name, created_at, last_activity_at')
+      .eq('user_id', uid).eq('completed', false).is('parked_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  }
+  async function show() {
+    enable(false);
+    if (MM_APP_CONFIG.environment !== 'qa' || !supabaseClient) { now.textContent = 'This page works on the QA site only.'; return null; }
+    var user = await getUser();
+    if (!user) { now.innerHTML = 'Not signed in. <a href="auth.html" style="color:#fff">Sign in</a> with the QA account, then open this page again.'; return null; }
+    var res = await open(user.id);
+    if (res.error) { now.textContent = 'Could not read the QA database. Check your connection and reload.'; return null; }
+    now.textContent = res.data ? 'Open workout: ' + res.data.name : 'No open workout. Start one in the app, then reload this page.';
+    enable(!!res.data);
+    return res.data;
+  }
+  async function move(min, label) {
+    var w = await show();
+    if (!w) return;
+    enable(false);
+    var last = new Date(Date.now() - min * 60000).toISOString();
+    var born = w.created_at < last ? w.created_at : last;
+    var res = await supabaseClient.from('workouts').update({ last_activity_at: last, created_at: born }).eq('id', w.id).is('parked_at', null).eq('completed', false).select('id');
+    said.textContent = !res.error && res.data.length === 1
+      ? 'Done: ' + label.toLowerCase() + '. Close the app fully and open it again' + (min % 60 === 55 ? ' within 4 minutes.' : '.')
+      : 'Nothing changed. Reload this page and try again.';
+    enable(true);
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { move(Number(b.dataset.min), b.textContent); }); });
+  show();
+})();
+</script>
+</body>
+</html>
