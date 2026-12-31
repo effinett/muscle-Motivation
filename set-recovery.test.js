@@ -117,6 +117,27 @@ test('an edit made while the previous one is being sent is kept and sent after i
   assert.equal(db.rows.s1.reps, 11); assert.equal((await kept(p)).length, 0);
 });
 
+test('no signal: many edits never queue up behind each other, and a read is not repeated by the library', async () => {
+  const db = server(), p = phone(db); let reads = 0, sends = 0, turnedOff = 0;
+  const slow = (r) => new Promise((ok) => setTimeout(() => ok(r), 20));
+  const client = { auth: db.client(p.net).auth, from: () => { const q = { update: () => q, eq: () => q, is: () => q, select: () => q, maybeSingle: () => q.read = q,
+    retry(on) { if (on === false) turnedOff++; return q; }, then: (a, b) => { if (q.read) reads++; else sends++; return slow(OFF).then(a, b); } }; return q; } };
+  const q = p.app(A, { client: () => client }); const passes = [];
+  for (let i = 1; i <= 12; i++) { await q.edit(set(), base, { reps: i }); passes.push(q.sync()); }
+  assert.deepEqual([...new Set(await Promise.all(passes))], [false]);
+  assert.ok(reads + sends <= 4, 'one pass running and one waiting, not twelve: ' + (reads + sends)); assert.equal(turnedOff, reads);
+  assert.equal((await kept(p))[0].want.reps, 12);
+});
+
+test('no signal and an expired sign-in: the answer comes in about a second, not when the library gives up', async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator'); Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+  try {
+    const db = server(), p = phone(db), q = p.app(A, { client: () => ({ auth: { getSession: () => new Promise(() => {}) } }) });
+    await q.edit(set(), base, { reps: 10 }); const t = Date.now(); assert.equal(await q.sync(), false);
+    assert.ok(Date.now() - t < 3000); assert.equal(q.state().state, 'pending');
+  } finally { if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator; }
+});
+
 test('repeated reconnection: every drop keeps the change, and the end result is one saved value', async () => {
   const db = server(), p = phone(db), q = p.app(); let i = 0;
   db.after = (kind) => (++i % 3 ? OFF : null);
