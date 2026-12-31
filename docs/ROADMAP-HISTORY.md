@@ -2236,3 +2236,10 @@ Recorded as roadmap §10.20: offer Resume, Save or Discard after 3 idle hours, k
 recoverable after 12, with no automatic completion or progression credit. Notifications stay in Phase 4.6 after launch.
 A draft implementation and migration were authorized; applying, merging and deploying were not. No phase was closed,
 reordered or renumbered.
+
+## 2026-12-31 — Offline reliability split into two stages (owner decision)
+
+Recorded in roadmap §10.19. Stage 1 (unsent set changes survive a closed app) was approved with its privacy, sign-out, cleanup
+and two-device rules, and built as a draft. Stage 2 (opening, adding sets and finishing without a connection) is documented
+only: its dependencies, proposed architecture and open owner decisions. Merging, deploying and database changes were not
+authorized. No phase was closed, reordered or renumbered.
