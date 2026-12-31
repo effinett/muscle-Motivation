@@ -1065,6 +1065,19 @@
     /* Confirm discard modal */
     #discardModal, #sessionModal, #unsavedModal { align-items: center; justify-content: center; padding: 20px; }
     .unsaved-list { margin: 14px 0 0; padding-left: 18px; color: var(--text-2); }
+    .unsaved-list li + li { margin-top: 10px; }
+    .unsaved-choice { display: flex; gap: 8px; margin-top: 8px; }
+    .unsaved-choice .btn-cancel { flex: 1; }
+    /* Saved / Pending Sync / Save Failed: always words and an icon, never color alone. */
+    .sync-status { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; margin: 0 0 10px; padding: 0;
+      background: none; border: 0; font: 500 13px/1.35 'Barlow', sans-serif; color: var(--text-2); text-align: left; }
+    .sync-status[hidden] { display: none; }
+    .sync-status[data-state="saved"] { color: var(--text-muted); }
+    .sync-status[data-state="failed"] { color: var(--text); font-weight: 600; min-height: 44px; }
+    .sync-status svg, .set-sync svg { width: 14px; height: 14px; flex: none; }
+    .sync-status[data-state="failed"] svg, .set-sync[data-state="failed"] svg { color: var(--mm-accent-bright); }
+    .set-sync { display: block; line-height: 0; margin-top: 3px; }
+    .set-sync:empty { display: none; }
     #sessionModal .btn-cancel, #unsavedModal .btn-cancel { min-height: 46px; }
     #sessionModal .discard-link, #unsavedModal .discard-link { width: 100%; min-height: 44px; margin-top: 8px; background: none; border: 0; font-family: inherit; }
 
@@ -1368,6 +1381,9 @@
         </div>
       </div>
 
+      <!-- Where this workout's set changes are: saved, kept on this phone, or not saved. -->
+      <button type="button" class="sync-status" id="syncStatus" data-state="saved" onclick="openSyncStatus()" aria-live="polite" hidden></button>
+
       <div id="exerciseList"></div>
 
       <!-- The scroll anchor after adding an exercise (4.3.5 device follow-up):
@@ -1561,13 +1577,13 @@
 <div class="overlay" id="unsavedModal">
   <div class="modal-box">
     <div class="modal-title">Sets Not Saved</div>
-    <div class="modal-sub">These changes are only on this page. Save or remove them before you finish.
+    <div class="modal-sub"><span id="unsavedText"></span>
       <ul id="unsavedList" class="unsaved-list"></ul></div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeUnsaved()">Not Now</button>
-      <button type="button" class="btn-confirm-finish" onclick="retryUnsaved()">Try Again</button>
+      <button type="button" class="btn-confirm-finish" id="unsavedRetry" onclick="retryUnsaved()">Try Again</button>
     </div>
-    <button type="button" class="discard-link" onclick="dropUnsaved()">Remove these changes</button>
+    <button type="button" class="discard-link" id="unsavedDrop" onclick="dropUnsaved()">Remove these changes</button>
   </div>
 </div>
 
@@ -1652,6 +1668,8 @@
 <script src="personalization-core.js"></script>
 <script src="workout-history.js"></script>
 <script src="workout-session.js"></script>
+<script src="device-store.js"></script>
+<script src="set-recovery.js"></script>
 <script src="progression.js"></script>
 <script src="bodyweight-progression.js"></script>
 <script src="workout-duration.js"></script>
@@ -1814,12 +1832,15 @@
           paneReady = currentWorkout && params.has('pane') ? browseTrain(pane) : showTrainPane(pane);
         }
 
+        keepTypedValues();
+        // Anything this phone still holds, also from other workouts, once the page knows which one is open.
+        flushUnsentSets(true).then(function () { if (recovery().state().problems && !choosing()) showUnsaved(); });
         document.getElementById('authGate').style.display   = 'none';
         document.getElementById('appContent').style.display = 'block';
         lucide.createIcons();
         sessionPageReady = true;
         showSessionSheet();
-        window.addEventListener('online', function () { recheckSession(true); flushUnsentSets(); });
+        window.addEventListener('online', function () { recheckSession(true); });
         WorkoutSession.onReturn(document, recheckSession);
         if (setupSheet) {
           linkSheet = true;
@@ -2348,6 +2369,7 @@
       }
       showActiveView();
       if (act && act.offer) askAboutSession(null);
+      else flushUnsentSets(true);
     }
   }
 
@@ -2428,7 +2450,7 @@
         await reloadOpenWorkout();
         return;
       }
-      if (s === 'discarded') { unsentSets = {}; stuckSets = {}; localStorage.removeItem('wkt_start_' + a.id); }
+      if (s === 'discarded') { await recovery().forgetWorkout(a.id); localStorage.removeItem('wkt_start_' + a.id); }
       await leaveSession();     // saved, discarded, finished elsewhere or already gone: this page is out of date
     } finally { endAction('session'); }
   }
@@ -2446,6 +2468,7 @@
     if (!a || !a.offer) return;
     // Restarts the idle clock. Offline it can wait: the next set does the same.
     var s = await WorkoutSession.act(supabaseClient, 'resume', a.id);
+    if (s === 'resumed') flushUnsentSets();
     if (s === 'finished' || s === 'not_found') { showToast('This workout was already closed on another device.'); await leaveSession(); }
   }
   // Discard from the choice above: Cancel returns to it.
@@ -2474,17 +2497,21 @@
     else if (s === 'failed') showToast(SESSION_FAIL);
     else { showToast(SESSION_MOVED); await leaveSession(); }
   }
-  // Coming back to a page left open: another device may have finished or parked this workout.
+  // Coming back to a page left open: another device may have finished or parked this workout. The idle rules are
+  // applied first: a set this phone still holds must not make a workout left for hours look freshly used.
   async function recheckSession(now) {
-    if (!currentWorkout || !sessionState || sessionState.state !== 'ok') return;
-    if (now !== true && Date.now() - sessionCheckedAt < 5 * 60 * 1000) return;
+    var waiting = Object.keys(unsentSets).length > 0;
+    if (!currentWorkout || !sessionState || sessionState.state !== 'ok') { if (sessionState && waitingAnywhere()) await flushUnsentSets(true); return; }
+    if (now !== true && !waiting && Date.now() - sessionCheckedAt < 5 * 60 * 1000) return;
+    if (choosing()) return;                      // already asked: nothing is sent until they choose
     sessionCheckedAt = Date.now();
-    if (!(await flushUnsentSets())) return;      // offline: keep going on this device
     var st = await WorkoutSession.settle(supabaseClient);
-    if (st.state !== 'ok' || !currentWorkout) return;     // unknown: keep what is on screen
+    if (!currentWorkout) return;
+    if (st.state !== 'ok') { planRetry(); return; }       // unknown: keep what is on screen
     if (st.active && st.active.id === currentWorkout.id) {
       sessionState = Object.assign({}, sessionState, { active: st.active });
       if (st.active.offer) askAboutSession(null);
+      await flushUnsentSets(true);
       return;
     }
     showToast(WorkoutSession.parkedToast(st.parked) || SESSION_MOVED);
@@ -2492,57 +2519,116 @@
     await leaveSession();
   }
 
-  // ── Sets the server has not confirmed ──────────────────────────────
-  // Every set edit is queued in page memory before it is sent and leaves the queue only when the server returns
-  // that very row as updated. One sender runs at a time, so an older value can never overwrite a newer one.
-  //   No answer or a temporary failure → sent again on reconnect, on return, and before Save, Finish or leaving.
-  //   Refused, or the set no longer exists → `stuckSets`: kept, never retried by itself, and shown to the person,
-  //   who tries again (a missing set is added back) or drops it. Until then Save, Finish and leaving wait.
-  // None of it survives closing the page: that needs the offline workout store (roadmap §10.19).
-  var unsentSets = {};
-  var stuckSets = {};            // setId → 'refused' | 'missing'
+  // ── Sets the server has not confirmed (set-recovery.js) ────────────
+  // Every set edit is kept on this phone before it is sent, and leaves only when the server holds it or the person
+  // removes it. set-recovery.js owns storage, sending, comparison and conflicts; this page shows the result:
+  //   Pending Sync  → sent again on reconnect, on return, on the next start and before Save, Finish or leaving.
+  //   Save Failed   → a choice for the person (the sheet below), or a change this phone could not keep.
+  // Until every change of this workout is saved or removed, Save, Finish and leaving wait.
+  var unsentSets = {};           // setId → status, this workout only: a view of recovery(), never written elsewhere
   var setSender = Promise.resolve(true);
-  var unsentTold = false;
-  function writeSet(setId, update) {
-    unsentSets[setId] = Object.assign({}, unsentSets[setId], update);
-    if (stuckSets[setId] !== 'missing') delete stuckSets[setId];      // a corrected value deserves a new try
-    return flushUnsentSets();
+  var recoveryQueue = null;
+  var unsentTold = false, problemsTold = '';
+  var retryTimer = null, retryDelay = 0;
+  function recovery() {
+    if (!recoveryQueue || recoveryQueue.account !== currentUser.id) {
+      recoveryQueue = SetRecovery.open(function () { return supabaseClient; }, currentUser.id, paintSync);
+    }
+    return recoveryQueue;
   }
-  function flushUnsentSets() {
-    setSender = setSender.then(sendUnsentSets, sendUnsentSets);
+  // The Resume / Save / Discard choice, or its Discard confirmation, is on screen.
+  function choosing() {
+    return !!sessionAsk && (!sessionPageReady || MMSheet.isOpen(document.getElementById('sessionModal')) || sessionDiscard);
+  }
+  function waitingAnywhere() { return !!currentUser && recovery().entries().length > 0; }
+  // The set takes the new values at once; the answer (did the server take them?) follows.
+  function writeSet(setId, update) {
+    var f = findSet(setId);
+    if (!f || !currentWorkout) return flushUnsentSets();
+    var kept = recovery().edit({ workoutId: currentWorkout.id, workoutName: currentWorkout.name, setId: setId, weId: f.ex.id,
+      exercise: SetRecovery.identity(f.ex), name: f.ex.name, number: f.set.set_number }, f.set, update);
+    Object.assign(f.set, update);
+    return kept.then(function () { return flushUnsentSets(); });
+  }
+  // True when the server holds every change of this workout. `automatic`: nobody asked for it, so a workout waiting
+  // for the Resume / Save / Discard choice is left exactly as it is.
+  function flushUnsentSets(automatic) {
+    var id = currentWorkout && currentWorkout.id;
+    setSender = recovery().sync({ first: id, hold: automatic && choosing() ? id : null }).then(function () {
+      var here = recovery().state(id || 'none');
+      // A new problem is shown once by itself; Finish, Save and leaving show it again.
+      var problems = recovery().entries(id || 'none').filter(function (e) { return e.status; }).map(function (e) { return e.setId + e.rev + e.status; }).join();
+      var fresh = problems && problems !== problemsTold;
+      problemsTold = problems;
+      if (!here.count) unsentTold = false;
+      else if (fresh) showUnsaved();
+      else if (!problems && !unsentTold && !(automatic && choosing())) {
+        unsentTold = true;
+        // Ask the phone not to clear this app's storage. It may refuse; nothing here depends on the answer.
+        if (navigator.storage && navigator.storage.persist && matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(function () {});
+        showToast(here.unkept ? 'A set hasn’t saved, and this phone couldn’t keep it. Keep this page open and we’ll keep trying.'
+          : 'A set hasn’t saved yet. It’s kept on this phone and will save when you’re back online.');
+      }
+      planRetry();
+      return !here.count;
+    });
     return setSender;
   }
-  function settleSet(id, sent) {
-    // Only what was confirmed leaves the queue; an edit made meanwhile stays.
-    var left = unsentSets[id];
-    if (!left) return;
-    Object.keys(sent).forEach(function (k) { if (left[k] === sent[k]) delete left[k]; });
-    if (!Object.keys(left).length) { delete unsentSets[id]; delete stuckSets[id]; }
+  function planRetry() {
+    var s = recovery().state();
+    clearTimeout(retryTimer);
+    if (s.count <= s.problems) { retryDelay = 0; return; }
+    retryDelay = Math.min(retryDelay ? retryDelay * 2 : 15000, 60000);
+    retryTimer = setTimeout(function () { recheckSession(true); }, retryDelay);
+  }
+  // A number typed but not left yet is only on screen. Leaving the app commits it like leaving the field does.
+  function keepTypedValues() {
+    function commit() {
+      var el = document.activeElement;
+      if (el && el.classList && el.classList.contains('set-input') && el.value !== el.defaultValue) el.dispatchEvent(new Event('change'));
+    }
+    WorkoutSession.onLeave(document, window, commit);
+  }
+
+  var SYNC_ICON = { saved: 'check', saving: 'refresh-cw', pending: 'cloud-off', failed: 'alert-triangle' };
+  function syncText(s) {
+    var n = s.count === 1 ? '1 set' : s.count + ' sets';
+    if (s.state === 'saved') return 'Saved';
+    if (s.state === 'saving') return 'Saving…';
+    if (s.state === 'pending') return 'Pending Sync: ' + n + ' kept on this phone';
+    if (s.unkept && !s.problems) return 'Save Failed: ' + n + ' not kept on this phone. Keep this page open.';
+    return 'Save Failed: tap to review';
+  }
+  function paintSync() {
+    var q = recovery(), id = currentWorkout ? currentWorkout.id : null, list = id ? q.entries(id) : [];
+    unsentSets = {};
+    list.forEach(function (e) { unsentSets[e.setId] = e.label; });
+    var line = document.getElementById('syncStatus');
+    if (!line) return;
+    var s = q.state(id || 'none');
+    line.hidden = !id;
+    if (line.dataset && line.dataset.text !== syncText(s)) {
+      line.dataset.state = s.state; line.dataset.text = syncText(s);
+      line.innerHTML = '<i data-lucide="' + SYNC_ICON[s.state] + '" aria-hidden="true"></i><span>' + esc(syncText(s)) + '</span>';
+    }
+    var marks = document.querySelectorAll('.set-sync');
+    for (var i = 0; i < marks.length; i++) {
+      var want = unsentSets[marks[i].dataset.set] || '';
+      if (want === 'saving') want = '';
+      if (marks[i].dataset.state === want) continue;
+      marks[i].dataset.state = want;
+      marks[i].innerHTML = want ? '<i data-lucide="' + SYNC_ICON[want] + '" role="img" aria-label="' + (want === 'pending' ? 'Pending Sync' : 'Save Failed') + '"></i>' : '';
+    }
+    lucide.createIcons();
+  }
+  function openSyncStatus() {
+    var s = recovery().state(currentWorkout.id);
+    if (s.problems) showUnsaved();
+    else if (s.count) recheckSession(true);
   }
   async function askServer(request) {
     try { return await request(); }
     catch (e) { return { data: null, error: { message: String(e && e.message || e), code: '' } }; }
-  }
-  async function sendUnsentSets() {
-    for (;;) {
-      var id = Object.keys(unsentSets).filter(function (k) { return !stuckSets[k]; })[0];
-      if (!id) break;
-      var body = Object.assign({}, unsentSets[id]);
-      var res = await askServer(function () { return supabaseClient.from('workout_sets').update(body).eq('id', id).select('id'); });
-      var rows = res && !res.error && Array.isArray(res.data) ? res.data : null;
-      if (rows && rows.length === 1 && rows[0].id === id) { settleSet(id, body); continue; }
-      if (rows && !rows.length) stuckSets[id] = 'missing';
-      else if (res && res.error && !WorkoutSession.isRetryable(res.error)) stuckSets[id] = 'refused';
-      else {
-        if (!unsentTold) showToast('A set hasn’t saved yet. Keep this page open and we’ll keep trying.');
-        unsentTold = true;
-        return false;
-      }
-      showUnsaved();
-    }
-    if (Object.keys(unsentSets).length) return false;
-    unsentTold = false;
-    return true;
   }
 
   // ── The unsaved-sets sheet ─────────────────────────────────────────
@@ -2553,49 +2639,81 @@
     }
     return null;
   }
+  function setValuesText(v) {
+    return (v.weight_lbs != null ? v.weight_lbs + ' lbs × ' : '') + (v.reps != null ? v.reps : 'no reps') + (v.completed ? ', done' : '');
+  }
+  var PROBLEM = { missing: 'removed on another device', gone: 'its workout or exercise was removed',
+    swapped: 'this exercise was swapped on another device' };
+  // This workout's unsent changes, plus any other workout's that need a choice.
+  function unsavedShown() {
+    var id = currentWorkout && currentWorkout.id;
+    return recovery().entries().filter(function (e) { return e.workoutId === id || e.status; });
+  }
   function showUnsaved() {
-    var ids = Object.keys(unsentSets);
-    if (!ids.length) return;
-    document.getElementById('unsavedList').innerHTML = ids.map(function (id) {
-      var f = findSet(id);
-      if (!f) return '<li>A set that is no longer on this page</li>';
-      return '<li>' + esc(f.ex.name) + ', set ' + f.set.set_number + ': ' +
-        (f.set.weight_lbs != null ? f.set.weight_lbs + ' lbs × ' : '') + (f.set.reps != null ? f.set.reps : 'no reps') +
-        (stuckSets[id] === 'missing' ? ' <span>(removed on another device)</span>' : '') + '</li>';
+    var list = unsavedShown(), id = currentWorkout && currentWorkout.id;
+    if (!list.length) return;
+    var plain = list.filter(function (e) { return e.status !== 'conflict'; });
+    document.getElementById('unsavedText').textContent = list.some(function (e) { return !e.kept; })
+      ? 'Some of these changes are only on this page, not kept on this phone. Keep it open until they are saved.'
+      : 'These changes are kept on this phone but not saved to your account yet.';
+    document.getElementById('unsavedList').innerHTML = list.map(function (e) {
+      var f = findSet(e.setId);
+      var head = (e.workoutId !== id && e.workoutName ? esc(e.workoutName) + ': ' : '') + esc(e.name) + ', set ' + (f ? f.set.set_number : e.number) + ': ';
+      if (e.status !== 'conflict') return '<li>' + head + setValuesText(recovery().values(e)) + (PROBLEM[e.status] ? ' <span>(' + PROBLEM[e.status] + ')</span>' : '') + '</li>';
+      return '<li>' + head + 'changed on another device.<div class="unsaved-choice">' +
+        '<button type="button" class="btn-cancel" onclick="chooseSet(\'' + esc(e.setId) + '\',true)">Keep this phone’s: ' + setValuesText(recovery().values(e)) + '</button>' +
+        '<button type="button" class="btn-cancel" onclick="chooseSet(\'' + esc(e.setId) + '\',false)">Keep the other: ' + setValuesText(e.theirs) + '</button></div></li>';
     }).join('');
+    document.getElementById('unsavedRetry').hidden = !plain.some(function (e) { return e.status !== 'gone' && e.status !== 'swapped'; });
+    document.getElementById('unsavedDrop').hidden = !plain.length;
     MMSheet.open(document.getElementById('unsavedModal'));
   }
   function closeUnsaved() { MMSheet.close(document.getElementById('unsavedModal')); }
+  async function chooseSet(id, mine) {
+    if (!beginAction('unsaved')) return;
+    try {
+      await setSender;
+      var e = recovery().entries().filter(function (x) { return x.setId === id && x.status === 'conflict'; })[0];
+      if (e && mine) recovery().keepMine(id);
+      else if (e) {
+        await recovery().forget([id]);
+        var f = findSet(id);
+        if (f) Object.assign(f.set, e.theirs);
+      }
+      await flushUnsentSets();
+      renderExercises();
+      if (unsavedShown().length) showUnsaved(); else { closeUnsaved(); showToast('All sets saved.'); }
+    } finally { endAction('unsaved'); }
+  }
   async function retryUnsaved() {
     if (!beginAction('unsaved')) return;
     try {
       await setSender;
-      var ids = Object.keys(stuckSets);
-      for (var i = 0; i < ids.length; i++) {
-        var id = ids[i], f = findSet(id);
-        if (stuckSets[id] === 'missing' && f && unsentSets[id]) {
-          // Added back under its own id, so doing this twice can never make two sets.
-          var row = { id: id, workout_exercise_id: f.ex.id, set_number: f.set.set_number,
-            weight_lbs: f.set.weight_lbs, reps: f.set.reps, completed: !!f.set.completed };
-          var res = await askServer(function () { return supabaseClient.from('workout_sets').insert(row).select('id'); });
-          var ok = res && !res.error && Array.isArray(res.data) && res.data.length === 1 && res.data[0].id === id;
-          if (ok) settleSet(id, { weight_lbs: row.weight_lbs, reps: row.reps, completed: row.completed });
-          else if (res && res.error && res.error.code === '23505') delete stuckSets[id];   // it is there after all: update it
-        } else delete stuckSets[id];
+      var list = unsavedShown();
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        await recovery().retry(e.setId);
+        // Added back on the server: show it here again too.
+        var ex = e.status === 'missing' && !findSet(e.setId) && exercises.filter(function (x) { return x.id === e.weId; })[0];
+        if (ex && !recovery().entries().some(function (x) { return x.setId === e.setId; })) {
+          ex.sets.push(Object.assign({ id: e.setId, set_number: e.number }, recovery().values(e)));
+          renderExercises();
+        }
       }
-      if (await flushUnsentSets()) { closeUnsaved(); showToast('All sets saved.'); }
-      else showUnsaved();
+      await flushUnsentSets();
+      if (unsavedShown().length) showUnsaved(); else { closeUnsaved(); showToast('All sets saved.'); }
     } finally { endAction('unsaved'); }
   }
   async function dropUnsaved() {
     if (!confirm('Remove these unsaved changes? They will not be saved to your workout.')) return;
     await setSender;
-    var sets = unsentSets, stuck = stuckSets;
-    unsentSets = {}; stuckSets = {}; unsentTold = false;
+    var list = unsavedShown().filter(function (e) { return e.status !== 'conflict'; }), id = currentWorkout && currentWorkout.id;
+    await recovery().forget(list.map(function (e) { return e.setId; }));
+    unsentTold = false;
     // Back to exactly what the server holds. If that cannot be read, nothing is dropped: the page would go on
     // showing values that exist nowhere.
-    if ((await reloadOpenWorkout()) === false) { unsentSets = Object.assign(sets, unsentSets); stuckSets = Object.assign(stuck, stuckSets); return; }
-    closeUnsaved();
+    if (list.some(function (e) { return e.workoutId === id; }) && (await reloadOpenWorkout()) === false) { await recovery().restore(list); return; }
+    if (unsavedShown().length) showUnsaved(); else closeUnsaved();
   }
 
   async function loadExercisesForWorkout(workoutId) {
@@ -2630,6 +2748,10 @@
     await Promise.all(exercises.map(function(ex) {
       return Promise.all([loadLastPerf(ex), loadExerciseHistory(ex)]);
     }));
+    // What this phone still holds for this workout goes on top of what the server has.
+    await recovery().load();
+    recovery().overlay(workoutId, exercises);
+    paintSync();
     // A saved home prescription must never inherit gym ranges, including during rollback.
     if (currentWorkout.program_slug === 'muscle_gain' && currentWorkout.template_id) return;
     // Resumed program workout → restore goal ranges from its template.
@@ -2990,11 +3112,9 @@
   async function applyDeload(exIdx, weight) {
     var ex = exercises[exIdx];
     if (!ex) return;
-    await Promise.all(ex.sets.map(function(s) {
-      s.weight_lbs = weight;
-      return supabaseClient.from('workout_sets').update({ weight_lbs: weight }).eq('id', s.id);
-    }));
+    var saving = Promise.all(ex.sets.map(function(s) { return writeSet(s.id, { weight_lbs: weight }); }));
     renderExercises();
+    await saving;
     showToast('Deload applied — weights set to ' + weight + ' lb.');
   }
 
@@ -3243,6 +3363,7 @@
     }
     el.innerHTML = exercises.map(function(ex, i) { return buildExCard(ex, i); }).join('');
     lucide.createIcons();
+    if (currentWorkout && currentUser) paintSync();
   }
 
   function buildExCard(ex, exIdx) {
@@ -3264,7 +3385,7 @@
         var dis = s.completed ? ' disabled' : '';
         setsHtml +=
           '<div class="set-row' + dc + gridCls + '" id="sr-' + s.id + '">' +
-            '<div class="set-num">' + s.set_number + '</div>' +
+            '<div class="set-num">' + s.set_number + '<span class="set-sync" data-set="' + s.id + '" data-state=""></span></div>' +
             (noLoad ? '' :
             '<input class="set-input' + ic + '" type="number" min="0" max="9999" step="2.5"' +
               ' value="' + (s.weight_lbs != null ? s.weight_lbs : '') + '" placeholder="lbs"' + dis +
@@ -3954,11 +4075,7 @@
       // new exercise's own recommendation and any typed reps are cleared.
       var rec = recForExercise(ex);
       var seed = rec ? rec.recommendedWeight : null;
-      await Promise.all(ex.sets.map(function (s) {
-        s.weight_lbs = seed; s.reps = null;
-        return supabaseClient.from('workout_sets')
-          .update({ weight_lbs: seed, reps: null }).eq('id', s.id);
-      }));
+      await Promise.all(ex.sets.map(function (s) { return writeSet(s.id, { weight_lbs: seed, reps: null }); }));
 
       renderExercises();
       showToast(swapConfirmationText(name, hasOwnHistory(ex), seed, ex.last_weight));
@@ -4548,6 +4665,7 @@
     try {
       var { error } = await supabaseClient.from('workout_exercises').delete().eq('id', id);
       if (error) { showToast('Error removing exercise.'); return; }
+      await recovery().forget(exercises[exIdx].sets.map(function (s) { return s.id; }));
       exercises.splice(exIdx, 1);
       renderExercises();
     } finally {
@@ -4654,7 +4772,7 @@
     var ex = exercises[exIdx];
     var { error } = await supabaseClient.from('workout_sets').delete().eq('id', setId);
     if (error) { showToast('Error removing set.'); return; }
-    delete unsentSets[setId]; delete stuckSets[setId];
+    await recovery().forget([setId]);
     ex.sets.splice(setIdx, 1);
     // Renumber remaining sets
     ex.sets.forEach(function(s, i) { s.set_number = i + 1; });
@@ -4674,13 +4792,11 @@
       : { value: (value !== '' ? parseFloat(value) : null), valid: true };
     if (!sane.valid) showToast('Enter a valid number.');
     var parsed = sane.value;
-    s[field] = parsed;
     var update = {};
     update[field] = parsed;
     // A set only counts once reps are entered. Clearing reps on a completed set
     // reverts it to incomplete — no checked-but-uncounted sets.
     if (field === 'reps' && !(parsed > 0) && s.completed) {
-      s.completed = false;
       update.completed = false;
       await writeSet(setId, update);
       renderExercises();
@@ -4699,11 +4815,12 @@
       showToast('Enter reps to complete this set.');
       return;
     }
-    s.completed = !s.completed;
-    await writeSet(setId, { completed: s.completed });
+    // Kept on this phone at once, so rest starts with the tap and never waits for a slow connection.
+    var saving = writeSet(setId, { completed: !s.completed });
     if (s.completed) { startRest(); checkLivePr(ex, s); }
     else stopRest();
     renderExercises();
+    await saving;
   }
 
   // ── Live PR detection (Phase 4A) ──────────────────────────────────
@@ -5063,6 +5180,7 @@
     }
     var { error } = await supabaseClient.from('workouts').delete().eq('id', currentWorkout.id).eq('completed', false);
     if (error) { showToast('Error discarding — try again.'); return; }
+    await recovery().forgetWorkout(currentWorkout.id);
     if (timerInterval) clearInterval(timerInterval);
     stopRest();
     localStorage.removeItem('wkt_start_' + currentWorkout.id);

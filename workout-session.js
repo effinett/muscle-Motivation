@@ -17,6 +17,7 @@
  *                                 changed: tell the person, never assume.
  *   timerStart(active, now)     → the start time that makes the page's timer show training time without idle gaps.
  *   onReturn(document, fn)      → runs fn each time the page is shown again.
+ *   onLeave(document, window, fn) → runs fn each time the page is hidden or left.
  *   sameSession(active, want)   → is the open workout the one being started? Then it is simply resumed.
  *   isRetryable(error)          → no answer, or a temporary failure (send it again), not a refusal.
  *
@@ -103,6 +104,12 @@
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible') fn(); });
   }
 
+  // Calls fn when the person leaves the app or the page; a phone may close it any time after that.
+  function onLeave(doc, win, fn) {
+    doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') fn(); });
+    win.addEventListener('pagehide', fn);
+  }
+
   function sameSession(active, want) {
     if (!active || !want) return false;
     if (want.template) return active.template_id === want.template;
@@ -125,7 +132,7 @@
   function isParkedError(error) { return !!error && error.code === '55000' && /resume it before finishing/.test(String(error.message)); }
 
   var api = { settle: settle, findOpen: findOpen, act: act, isParkedError: isParkedError, isRetryable: isRetryable, timerStart: timerStart,
-    onReturn: onReturn, sameSession: sameSession, setsText: setsText, parkedToast: parkedToast };
+    onReturn: onReturn, onLeave: onLeave, sameSession: sameSession, setsText: setsText, parkedToast: parkedToast };
   root.WorkoutSession = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
