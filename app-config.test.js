@@ -162,19 +162,18 @@ test('the banner shows only outside production', () => {
   const d3 = doc(); assert.equal(load('localhost').showBanner(d3), true, 'no overlay at all: disabled and labelled');
 });
 
-test('every page that can be changed loads app-config.js before supabase.js; calculator.html is untouched', () => {
+test('every page that can be changed loads app-config.js before supabase.js including both growth pages', () => {
   let n = 0;
   for (const f of fs.readdirSync('.').filter((x) => x.endsWith('.html'))) {
     const s = fs.readFileSync(f, 'utf8');
     const sb = s.indexOf('<script src="supabase.js"></script>');
-    if (f === 'calculator.html') { assert.ok(!s.includes('app-config'), 'calculator.html is never modified (AGENTS.md §3)'); continue; }
     if (sb === -1) { assert.ok(!s.includes('app-config'), f); continue; }
     const ac = s.indexOf('<script src="app-config.js"></script>');
     assert.ok(ac !== -1 && ac < sb, f + ' loads app-config.js before supabase.js');
     assert.ok(!s.includes('app-config.qa'), f + ' must not reference a QA overlay on main');
     n++;
   }
-  assert.equal(n, 18);
+  assert.equal(n, 20);
   assert.equal(fs.existsSync('app-config.qa.js'), false);
   assert.equal(fs.existsSync('app-config.qa.json'), false);
 });
@@ -324,7 +323,7 @@ test('server: a QA identity must be explicit, complete and non-production, and m
 });
 
 test('server: every route checks its environment first, with the right capability', () => {
-  const expected = { 'ai-food-parse': 'ai', 'client-error': 'logs', 'create-checkout-session': 'payments', 'customer-portal': 'payments',
+  const expected = { growth: 'database', 'ai-food-parse': 'ai', 'client-error': 'logs', 'create-checkout-session': 'payments', 'customer-portal': 'payments',
     'nutrition-write': 'database', 'program-guide': 'database', 'routine-admin': 'database', 'stripe-webhook': 'payments',
     'usda-barcode': 'external', 'usda-food': 'external', 'usda-search': 'external' };
   const routes = fs.readdirSync('api').filter((f) => f.endsWith('.js') && !f.startsWith('_')).map((f) => f.slice(0, -3));

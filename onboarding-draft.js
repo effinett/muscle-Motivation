@@ -118,6 +118,7 @@
     training_days:       function (v) { return inRange(v, 0, 6); },
     training_experience: function (v) { return isOneOf(v, EXPERIENCE); },
     gym_access:          function (v) { return isOneOf(v, GYM_ACCESS); },
+    workout_intensity:   function (v) { return ['low','moderate','high'].includes(v); },
     workout_minutes:     function (v) { return typeof v === 'number' && WORKOUT_MINUTES.indexOf(v) >= 0; },
     // Derived, but ALREADY canonical `profiles` columns that today's save path
     // writes. They are recomputed by the page's existing calculator and passed
@@ -164,6 +165,7 @@
       if (!Object.prototype.hasOwnProperty.call(answers, k)) continue;
       if (isValidField(k, answers[k])) out[k] = answers[k];
     }
+    if (['low','moderate','high'].includes(answers.intensity)) out.intensity = answers.intensity;
     return out;
   }
 
@@ -217,7 +219,7 @@
   // Does the draft carry enough to compute a plan? The wizard's own required
   // set — the optional fields are excluded by design.
   function isComplete(draft) {
-    if (!draft || !draft.answers) return false;
+    if (!draft || draft.step !== 5 || !draft.answers) return false;
     var required = ['gender', 'age', 'height_cm', 'weight_lbs',
       'goal', 'timeline', 'activity_level', 'training_days'];
     for (var i = 0; i < required.length; i++) {

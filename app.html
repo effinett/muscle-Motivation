@@ -463,6 +463,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" integrity="sha384-3wY11tldQ5+yWqAvmTN4XtQvnjoTva0cV15O/O/O5NTtp0ivVopSzLOzsVXWZse9" crossorigin="anonymous"></script>
 <script src="app-config.js"></script>
 <script src="supabase.js"></script>
+<script src="growth.js"></script>
 <script src="schedules.js"></script>
 <script src="program-catalog.js"></script>
 <script src="entitlement-core.js"></script>
@@ -539,6 +540,7 @@
       try {
         var session = await requireAuth();
         var user = session.user;
+        if (user.email_confirmed_at && typeof Growth !== 'undefined') Growth.request({action:'link'},session).catch(()=>{});
         currentUserId = user.id;
         var profile = await getProfile(user.id);
         currentProfile = profile;

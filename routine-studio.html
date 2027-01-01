@@ -139,6 +139,12 @@
     </div>
 
     <div id="studio" hidden>
+      <details id="leads"><summary>Lead management</summary>
+        <p class="sub">First recorded checkout after each lead’s first request. Refunds are excluded. Payment settlement is tracked in Stripe.</p>
+        <label>Search this page <input id="leadFilter" type="search" placeholder="Email, source or goal"></label>
+        <div id="contacts" aria-live="polite"></div>
+        <button id="prevLeads">Previous</button><button id="nextLeads">Next</button>
+      </details>
       <div class="label">Platform Routines</div>
       <div id="list"><div class="empty">Loading…</div></div>
       <div class="btns"><button class="btn-primary" onclick="newDraft()">New Draft</button></div>
@@ -519,5 +525,5 @@ window.addEventListener('load', function () {
   })();
 });
 </script>
-</body>
+<script src="growth.js"></script><script src="lead-list.js"></script></body>
 </html>

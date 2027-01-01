@@ -1,0 +1,124 @@
+  function calcBMR(weightKg, heightCm, age, gender, bodyfat) {
+    if (bodyfat && bodyfat >= 5 && bodyfat <= 55) {
+      var lean = weightKg * (1 - bodyfat / 100);
+      return 370 + (21.6 * lean);
+    }
+    var base = (10 * weightKg) + (6.25 * heightCm) - (5 * age);
+    return gender === 'male' ? base + 5 : base - 161;
+  }
+
+  function calcTDEE(bmr, stepMult, trainingDays) {
+    var tdee = bmr * stepMult;
+    var trainingAdd = trainingDays * 0.75 * 6 * (bmr / 24);
+    return tdee + (trainingAdd / 7);
+  }
+
+  function calcMacros(targetCals, weightLbs, goal) {
+    var proteinPerLb = goal === 'recomp' ? 1.0 : goal === 'fatloss' ? 0.9 : 0.95;
+    var proteinG = Math.round(weightLbs * proteinPerLb);
+    var fatCals  = Math.round(targetCals * 0.25);
+    var fatG     = Math.round(fatCals / 9);
+    var carbG    = Math.round(Math.max(0, targetCals - (proteinG * 4) - fatCals) / 4);
+    return { proteinG: proteinG, fatG: fatG, carbG: carbG };
+  }
+
+  function getSplit(trainingDays) {
+    if (trainingDays === 0) return 'Start with 2x Full Body';
+    if (trainingDays <= 2)  return 'Full Body A/B';
+    if (trainingDays === 3) return 'Full Body A/B/C';
+    if (trainingDays === 4) return 'Upper / Lower Split';
+    return 'Push / Pull / Legs';
+  }
+
+  function getGoalSummary(goal, timeline) {
+    var g = { fatloss: 'Fat Loss', recomp: 'Recomposition', muscle: 'Muscle Gain' }[goal] || goal;
+    var t = { aggressive: 'aggressive pace', steady: 'steady progress', relaxed: 'relaxed long game' }[timeline] || timeline;
+    return g + ' — ' + t;
+  }
+
+  // ── Generate plan from inputs ──────────────────────────────
+  // Phase 4.3.7B2 extracted the COMPUTATION out of calculateAndShow so the
+  // claim step and the wizard share one implementation. This is a pure move:
+  // every line below is the pre-4.3.7B2 body verbatim, only the rendering was
+  // separated out. No calculation changed.
+  function computePlan() {
+    var gender    = document.querySelector('input[name="ob-gender"]:checked').value;
+    var age       = parseFloat(document.getElementById('ob-age').value);
+    var feet      = parseFloat(document.getElementById('ob-feet').value);
+    var inchesVal = parseFloat(document.getElementById('ob-inches').value) || 0;
+    var weight    = parseFloat(document.getElementById('ob-weight').value);
+    var bodyfat   = parseFloat(document.getElementById('ob-bodyfat').value) || null;
+    var stepMult  = parseFloat(document.getElementById('ob-steps').value);
+    var training  = parseFloat(document.getElementById('ob-training').value);
+    var goal       = document.getElementById('ob-goal').value;
+    var timeline   = document.getElementById('ob-timeline').value;
+    var goalWeight = parseFloat(document.getElementById('ob-goal-weight').value) || null;
+    var name       = document.getElementById('ob-name').value.trim();
+    // Phase 4.3.7A. '' (Prefer not to say) persists as NULL, which the engine
+    // reads as "no signal" — never as a mismatch.
+    var experience = document.getElementById('ob-experience').value || null;
+    var gymAccess  = document.getElementById('ob-gym').value || null;
+    var workoutMinutes = parseInt(document.getElementById('ob-length').value, 10) || null;
+
+    // Users input height as feet/inches; convert to cm for internal storage and BMR calculations.
+    var heightCm = ((feet * 12) + inchesVal) * 2.54;
+    var weightKg = weight * 0.453592;
+    var bmr      = calcBMR(weightKg, heightCm, age, gender, bodyfat);
+    var tdee     = Math.round(calcTDEE(bmr, stepMult, training));
+
+    var minCals = gender === 'female' ? 1350 : 1600;
+    var targetCals;
+
+    if (goal === 'fatloss') {
+      targetCals = Math.max(minCals, tdee - 500);
+    } else if (goal === 'recomp') {
+      targetCals = Math.max(minCals, tdee - 200);
+    } else {
+      // muscle gain — always a surplus above maintenance
+      targetCals = tdee + 250;
+    }
+
+    console.log('[Onboarding] Goal:', goal, '| Maintenance:', tdee, '| Target:', targetCals);
+
+    var macros  = calcMacros(targetCals, weight, goal);
+    var split   = getSplit(training);
+    var diff    = Math.abs(tdee - targetCals);
+    var subLabel = targetCals < tdee
+      ? diff + ' calorie deficit from maintenance'
+      : targetCals > tdee
+        ? diff + ' calorie surplus above maintenance'
+        : 'At maintenance';
+
+    return {
+      subLabel: subLabel,
+      macros: macros,
+      tdee: tdee,
+      targetCals: targetCals,
+      split: split,
+      goalWeight: goalWeight,
+      plan: {
+      full_name:            name || null,
+      gender:               gender,
+      age:                  age,
+      height_cm:            Math.round(heightCm * 10) / 10,
+      weight_lbs:           weight,
+      body_fat_pct:         bodyfat || null,
+      goal:                 goal,
+      activity_level:       stepMult,
+      training_days:        training,
+      training_experience:  experience,
+      gym_access:           gymAccess,
+      workout_minutes:      workoutMinutes,
+      timeline:             timeline,
+      maintenance_calories: tdee,
+      target_calories:      targetCals,
+      protein_target:       macros.proteinG,
+      fat_target:           macros.fatG,
+      carb_target:          macros.carbG,
+      training_split:       split,
+      goal_weight_lbs:      goalWeight,
+      goal_summary:         getGoalSummary(goal, timeline),
+      onboarding_complete:  true
+      }
+    };
+  }

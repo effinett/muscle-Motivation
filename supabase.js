@@ -48,6 +48,10 @@ async function getUser() {
 
 async function signOut() {
   try {
+    try {
+      const account = (await getSession())?.user
+      if (account) localStorage.removeItem('mm.setup.1.' + account.id)
+    } catch {}
     if (supabaseClient) await supabaseClient.auth.signOut();
   } catch (e) {
     console.error('signOut error:', e);

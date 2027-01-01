@@ -468,7 +468,7 @@ Verify catalog coverage against the relevant snapshot before relying on a count.
 ### Public Pages
 - **Home** (`index.html`) — `Live`. Hero, Benefits, Calculator CTA, Testimonials, Programs, Membership, Contact
 - **Programs / Store** (`store.html`) — `Live`. All products with details, purchase options, reviews
-- **Calculator** (`calculator.html`) — `Live`. Free lead-gen; **never modify** (AGENTS.md §3)
+- **Calculator** (`calculator.html`) — `Live`. Free lead-gen with the scoped Growth #231 exception (AGENTS.md §3)
 - **Free guide** (`get-fit-guide.html`) — `Live`. Free lead-gen
 - **About** — **NOT BUILT.** Company story, mission, coach bio — roadmap 4.5.10
 - **Pricing** — **NOT BUILT.** Plan comparison — roadmap 4.5.10, **required before the paid launch**

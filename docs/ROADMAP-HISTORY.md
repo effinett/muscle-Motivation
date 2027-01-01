@@ -2223,6 +2223,10 @@ and no bypass actors, and classic branch protection is absent. The `verify` requ
 stands. The other two are now a proposal pending the owner: `docs/security/github-branch-protection-plan.md`.
 No ruleset was changed.
 
+## 2026-12-28 — Growth #231
+
+Owner approved email capture, optional phone, optional signup, resumable setup and evidence-based calculator corrections in parallel with launch. No phase reorder or paid activation.
+
 ## 2026-12-28 — Home nutrition default changed (owner decision)
 
 The owner approved the 2.0 Home design and this roadmap update. Home now defaults to Calories, Protein,

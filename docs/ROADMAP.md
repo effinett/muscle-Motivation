@@ -1391,8 +1391,7 @@ The **authenticated application** becomes paid-only. That does **not** gate the 
 Explicitly preserve as free public lead generation: landing page · public program/store pages ·
 **calculator** · free guide · About · Pricing · Contact.
 
-`calculator.html` additionally remains under its standing no-modification rule (`CLAUDE.md` §3). The
-paywall work must not touch it.
+Paywall work must leave the calculator alone. Growth #231 permits a contact step for the guide and calculator and tested calculator improvements. Both remain free without membership or account creation.
 
 ### 4.5.10 — Marketing site completion
 **About, Pricing, and Contact pages do not currently exist** and are pre-launch deliverables, not merely

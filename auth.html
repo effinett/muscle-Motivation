@@ -420,7 +420,11 @@
   //
   // Only ever called on the completed branch: an INCOMPLETE user is routed to
   // onboarding.html, where the draft is still needed to claim.
+  function clearVisitorCopy() {
+    try { localStorage.removeItem('mm.setup.1.visitor'); } catch {}
+  }
   function discardStaleDraft() {
+    clearVisitorCopy();
     try {
       if (typeof OnboardingDraft !== 'undefined') OnboardingDraft.clearDraft();
     } catch (e) { /* never block a redirect on housekeeping */ }
@@ -624,6 +628,7 @@
       // account gets the SAME neutral panel either way (AuthFlow, finding R-4).
       const outcome = AuthFlow.signupOutcome(result);
       if (outcome.kind !== 'error' && correctingEmail) {
+        clearVisitorCopy();
         OnboardingDraft.bindConfirmation(email, correctingEmail);
         correctingEmail = null;
       }
@@ -719,7 +724,10 @@
     field.readOnly = !!email;
     clearMsg();
     verifyPending = email ? email.trim().toLowerCase() : null;
-    if (verifyPending) OnboardingDraft.bindConfirmation(verifyPending);
+    if (verifyPending) {
+      clearVisitorCopy();
+      OnboardingDraft.bindConfirmation(verifyPending);
+    }
   }
 
   function showLoginFromVerify() {

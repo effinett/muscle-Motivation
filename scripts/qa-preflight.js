@@ -17,12 +17,12 @@ const AC = require('../app-config.js');
 const ENV = require('../api/_environment.js');
 
 // Variables the api/ routes read (re-derived by app-config.test.js from api/*.js, so a new one cannot be missed).
-const SERVER_VARS = ['AI_FOOD_DAILY_LIMIT', 'AI_FOOD_MODEL', 'ANTHROPIC_API_KEY', 'NUTRITION_WRITE_BOUNDARY',
+const SERVER_VARS = ['MM_FOLLOW_SECRET','MM_POSTAL_ADDRESS','MM_RATE_SECRET','MM_LEAD_ADMINS','MM_FROM','MM_GROWTH_MAIL','RESEND_API_KEY', 'AI_FOOD_DAILY_LIMIT', 'AI_FOOD_MODEL', 'ANTHROPIC_API_KEY', 'NUTRITION_WRITE_BOUNDARY',
   'ROUTINE_ADMIN_USER_IDS', 'SITE_URL', 'STRIPE_PRICE_FAT_LOSS', 'STRIPE_PRICE_GLUTE', 'STRIPE_PRICE_MEMBERSHIP',
   'STRIPE_PRICE_MUSCLE_GAIN', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL', 'USDA_API_KEY', 'VERCEL_GIT_COMMIT_SHA'];
 // Must be ABSENT in QA: their presence alone lets a route spend money or reach a paid/external service.
-const MUST_BE_ABSENT = ['ANTHROPIC_API_KEY', 'USDA_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
+const MUST_BE_ABSENT = ['MM_FOLLOW_SECRET','RESEND_API_KEY','MM_GROWTH_MAIL', 'ANTHROPIC_API_KEY', 'USDA_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRICE_FAT_LOSS', 'STRIPE_PRICE_GLUTE', 'STRIPE_PRICE_MEMBERSHIP', 'STRIPE_PRICE_MUSCLE_GAIN'];
 // QA accounts are never recognised by their shape: a UUID that looks synthetic proves nothing. Only ids the
 // owner listed in scripts/qa-fixture-accounts.json (reviewed, synthetic, created in the QA project) count.

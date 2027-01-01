@@ -28,7 +28,7 @@ Continue independent work while waiting. Honor existing approvals within their e
 ## 3. Safety and approvals
 
 **Always:** protect credentials, private data, billing, production and other people's work.
-Never modify `calculator.html`, fabricate claims, testimonials or results, bypass controls,
+Protect calculator behavior with baseline tests. Issue #231 permits email capture and tested, evidence-based calculator corrections. Keep public resources free of payment and account requirements. Never fabricate claims, testimonials or results, bypass controls,
 expose secrets, push directly to `main`, force-push to it or delete it. Keep QA isolated.
 Never weaken tests, change a baseline to hide a failure or claim unverified success.
 
@@ -193,7 +193,7 @@ in product UI. Preserve the logo, red actions and green progress indicators.
 ## 14. Product and permissions
 
 Check [onboarding, pricing and access](docs/agent-reference.md#14-product) and roadmap §4.
-Keep the free core and public lead generation ungated. Verify entitlements server-side.
+Keep the free core and public lead generation free of payment and account gates. Verify entitlements server-side.
 A planned price or benefit never authorizes checkout, access changes or activation.
 
 ## 15. Feature status
