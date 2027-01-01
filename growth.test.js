@@ -58,23 +58,27 @@ test('trend excludes missing days and only estimates maintenance with steady wei
 
 const vm = require('node:vm')
 const fs = require('node:fs')
-function fakeApi({external=true,mailOk=true,admin=false,aal='aal2',failStorage=false,withdraw=false}={}) {
+function fakeApi({external=true,mailOk=true,admin=false,aal='aal2',failStorage=false,withdraw=false,mailResponses=[],clock=Date}={}) {
   const calls=[]
   const env={MM_RATE_SECRET:'test',SUPABASE_URL:'https://qa.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',
     MM_LEAD_ADMINS:admin?'tester':'',MM_FROM:'qa@example.org'}
   if (external) Object.assign(env,{RESEND_API_KEY:'fixture',MM_GROWTH_MAIL:'enabled'})
   if (withdraw) Object.assign(env,{MM_FOLLOW_SECRET:'a.'+Buffer.from(JSON.stringify({sub:'tester',aal})).toString('base64url')+'.b',MM_POSTAL_ADDRESS:'fixture'})
-  const context={process:{env},Buffer,AbortSignal,module:{},require:name=>{
+  const context={Date:clock,setTimeout,process:{env},Buffer,AbortSignal,module:{},require:name=>{
     if (name==='node:crypto') return require(name)
     assert.equal(name,'./_environment')
     return {allowRoute:()=>true,allows:()=>({ok:external})}
   },fetch:async(url,opts)=>{
     const body=opts.body && JSON.parse(opts.body)
-    calls.push({url,body})
+    calls.push({url,body,id:opts.headers['Idempotency-Key']})
     if (withdraw && url.includes('leads?select=')) return {ok:true,json:()=>calls.length===1?[{email:'qa@example.org',stop_key:'fixture'}]:[]}
     if (url.endsWith('/auth/v1/user')) return {ok:true,json:()=>({id:'tester',email_confirmed_at:'confirmed'})}
     if (url.endsWith('/mm_capture')) return {ok:!failStorage,json:()=>'00000000-0000-4000-8000-000000000001'}
-    if (url.endsWith('/emails')) return {ok:mailOk}
+    if (url.endsWith('/emails')) {
+      const reply=mailResponses.shift()
+      if (reply instanceof Error) throw reply
+      return reply ? {ok:false,...reply} : {ok:mailOk}
+    }
     return {ok:true,status:204}
   }}
   vm.runInNewContext(fs.readFileSync(require.resolve('./api/growth'),'utf8'),context)
@@ -191,4 +195,34 @@ test('calculator form resets old opt-ins and transmits contact fields only',asyn
   await form.onsubmit({preventDefault(){}})
   assert.deepEqual(payload,{...guide,source:'calculator',phone:'',mail:false,sms:false})
   assert.equal(fields.size,0)
+})
+
+test('resource mail retries a transient failure once with the identical key and body',async()=>{
+  for(const failure of [{status:503},new TypeError('network')]){
+    const r=await fakeApi({mailResponses:[failure,{ok:true}]})(guide)
+    assert.equal(r.value.sent,true)
+    assert.ok(r.calls[1].id)
+    assert.deepEqual(r.calls[1],r.calls[2])
+    assert.ok(r.calls[3].body.delivered_at)
+  }
+  const r=await fakeApi({mailResponses:[{status:502},{status:502}]})(guide)
+  assert.equal(r.calls.length,3)
+  assert.equal(r.value.sent,false)
+  assert.ok(r.value.pass)
+})
+test('provider backoff, permanent failure and timeout leave the resource available without retry',async()=>{
+  for(const reply of [{status:429},{status:400},{status:503,headers:{has:()=>true}},new Error('timeout')]){
+    const r=await fakeApi({mailResponses:[reply]})(guide)
+    assert.equal(r.calls.length,2)
+    assert.equal(r.value.sent,false)
+    assert.ok(r.value.pass)
+  }
+})
+test('repeat guide requests within a minute reuse the same message unless consent changes',async()=>{
+  const submit=ms=>fakeApi({clock:{now:()=>1800000000000+ms}})
+  const first=await submit(1)(guide)
+  const second=await submit(59000)(guide)
+  assert.deepEqual(first.calls[1],second.calls[1])
+  assert.notEqual(first.calls[1].id,(await submit(59000)({...guide,mail:true})).calls[1].id)
+  assert.notEqual(first.calls[1].id,(await submit(60001)(guide)).calls[1].id)
 })

@@ -38,13 +38,23 @@ function parse(b) {
   return input
 }
 
-async function send(to,subject,text,id) {
+async function send(to,subject,text,id,retryResource=false) {
   if (!allows('external',env).ok || env.MM_GROWTH_MAIL !== 'enabled' || !env.RESEND_API_KEY || !env.MM_FROM) return false
-  const response = await fetch('https://api.resend.com/emails',{
-    method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':id},
-    body:JSON.stringify({from:env.MM_FROM,to:[to],subject,text}),signal:AbortSignal.timeout(5000)
-  })
-  return response.ok
+  const body = JSON.stringify({from:env.MM_FROM,to:[to],subject,text})
+  const headers = {Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':id}
+  // Keep both attempts inside one deadline. Marketing requires a fresh eligibility check.
+  const signal = AbortSignal.timeout(5000)
+  const attempt = () => fetch('https://api.resend.com/emails',{method:'POST',headers,body,signal})
+  let response
+  try { response = await attempt() }
+  catch (err) {
+    if (err.name !== 'TypeError' || signal.aborted) throw err
+  }
+  if (response?.ok) return true
+  if (!retryResource || (response && (![500,502,503,504].includes(response.status) ||
+      response.headers?.has('retry-after')))) return false
+  await new Promise(resolve=>setTimeout(resolve,300))
+  return !signal.aborted && (await attempt()).ok
 }
 
 async function member(req) {
@@ -121,7 +131,9 @@ module.exports = async function handler(req, res) {
     input.ip_bucket = createHash('sha256').update(env.MM_RATE_SECRET+ip).digest('hex')
     const key = await db('rpc/mm_capture',input)
     if (!key) return fail(429)
-    const pass = input.source_name==='guide' ? ticket(Date.now()+7*86400000) : undefined
+    // Identical retries in the same minute must produce the same link AND provider key.
+    const minute = Math.floor(Date.now()/60000)
+    const pass = input.source_name==='guide' ? ticket(minute*60000+7*86400000) : undefined
     let sent = false
     try {
       const guide = input.source_name==='guide'
@@ -129,7 +141,7 @@ module.exports = async function handler(req, res) {
         'Open the free calculator at '+site+'/calculator.html. Your personal estimates stay on the results screen.'
       const consent = input.mail ? '\n\nConfirm email tips and offers: '+site+'/get-fit-guide.html#confirm='+key : ''
       sent = await send(input.addr,guide?'Your Getting Fit Guide':'Your calculator link',text+consent,
-        createHash('sha256').update(key+text+consent+Math.floor(Date.now()/60000)).digest('hex'))
+        createHash('sha256').update(key+text+consent+minute).digest('hex'),true)
       if (sent) await db('leads?stop_key=eq.'+key,{delivered_at:new Date().toISOString()},'PATCH')
     } catch {} // A captured request still unlocks the resource when mail is down.
     return res.json({sent,pass})
